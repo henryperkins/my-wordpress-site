@@ -115,6 +115,11 @@ const result = await esbuild.build({
 		"cloudflare:email": path.join(root, "src/spacefast/cloudflare-email.mjs"),
 	},
 	loader: { ".wasm": "binary" },
+	// sql.js reads self.location.href while locating its wasm file. Workers have
+	// no location object, and that read throws before wasmBinary is used.
+	banner: {
+		js: 'globalThis.location ??= { href: "https://space-2.space.fast/spacefast-entry.mjs" };',
+	},
 	plugins: [
 		{
 			name: "stub-node-builtins",
