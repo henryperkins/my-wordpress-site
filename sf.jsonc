@@ -1,0 +1,18 @@
+{
+	"$schema": "https://spacefast.com/schemas/sf.json",
+	// The Astro Cloudflare build has no root HTML. Serve dist/client and run the
+	// single Worker file scripts/spacefast-output.mjs writes there. Wrangler
+	// bindings Spacefast cannot convert stay in wrangler.jsonc for Cloudflare
+	// deploys and are skipped here.
+	"listing": false,
+	"build": {
+		"buildCommand": "pnpm build:spacefast",
+		"outputDirectory": "dist/client",
+		"allowUnsupportedPlatformFeatures": true
+	},
+	"runtime": {
+		"kind": "functions",
+		"entry": "_sfworker/spacefast-entry.mjs",
+		"compatibilityDate": "2026-02-24"
+	}
+}
