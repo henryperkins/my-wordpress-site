@@ -1,19 +1,21 @@
-// Live Spacefast storage is MySQL. Preview storage is SQLite. Neither can run
-// EmDash's SQLite migrations, so the Worker keeps sql.js and stores that file
-// in one row. A new isolate loads the row instead of starting empty.
-const CREATE_SNAPSHOT = `CREATE TABLE IF NOT EXISTS spacefast_emdash_snapshot (
+// The platform SQL binding refused a 1.6 MB blob parameter. Object storage
+// accepts a file up to 5 MB, and a small pointer row records its id.
+const CREATE_POINTER = `CREATE TABLE IF NOT EXISTS spacefast_emdash_pointer (
 	id INTEGER PRIMARY KEY,
 	version INTEGER NOT NULL,
-	snapshot LONGBLOB NOT NULL
+	storage_id VARCHAR(32) NOT NULL
 )`;
 
-export function createSnapshotStore(binding) {
-	if (!binding || typeof binding.prepare !== "function") return null;
+export function createSnapshotStore({ database, storage } = {}) {
+	if (!database || typeof database.prepare !== "function" || !storage || typeof storage.upload !== "function") {
+		return null;
+	}
 	let version = 0;
+	let storageId = "";
 	let tableReady = false;
 
 	async function run(sql, params = []) {
-		let statement = binding.prepare(sql);
+		let statement = database.prepare(sql);
 		if (params.length > 0) statement = statement.bind(...params);
 		const result = await statement.run();
 		if (result?.error) throw new Error(String(result.error));
@@ -22,77 +24,70 @@ export function createSnapshotStore(binding) {
 
 	async function ensureTable() {
 		if (tableReady) return;
-		await run(CREATE_SNAPSHOT);
+		await run(CREATE_POINTER);
 		tableReady = true;
 	}
 
 	async function read() {
-		let statement = binding.prepare("SELECT version, snapshot FROM spacefast_emdash_snapshot WHERE id = 1");
+		let statement = database.prepare("SELECT version, storage_id FROM spacefast_emdash_pointer WHERE id = 1");
 		const row = typeof statement.first === "function" ? await statement.first() : (await statement.all())?.results?.[0] ?? null;
 		if (row?.error) throw new Error(String(row.error));
 		return row ?? null;
+	}
+
+	async function remember(nextVersion, nextId) {
+		version = nextVersion;
+		storageId = nextId;
 	}
 
 	return {
 		async load() {
 			await ensureTable();
 			const row = await read();
-			const bytes = row ? normalizeBytes(row.snapshot) : null;
-			if (!bytes) return null;
-			version = Number(row.version) || 0;
+			if (!row?.storage_id) return null;
+			const response = await storage.get(String(row.storage_id));
+			if (!response) return null;
+			const bytes = new Uint8Array(await response.arrayBuffer());
+			if (bytes.byteLength === 0) return null;
+			await remember(Number(row.version) || 0, String(row.storage_id));
 			return bytes;
 		},
 
 		async save(bytes) {
 			await ensureTable();
+			const file = new Blob([bytes], { type: "application/octet-stream" });
+			const object = await storage.upload(file, { public: false });
+			const nextId = String(object?.id ?? "");
+			if (!/^[a-f0-9]{32}$/.test(nextId)) throw new Error("snapshot upload did not return an object id");
+			const previousId = storageId;
 			if (version === 0) {
 				try {
-					await run("INSERT INTO spacefast_emdash_snapshot (id, version, snapshot) VALUES (1, 1, ?)", [bytes]);
-					version = 1;
+					await run("INSERT INTO spacefast_emdash_pointer (id, version, storage_id) VALUES (1, 1, ?)", [nextId]);
+					await remember(1, nextId);
 					return true;
 				} catch (error) {
 					const current = await read();
-					version = Number(current?.version) || 0;
-					console.error("[spacefast] snapshot insert conflict", error);
-					if (version === 0) return false;
+					await remember(Number(current?.version) || 0, String(current?.storage_id ?? ""));
+					console.error("[spacefast] snapshot pointer insert conflict", error);
+					if (version === 0) {
+						await storage.delete?.(nextId);
+						return false;
+					}
 				}
 			}
-			const next = version + 1;
+			const nextVersion = version + 1;
 			const updated = await run(
-				"UPDATE spacefast_emdash_snapshot SET version = ?, snapshot = ? WHERE id = 1 AND version = ?",
-				[next, bytes, version],
+				"UPDATE spacefast_emdash_pointer SET version = ?, storage_id = ? WHERE id = 1 AND version = ?",
+				[nextVersion, nextId, version],
 			);
 			if ((updated?.meta?.changes ?? 0) > 0) {
-				version = next;
+				await remember(nextVersion, nextId);
+				if (previousId && previousId !== nextId) await storage.delete?.(previousId).catch(() => {});
 				return true;
 			}
-			const current = await read();
-			const currentVersion = Number(current?.version) || version;
-			const retry = await run(
-				"UPDATE spacefast_emdash_snapshot SET version = ?, snapshot = ? WHERE id = 1 AND version = ?",
-				[currentVersion + 1, bytes, currentVersion],
-			);
-			if ((retry?.meta?.changes ?? 0) > 0) {
-				version = currentVersion + 1;
-				console.warn("[spacefast] snapshot replaced a copy saved by another isolate");
-				return true;
-			}
+			await storage.delete?.(nextId).catch(() => {});
 			console.warn("[spacefast] snapshot was kept from another isolate");
 			return false;
 		},
 	};
-}
-
-export function normalizeBytes(value) {
-	if (value instanceof Uint8Array) return value;
-	if (value instanceof ArrayBuffer) return new Uint8Array(value);
-	if (ArrayBuffer.isView(value)) return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
-	if (Array.isArray(value)) return Uint8Array.from(value);
-	if (typeof value === "string" && value.length > 0) {
-		const binary = atob(value);
-		const bytes = new Uint8Array(binary.length);
-		for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
-		return bytes;
-	}
-	return null;
 }

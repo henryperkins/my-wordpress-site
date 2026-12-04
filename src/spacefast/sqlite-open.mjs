@@ -32,9 +32,13 @@ export function onceRetryable(start) {
 	};
 }
 
-async function openDatabaseNow(platformDb) {
+async function openDatabaseNow(platform) {
 	const SQL = await initSqlJs();
-	store = createSnapshotStore(platformDb);
+	store = createSnapshotStore({
+		database: platform?.database,
+		storage: platform?.storage,
+	});
+	if (!store) console.warn("[spacefast] snapshot storage is unavailable");
 	let file = null;
 	if (store) {
 		try {

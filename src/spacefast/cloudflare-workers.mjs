@@ -30,10 +30,11 @@ export async function bindExecution(ctx, sourceEnv) {
 	currentContext = ctx && typeof ctx.waitUntil === "function" ? ctx : { waitUntil() {} };
 	setPersistWaitUntil((promise) => currentContext.waitUntil(promise));
 	const source = sourceEnv && typeof sourceEnv === "object" ? sourceEnv : {};
-	// The platform DB is MySQL on a live Space and SQLite on a preview. EmDash's
-	// schema is SQLite, so that binding stores the sql.js file and env.DB stays
-	// the SQLite shim. Other platform bindings (sessions, email, cron) pass through.
-	env.DB ??= await openDatabase(source.DB);
+	// The platform DB is MySQL on a live Space. EmDash's schema is SQLite, so
+	// env.DB stays the sql.js shim. The sql.js file is saved through object
+	// storage, with its id in a small platform-database row. A direct blob
+	// insert of that file was refused.
+	env.DB ??= await openDatabase({ database: source.DB, storage: source.STORAGE });
 	env.MEDIA ??= source.MEDIA ?? memoryBucket();
 	for (const key of Object.keys(source)) {
 		if (key === "DB" || key === "MEDIA" || key === "ASSETS") continue;

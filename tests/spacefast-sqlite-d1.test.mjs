@@ -83,15 +83,35 @@ test("a failed database open can be retried", async () => {
 	assert.equal(attempts, 2);
 });
 
-test("a snapshot round-trips the sql.js file through the d1 binding", async () => {
+test("a snapshot round-trips the sql.js file through object storage", async () => {
 	const platform = await database();
-	const store = createSnapshotStore(platform);
+	const objects = new Map();
+	let sequence = 0;
+	const storage = {
+		async upload(blob) {
+			const bytes = new Uint8Array(await blob.arrayBuffer());
+			const id = `${String(sequence++).padStart(32, "a")}`.slice(0, 32);
+			objects.set(id, bytes);
+			return { id, public: false, contentType: blob.type, size: bytes.byteLength, url: "" };
+		},
+		async get(id) {
+			const bytes = objects.get(id);
+			return bytes ? new Response(bytes) : null;
+		},
+		async delete(id) {
+			objects.delete(id);
+		},
+	};
+	const store = createSnapshotStore({ database: platform, storage });
 	assert.equal(await store.load(), null);
 	const SQL = await initSqlJs({ wasmBinary: wasm });
 	const original = new SQL.Database();
 	original.run("CREATE TABLE pages (title TEXT)");
 	original.run("INSERT INTO pages (title) VALUES ('Lakefront')");
 	assert.equal(await store.save(original.export()), true);
-	const restored = new SQL.Database(await createSnapshotStore(platform).load());
+	assert.equal(objects.size, 1);
+	const restored = new SQL.Database(await createSnapshotStore({ database: platform, storage }).load());
 	assert.deepEqual(restored.exec("SELECT title FROM pages")[0].values, [["Lakefront"]]);
+	assert.equal(await store.save(original.export()), true);
+	assert.equal(objects.size, 1);
 });
