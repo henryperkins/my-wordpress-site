@@ -63,7 +63,8 @@ export const promises = { readFile: async () => readFileSync() };
 
 await writeFile(
 	wrapperPath,
-	`import worker, { PluginBridge } from "./entry.mjs";
+	`import { bindExecution } from "../../src/spacefast/cloudflare-workers.mjs";
+import worker, { PluginBridge } from "./entry.mjs";
 
 const assets = {
 	fetch() {
@@ -74,7 +75,9 @@ const assets = {
 export { PluginBridge };
 
 export default {
-	fetch(request, env, ctx) {
+	async fetch(request, env, ctx) {
+		const context = ctx && typeof ctx.waitUntil === "function" ? ctx : { waitUntil() {} };
+		await bindExecution(context);
 		const sourceEnv = env && typeof env === "object" ? env : {};
 		const bindings = new Proxy(sourceEnv, {
 			get(target, prop) {
@@ -83,7 +86,6 @@ export default {
 				return typeof value === "function" ? value.bind(target) : value;
 			},
 		});
-		const context = ctx && typeof ctx.waitUntil === "function" ? ctx : { waitUntil() {} };
 		return worker.fetch(request, bindings, context);
 	},
 	scheduled: worker.scheduled?.bind(worker),
@@ -108,7 +110,11 @@ const result = await esbuild.build({
 	target: "es2022",
 	outfile: outFile,
 	metafile: true,
-	external: ["cloudflare:workers", "cloudflare:email"],
+	alias: {
+		"cloudflare:workers": path.join(root, "src/spacefast/cloudflare-workers.mjs"),
+		"cloudflare:email": path.join(root, "src/spacefast/cloudflare-email.mjs"),
+	},
+	loader: { ".wasm": "binary" },
 	plugins: [
 		{
 			name: "stub-node-builtins",
@@ -129,8 +135,7 @@ const result = await esbuild.build({
 
 const output = Object.values(result.metafile.outputs).find((entry) => entry.imports);
 const imports = output?.imports?.map((item) => item.path) ?? [];
-const allowed = new Set(["cloudflare:workers", "cloudflare:email"]);
-const unexpected = [...new Set(imports)].filter((specifier) => !allowed.has(specifier));
+const unexpected = [...new Set(imports)].filter((specifier) => !specifier.startsWith("cloudflare:"));
 if (unexpected.length > 0) {
 	throw new Error(`Spacefast bundle still imports unresolved modules: ${unexpected.join(", ")}`);
 }
