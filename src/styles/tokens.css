@@ -160,13 +160,13 @@
   --surface-field:var(--navy-950);
   --control-on:var(--foam-aqua);
   --control-on-fg:var(--lake-navy);
-  --control-off-track:rgba(193,220,228,.34);
+  --control-off-track:rgba(193,220,228,.50);
   --ring-focus:0 0 0 2px var(--lake-navy),0 0 0 4px var(--foam-aqua);
   --surface-card:var(--navy-800);
   --surface-sunken:var(--navy-950);
   --border-subtle:rgba(193,220,228,.10);
   --border-default:rgba(193,220,228,.16);
-  --border-strong:rgba(193,220,228,.40);
+  --border-strong:rgba(193,220,228,.55);
   --action-secondary-bg:var(--foam-white);
   --action-secondary-bg-hover:var(--lake-mist);
   --action-secondary-fg:var(--lake-navy);

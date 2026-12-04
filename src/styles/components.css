@@ -145,7 +145,7 @@ button.lf-tag:focus-visible{outline:2px solid transparent;box-shadow:var(--ring-
 textarea.lf-input{height:auto;min-height:112px;padding:11px 14px;line-height:1.5;resize:vertical}
 select.lf-input{padding-right:42px;cursor:pointer}
 select.lf-input.is-placeholder{color:var(--text-muted)}
-[data-theme="night"] .lf-input:hover{border-color:rgba(193,220,228,.6)}
+[data-theme="night"] .lf-input:hover{border-color:rgba(193,220,228,.8)}
 [data-theme="night"] .lf-input:focus{border-color:var(--foam-aqua);box-shadow:0 0 0 3px rgba(115,175,188,.25)}
 [data-theme="night"] .lf-input:disabled{background:rgba(193,220,228,.06);border-color:rgba(193,220,228,.12)}
 
@@ -168,6 +168,9 @@ select.lf-input.is-placeholder{color:var(--text-muted)}
 .lf-choice.is-disabled{cursor:not-allowed;color:var(--text-disabled)}
 .lf-choice.is-disabled .lf-choice__box{background:var(--ink-100);border-color:var(--ink-200)}
 .lf-choice.is-disabled .lf-choice__desc{color:var(--text-disabled)}
+/* Night-water: the hover edge lightens instead of darkening, and a disabled box dims instead of turning pale */
+[data-theme="night"] .lf-choice:not(.is-disabled):hover>input:not(:checked)+.lf-choice__box{border-color:rgba(193,220,228,.8)}
+[data-theme="night"] .lf-choice.is-disabled>input:not(:checked)+.lf-choice__box{background:rgba(193,220,228,.06);border-color:rgba(193,220,228,.12)}
 /* Card variant — bordered tile, for plan / budget / service pickers */
 .lf-choice--card{display:flex;width:100%;padding:16px;border:1px solid var(--border-default);border-radius:var(--radius-lg);background:var(--surface-card);transition:border-color var(--dur-fast) var(--ease-current),background-color var(--dur-fast) var(--ease-current),box-shadow var(--dur-fast) var(--ease-current)}
 .lf-choice--card:hover{border-color:var(--teal-300)}
