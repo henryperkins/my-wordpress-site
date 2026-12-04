@@ -1,5 +1,5 @@
 ---
-import { getEmDashCollection, getMenuWithCacheHint, search } from "emdash";
+import { getEmDashCollection, getMenuWithCacheHint, search, SearchUnavailableError } from "emdash";
 import Base from "../layouts/Base.astro";
 import Badge from "../components/Badge.astro";
 import Button from "../components/Button.astro";
@@ -20,6 +20,8 @@ const pathFor = (slug?: string | null) => (!slug || slug === "home" ? "/" : `/${
 
 let results: { collection: string; path: string; title: string; excerpt: SearchTextPart[] }[] = [];
 let searchFailed = false;
+let searchTitle = "Search is temporarily unavailable";
+let searchMessage = "Please try again in a moment.";
 if (query) {
 	try {
 		const { items } = await search(query, { collections: ["pages", "posts"], status: "published", limit: 30 });
@@ -40,6 +42,10 @@ if (query) {
 	} catch (error) {
 		console.error("[search]", error);
 		searchFailed = true;
+		if (error instanceof SearchUnavailableError) {
+			searchTitle = "Search isn't available on this host";
+			searchMessage = "Full-text search needs a database this host doesn't provide. The menus still open every page.";
+		}
 		Astro.response.status = 503;
 	}
 }
@@ -121,8 +127,8 @@ if (searchFailed) {
 			{
 				query && searchFailed && (
 					<div class="lfw-empty lfw-empty--left" role="status">
-						<h2 class="lfw-h3">Search is temporarily unavailable</h2>
-						<p class="lfw-p">Please try again in a moment.</p>
+						<h2 class="lfw-h3">{searchTitle}</h2>
+						<p class="lfw-p">{searchMessage}</p>
 					</div>
 				)
 			}

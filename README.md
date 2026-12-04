@@ -90,7 +90,7 @@ Public results are checked against current published CMS content and deduplicate
 
 ### UI regression checks
 
-Use the pinned package manager (`corepack pnpm` also works when `pnpm` is not on your PATH). Run `pnpm test` with Node 24 for search publication and excerpt checks, then `pnpm typecheck` and `pnpm build`.
+Use the pinned package manager (`corepack pnpm` also works when `pnpm` is not on your PATH). Run `pnpm test` with Node 24 for search publication and excerpt checks, then `pnpm typecheck` and `pnpm build`. `pnpm build` also writes the Spacefast Worker entry. `pnpm deploy` runs its own Astro build and publishes the Cloudflare Worker. Both keep database migrations on check.
 
 The browser suite expects a populated local database with the current Lakefront pages and `header_cta` pointing to `/consultation#enquiry`. Start `pnpm dev --port 4332`, then run `pnpm test:browser`. For stable runs without development reloads, build and run `pnpm preview --port 4333`, then `PLAYWRIGHT_BASE_URL=http://127.0.0.1:4333 pnpm test:browser`. Install Chromium and WebKit with `pnpm exec playwright install chromium webkit` when needed. Valid form submissions are intercepted; real invalid local redirects and honeypot cleanup are exercised without sending enquiry emails.
 

@@ -23,6 +23,10 @@ const esbuild = createRequire(require.resolve("wrangler/package.json"))("esbuild
 
 const stub = `
 export default {};
+// Native async/await does not call a userland Promise.prototype.then, and this
+// runtime does not provide node:async_hooks. A store kept only until the first
+// await would leak across overlapping requests, so request context stays empty.
+// Public pages use the singleton database. Preview and edit mode do not.
 export const AsyncLocalStorage = class {
 	run(_store, fn, ...args) { return fn(...args); }
 	getStore() { return undefined; }
@@ -74,11 +78,27 @@ const assets = {
 
 export { PluginBridge };
 
+function unavailable() {
+	return new Response("The site is still starting. Retry in a moment.", {
+		status: 503,
+		headers: {
+			"cache-control": "no-store",
+			"cloudflare-cdn-cache-control": "no-store",
+			"retry-after": "1",
+		},
+	});
+}
+
 export default {
 	async fetch(request, env, ctx) {
 		const context = ctx && typeof ctx.waitUntil === "function" ? ctx : { waitUntil() {} };
-		await bindExecution(context);
 		const sourceEnv = env && typeof env === "object" ? env : {};
+		try {
+			await bindExecution(context, sourceEnv);
+		} catch (error) {
+			console.error("[spacefast] database open failed", error);
+			return unavailable();
+		}
 		const bindings = new Proxy(sourceEnv, {
 			get(target, prop) {
 				if (prop === "ASSETS" && target.ASSETS == null) return assets;

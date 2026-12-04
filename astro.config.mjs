@@ -36,10 +36,11 @@ export default defineConfig({
 			// coalesce (experimental) batches SELECTs started together into one D1 round trip. A write started in
 			// the same turn as a read may run first, so await any read a write depends on before issuing the write.
 			database: d1({ binding: "DB", session: "auto", coalesce: true }),
-			// Apply and review production migrations before serving traffic or running plugin jobs.
-			// Cloudflare applies migrations before traffic. The Spacefast Worker has no
-			// separate migration step, so that build applies them on the first request.
-			migrations: { runtime: process.env.SPACEFAST_BUILD === "1" ? "auto" : "check" },
+			// Cloudflare applies migrations before traffic, and both builds keep that check.
+			// Spacefast has no separate migration step; its outer middleware applies
+			// them before this check runs.
+			migrations: { runtime: "check" },
+			middleware: { outer: modulePath("./src/spacefast/outer-middleware.ts") },
 			storage: r2({ binding: "MEDIA" }),
 			sandboxRunner,
 			// Site search: Cloudflare AI Search through the AI_SEARCH namespace binding in wrangler.jsonc.

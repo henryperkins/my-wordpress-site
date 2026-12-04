@@ -1,4 +1,6 @@
-export function createD1Database(sqlite) {
+export function createD1Database(sqlite, options = {}) {
+	const onWrite = options.onWrite;
+	let inBatch = false;
 	function lastInsertId() {
 		const rows = sqlite.exec("SELECT last_insert_rowid() AS id");
 		const value = rows[0]?.values[0]?.[0];
@@ -12,19 +14,23 @@ export function createD1Database(sqlite) {
 			if (values.length > 0) statement.bind(values);
 			const results = [];
 			while (statement.step()) results.push(statement.getAsObject());
-			const changes = sqlite.getRowsModified();
-			return {
+			const modified = sqlite.getRowsModified();
+			const read = isReadStatement(sql);
+			const changes = read ? 0 : modified;
+			const outcome = {
 				results,
 				success: true,
 				meta: {
-					changes: results.length > 0 ? 0 : changes,
+					changes,
 					last_row_id: lastInsertId(),
 					duration: 0,
 					size_after: 0,
 					rows_read: results.length,
-					rows_written: results.length > 0 ? 0 : changes,
+					rows_written: read ? 0 : changes,
 				},
 			};
+			if (!inBatch && !read && changes > 0) onWrite?.();
+			return outcome;
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
 			return {
@@ -71,15 +77,19 @@ export function createD1Database(sqlite) {
 		},
 		async batch(statements) {
 			sqlite.run("BEGIN");
+			inBatch = true;
 			const results = [];
 			try {
-				for (const statement of statements) results.push(await statement.all());
-				const failed = results.find((result) => result.error);
-				if (failed) {
-					sqlite.run("ROLLBACK");
-					return results;
+				for (const statement of statements) {
+					const result = await statement.all();
+					results.push(result);
+					if (result.error) {
+						sqlite.run("ROLLBACK");
+						return results;
+					}
 				}
 				sqlite.run("COMMIT");
+				if (results.some((result) => (result.meta?.changes ?? 0) > 0)) onWrite?.();
 				return results;
 			} catch (error) {
 				try {
@@ -88,12 +98,50 @@ export function createD1Database(sqlite) {
 					// The failed statement may already have ended the transaction.
 				}
 				throw error;
+			} finally {
+				inBatch = false;
 			}
 		},
 		async exec(sql) {
 			sqlite.run(sql);
+			if (!inBatch && !isReadStatement(sql)) onWrite?.();
 		},
 	};
+}
+
+export function isReadStatement(sql) {
+	const stripped = String(sql).replace(/\/\*[\s\S]*?\*\//g, " ").replace(/--[^\n]*/g, " ").trim();
+	const head = stripped.match(/^[A-Za-z]+/)?.[0]?.toLowerCase() ?? "";
+	if (head === "select" || head === "pragma" || head === "explain" || head === "values") return true;
+	if (head === "insert" || head === "update" || head === "delete" || head === "replace") return false;
+	if (head === "with") return !hasTopLevelWrite(stripped);
+	return false;
+}
+
+function hasTopLevelWrite(sql) {
+	const lower = sql.toLowerCase();
+	let depth = 0;
+	for (let index = 0; index < lower.length; index++) {
+		const char = lower[index];
+		if (char === "'") {
+			index++;
+			while (index < lower.length && lower[index] !== "'") index++;
+			continue;
+		}
+		if (char === "(") {
+			depth++;
+			continue;
+		}
+		if (char === ")") {
+			depth--;
+			continue;
+		}
+		if (depth !== 0 || !/[a-z]/.test(char)) continue;
+		const word = lower.slice(index).match(/^[a-z]+/)?.[0] ?? "";
+		if (word === "insert" || word === "update" || word === "delete" || word === "replace") return true;
+		index += Math.max(word.length - 1, 0);
+	}
+	return false;
 }
 
 function normalizeParameter(value) {

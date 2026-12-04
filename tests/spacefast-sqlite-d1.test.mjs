@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import initSqlJs from "sql.js";
-import { createD1Database } from "../src/spacefast/sqlite-d1.mjs";
+import { createSnapshotStore } from "../src/spacefast/snapshot.mjs";
+import { createD1Database, isReadStatement } from "../src/spacefast/sqlite-d1.mjs";
+import { onceRetryable } from "../src/spacefast/sqlite-open.mjs";
 
 const wasm = readFileSync(new URL("../node_modules/sql.js/dist/sql-wasm.wasm", import.meta.url));
 
@@ -36,11 +38,60 @@ test("sqlite d1 binding answers pragma_table_info", async () => {
 test("sqlite d1 batch rolls back when a statement fails", async () => {
 	const db = await database();
 	await db.prepare("CREATE TABLE pages (id INTEGER PRIMARY KEY, title TEXT NOT NULL)").run();
+	await db.prepare("CREATE TABLE log (id INTEGER)").run();
 	const results = await db.batch([
 		db.prepare("INSERT INTO pages (title) VALUES (?)").bind("kept-or-not"),
 		db.prepare("INSERT INTO pages (title) VALUES (?)").bind(null),
+		db.prepare("INSERT INTO log (id) VALUES (1)"),
 	]);
 	assert.equal(results[1].success, false);
+	assert.equal(results.length, 2);
 	const remaining = await db.prepare("SELECT COUNT(*) AS count FROM pages").all();
 	assert.equal(remaining.results[0].count, 0);
+	const logged = await db.prepare("SELECT COUNT(*) AS count FROM log").all();
+	assert.equal(logged.results[0].count, 0);
+});
+
+test("returning writes keep their change count and later reads do not", async () => {
+	const db = await database();
+	await db.prepare("CREATE TABLE pages (id INTEGER PRIMARY KEY, title TEXT NOT NULL)").run();
+	const inserted = await db.prepare("INSERT INTO pages (title) VALUES (?) RETURNING id, title").bind("Lakefront").all();
+	assert.equal(inserted.meta.changes, 1);
+	assert.deepEqual(inserted.results, [{ id: 1, title: "Lakefront" }]);
+	const selected = await db.prepare("SELECT title FROM pages").all();
+	assert.equal(selected.meta.changes, 0);
+	assert.deepEqual(selected.results, [{ title: "Lakefront" }]);
+});
+
+test("read and write statements are classified from the sql text", () => {
+	assert.equal(isReadStatement("SELECT 1"), true);
+	assert.equal(isReadStatement("WITH rows AS (SELECT 1) SELECT * FROM rows"), true);
+	assert.equal(isReadStatement("INSERT INTO pages (title) VALUES (?) RETURNING id"), false);
+	assert.equal(isReadStatement("WITH rows AS (SELECT 1) INSERT INTO pages (title) VALUES ('a')"), false);
+});
+
+test("a failed database open can be retried", async () => {
+	let attempts = 0;
+	const open = onceRetryable(async () => {
+		attempts++;
+		if (attempts === 1) throw new Error("init failed");
+		return "ready";
+	});
+	await assert.rejects(open(), /init failed/);
+	assert.equal(await open(), "ready");
+	assert.equal(await open(), "ready");
+	assert.equal(attempts, 2);
+});
+
+test("a snapshot round-trips the sql.js file through the d1 binding", async () => {
+	const platform = await database();
+	const store = createSnapshotStore(platform);
+	assert.equal(await store.load(), null);
+	const SQL = await initSqlJs({ wasmBinary: wasm });
+	const original = new SQL.Database();
+	original.run("CREATE TABLE pages (title TEXT)");
+	original.run("INSERT INTO pages (title) VALUES ('Lakefront')");
+	assert.equal(await store.save(original.export()), true);
+	const restored = new SQL.Database(await createSnapshotStore(platform).load());
+	assert.deepEqual(restored.exec("SELECT title FROM pages")[0].values, [["Lakefront"]]);
 });
