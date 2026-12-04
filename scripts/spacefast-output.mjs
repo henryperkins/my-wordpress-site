@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 // entry inside that directory. The Cloudflare adapter writes the Worker
 // beside it, in dist/server, so copy it in after the build.
 const source = "dist/server";
-const target = "dist/client/server";
+const target = "dist/client/_sfworker";
 
 if (!existsSync(`${source}/entry.mjs`)) {
 	throw new Error("dist/server/entry.mjs was not produced. Run astro build first.");
@@ -42,3 +42,5 @@ export default {
 `,
 	"utf8",
 );
+
+console.log(`Wrote ${target}/spacefast-entry.mjs`);

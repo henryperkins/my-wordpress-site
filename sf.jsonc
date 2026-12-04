@@ -12,7 +12,7 @@
 	},
 	"runtime": {
 		"kind": "functions",
-		"entry": "dist/client/server/spacefast-entry.mjs",
+		"entry": "_sfworker/spacefast-entry.mjs",
 		"compatibilityDate": "2026-02-24"
 	}
 }
