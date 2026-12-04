@@ -37,7 +37,9 @@ export default defineConfig({
 			// the same turn as a read may run first, so await any read a write depends on before issuing the write.
 			database: d1({ binding: "DB", session: "auto", coalesce: true }),
 			// Apply and review production migrations before serving traffic or running plugin jobs.
-			migrations: { runtime: "check" },
+			// Cloudflare applies migrations before traffic. The Spacefast Worker has no
+			// separate migration step, so that build applies them on the first request.
+			migrations: { runtime: process.env.SPACEFAST_BUILD === "1" ? "auto" : "check" },
 			storage: r2({ binding: "MEDIA" }),
 			sandboxRunner,
 			// Site search: Cloudflare AI Search through the AI_SEARCH namespace binding in wrangler.jsonc.

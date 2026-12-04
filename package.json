@@ -8,8 +8,8 @@
   },
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build && node scripts/spacefast-output.mjs",
-    "build:spacefast": "astro build && node scripts/spacefast-output.mjs",
+    "build": "SPACEFAST_BUILD=1 astro build && node scripts/spacefast-output.mjs",
+    "build:spacefast": "SPACEFAST_BUILD=1 astro build && node scripts/spacefast-output.mjs",
     "preview": "astro preview",
     "deploy": "astro build && wrangler deploy",
     "typecheck": "astro check",
