@@ -101,17 +101,22 @@ if (header && inner) {
 		}
 	});
 
+	const mobile = matchMedia("(max-width: 1080px)");
 	const measure = () => {
 		header.removeAttribute("data-collapsed");
+		if (mobile.matches) return;
 		if (inner.scrollWidth > inner.clientWidth + 1) header.setAttribute("data-collapsed", "");
 		if (isOpen() && !menuShown()) setOpen(false);
 	};
 
 	window.addEventListener("scroll", syncScrolled, { passive: true });
-	new ResizeObserver(measure).observe(inner);
-	document.fonts?.ready.then(measure);
-	measure();
-	syncScrolled();
+	// The first ResizeObserver callback follows layout. CSS already collapses small screens.
+	new ResizeObserver(() => {
+		syncScrolled();
+		measure();
+	}).observe(inner);
+	document.fonts.addEventListener("loadingdone", measure);
+	mobile.addEventListener("change", measure);
 }
 
 // The AI search modal (Header.astro) has no button in the bar: it opens with Ctrl/Cmd+K from anywhere, and the
@@ -121,6 +126,23 @@ if (header && inner) {
 // the menu is collapsed, otherwise the first control in the bar (the logo's home link).
 const searchModal = document.getElementById("lfw-ai-search");
 if (searchModal) {
+	// After the first shortcut the native snippet handles subsequent shortcuts itself.
+	let loading = false;
+	const firstShortcut = async (event: KeyboardEvent) => {
+		if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== "k") return;
+		event.preventDefault();
+		event.stopImmediatePropagation();
+		if (loading) return;
+		loading = true;
+		try {
+			await Promise.all([import("@cloudflare/ai-search-snippet/search"), import("./ai-search-compat")]);
+			document.removeEventListener("keydown", firstShortcut, true);
+			(searchModal as HTMLElement & { open(): void }).open();
+		} catch {
+			location.assign("/search");
+		}
+	};
+	document.addEventListener("keydown", firstShortcut, true);
 	const shown = (el: HTMLElement) => el.isConnected && el.getClientRects().length > 0;
 	let opener: HTMLElement | null = null;
 	searchModal.addEventListener("open", () => {

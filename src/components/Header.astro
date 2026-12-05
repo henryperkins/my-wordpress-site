@@ -1,5 +1,4 @@
 ---
-import AISearchSnippet from "@emdash-cms/cloudflare/plugins/ai-search/astro";
 import Button from "./Button.astro";
 import Icon from "./Icon.astro";
 import Logo from "./Logo.astro";
@@ -133,7 +132,7 @@ if (cta && ctaAttrs && isCurrent(cta.url, Astro.url)) {
 	</nav>
 </header>
 
-<AISearchSnippet id="lfw-ai-search" placeholder="Search services, hosting, SEO…" theme="light" seeMore="/search?q=" hideThumbnails />
+<search-modal-snippet id="lfw-ai-search" api-url="/api/ai-search" placeholder="Search services, hosting, SEO…" theme="light" see-more="/search?q=" show-url="true" show-date="true" hide-thumbnails="true" disable-analytics="true" max-results="30" max-render-results="10"></search-modal-snippet>
 <template id="lfw-ai-search-parts">
 	<Icon name="search" class="modal-search-icon" />
 	<button type="button" class="lfw-search-close" aria-label="Close search"><Icon name="x" /></button>
@@ -167,7 +166,6 @@ if (cta && ctaAttrs && isCurrent(cta.url, Astro.url)) {
 </template>
 
 <script>
-	import "../scripts/ai-search-compat";
 	import "../scripts/header";
 </script>
 

@@ -7,14 +7,13 @@ import { parseEnquiry, sendEnquiry } from "../../lib/enquiry";
 import { ENQUIRY_PLUGIN_ID, ENQUIRY_SUBMISSION_INDEXES } from "../../lib/enquiry-forms";
 import { deliverEnquiry, type StoredEnquiry } from "../../lib/enquiry-inbox";
 import { deleteEnquiryDraft, saveEnquiryDraft, ENQUIRY_DRAFT_COOKIE, ENQUIRY_DRAFT_TTL, ENQUIRY_TOKEN } from "../../lib/enquiry-draft";
-import type { Enquiry } from "../../lib/enquiry-data";
+import { ENQUIRY_FAILURE as FAILED, type Enquiry } from "../../lib/enquiry-data";
 
 export const prerender = false;
 
 // Saves Lakefront enquiries in the Forms inbox, then emails them via Cloudflare Email Sending.
 // JavaScript clients ask for JSON; plain form posts are redirected back to the page with ?enquiry=<status>.
 const ANCHOR = /^[a-z][a-z0-9_-]*$/;
-const FAILED = "We couldn't send your request. Please try again, or email us directly.";
 
 const json = (body: unknown, status = 200) =>
 	new Response(JSON.stringify(body), {
@@ -75,8 +74,6 @@ export const POST: APIRoute = async ({ request, url, locals, cookies }) => {
 	};
 
 	const parsed = parseEnquiry(form, page);
-	// Honeypot hit: pretend it worked.
-	if (parsed.spam) return success();
 	if (!parsed.enquiry) return wantsJson ? json({ ok: false, errors: parsed.errors }, 422) : back("invalid", parsed.draft, parsed.errors);
 
 	try {
@@ -90,7 +87,7 @@ export const POST: APIRoute = async ({ request, url, locals, cookies }) => {
 			submissions: new PluginStorageRepository<StoredEnquiry>(db, ENQUIRY_PLUGIN_ID, "submissions", ENQUIRY_SUBMISSION_INDEXES),
 			send: (enquiry) => sendEnquiry(enquiry, url.origin),
 			logError: (message) => console.error("[enquiry] inbox metadata update failed", message),
-		});
+		}, parsed.spam);
 	} catch (error) {
 		console.error("[enquiry] send failed", error);
 		return wantsJson ? json({ ok: false, message: FAILED }, 502) : back("failed", parsed.enquiry);

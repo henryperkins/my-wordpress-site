@@ -27,6 +27,9 @@ interface Props {
 
 const { title, pageTitle, description, image, canonical, robots, type = "website", content } = Astro.props;
 
+// Alex runs in this document's shadow DOM. EmDash supplies its restrictive default on other routes.
+Astro.response.headers.set("Permissions-Policy", "camera=(), microphone=(self), geolocation=(), payment=()");
+
 // Cache hints set here would arrive after the headers are sent; pages set them through lib/cache.ts instead.
 const [settingsResult, { menus }] = await Promise.all([getSiteSettingsWithCacheHint(), loadMenus()]);
 

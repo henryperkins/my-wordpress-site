@@ -1,5 +1,19 @@
 import { expect, test } from "@playwright/test";
 
+test("a long CMS menu collapses above the mobile breakpoint", async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.route("**/contact", async (route) => {
+		const response = await route.fetch();
+		const menuLabel = "Website design, migration and ongoing management for small businesses";
+		const markup = (await response.text()).replace(/(<nav\b[^>]*aria-label="Primary"[^>]*>[\s\S]*?<a\b[^>]*>)[^<]+/, `$1${menuLabel} ${menuLabel}`);
+		await route.fulfill({ response, body: markup });
+	});
+	await page.goto("/contact");
+	await expect(page.getByRole("button", { name: "Open menu" })).toBeVisible();
+	await expect(page.getByRole("navigation", { name: "Primary" })).toBeHidden();
+	expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+});
+
 test("mobile header leaves the primary action to the page", async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto("/");

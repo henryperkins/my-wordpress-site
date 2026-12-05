@@ -61,6 +61,40 @@ search-modal-snippet {
   overflow-wrap: anywhere;
 }
 
+.lfw-sechead__text,
+.lf-eyebrow {
+  max-inline-size: 100%;
+}
+
+.lf-eyebrow__text,
+.lf-choice__text {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.lf-field__label {
+  flex-wrap: wrap;
+}
+
+/* Reclaim the space around native fields when the visitor's text size leaves very few characters per line. */
+@media (max-width: 16em) {
+  .lfw-contact > .lf-card {
+    margin-inline: calc(var(--space-1) - var(--container-pad));
+  }
+
+  .lfw-contact .lf-card__body {
+    padding-inline: var(--space-2);
+  }
+
+  .lfw-form select.lf-input {
+    padding-inline: 6px var(--space-6);
+  }
+
+  .lfw-form .lf-control__chev {
+    right: var(--space-1);
+  }
+}
+
 /* The effective date keeps its pill styling and can grow to more than one line. */
 .lfw-legal-meta .lf-badge {
   height: auto;
@@ -157,10 +191,14 @@ search-modal-snippet {
 
 /* A long editor-supplied button label wraps inside its button instead of pushing the page sideways, at any width:
    a button wraps only when it has a line to itself and is still too long. One-line labels keep the 44px and 52px
-   heights. This covers button pairs and the button beside a section heading. */
+   heights. Enquiry actions can also use a second line at large text sizes. */
 .lfw-hero__ctas .lf-btn,
-.lfw-sechead--row > .lf-btn {
+.lfw-sechead--row > .lf-btn,
+.lfw-offer > .lf-btn,
+.lfw-form__foot .lf-btn,
+.lfw-done .lf-btn {
   height: auto;
+  max-inline-size: 100%;
   min-height: calc(var(--space-10) + var(--space-1));
   /* (44px - one 18.75px line - 3px of border) / 2, so a one-line label sits exactly where it did; 14px for large */
   padding-block: calc(var(--space-3) - 1px);
@@ -169,14 +207,33 @@ search-modal-snippet {
   text-wrap: balance;
 }
 
-.lfw-hero__ctas .lf-btn--lg {
+.lfw-hero__ctas .lf-btn--lg,
+.lfw-offer > .lf-btn--lg,
+.lfw-form__foot .lf-btn--lg {
   min-height: calc(var(--space-12) + var(--space-1));
   padding-block: calc(var(--space-3) + 2px);
 }
 
 .lfw-hero__ctas .lf-btn__label,
+.lfw-offer > .lf-btn .lf-btn__label,
 .lfw-sechead--row > .lf-btn .lf-btn__label {
   text-align: center;
+}
+
+@media (max-width: 600px) {
+  .lfw-offer > .lf-btn--lg {
+    padding-inline: var(--space-4);
+    gap: var(--space-2);
+  }
+}
+
+@media (max-width: 360px) {
+  .lf-card__body:has(> .lfw-offer) {
+    padding-inline: var(--space-4);
+  }
+  .lfw-offer > .lf-btn--lg {
+    padding-inline: var(--space-3);
+  }
 }
 
 /* An eyebrow list item longer than a whole line (rare, since eyebrows are short) wraps inside itself instead of

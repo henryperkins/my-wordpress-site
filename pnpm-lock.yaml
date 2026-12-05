@@ -14,6 +14,9 @@ importers:
       '@astrojs/react':
         specifier: ^6.0.5
         version: 6.0.6(@types/node@26.6.3)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(esbuild@0.28.2)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(yaml@2.9.1)
+      '@cloudflare/ai-search-snippet':
+        specifier: 0.0.42
+        version: 0.0.42
       '@emdash-cms/cloudflare':
         specifier: ^1.6.0
         version: 1.6.0(434a405efdb0c449893fef993aa83323)

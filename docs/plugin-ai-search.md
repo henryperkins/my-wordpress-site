@@ -15,8 +15,8 @@ EmDash 1.2.0 overlays draft revisions in collection results during edit and prev
 
 The destination parser follows this site's current flat page slugs and `/blog/{slug}` article routes. Extend it deliberately when introducing nested page slugs or translated route prefixes. It rejects external URLs, query strings, fragments, reserved routes and encoded path separators; it does not issue HTTP requests to candidate destinations.
 
-The header imports `src/scripts/ai-search-compat.ts` for the installed
-`@cloudflare/ai-search-snippet` 0.0.42. It supplies a valid dialog name, combobox
+The first Cmd/Ctrl+K loads the snippet and `src/scripts/ai-search-compat.ts`. That adapter for the installed
+`@cloudflare/ai-search-snippet` 0.0.42 supplies a valid dialog name, combobox
 and result-grid semantics (including favorite buttons), contains keyboard focus,
 restores the background on close and cancels pending searches on dismissal.
 Empty, loading and error states use status/alert semantics. Remove these

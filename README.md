@@ -54,13 +54,13 @@ Cloudflare branch previews share the sample D1 database `my-wordpress-site-previ
 2. In `wrangler.jsonc`: the `send_email` binding `ENQUIRY_EMAIL` sets `destination_address`; `ENQUIRY_FROM` must be an address on the domain; `ENQUIRY_TO` must match the destination.
 3. `pnpm deploy`.
 
-Locally, Wrangler simulates the binding and logs where it wrote the message. If the binding or vars are missing, dev logs the enquiry instead of sending; production returns an error to the visitor. The form works without JavaScript; a honeypot field drops most bots. Add Cloudflare Turnstile if spam gets through.
+Locally, Wrangler simulates the binding and logs where it wrote the message. Missing email configuration logs the enquiry in development and returns a delivery error in production. The form works without JavaScript. A valid submission that fills the spam-check field goes into the form’s **Archived** inbox for review, with its email notification suppressed.
 
 ## Enquiry inbox (Forms)
 
 The native `@emdash-cms/plugin-forms` dependency supplies **Forms**, **Submissions**, CSV export and the **Recent Submissions** dashboard widget. On its first activation, the local adapter creates inbox definitions for **Project enquiries** and **Website Consultation**, preserving existing definitions on later activations.
 
-Both public forms continue posting to `/api/enquiry`. Valid enquiries are saved before the existing Cloudflare enquiry email is sent. Failed email attempts keep their saved enquiry, and a retry reuses the same record. Successful sends are not repeated. Ordinary form failures retain entered values in a private, 30-minute KV draft; result pages bypass page caches. Inbox details include **Email notification** (`Sending`, `Sent` or `Failed`); `Sent` means Cloudflare accepted the message, not that inbox delivery was confirmed.
+Both public forms post to `/api/enquiry`. Enquiries are saved before confirmation. Failed email attempts keep their saved enquiry, and a retry reuses the same record. Retries after a successful send return the saved record. Ordinary form failures retain entered values in a private, 30-minute KV draft. Result pages bypass page caches. Inbox details show **Email notification** as `Sending`, `Sent`, `Failed` or `Suppressed (spam check)`. `Sent` means Cloudflare accepted the message.
 
 Public form fields, choices and copy still come from the Lakefront CMS page blocks. These Forms definitions manage the inbox; their editor does not change the public blocks. The adapter disables the stock public submit/definition routes and Portable Text form embeds, avoiding a second submission path. It does not enable extra notification emails, autoresponders, webhooks or automatic deletion. See [inbox operations and verification](docs/enquiry-inbox.md).
 
@@ -96,13 +96,12 @@ The browser suite expects a populated local database with the current Lakefront 
 
 ## Caching and photos
 
-- **Pages come from Cloudflare's edge cache** (Workers Cache, `cache` in `astro.config.mjs`), so most visits don't start the Worker.
+- **The Worker routes anonymous page reads through Cloudflare’s edge cache.** Known UTM parameters and ad click IDs share the ordinary page entry. Functional parameters such as `service`, `q` and `cursor` keep their own entries. A hit skips Astro and EmDash startup.
   - A page stays fresh for 5 minutes. After that it's served stale for up to a day while it refreshes in the background.
   - EmDash purges a page as soon as its content, a menu or the site settings change.
   - Search results and the 404 page are kept for a minute. Search results also carry collection tags so publishing invalidates them.
   - Each deployment starts with an empty cache.
-- **Signed in, you may see the cached public version of a page,** without the editing toolbar. Add a query string such as `?fresh=1` for a copy rendered for you.
-- **With the cache on, every request counts toward the Workers request allowance,** including static files, which are otherwise free. The Paid plan includes 10 million requests a month, and cache hits use no CPU time.
+- Requests with cookies or authorization, preview links, enquiry results and form submissions bypass the shared page cache.
 - **Photos in `public/images` are resized at the edge** by Cloudflare Image Transformations.
   - `srcset` in `src/lib/photos.ts` points at `/cdn-cgi/image/...`, which serves AVIF or WebP.
   - Keep Transformations enabled for the zone. The bundled photos need about 70 of the free 5,000 unique transformations a month, and `onerror=redirect` falls back to the original file.

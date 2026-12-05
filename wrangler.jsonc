@@ -4,6 +4,11 @@
 	"main": "./src/worker.ts",
 	"compatibility_date": "2026-02-24",
 	"compatibility_flags": ["nodejs_compat"],
+	// Normalize public page URLs before Workers Cache does its lookup. Private routes run on the gateway.
+	"exports": {
+		"default": { "type": "worker", "cache": { "enabled": false } },
+		"PublicPages": { "type": "worker", "cache": { "enabled": true } },
+	},
 	// Keep variables set in the dashboard (e.g. EMDASH_SITE_URL) instead of deleting them on deploy
 	"keep_vars": true,
 	// Persist plugin failures so the sandbox workaround can be verified after deployment.

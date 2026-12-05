@@ -9,6 +9,8 @@ interface Props {
 	photo?: string | null;
 	fallback?: string;
 	priority?: boolean;
+	/** Preload a leading sidebar photo only while it sits beside the form. */
+	priorityOnDesktop?: boolean;
 	decorative?: boolean;
 	class?: string;
 	/** Layout slot and cover crop (lib/photos); defaults to the consultation panel. */
@@ -17,27 +19,29 @@ interface Props {
 	sizes?: string;
 }
 
-const { image, photo, fallback = "shore", priority = false, decorative = false, class: className, layout = "product", sizes } = Astro.props;
+const { image, photo, fallback = "shore", priority = false, priorityOnDesktop = false, decorative = false, class: className, layout = "product", sizes } = Astro.props;
 const bundled = photoFor(photo, fallback);
 const responsiveSizes = sizes ?? sizesFor(layout, image ?? bundled);
+const bundledAttrs = {
+	src: bundled.src, srcset: srcsetFor(bundled), sizes: responsiveSizes,
+	alt: decorative ? "" : bundled.alt, width: bundled.width, height: bundled.height, class: className,
+	loading: priority ? "eager" : "lazy", fetchpriority: priority ? "high" : undefined, decoding: "async",
+	style: bundled.position ? `object-position:${bundled.position}` : undefined,
+} as const;
 ---
 
 {
 	image ? (
-		<Image image={image} alt={decorative ? "" : undefined} class={className} priority={priority} sizes={responsiveSizes} />
+		<Image image={image} alt={decorative ? "" : undefined} class={className} priority={priority} fetchpriority={priority || priorityOnDesktop ? "high" : undefined} sizes={responsiveSizes} />
+	) : layout === "aside" ? (
+		<>
+			{priorityOnDesktop && <link rel="preload" as="image" media="(min-width: 961px)" imagesrcset={bundledAttrs.srcset} imagesizes={responsiveSizes} fetchpriority="high" />}
+			<picture>
+				<source media="(max-width: 600px)" srcset={srcsetFor(bundled, 800)} sizes={responsiveSizes} />
+				<img {...bundledAttrs} />
+			</picture>
+		</>
 	) : (
-		<img
-			src={bundled.src}
-			srcset={srcsetFor(bundled)}
-			sizes={responsiveSizes}
-			alt={decorative ? "" : bundled.alt}
-			width={bundled.width}
-			height={bundled.height}
-			class={className}
-			loading={priority ? "eager" : "lazy"}
-			fetchpriority={priority ? "high" : undefined}
-			decoding="async"
-			style={bundled.position ? `object-position:${bundled.position}` : undefined}
-		/>
+		<img {...bundledAttrs} />
 	)
 }

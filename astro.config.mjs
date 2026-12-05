@@ -22,10 +22,9 @@ export default defineConfig({
 	// Keep `astro dev` off Cloudflare's remote bindings. AI_SEARCH only exists remotely, so a dev run would index
 	// local seed and draft content into the production search instance; in dev, search calls fail instead.
 	adapter: cloudflare({ remoteBindings: false }),
-	// Workers Cache serves public pages at the edge without starting the Worker, whose cold start (runtime and
-	// registry plugins) otherwise costs 1–3 seconds. Pages opt in through Astro.cache in layouts/Base.astro, never
-	// with routeRules: a pattern that matched /_emdash would share admin responses.
-	cache: { provider: cacheCloudflare() },
+	// The gateway sends anonymous page reads to the cached PublicPages entrypoint. Pages opt in through
+	// cachePage() in their frontmatter, with the EmDash content and menu tags used for invalidation.
+	cache: { provider: { ...cacheCloudflare(), entrypoint: modulePath("./src/lib/page-cache-provider.ts") } },
 	image: {
 		layout: "constrained",
 		responsiveStyles: true,
