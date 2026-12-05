@@ -598,6 +598,7 @@ Components are engineered and plainly labelled. Every control looks built rather
 - **Shadow Strategy:** flat at rest, as the Flat Until Touched Rule sets out.
 - **Border:** 1px Lake Mist. Raised cards switch to Border Subtle plus the md shadow.
 - **Internal Padding:** 24px as standard, 16px small, and 32px for specs, offers and two-card grids.
+- **Offer cards:** body paragraphs run to 65ch. The copy column shrinks on narrow screens, and long action labels wrap with room for the arrow.
 - **Anatomy, top to bottom:**
   - An icon tile at top left: 48px, Teal 50, with a Deep Water glyph.
   - An optional badge or info tip at top right.
@@ -657,10 +658,10 @@ Components are engineered and plainly labelled. Every control looks built rather
   - The page owns the coral primary action, including while the menu is expanded.
 - **Tabs:**
   - Underline tabs: Manrope 600 at 15px and 48px tall, turning from Ink 500 to Lake Navy when selected, over a 2px Current Teal ink bar that slides in 360ms.
-  - Segmented tabs sit in a Teal 50 tray with 10px corners, with a White thumb carrying the sm shadow.
+  - Segmented tabs sit in a Teal 50 tray with 10px corners. The selected label has a 2px Deep Water underline on the white thumb, switching to Foam Aqua on night sections. Keyboard focus rings the button.
   - A strip that doesn't fit scrolls sideways by swipe, trackpad or arrow keys. Its clipped edge fades over 40px, and selecting a tab scrolls it into view, clear of the fade.
   - Service tabs become a labelled, full-width native select at 760px and below. Every service remains discoverable; the selected option, panel and URL anchor stay synchronized when resizing or following deep links.
-  - Without JavaScript, the panels simply stack.
+  - Panels stack with visible headings until each group's controls are ready. Direct links to a panel leave its controls below the pinned header.
 - **Footer:** light, on Foam White, on every page (owner's choice, 2026-11-05: it replaced the night footer and its three link columns).
   - It's the only footer. A navy band that closes a page stays a band of its own above it, and no rule separates them.
   - **Spacing:** 48px above and 32px below, inside the 1200px container (40px and 28px at 760px and below).

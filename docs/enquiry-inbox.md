@@ -1,6 +1,6 @@
 # Lakefront enquiry inbox
 
-`@emdash-cms/plugin-forms` 0.2.9 runs natively in the site Worker. The adapter in
+`@emdash-cms/plugin-forms` runs natively in the site Worker. The adapter in
 `src/lib/forms-plugin.ts` retains the official Forms admin pages, submissions
 management, CSV/JSON export and Recent Submissions widget. Its first activation
 creates `lakefront-project-enquiry` and `lakefront-website-consultation` using
@@ -12,10 +12,10 @@ reactivation.
 The CMS-owned `lf_enquiry` blocks keep their existing fields, choices and copy.
 They post to `POST /api/enquiry`, which:
 
-1. Keeps the existing normalization, validation and `company_site` honeypot.
+1. Normalizes and validates the visible fields, including on a spam-check hit.
 2. Uses the request-scoped database, including EmDash's anonymous middleware path.
 3. Checks that Forms and the destination inbox are active.
-4. Saves a new submission before sending through `ENQUIRY_EMAIL`.
+4. Saves the submission in its form’s inbox. A filled `lf_check` field sends it to **Archived** for review. Other valid enquiries enter **New** and notify the owner through `ENQUIRY_EMAIL`.
 5. Returns the existing JSON response or ordinary form-post 303 redirect.
 
 The native adapter removes Forms' stock public `submit` and `definition` routes,
@@ -28,8 +28,15 @@ validation, honeypot, sender, recipient and visitor Reply-To.
 
 ## Delivery and retries
 
-**Email notification** in submission details records `Sending`, `Sent` or
-`Failed`. `Sent` means provider acceptance, not proven recipient delivery.
+**Email notification** in submission details records `Sending`, `Sent`,
+`Failed` or `Suppressed (spam check)`. `Sent` means the provider accepted the email.
+
+Review **Archived** under each form’s **Submissions**. A record marked
+`Suppressed (spam check)` contains the visitor’s normalized fields. The owner
+can reply directly if it is a genuine enquiry. Triage changes and duplicate POSTs
+do not send a notification for a held record. Older open forms may submit
+`company_site` with a company name from browser autofill. The endpoint ignores
+that legacy field. A failed inbox write follows the ordinary delivery-error path.
 
 An opaque UUID and a hash of the normalized enquiry identify a submission.
 Enhanced forms retain the UUID through retries and rotate it for a new enquiry.
@@ -92,11 +99,10 @@ not collected by the enquiry integration.
 
 Run `pnpm test` on Node 24, `pnpm typecheck`, `pnpm build`, and
 `pnpm exec playwright test --workers=1` against a populated local instance.
-Browser tests intercept valid mail submissions and exercise real invalid local
-redirects and honeypot cleanup without sending email. Exercise the real local endpoint with
-Wrangler's email simulation to verify persistence, duplicate retries, the
-honeypot, invalid fields and the ordinary 303 path. No production binding should
-be used during these checks.
+Browser tests intercept normal sends and exercise invalid redirects, draft cleanup
+and a valid archived submission on localhost. Wrangler's local email simulation
+supports checking the saved record, its notification state and duplicate retries
+through the real endpoint.
 
 After deployment, verify Forms is active, both definitions exist, the inbox
 loads while signed in, private routes reject anonymous access, and the stock

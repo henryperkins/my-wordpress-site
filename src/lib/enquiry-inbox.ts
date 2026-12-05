@@ -4,7 +4,7 @@ import type { Enquiry } from "./enquiry-data.ts";
 import { ENQUIRY_FORM_IDS } from "./enquiry-forms.ts";
 
 export interface StoredEnquiry extends Submission {
-	deliveryState: "sending" | "failed" | "sent";
+	deliveryState: "sending" | "failed" | "sent" | "suppressed";
 }
 
 export interface EnquiryInbox {
@@ -43,7 +43,7 @@ export async function enquirySubmissionId(token: string, enquiry: Enquiry): Prom
 }
 
 /** Persist before mailing; successful sends are never repeated by a retry of the same request. */
-export async function deliverEnquiry(enquiry: Enquiry, token: string, inbox: EnquiryInbox): Promise<string> {
+export async function deliverEnquiry(enquiry: Enquiry, token: string, inbox: EnquiryInbox, suspectedSpam = false): Promise<string> {
 	const formId = enquiry.page === "/consultation" ? ENQUIRY_FORM_IDS.consultation : ENQUIRY_FORM_IDS.project;
 	const form = await inbox.forms.getVersioned(formId);
 	if (!form) throw new Error("The enquiry form is unavailable");
@@ -53,7 +53,8 @@ export async function deliverEnquiry(enquiry: Enquiry, token: string, inbox: Enq
 	let inserted = false;
 	for (let attempt = 0; attempt < 5; attempt++) {
 		const existing = await inbox.submissions.getVersioned(id);
-		if (existing?.value.deliveryState === "sent") return id;
+		// A flagged retry of a saved request cannot change its triage or trigger an email.
+		if (existing && (suspectedSpam || existing.value.deliveryState === "sent" || existing.value.deliveryState === "suppressed")) return id;
 		// A provider outcome can be ambiguous if the Worker stops after sending. Leave that record for review.
 		if (existing && existing.value.deliveryState !== "failed") throw new Error("This enquiry's email delivery is already in progress or needs review");
 		const submission: StoredEnquiry = existing ? {
@@ -61,8 +62,9 @@ export async function deliverEnquiry(enquiry: Enquiry, token: string, inbox: Enq
 			data: { ...existing.value.data, email_notification: "Sending" },
 			deliveryState: "sending",
 		} : {
-			formId, data: { ...enquiry, email_notification: "Sending" },
-			status: "new", starred: false, createdAt: new Date().toISOString(), deliveryState: "sending",
+			formId, data: { ...enquiry, email_notification: suspectedSpam ? "Suppressed (spam check)" : "Sending" },
+			status: suspectedSpam ? "archived" : "new", starred: false, createdAt: new Date().toISOString(),
+			deliveryState: suspectedSpam ? "suppressed" : "sending",
 			// Enquiries do not need additional visitor tracking metadata.
 			meta: { ip: null, userAgent: null, referer: null, country: null },
 		};
@@ -92,6 +94,7 @@ export async function deliverEnquiry(enquiry: Enquiry, token: string, inbox: Enq
 		}
 	}
 
+	if (suspectedSpam) return id;
 	try {
 		await inbox.send(enquiry);
 	} catch (error) {

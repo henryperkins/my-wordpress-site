@@ -93,6 +93,30 @@ test("provider failure retains the enquiry as failed and rejects the request", a
 	assert.equal(record.data.notes, enquiry.notes);
 });
 
+test("flagged requests are durably archived once in their own inbox without notification", async () => {
+	const state = fixture(async () => assert.fail("a held enquiry must not send mail"));
+	for (const [page, formId] of [["/contact", ENQUIRY_FORM_IDS.project], ["/consultation", ENQUIRY_FORM_IDS.consultation]] as const) {
+		const request = { ...enquiry, page };
+		const [id, retryId] = await Promise.all([deliverEnquiry(request, token, state.inbox, true), deliverEnquiry(request, token, state.inbox, true)]);
+		assert.equal(retryId, id);
+		const record = state.submissions.rows.get(id)!.value;
+		assert.equal(record.formId, formId);
+		assert.equal(record.status, "archived");
+		assert.equal(record.deliveryState, "suppressed");
+		assert.deepEqual(record.data, { ...request, email_notification: "Suppressed (spam check)" });
+		assert.equal(state.forms.rows.get(formId)!.value.submissionCount, 1);
+		assert.equal(await deliverEnquiry(request, token, state.inbox), id);
+	}
+	assert.equal(state.submissions.rows.size, 2);
+});
+
+test("a flagged request cannot succeed if its inbox write fails", async () => {
+	const state = fixture(async () => assert.fail("no mail on storage failure"));
+	state.submissions.beforeWrite = () => { throw new Error("Database unavailable"); };
+	await assert.rejects(deliverEnquiry(enquiry, token, state.inbox, true), /Database unavailable/);
+	assert.equal(state.submissions.rows.size, 0);
+});
+
 test("retrying a failed delivery reuses its inbox record and a subsequent sent retry sends nothing", async () => {
 	let sends = 0;
 	const state = fixture(async () => {

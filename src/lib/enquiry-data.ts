@@ -20,13 +20,15 @@ export interface ParsedEnquiry {
 }
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+// Address autofill identified the former company_site field as an organization on both forms.
+export const ENQUIRY_HONEYPOT = "lf_check";
+export const ENQUIRY_FAILURE = "We couldn't send your request. Please try again.";
 const text = (value: FormDataEntryValue | null, max: number) =>
 	typeof value === "string" ? value.replace(/\r\n?/g, "\n").trim().slice(0, max) : "";
 const line = (value: FormDataEntryValue | null, max: number) => text(value, max).replace(/\s*\n\s*/g, " ");
 
 export function parseEnquiry(form: FormData, page: string): ParsedEnquiry {
-	// Honeypot: people never see this field; bots fill it in.
-	if (text(form.get("company_site"), 200)) return { spam: true, errors: {} };
+	const spam = Boolean(text(form.get(ENQUIRY_HONEYPOT), 200));
 
 	const enquiry: Enquiry = {
 		subject: line(form.get("subject"), 120) || "Website enquiry",
@@ -49,5 +51,5 @@ export function parseEnquiry(form: FormData, page: string): ParsedEnquiry {
 	if (!enquiry.name) errors.name = "Tell us who to reply to.";
 	if (!EMAIL.test(enquiry.email)) errors.email = "Enter an email we can reply to.";
 	if (enquiry.phone && enquiry.phone.replace(/\D/g, "").length < 7) errors.phone = "Enter a phone number we can call, or leave it blank.";
-	return Object.keys(errors).length ? { spam: false, errors, draft: enquiry } : { spam: false, errors, enquiry };
+	return Object.keys(errors).length ? { spam, errors, draft: enquiry } : { spam, errors, enquiry };
 }

@@ -15,6 +15,7 @@ const vendorStub = `
 					._poweredBy_1968y_252 a, ._poweredBy_1968y_252 span { opacity: .5; }
 					._feedback_1968y_355 { opacity: 0; transition: all .1s; }
 					._feedback_1968y_355._show_1968y_340 { opacity: .5; }
+					._btn_1968y_132 { height: 36px; outline: none; }
 				</style>
 				<div class="_wrapper_1968y_18 _compact_1968y_62 _open_1968y_57">
 					<div class="_poweredBy_1968y_252"><span>Powered by ElevenLabs</span> <a href="https://elevenlabs.io/agents">Agents</a></div>
@@ -92,7 +93,7 @@ test("nothing loads from ElevenLabs until a visitor asks for the assistant", asy
 		expect((await section.boundingBox())!.height).toBe(before);
 		// The keyboard continues on the widget's own start button.
 		await expect(widget.locator('button[title="Talk with Alex"]')).toBeFocused();
-		await expect(section.getByRole("status")).toContainText("Alex is ready");
+		await expect(widget.locator('button[title="Talk with Alex"]')).toHaveAccessibleDescription("ElevenLabs records and transcribes this call. You can use the enquiry form instead.");
 		await page.unroute("https://elevenlabs.io/**");
 	}
 });
@@ -125,7 +126,7 @@ test("the Alex link leads to the band, and a failed load says so and leaves the 
 	await expect(section.locator("elevenlabs-convai")).toHaveAttribute("avatar-image-url", "/favicon.png");
 	await expect(section.getByRole("status")).toContainText("temporarily unavailable");
 	await expect(section.getByRole("status")).toBeVisible();
-	await expect(section.getByRole("link", { name: "use the contact form" })).toHaveAttribute("href", "/contact#enquiry");
+	await expect(section.getByRole("link", { name: "use the enquiry form" })).toHaveAttribute("href", "/contact#enquiry");
 	// The start button is back, so the visitor can try again.
 	const start = section.getByRole("button", { name: "Talk with Alex" });
 	await expect(start).toBeVisible();
@@ -166,6 +167,67 @@ test("the widget's faded-out controls leave the tab order until they show", asyn
 	// Faded out again, it leaves once more.
 	await feedback.evaluate((row) => row.classList.remove("_show_1968y_340"));
 	await expect(feedback).toHaveJSProperty("inert", true);
+});
+
+test("enquiry pages allow same-origin microphone capture and link back to their form on denial", async ({ page, context, browserName }) => {
+	test.skip(browserName !== "chromium", "The microphone permission override requires Chromium.");
+	await context.grantPermissions([]);
+	await watchVendor(page);
+	for (const path of ["/contact", "/consultation"]) {
+		const response = await page.goto(path);
+		expect(response!.headers()["permissions-policy"]).toBe("camera=(), microphone=(self), geolocation=(), payment=()");
+		const section = page.locator("#talk-with-alex");
+		const start = section.locator("[data-alex-start]");
+		await expect(start).toHaveAccessibleDescription("ElevenLabs records and transcribes this call. You can use the enquiry form instead.");
+		await start.press("Enter");
+		const status = section.getByRole("status");
+		await expect(status).toContainText("Microphone access is blocked.");
+		await status.getByRole("link", { name: "Continue with the enquiry form" }).click();
+		await expect(page).toHaveURL(new RegExp(`${path}#enquiry$`));
+	}
+	for (const path of ["/_emdash/admin", "/api/enquiry"]) {
+		const response = await page.request.get(path, { maxRedirects: 0 });
+		expect(response.headers()["permissions-policy"]).toContain("microphone=()");
+	}
+});
+
+test("keyboard focus is visible on the loaded call button in both forced-colour palettes", async ({ page, browserName }) => {
+	test.skip(browserName !== "chromium", "The palette check uses Chromium forced-colour emulation.");
+	await watchVendor(page);
+	for (const colorScheme of ["light", "dark"] as const) {
+		await page.emulateMedia({ forcedColors: "active", colorScheme, reducedMotion: "reduce" });
+		await page.goto("/consultation");
+		await page.locator("[data-alex-start]").press("Enter");
+		const widget = page.locator("elevenlabs-convai");
+		const call = widget.getByRole("button", { name: "Talk with Alex" });
+		await widget.getByRole("link", { name: "Agents" }).focus();
+		const before = await call.screenshot();
+		await page.keyboard.press("Tab");
+		await expect(call).toBeFocused();
+		await expect(call).toHaveCSS("outline-style", "solid");
+		await expect(call).toHaveCSS("outline-width", "2px");
+		expect(await call.screenshot()).not.toEqual(before);
+	}
+});
+
+test("the loaded call button keeps a 44px touch target down to 320px", async ({ browser, baseURL }) => {
+	const context = await browser.newContext({ baseURL, hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+	try {
+		const page = await context.newPage();
+		await watchVendor(page);
+		for (const width of [390, 320]) {
+			await page.setViewportSize({ width, height: 844 });
+			await page.goto("/consultation");
+			await page.locator("[data-alex-start]").tap();
+			const call = page.locator("elevenlabs-convai").getByRole("button", { name: "Talk with Alex" });
+			await expect(call).toBeVisible();
+			const box = (await call.boundingBox())!;
+			expect(box.height).toBeGreaterThanOrEqual(44);
+			expect(box.x + box.width).toBeLessThanOrEqual(width);
+		}
+	} finally {
+		await context.close();
+	}
 });
 
 test("without JavaScript the assistant and its links are not offered", async ({ browser, baseURL }) => {

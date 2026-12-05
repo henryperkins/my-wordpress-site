@@ -119,7 +119,8 @@ lakefrontdigital.io is the marketing site for Lakefront Digital (Lakefront Digit
   - The live pages also load a Google Tag Manager container (GTM-W43HM55V). It isn't in this repo: it's added at Cloudflare's edge and served from the site's own domain under `/ex7s/`. On 2026-11-23 it defined no tags, set no cookies, wrote a `_gcl_ls` entry to the browser's local storage and contacted www.googletagmanager.com.
     - **Open:** whether it stays. It was left alone in the 2026-11-23 audit fixes, at the owner's direction.
   - The Alex assistant is run by ElevenLabs. A call's audio is recorded, recordings and transcripts have no expiry date, and no notice or consent step comes before a call (the agent's settings on 2026-11-23).
-  - **Open:** the Privacy Policy (effective September 29, 2026) names neither Google Tag Manager nor the assistant, and says the site's analytics uses no local storage. A draft that adds the assistant (what a conversation collects, and ElevenLabs as its provider) was staged in the CMS on 2026-11-23 and is unpublished.
+  - The Privacy Policy (effective November 23, 2026) says what a conversation with the assistant collects, that calls are recorded and transcribed, and that ElevenLabs runs the assistant.
+  - **Open:** the policy doesn't mention Google Tag Manager or its local storage entry, and doesn't say how long the assistant's recordings and transcripts are kept.
   - Check what the site actually runs before writing any privacy or cookie claim.
 - **Terminology:**
   - "Website Consultation" is the named offer, in title case.

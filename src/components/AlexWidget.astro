@@ -2,6 +2,9 @@
 import Button from "./Button.astro";
 import { alexAgentId } from "../lib/elevenlabs";
 
+const onEnquiryPage = ["/contact", "/consultation"].includes(Astro.url.pathname.replace(/\/$/, ""));
+const formHref = onEnquiryPage ? "#enquiry" : "/contact#enquiry";
+
 // The band every page ends on: the assistant's start button, and the vendor's widget once a visitor asks for it.
 // Nothing loads from ElevenLabs before then. The header's launcher and the menu's link (Header.astro) jump here and
 // ask too. The slot is the size of the vendor's compact widget from the start, so neither the band nor the footer
@@ -12,11 +15,11 @@ import { alexAgentId } from "../lib/elevenlabs";
 	<div class="lfw-container lfw-alex__in">
 		<div>
 			<h2 id="lfw-alex-title" class="lfw-card-title">Talk with Alex</h2>
-			<p class="lfw-p">Alex is Lakefront Digital’s AI assistant. You can also <a href="/contact#enquiry">use the contact form</a>.</p>
+			<p class="lfw-p">Alex is Lakefront Digital’s AI assistant. <span id="lfw-alex-notice">ElevenLabs records and transcribes this call. You can <a href={formHref}>use the enquiry form</a> instead.</span></p>
 			<p role="status" class="lfw-alex-status lfw-vh" data-alex-status></p>
 		</div>
 		<div class="lfw-alex__slot">
-			<Button variant="outline" iconLeft="phone" class="lfw-alex__start" data-alex-start>Talk with Alex</Button>
+			<Button variant="outline" iconLeft="phone" class="lfw-alex__start" data-alex-start aria-describedby="lfw-alex-notice">Talk with Alex</Button>
 			<elevenlabs-convai agent-id={alexAgentId} avatar-image-url="/favicon.png" variant="compact"></elevenlabs-convai>
 		</div>
 	</div>
@@ -27,8 +30,9 @@ import { alexAgentId } from "../lib/elevenlabs";
 	const widget = section?.querySelector<HTMLElement>("elevenlabs-convai");
 	const status = section?.querySelector<HTMLElement>("[data-alex-status]");
 	const start = section?.querySelector<HTMLButtonElement>("[data-alex-start]");
+	const notice = section?.querySelector<HTMLElement>("#lfw-alex-notice");
 
-	if (section && widget && status && start) {
+	if (section && widget && status && start && notice) {
 		const label = start.querySelector<HTMLElement>(".lf-btn__label");
 		const idleLabel = label?.textContent ?? "";
 		let state: "idle" | "loading" | "ready" = "idle";
@@ -70,11 +74,31 @@ import { alexAgentId } from "../lib/elevenlabs";
 			section.dataset.alexReady = "";
 			start.hidden = true;
 			busy(false);
-			say("Alex is ready. Press Talk with Alex to start.");
+			say("Call controls loaded.");
+			// Reading permission never opens the microphone or prompts the visitor.
+			// The form link stays available in browsers without microphone permission queries.
+			void navigator.permissions?.query({ name: "microphone" as PermissionName }).then((permission) => {
+				const update = () => {
+					if (permission.state !== "denied") {
+						say("");
+						return;
+					}
+					say("Microphone access is blocked. ", true);
+					const link = notice.querySelector("a")?.cloneNode(true);
+					if (link instanceof HTMLAnchorElement) {
+						link.textContent = "Continue with the enquiry form";
+						status.appendChild(link);
+						status.append(".");
+					}
+				};
+				if (permission.state === "denied") update();
+				permission.addEventListener("change", update);
+			}).catch(() => {});
 			// A visitor who asked from the keyboard carries on at the widget's own start button.
-			if (!hadFocus) return;
 			const first = [...root.querySelectorAll<HTMLElement>("button")].find((button) => button.getClientRects().length > 0 && !button.closest("[inert]"));
-			first?.focus();
+			// ID references do not cross the shadow boundary.
+			first?.setAttribute("aria-description", notice.textContent ?? "");
+			if (hadFocus) first?.focus();
 		};
 
 		void customElements.whenDefined("elevenlabs-convai").then(() => {
@@ -89,7 +113,14 @@ import { alexAgentId } from "../lib/elevenlabs";
 				[class^="_wrapper_"] { font-family: var(--font-body) !important; }
 				[class^="_btn_"] { font-family: var(--font-display) !important; font-weight: 700 !important; letter-spacing: .005em !important; }
 				[class^="_poweredBy_"] :is(a, span), [class^="_feedback_"][class*="_show_"] { opacity: 1 !important; }
+				@media (forced-colors: active) {
+					:focus-visible { outline: 2px solid Highlight !important; outline-offset: -2px !important; transition: none !important; }
+				}
+				@media (pointer: coarse) {
+					button { min-height: 44px !important; }
+				}
 				@media (prefers-reduced-motion: reduce) {
+					button { transition: none !important; }
 					[class^="_avatarImage_"] { transform: none !important; opacity: 1 !important; transition: none !important; }
 				}
 			`;

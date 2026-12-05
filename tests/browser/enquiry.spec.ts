@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { ENQUIRY_HONEYPOT } from "../../src/lib/enquiry-data";
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -8,12 +9,11 @@ const messages = {
 	name: "Tell us who to reply to.",
 	email: "Enter an email we can reply to.",
 	phone: "Enter a phone number we can call, or leave it blank.",
-	failed: "We couldn't send your request. Please try again, or email us directly.",
+	failed: "We couldn't send your request. Please try again.",
 	offline: "We couldn't reach the server. Check your connection and try again.",
 };
 
-// Enhanced/valid enquiries stay inside the browser. The no-JS recovery test
-// permits local invalid submissions and a honeypot hit; neither sends mail.
+// Intercept enhanced sends. The no-JS recovery test also checks local validation and a held inbox record.
 test.beforeEach(async ({ page }) => {
 	await page.route("**/api/enquiry", (route) => route.abort("blockedbyclient"));
 });
@@ -115,6 +115,60 @@ for (const [path, width] of [["/contact", 390], ["/contact", 1440], ["/consultat
 	});
 }
 
+test("enquiry actions and timeline options fit at 320px with doubled browser text", async ({ page, browserName }) => {
+	test.skip(browserName !== "chromium", "Changing the browser default font size requires CDP.");
+	await page.setViewportSize({ width: 320, height: 844 });
+	const session = await page.context().newCDPSession(page);
+	await session.send("Page.setFontSizes", { fontSizes: { standard: 32 } });
+
+	for (const path of ["/contact", "/consultation"]) {
+		const form = await openEnquiry(page, path);
+		await page.evaluate(() => document.fonts.ready);
+		await expect(page.locator("html")).toHaveCSS("font-size", "32px");
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+		const submit = form.getByRole("button", { name: /send request|request consultation/i });
+		const button = (await submit.boundingBox())!;
+		const footer = (await submit.locator("..").boundingBox())!;
+		expect(button.x).toBeGreaterThanOrEqual(footer.x - 1);
+		expect(button.x + button.width).toBeLessThanOrEqual(footer.x + footer.width + 1);
+		expect(await submit.evaluate(el => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+
+		if (path === "/contact") {
+			const { available, longest } = await form.getByLabel("Timeline", { exact: false }).evaluate((select: HTMLSelectElement) => {
+				const style = getComputedStyle(select);
+				const canvas = document.createElement("canvas").getContext("2d")!;
+				canvas.font = style.font;
+				return {
+					available: select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+					longest: Math.max(...Array.from(select.options, option => canvas.measureText(option.text).width)),
+				};
+			});
+			expect(longest).toBeLessThanOrEqual(available);
+		}
+	}
+});
+
+test("tabbing in either direction brings the focused contact choice fully into view", async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 620 });
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	const form = await openEnquiry(page, "/contact");
+	const card = form.locator(".lf-choice--card").first();
+	const header = page.getByRole("banner");
+	for (const reverse of [false, true]) {
+		const headerBottom = (await header.boundingBox())!.height;
+		const initialTop = reverse ? headerBottom - 14 : 620 - 22;
+		await card.evaluate((element, top) => window.scrollBy({ top: element.getBoundingClientRect().top - top, behavior: "instant" }), initialTop);
+		const adjacent = reverse ? form.locator('input[name="needs"]').nth(1) : form.locator('select[name="timeline"]');
+		await adjacent.evaluate((element: HTMLElement) => element.focus({ preventScroll: true }));
+		await page.keyboard.press(reverse ? "Shift+Tab" : "Tab");
+		await expect(card.locator("input")).toBeFocused();
+		await expect.poll(async () => {
+			const box = (await card.boundingBox())!;
+			return box.y >= headerBottom && box.y + box.height <= 620;
+		}).toBe(true);
+	}
+});
+
 test("an invalid optional phone is explained and can be cleared before retrying", async ({ page }) => {
 	await page.route("**/api/enquiry", (route) => route.fulfill({ status: 502, json: { ok: false, message: messages.failed } }));
 	const form = await openEnquiry(page, "/consultation");
@@ -152,6 +206,39 @@ test("server field errors preserve details and describe the fields", async ({ pa
 	await expect(form.locator('button[type="submit"]')).toBeEnabled();
 });
 
+for (const path of ["/contact", "/consultation"]) {
+	test(`${path} keeps keyboard focus and announces progress through a single pending send`, async ({ page }) => {
+		let release!: () => void;
+		const pending = new Promise<void>((resolve) => { release = resolve; });
+		let requests = 0;
+		await page.route("**/api/enquiry", async (route) => {
+			requests++;
+			await pending;
+			await route.fulfill({ json: { ok: true } });
+		});
+		const form = await openEnquiry(page, path);
+		await form.getByLabel("Your name", { exact: true }).fill("Jordan Reyes");
+		await form.getByLabel("Work email", { exact: true }).fill("jordan@example.com");
+		const submit = form.locator('button[type="submit"]');
+		const progress = form.getByRole("status");
+		await expect(progress).toBeEmpty();
+		try {
+			await submit.focus();
+			await page.keyboard.press("Enter");
+			await expect(submit).toBeFocused();
+			await expect(submit).toHaveAttribute("aria-disabled", "true");
+			await expect(submit).toHaveText("Sending…");
+			await expect(progress).toHaveText("Sending your request…");
+			await page.keyboard.press("Enter");
+			await form.evaluate((element: HTMLFormElement) => element.requestSubmit());
+		} finally {
+			release();
+		}
+		await expect(page.locator("[data-enquiry-done]")).toBeFocused();
+		expect(requests).toBe(1);
+	});
+}
+
 for (const failure of ["server", "offline", "non-json"] as const) {
 	test(`${failure} failure keeps the request available for a successful retry`, async ({ page }) => {
 		let succeed = false;
@@ -177,6 +264,7 @@ for (const failure of ["server", "offline", "non-json"] as const) {
 		const alert = form.getByRole("alert");
 		await expect(alert).toBeVisible();
 		await expect(alert).toBeFocused();
+		await expect(alert.getByRole("link", { name: "Email us directly" })).toHaveAttribute("href", (await page.locator('footer a[href^="mailto:"]').first().getAttribute("href"))!);
 		await expect(alert).toBeInViewport({ ratio: 1 });
 		await expectReadableMessage(alert.getByText(message, { exact: true }));
 		expect(await alert.ariaSnapshot()).toContain(message);
@@ -254,7 +342,6 @@ test("a recovered draft starts a blank request after an enhanced success", async
 	for (const name of ["name", "email", "phone", "notes"]) await expect(form.locator(`[name="${name}"]`)).toHaveValue("");
 	await expect(form.getByRole("alert")).toBeHidden();
 	await expect(form.locator('[aria-invalid="true"]')).toHaveCount(0);
-	await page.request.post("/api/enquiry", { form: { company_site: "bot" }, maxRedirects: 0 });
 });
 
 test.describe("without JavaScript", () => {
@@ -270,16 +357,19 @@ test.describe("without JavaScript", () => {
 		for (const need of needs) data.append("needs", need);
 		const response = await page.request.post("/api/enquiry", { data: data.toString(), headers: { "Content-Type": "application/x-www-form-urlencoded" }, maxRedirects: 0 });
 		expect(response.status()).toBe(303);
+		// Check the server's cookie attributes on the wire. Windows WebKit omits SameSite from its cookie inspector.
+		const draftCookie = response.headersArray().find(({ name, value }) => name.toLowerCase() === "set-cookie" && value.startsWith("lf_enquiry_draft="));
+		expect(draftCookie?.value).toMatch(/;\s*SameSite=Lax\b/i);
 		await page.goto(response.headers().location);
 		await expect(form.locator('[name="website"]')).toHaveValue("example.com");
 		await expect(form.locator('[name="timeline"]')).toHaveValue(timeline!);
 		expect(await form.locator('[name="needs"]:checked').evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value))).toEqual(needs);
 		await expect(form.locator('[name="platform"]:checked')).toHaveValue(platform!);
 		await expectFieldError(form, form.getByLabel("Your name", { exact: true }), messages.name);
-		await page.request.post("/api/enquiry", { form: { company_site: "bot" }, maxRedirects: 0 });
 	});
 
 	test("local invalid redirects recover private values and errors through reload and correction", async ({ page, browser, baseURL }) => {
+		test.skip(!["localhost", "127.0.0.1", "[::1]"].includes(new URL(baseURL!).hostname), "This check writes to the local Forms inbox.");
 		await page.unroute("**/api/enquiry");
 		await page.goto("/consultation");
 		const form = page.locator("[data-enquiry] form");
@@ -298,7 +388,6 @@ test.describe("without JavaScript", () => {
 		await expectFieldError(form, form.getByLabel("Phone", { exact: false }), messages.phone);
 		const firstCookie = (await page.context().cookies()).find((cookie) => cookie.name === "lf_enquiry_draft")!;
 		expect(firstCookie.httpOnly).toBe(true);
-		expect(firstCookie.sameSite).toBe("Lax");
 		expect(firstCookie.value).toMatch(UUID);
 		expect(firstCookie.expires - Date.now() / 1000).toBeLessThanOrEqual(1800);
 		expect(firstCookie.expires - Date.now() / 1000).toBeGreaterThan(1700);
@@ -323,9 +412,13 @@ test.describe("without JavaScript", () => {
 		const replacement = (await page.context().cookies()).find((cookie) => cookie.name === "lf_enquiry_draft")!;
 		expect(replacement.value).not.toBe(firstCookie.value);
 
-		// The honeypot takes the success cleanup path without saving or sending an enquiry.
-		const success = await page.request.post(`${baseURL}/api/enquiry`, { form: { company_site: "bot", page: "/consultation", anchor: "enquiry" }, maxRedirects: 0 });
+		// A valid flagged request is archived locally and takes the success cleanup path without sending mail.
+		const success = await page.request.post("/api/enquiry", {
+			form: { [ENQUIRY_HONEYPOT]: "filled", page: "/consultation", anchor: "enquiry", name: "Local inbox check", email: "held@example.invalid", enquiry_token: "9d2c3b54-b94d-4fc8-b655-44df7aad5f9f" },
+			maxRedirects: 0,
+		});
 		expect(success.status()).toBe(303);
+		expect(success.headers().location).toContain("/consultation?enquiry=sent#enquiry");
 		expect((await page.context().cookies()).some((cookie) => cookie.name === "lf_enquiry_draft")).toBe(false);
 		await page.context().addCookies([replacement]);
 		await page.reload();
@@ -351,7 +444,7 @@ test.describe("without JavaScript", () => {
 		expect(data.get("notes")).toBe("Please help with an existing website.");
 		expect(data.get("page")).toBe("/consultation");
 		expect(data.get("anchor")).toBe("enquiry");
-		expect(data.get("company_site")).toBe("");
+		expect(data.get(ENQUIRY_HONEYPOT)).toBe("");
 		expect(data.get("enquiry_token")).toBe("");
 	});
 
@@ -375,6 +468,7 @@ test.describe("without JavaScript", () => {
 			const message = status === "failed" ? messages.failed : "Check your name, email and phone number, then send the form again.";
 			const alert = form.getByRole("alert");
 			await expect(alert).toBeVisible();
+			if (status === "failed") await expect(alert.getByRole("link", { name: "Email us directly" })).toHaveAttribute("href", /^mailto:/);
 			await expectReadableMessage(alert.getByText(message, { exact: true }));
 			expect(await alert.ariaSnapshot()).toContain(message);
 			await expect(alert.locator('[data-icon="circle-alert"] svg')).toBeVisible();

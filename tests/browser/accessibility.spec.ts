@@ -34,6 +34,7 @@ test("AI search keeps named dialog and grid semantics across result states", asy
 	});
 	await page.goto("/");
 	const opener = homeLink(page);
+	expect(await page.evaluate(() => !!customElements.get("search-modal-snippet"))).toBe(false);
 	await opener.focus();
 	await page.keyboard.press("Control+k");
 	const dialog = page.getByRole("dialog", { name: "Search", exact: true });

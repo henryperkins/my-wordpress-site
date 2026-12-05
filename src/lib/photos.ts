@@ -37,8 +37,10 @@ const WIDTHS = [480, 640, 800, 1000, 1200, 1600, 2000];
 const resized = (src: string, width: number) => `/cdn-cgi/image/width=${width},quality=75,format=auto,fit=scale-down,onerror=redirect${src}`;
 
 /** Resized copies at the standard widths below the photo's own, plus one at its own width. */
-export const srcsetFor = (photo: BundledPhoto): string =>
-	[...WIDTHS.filter((width) => width < photo.width), photo.width].map((width) => `${resized(photo.src, width)} ${width}w`).join(", ");
+export const srcsetFor = (photo: BundledPhoto, maxWidth = photo.width): string => {
+	const largest = Math.min(photo.width, maxWidth);
+	return [...WIDTHS.filter((width) => width < largest), largest].map((width) => `${resized(photo.src, width)} ${width}w`).join(", ");
+};
 
 // Match site.css: a 1200px container with clamp(20px, 4vw, 40px) padding.
 const CONTAINER_WIDTH = "calc(min(100vw, 1200px) - clamp(40px, 8vw, 80px))";

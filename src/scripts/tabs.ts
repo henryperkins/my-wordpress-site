@@ -10,11 +10,6 @@ interface TabSet {
 }
 
 const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-// The header covers the top of the view only while it is pinned (not on short screens).
-const headerOffset = () => {
-	const header = document.querySelector<HTMLElement>("[data-header]");
-	return (header && getComputedStyle(header).position === "sticky" ? header.offsetHeight : 0) + 16;
-};
 const sets: TabSet[] = [];
 
 for (const root of document.querySelectorAll<HTMLElement>("[data-tabs]")) {
@@ -22,9 +17,11 @@ for (const root of document.querySelectorAll<HTMLElement>("[data-tabs]")) {
 	if (!list) continue;
 	const tabs = [...list.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
 	const panels = tabs.map((tab) => document.getElementById(tab.getAttribute("aria-controls") ?? ""));
-	if (!tabs.length || panels.some((panel) => !panel)) continue;
+	if (!tabs.length || panels.some((panel) => !panel || !root.contains(panel))) continue;
 	const ink = list.querySelector<HTMLElement>(".lf-tabs__ink");
 	const selector = root.querySelector("select[data-tab-select]") as HTMLSelectElement | null;
+	const mobileLabel = selector?.closest("label");
+	const sectionHead = list.closest(".lfw-sectop");
 
 	const placeInk = () => {
 		const tab = tabs.find((item) => item.getAttribute("aria-selected") === "true");
@@ -39,6 +36,12 @@ for (const root of document.querySelectorAll<HTMLElement>("[data-tabs]")) {
 		list.classList.toggle("is-clipped-end", end > 1 && list.scrollLeft < end - 1);
 	};
 	const layout = () => {
+		// Native fragment navigation aligns the panel. Leave the same room that scrolling to the controls uses.
+		const control = list.offsetHeight ? list : mobileLabel;
+		if (control) {
+			const gap = parseFloat(getComputedStyle(sectionHead ?? control).marginBottom);
+			root.style.setProperty("--tab-controls-offset", `${control.offsetHeight + gap}px`);
+		}
 		placeInk();
 		markEdges();
 	};
@@ -89,7 +92,10 @@ for (const root of document.querySelectorAll<HTMLElement>("[data-tabs]")) {
 	});
 
 	list.addEventListener("scroll", markEdges, { passive: true });
-	new ResizeObserver(layout).observe(list);
+	const observer = new ResizeObserver(layout);
+	observer.observe(list);
+	if (mobileLabel) observer.observe(mobileLabel);
+	root.dataset.tabsReady = "";
 	document.fonts?.ready.then(layout);
 	layout();
 	requestAnimationFrame(() => ink?.classList.add("is-animated"));
@@ -106,8 +112,7 @@ const openFromHash = (smooth: boolean) => {
 		if (smooth) set.root.dataset.switched = "";
 		set.select(index);
 		const anchor = set.list.getClientRects().length ? set.list : set.root;
-		const top = anchor.getBoundingClientRect().top + window.scrollY - headerOffset();
-		window.scrollTo({ top, behavior: smooth && !reduced() ? "smooth" : "auto" });
+		anchor.scrollIntoView({ block: "start", behavior: smooth && !reduced() ? "smooth" : "instant" });
 		return;
 	}
 };

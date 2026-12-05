@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseEnquiry } from "../src/lib/enquiry-data.ts";
+import { ENQUIRY_HONEYPOT, parseEnquiry } from "../src/lib/enquiry-data.ts";
 
 function form(entries: Record<string, string | string[]> = {}) {
 	const result = new FormData();
@@ -25,8 +25,23 @@ test("enquiry normalization preserves multiline notes, formatted phones and repe
 	});
 });
 
-test("honeypot submissions are dropped before field validation", () => {
-	assert.deepEqual(parseEnquiry(form({ company_site: "https://spam.example" }), "/contact"), { spam: true, errors: {} });
+test("a company autofilled on an old form does not suppress a valid enquiry", () => {
+	for (const path of ["/contact", "/consultation"]) {
+		const parsed = parseEnquiry(form({ name: "Jordan Reyes", email: "jordan@example.com", company_site: "Example Company" }), path);
+		assert.equal(parsed.spam, false);
+		assert.equal(parsed.enquiry?.email, "jordan@example.com");
+	}
+});
+
+test("the new trap flags a validated enquiry for review and keeps ordinary field errors", () => {
+	const fields = { name: "Jordan Reyes", email: "jordan@example.com", notes: "Please call back.", [ENQUIRY_HONEYPOT]: "filled" };
+	const parsed = parseEnquiry(form(fields), "/contact");
+	assert.equal(parsed.spam, true);
+	assert.equal(parsed.enquiry?.notes, fields.notes);
+	assert.ok(!(ENQUIRY_HONEYPOT in parsed.enquiry!));
+	const invalid = parseEnquiry(form({ ...fields, email: "" }), "/contact");
+	assert.equal(invalid.enquiry, undefined);
+	assert.ok(invalid.errors.email);
 });
 
 test("name and email remain the only required fields, with unchanged field errors", () => {

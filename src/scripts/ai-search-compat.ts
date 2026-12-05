@@ -287,13 +287,14 @@ if (modal) {
 			if (!dialog) return;
 			const controls = [...dialog.querySelectorAll<HTMLElement>("a[href], button, input, select, textarea, [tabindex]")]
 				.filter((element) => element.tabIndex >= 0 && !element.matches(":disabled") && element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden");
-			const first = controls[0];
-			const last = controls.at(-1);
-			const active = shadow.activeElement;
-			if (!first || !last) return;
-			if (!active || !dialog.contains(active) || active === dialog || (event.shiftKey ? active === first : active === last)) {
+			// Native Tab order inside the shadow root skips the final results link on WebKit.
+			// Follow the visible controls in DOM order, wrapping at either end of the dialog.
+			if (event.shiftKey) controls.reverse();
+			const index = controls.findIndex((control) => control === shadow.activeElement);
+			const next = controls[index + 1] ?? controls[0];
+			if (next) {
 				event.preventDefault();
-				(event.shiftKey ? last : first).focus();
+				next.focus();
 			}
 		};
 		const observer = new MutationObserver(sync);

@@ -1,12 +1,13 @@
 // Enquiry forms post to /api/enquiry for the CMS inbox and email. Without JavaScript the browser
 // submits normally and the endpoint redirects back with ?enquiry=sent. With it, the form validates
 // inline, sends in the background and swaps in the thank-you message.
+import { ENQUIRY_FAILURE } from "../lib/enquiry-data";
+
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const MESSAGES = {
 	name: "Tell us who to reply to.",
 	email: "Enter an email we can reply to.",
 	phone: "Enter a phone number we can call, or leave it blank.",
-	failed: "We couldn't send your request. Please try again, or email us directly.",
 	offline: "We couldn't reach the server. Check your connection and try again.",
 };
 
@@ -21,6 +22,7 @@ for (const root of document.querySelectorAll<HTMLElement>("[data-enquiry]")) {
 	const alertBox = root.querySelector<HTMLElement>("[data-enquiry-alert]");
 	const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]');
 	const submitLabel = submit?.querySelector<HTMLElement>(".lf-btn__label");
+	const progress = form.querySelector<HTMLElement>("[data-enquiry-progress]");
 	const idleLabel = submitLabel?.textContent ?? "";
 	const enquiryToken = form.querySelector<HTMLInputElement>('input[name="enquiry_token"]');
 	// Keep one idempotency key across retries; it does not authenticate a request.
@@ -56,11 +58,13 @@ for (const root of document.querySelectorAll<HTMLElement>("[data-enquiry]")) {
 		}
 	};
 
-	const showAlert = (message: string) => {
+	const showAlert = (message: string, offerEmail = false) => {
 		if (!alertBox) return;
 		alertBox.hidden = !message;
 		const text = alertBox.querySelector<HTMLElement>("[data-enquiry-alert-text]");
 		if (text) text.textContent = message;
+		const email = alertBox.querySelector<HTMLElement>("[data-enquiry-email]");
+		if (email) email.hidden = !offerEmail;
 		if (message) {
 			alertBox.focus({ preventScroll: true });
 			alertBox.scrollIntoView({ block: "center", behavior: "instant" });
@@ -68,11 +72,15 @@ for (const root of document.querySelectorAll<HTMLElement>("[data-enquiry]")) {
 	};
 
 	const setBusy = (busy: boolean) => {
-		if (!submit) return;
-		submit.disabled = busy;
-		if (busy) submit.setAttribute("aria-busy", "true");
-		else submit.removeAttribute("aria-busy");
+		if (busy) {
+			submit?.setAttribute("aria-disabled", "true");
+			submit?.setAttribute("aria-busy", "true");
+		} else {
+			submit?.removeAttribute("aria-disabled");
+			submit?.removeAttribute("aria-busy");
+		}
 		if (submitLabel) submitLabel.textContent = busy ? "Sending…" : idleLabel;
+		if (progress) progress.textContent = busy ? "Sending your request…" : "";
 	};
 
 	form.addEventListener("input", (event) => {
@@ -85,6 +93,7 @@ for (const root of document.querySelectorAll<HTMLElement>("[data-enquiry]")) {
 
 	form.addEventListener("submit", async (event) => {
 		event.preventDefault();
+		if (submit?.getAttribute("aria-busy") === "true") return;
 		showAlert("");
 		const data = new FormData(form);
 		const name = String(data.get("name") ?? "").trim();
@@ -113,9 +122,9 @@ for (const root of document.querySelectorAll<HTMLElement>("[data-enquiry]")) {
 				applyErrors(result.errors);
 				return;
 			}
-			showAlert(result.message || MESSAGES.failed);
+			showAlert(result.message || ENQUIRY_FAILURE, true);
 		} catch {
-			showAlert(MESSAGES.offline);
+			showAlert(MESSAGES.offline, true);
 		} finally {
 			setBusy(false);
 		}

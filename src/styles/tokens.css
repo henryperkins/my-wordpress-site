@@ -198,21 +198,21 @@
   --fw-bold:700;
   --fw-extrabold:800;
 
-  /* Size scale (px) */
-  --fs-display-xl:72px;
-  --fs-display:56px;
-  --fs-h1:44px;
-  --fs-h2:34px;
-  --fs-h3:26px;
-  --fs-h4:20px;
-  --fs-h5:17px;
-  --fs-body-lg:20px;
-  --fs-body:17px;
-  --fs-body-sm:15px;
-  --fs-caption:13px;
-  --fs-eyebrow:13px;
-  --fs-micro:11px;
-  --fs-mono:14px;
+  /* Type follows the visitor's default font size. */
+  --fs-display-xl:4.5rem;
+  --fs-display:3.5rem;
+  --fs-h1:2.75rem;
+  --fs-h2:2.125rem;
+  --fs-h3:1.625rem;
+  --fs-h4:1.25rem;
+  --fs-h5:1.0625rem;
+  --fs-body-lg:1.25rem;
+  --fs-body:1.0625rem;
+  --fs-body-sm:0.9375rem;
+  --fs-caption:0.8125rem;
+  --fs-eyebrow:0.8125rem;
+  --fs-micro:0.6875rem;
+  --fs-mono:0.875rem;
 
   --lh-display:1.02;
   --lh-heading:1.12;
@@ -232,9 +232,9 @@
   --type-h1:var(--fw-bold) var(--fs-h1)/1.1 var(--font-display);
   --type-h2:var(--fw-bold) var(--fs-h2)/1.15 var(--font-display);
   /* Fluid page headings: hero > page title > section title at every width. --type-h2 stays for headings inside content. */
-  --fs-hero:clamp(38px,calc(3.2vw + 26px),76px); /* @kind font */
-  --fs-page-title:clamp(34px,calc(2.6vw + 22px),60px); /* @kind font */
-  --fs-section-title:clamp(30px,calc(2.2vw + 20px),52px); /* @kind font */
+  --fs-hero:clamp(2.375rem,calc(3.2vw + 1.625rem),4.75rem); /* @kind font */
+  --fs-page-title:clamp(2.125rem,calc(2.6vw + 1.375rem),3.75rem); /* @kind font */
+  --fs-section-title:clamp(1.875rem,calc(2.2vw + 1.25rem),3.25rem); /* @kind font */
   --type-hero:var(--fw-extrabold) var(--fs-hero)/1.03 var(--font-display);
   --type-page-title:var(--fw-extrabold) var(--fs-page-title)/1.06 var(--font-display);
   --type-section-title:var(--fw-extrabold) var(--fs-section-title)/1.08 var(--font-display);
@@ -245,8 +245,8 @@
   --type-body:var(--fw-regular) var(--fs-body)/var(--lh-body) var(--font-body);
   --type-body-sm:var(--fw-regular) var(--fs-body-sm)/1.5 var(--font-body);
   --type-caption:var(--fw-regular) var(--fs-caption)/1.4 var(--font-body);
-  --type-label:var(--fw-semibold) 15px/1.2 var(--font-display);
-  --type-button:var(--fw-bold) 15px/1 var(--font-display);
+  --type-label:var(--fw-semibold) var(--fs-body-sm)/1.2 var(--font-display);
+  --type-button:var(--fw-bold) var(--fs-body-sm)/1 var(--font-display);
   --type-eyebrow:var(--fw-bold) var(--fs-eyebrow)/1.2 var(--font-display);
   --type-mono:var(--fw-regular) var(--fs-mono)/1.5 var(--font-mono);
 }
@@ -329,5 +329,5 @@ code,kbd,pre,samp{font-family:var(--font-mono)}
 [data-theme]{background-color:var(--surface-canvas);color:var(--text-body)}
 ::selection{background:var(--lake-mist);color:var(--lake-navy)}
 :focus-visible{outline:2px solid var(--focus-ring-color);outline-offset:2px}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:1ms!important;transition-duration:1ms!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:1ms!important;transition-duration:0s!important}}
 }

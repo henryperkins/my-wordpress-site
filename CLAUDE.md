@@ -36,7 +36,7 @@ pnpm test:browser tests/browser/enquiry.spec.ts --project=chromium -g "phone"
 
 **Pages.** `src/pages/[...slug].astro` loads a `pages` entry. It renders `LegalPage.astro` when `template` is `legal`, and `PageBlocks.astro` otherwise. `PageBlocks.astro` maps each block `_type` to a renderer in `src/components/blocks/` through `defineBlockComponents`, which enforces a renderer for every block type. Block fields are plain strings, which `src/lib/text.ts` parses into lines, `label | value` pairs, eyebrows and sanitized CTAs. `src/layouts/Base.astro` loads site settings and every menu in `MENUS` (`src/lib/menus.ts`), renders the header and footer, and emits SEO and plugin contributions through `EmDashHead`, `EmDashBodyStart` and `EmDashBodyEnd`.
 
-**Edge caching.** Workers Cache (`cache` in `astro.config.mjs`) serves public pages without starting the Worker. A route opts in from its own frontmatter: it sets each query's `cacheHint`, then calls `cachePage(Astro)` from `src/lib/cache.ts` last. `cachePage` adds settings and menu tags so EmDash purges the page on change. It skips signed-in users and `?enquiry=` result pages. Signed in, add `?fresh=1` to see an uncached render. Don't cache through `routeRules`, because a pattern matching `/_emdash` would share admin responses.
+**Edge caching.** The Worker forwards anonymous page reads to the cached `PublicPages` entrypoint after removing known tracking parameters. Requests with credentials, previews and enquiry results bypass it. A route opts in by setting each query's `cacheHint` in its frontmatter and calling `cachePage(Astro)` last. This adds settings and menu tags. The cache provider sends EmDash's invalidations to the same entrypoint.
 
 **Plugins** (`astro.config.mjs`):
 - `src/lib/forms-plugin.ts` wraps `@emdash-cms/plugin-forms`. It keeps the admin inbox and drops the public `submit` and `definition` routes. It makes triage updates revision-fenced and creates the two Lakefront inbox definitions on activation.
@@ -45,9 +45,9 @@ pnpm test:browser tests/browser/enquiry.spec.ts --project=chromium -g "phone"
 - Registry plugins installed from the admin run sandboxed in Worker Loader (`LOADER`) through `src/lib/plugin-sandbox.ts`. It raises their subrequest budget, and `plugin-admin-compat.ts` repairs their invalid admin Block Kit responses. Both fixes are temporary; see `docs/plugin-sandbox.md`.
 
 **Enquiries.** An `lf_enquiry` block renders a form that works without JavaScript; `src/scripts/enquiry.ts` enhances it. Both versions post to `src/pages/api/enquiry.ts`, which runs three steps:
-1. `parseEnquiry` (`enquiry-data.ts`) validates the fields and checks the `company_site` honeypot.
+1. `parseEnquiry` (`enquiry-data.ts`) validates the fields and checks the `lf_check` honeypot.
 2. `deliverEnquiry` (`enquiry-inbox.ts`) saves the enquiry to the Forms inbox first. A token plus a content hash makes retries idempotent, and a recorded send is never repeated.
-3. `sendEnquiry` (`enquiry.ts`) emails it through `ENQUIRY_EMAIL`.
+3. `sendEnquiry` (`enquiry.ts`) emails ordinary submissions through `ENQUIRY_EMAIL`. Valid spam-check hits stay in the form’s Archived inbox with their notification suppressed.
 
 Requests sent with `Accept: application/json` get JSON. Ordinary posts get a 303 back to `?enquiry=sent|invalid|failed#anchor`. When an ordinary post fails, its values are kept for 30 minutes in KV behind an HttpOnly cookie (`enquiry-draft.ts`). The KV namespace is `SESSION`, which the Astro Cloudflare adapter provides rather than `wrangler.jsonc`. See `docs/enquiry-inbox.md`.
 
