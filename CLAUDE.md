@@ -12,11 +12,11 @@ AGENTS.md, imported above, holds this repository's rules: content scope, the sch
 pnpm install          # pnpm version pinned in package.json (`corepack pnpm` if pnpm isn't on PATH)
 pnpm dev              # http://localhost:4321, admin at /_emdash/admin
 pnpm typecheck        # astro check; there is no linter
-pnpm test             # node --test tests/*.test.ts (Node 24)
-pnpm build
+pnpm test             # node --test tests/*.test.ts tests/*.test.mjs (Node 24)
+pnpm build            # Astro build, then the Spacefast Worker entry
 pnpm preview
 pnpm test:browser     # Playwright (Chromium + WebKit) against a running, populated instance
-pnpm deploy           # build, then wrangler deploy to production
+pnpm deploy           # separate astro build, then wrangler deploy to production
 
 # Single tests
 node --test tests/search-results.test.ts
