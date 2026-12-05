@@ -1,0 +1,17 @@
+{
+  "from": "2026-12-05T01:04:49Z",
+  "to": "2026-12-05T01:34:49Z",
+  "byVersion": true,
+  "rows": [
+    {
+      "dimensions": {
+        "scriptVersion": "f5e6282f-f5bd-4d3d-adf3-14fc4fdaea13",
+        "status": "success"
+      },
+      "sum": {
+        "errors": 0,
+        "requests": 223
+      }
+    }
+  ]
+}
