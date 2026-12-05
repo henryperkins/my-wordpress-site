@@ -1,0 +1,42 @@
+{
+  "stream": "one HTTP/2 connection",
+  "at": "2026-12-05T01:11:26.744Z",
+  "results": [
+    {
+      "step": "cold-cookie",
+      "status": 200,
+      "cache": null,
+      "age": null,
+      "colo": "CMH"
+    },
+    {
+      "step": "cold-anonymous",
+      "status": 200,
+      "cache": "MISS",
+      "age": null,
+      "colo": "CMH"
+    },
+    {
+      "step": "warm-anonymous",
+      "status": 200,
+      "cache": "HIT",
+      "age": "0",
+      "colo": "CMH"
+    },
+    {
+      "step": "warm-cookie",
+      "status": 200,
+      "cache": null,
+      "age": null,
+      "colo": "CMH"
+    },
+    {
+      "step": "last-anonymous",
+      "status": 200,
+      "cache": "HIT",
+      "age": "0",
+      "colo": "CMH"
+    }
+  ],
+  "passed": true
+}

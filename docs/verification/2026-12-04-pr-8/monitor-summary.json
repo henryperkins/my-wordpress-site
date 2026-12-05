@@ -1,0 +1,28 @@
+{
+  "start": "2026-12-05T01:04:48.571Z",
+  "end": "2026-12-05T01:34:48.572Z",
+  "asOf": "2026-12-05T01:34:57.464Z",
+  "complete": true,
+  "version": "f5e6282f-f5bd-4d3d-adf3-14fc4fdaea13",
+  "events": 183,
+  "counts": {
+    "200": 112,
+    "302": 1,
+    "404": 37,
+    "405": 3,
+    "cron": 30
+  },
+  "cron": 30,
+  "largestCronGapSeconds": 60.139,
+  "outcomes": [
+    "ok"
+  ],
+  "exceptions": 0,
+  "errors": 0,
+  "warnings": 0,
+  "http5xx": 0,
+  "anomalies": [],
+  "stream": "tail active",
+  "firstEvent": "2026-12-05T01:04:55.212Z",
+  "lastEvent": "2026-12-05T01:33:57.611Z"
+}
