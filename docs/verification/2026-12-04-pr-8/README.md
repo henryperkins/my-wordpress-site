@@ -10,7 +10,7 @@ PR #8 restored the November enquiry-form audit fixes. The approved head was `367
 
 ## Screenshots
 
-Each row links to full-page captures at desktop and mobile widths. The shared change is the ElevenLabs recording and transcription disclosure. Contact also gained two optional-field labels and a shorter timeline prompt. On Hosting, the selected tab gained an underline, the mobile offer button narrowed, and the desktop offer paragraph wrapped earlier at its new `65ch` width limit. [Public resource checks](public-resource-status.json)
+Each row links to full-page captures at desktop and mobile widths. The shared change is the ElevenLabs recording and transcription disclosure. Contact also gained two optional-field labels and a shorter timeline prompt. On Hosting, the selected tab gained an underline and the mobile offer button narrowed. At the new `65ch` limit, the desktop offer paragraph narrowed from 639 px to 549 px and still occupied four lines. [Public resource checks](public-resource-status.json)
 
 | Page | Desktop · 1280 px | Mobile · 390 px |
 | --- | --- | --- |
