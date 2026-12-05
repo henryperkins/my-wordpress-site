@@ -23,8 +23,10 @@ export class PublicPages extends WorkerEntrypoint<Env> {
 export default {
 	...handler,
 	fetch(request, env, ctx): Response | Promise<Response> {
+		// The Spacefast bundle runs this handler without ctx.exports, so its pages render directly.
+		const pages: typeof ctx.exports.PublicPages | undefined = ctx.exports?.PublicPages;
 		const url = publicCacheUrl(request);
-		return url ? ctx.exports.PublicPages.fetch(new Request(url, request)) : handler.fetch(request, env, ctx);
+		return url && pages ? pages.fetch(new Request(url, request)) : handler.fetch(request, env, ctx);
 	},
 	scheduled: createScheduledHandler(),
 } satisfies ExportedHandler<Env>;
