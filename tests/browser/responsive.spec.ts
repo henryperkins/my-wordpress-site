@@ -81,6 +81,38 @@ test("consultation summary, legal date and footer reflow with enlarged text", as
 	}
 });
 
+test.describe("legal pages at 200% text size", () => {
+	test.use({ viewport: { width: 320, height: 720 }, isMobile: true, hasTouch: true });
+
+	for (const path of ["/privacy", "/terms"]) {
+		test(`${path} keeps the contact email within the reading column`, async ({ page }) => {
+			await page.goto(path);
+			await page.evaluate(() => document.fonts.ready);
+			const email = page.locator('.lfw-legal__body a[href^="mailto:"]').last();
+			await expect(email).toBeVisible();
+			const originalSize = await email.evaluate((link) => parseFloat(getComputedStyle(link).fontSize));
+			await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+
+			const metrics = await email.evaluate((link) => {
+				const column = link.closest(".lfw-legal__body")!.getBoundingClientRect();
+				const range = document.createRange();
+				range.selectNodeContents(link);
+				return {
+					fontSize: parseFloat(getComputedStyle(link).fontSize),
+					viewportWidth: document.documentElement.clientWidth,
+					pageWidth: document.documentElement.scrollWidth,
+					textFits: [...range.getClientRects()].every(({ left, right }) => left >= column.left && right <= column.right),
+				};
+			});
+
+			expect(metrics.fontSize).toBe(originalSize * 2);
+			expect(metrics.viewportWidth).toBe(320);
+			expect(metrics.pageWidth, "the page needs no sideways scrolling").toBe(320);
+			expect(metrics.textFits, "the complete email stays inside the article").toBe(true);
+		});
+	}
+});
+
 test("the home page reflows with enlarged text", async ({ page }) => {
 	for (const width of [320, 390]) {
 		await page.setViewportSize({ width, height: 844 });

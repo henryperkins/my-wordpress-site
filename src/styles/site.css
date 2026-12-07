@@ -267,7 +267,7 @@
 .lfw-toc a:hover{color:var(--text-strong)}
 .lfw-toc a[aria-current]{color:var(--deep-water);border-left-color:var(--current-teal)}
 .lfw-toc__mobile{display:none}
-.lfw-legal__body{display:flex;flex-direction:column;max-width:720px}
+.lfw-legal__body{display:flex;flex-direction:column;max-width:720px;overflow-wrap:anywhere}
 .lfw-legal__sec{padding:26px 0;border-top:1px solid var(--border-subtle)}
 .lfw-legal__sec:first-child{padding-top:0;border-top:0}
 .lfw-legal__sec h2{display:flex;gap:12px;margin:0 0 10px;font:var(--type-h4);letter-spacing:var(--ls-tight);color:var(--text-strong)}
