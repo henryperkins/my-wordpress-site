@@ -18,7 +18,7 @@
     "elevenlabs:widget": "node scripts/elevenlabs-widget.mjs"
   },
   "dependencies": {
-    "@astrojs/cloudflare": "^14.4.11",
+    "@astrojs/cloudflare": "14.4.10",
     "@astrojs/react": "^6.0.6",
     "@cloudflare/ai-search-snippet": "0.0.42",
     "@emdash-cms/cloudflare": "^1.7.1",

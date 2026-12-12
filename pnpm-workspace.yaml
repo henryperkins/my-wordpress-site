@@ -13,3 +13,8 @@ minimumReleaseAgeExclude:
   - emdash
   - "@emdash-cms/*"
 blockExoticSubdeps: true
+# Astro 7.4.14 must build with the Vite plugin released alongside it: 0.1.5+
+# shipped with Astro 7.5, and with them the built Worker can't find component
+# scripts, so pages render without a body. Drop this when moving to Astro 7.5.
+overrides:
+  "astro@~7.4.0>@astrojs/vite-plugin-astro": 0.1.4

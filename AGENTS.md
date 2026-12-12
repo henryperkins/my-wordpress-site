@@ -17,7 +17,7 @@ pnpm wrangler types                  # Regenerate worker-configuration.d.ts afte
 
 Use the pnpm version pinned in `package.json`; keep the dependency build allowances in `pnpm-workspace.yaml`. The admin UI is at `http://localhost:4321/_emdash/admin`.
 
-Regenerate the lockfile with that pnpm (`pnpm update`) so it passes the supply-chain policy in `pnpm-workspace.yaml`. Astro is held on 7.4.x (`~7.4.14`) because pnpm 11.9 rejects Astro 7.5's `@astrojs/internal-helpers@0.14.0` during resolution; widen the range once `pnpm update astro` resolves 7.5.
+Regenerate the lockfile with that pnpm (`pnpm update`) so it passes the supply-chain policy in `pnpm-workspace.yaml`. Astro is held on 7.4.14 together with the packages released alongside it: `@astrojs/cloudflare` 14.4.10 in `package.json`, and `@astrojs/vite-plugin-astro` 0.1.4 through the override in `pnpm-workspace.yaml`. Their next releases shipped with Astro 7.5, and mixing them with 7.4 builds a Worker that can't find component scripts, so pages render without a body. Move all three to 7.5 together.
 
 `pnpm build` and `pnpm build:spacefast` run the same Astro build, then write the Spacefast Worker entry. `pnpm deploy` is a separate `astro build` followed by `wrangler deploy`. Both Workers keep EmDash migrations on `check`. Spacefast applies those migrations in its outer middleware before the check. Publishing the `pnpm build` output with Wrangler does not turn Cloudflare migrations to automatic.
 
@@ -103,6 +103,7 @@ Tokens are in `src/styles/tokens.css` (`@layer base`). Override them in `src/sty
 ## Verification
 
 - For code changes, run `pnpm typecheck`, `pnpm test` (Node 24), and `pnpm build`. Run `pnpm test:browser` against a populated local instance for interface changes; `PLAYWRIGHT_BASE_URL` selects its URL (default `http://127.0.0.1:4332`). Enquiry tests intercept submissions. `pnpm deploy` publishes the Worker.
+- For dependency updates, also run `pnpm test:browser` against the production build (`pnpm build && pnpm preview --port 4333`). The dev server compiles component scripts on demand, so a build whose pages render without a body can pass every dev-server test.
 - For seed changes, also run `pnpm exec emdash seed seed/seed.json --validate` and check that every allowed block type has a renderer.
 - For interface changes, check the affected routes at desktop and mobile widths, light and night sections, keyboard focus, reduced motion and no-JavaScript behaviour. Preserve the skip link, labelled fields, ARIA state and legal print styles. Use local email simulation for form checks.
 - For documentation-only changes, check referenced paths, commands and `git diff --check`; a deployment is unnecessary.
