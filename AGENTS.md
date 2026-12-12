@@ -54,6 +54,7 @@ For new blocks or breaking block versions, inspect the existing schema, add the 
 - `entry.id` is the slug; `entry.data.id` is the database ULID.
 - Use the taxonomy name `category` exactly as defined in the seed.
 - For cached pages, pass each query's `cacheHint` to `Astro.cache.set()` in page frontmatter, then call `cachePage(Astro)` last. Layout/component hints arrive after headers are sent; `cachePage()` supplies the lifetime and the signed-in opt-out.
+- Check `error` on every `getEmDashEntry()` and `getEmDashCollection()` result: EmDash returns a failed query as an empty result, and the empty page would be cached for every visitor. Return `contentUnavailable()` when the page's own content fails, or call `keepOutOfCache()` instead of `cachePage()` when only secondary content fails (`src/lib/content-response.ts`).
 - Every block type in `seed.json` needs a renderer in `PageBlocks.astro`; `defineBlockComponents` enforces it. Ship a renderer before activating a new block version.
 - Sanitize editor-supplied URLs with `sanitizeHref` (`cta()` and `href()` in `src/lib/text.ts` do this).
 

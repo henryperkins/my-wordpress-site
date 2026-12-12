@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
 import { getEmDashCollection, getSiteSettings } from "emdash";
+import { contentUnavailable } from "../lib/content-response";
 import { postPath } from "../lib/posts";
 
 export const prerender = false;
@@ -8,11 +9,14 @@ const XML: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"
 const escapeXml = (value: string) => value.replace(/[&<>"']/g, (ch) => XML[ch]!);
 
 // RSS 2.0 feed of the 20 newest blog posts.
-export const GET: APIRoute = async ({ site, url }) => {
+export const GET: APIRoute = async (context) => {
+	const { site, url } = context;
 	const origin = site ?? new URL(url.origin);
 	const settings = await getSiteSettings();
 	const title = settings?.title || "Lakefront Digital";
-	const { entries } = await getEmDashCollection("posts", { orderBy: { published_at: "desc" }, limit: 20 });
+	const { entries, error } = await getEmDashCollection("posts", { orderBy: { published_at: "desc" }, limit: 20 });
+	// An empty feed reads as every post removed, and readers may keep it for the hour this response allows.
+	if (error) return contentUnavailable(context, error);
 
 	const items = entries
 		.filter((post) => post.data.publishedAt)

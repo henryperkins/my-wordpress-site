@@ -6,16 +6,20 @@ import PageBlocks from "../../components/PageBlocks.astro";
 import PageIntro from "../../components/PageIntro.astro";
 import { BLOG_PATH, PAGE_SIZE } from "../../lib/posts";
 import { cachePage } from "../../lib/cache";
+import { contentUnavailable } from "../../lib/content-response";
 
 // The blog index. Its intro (eyebrow, title, summary) and any blocks below the posts come from the page with the slug "blog".
 const cursor = Astro.url.searchParams.get("cursor") || undefined;
 
-const [{ entry: page, cacheHint: pageHint }, termsResult, list, settings] = await Promise.all([
+const [{ entry: page, cacheHint: pageHint, error: pageError }, termsResult, list, settings] = await Promise.all([
 	getEmDashEntry("pages", "blog"),
 	getTaxonomyTermsWithCacheHint("category", { includeCounts: true }),
 	getEmDashCollection("posts", { orderBy: { published_at: "desc" }, limit: PAGE_SIZE, cursor }),
 	getSiteSettings(),
 ]);
+// Either failure would otherwise cache an empty blog, or one without its intro.
+const lookupError = pageError ?? list.error;
+if (lookupError) return contentUnavailable(Astro, lookupError);
 if (Astro.cache?.enabled) {
 	Astro.cache.set(pageHint);
 	Astro.cache.set(termsResult.cacheHint);

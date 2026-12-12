@@ -5,9 +5,12 @@ import Button from "../components/Button.astro";
 import PageBlocks from "../components/PageBlocks.astro";
 import PageIntro from "../components/PageIntro.astro";
 import { cachePage } from "../lib/cache";
+import { contentUnavailable } from "../lib/content-response";
 
 // The home page is the page with the slug "home" (sample content creates it).
-const { entry: page, cacheHint } = await getEmDashEntry("pages", "home");
+const { entry: page, cacheHint, error } = await getEmDashEntry("pages", "home");
+// Without this check a failed lookup renders the setup screen below, and the edge caches it for every visitor.
+if (error) return contentUnavailable(Astro, error);
 if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
 
 const settings = await getSiteSettings();

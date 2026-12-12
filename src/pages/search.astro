@@ -9,6 +9,7 @@ import SearchForm from "../components/SearchForm.astro";
 import { linkAttrs } from "../lib/menus";
 import { truncate } from "../lib/text";
 import { cachePage } from "../lib/cache";
+import { keepOutOfCache } from "../lib/content-response";
 import { loadPublishedSearchEntries, searchExcerpt, searchResultDestination, withPublishedContent, type SearchTextPart } from "../lib/search-results";
 
 export const prerender = false;
@@ -55,20 +56,22 @@ const popular = popularResult.data?.items ?? [];
 const ask = ctaResult.data?.items?.[0];
 
 const ICONS: Record<string, string> = { home: "globe", services: "layout-template", hosting: "server", consultation: "clipboard-list", contact: "send", blog: "pen-line" };
-const browse = query
-	? []
-	: (await withPublishedContent(() => getEmDashCollection("pages", { status: "published", limit: 50 }))).entries
-			.map((entry) => ({
-				href: pathFor(entry.id),
-				title: entry.data.title,
-				summary: entry.data.summary,
-				icon: ICONS[entry.id] ?? (entry.data.template === "legal" ? "file-text" : "panels-top-left"),
-			}))
-			.sort((a, b) => (a.href === "/" ? -1 : b.href === "/" ? 1 : a.title.localeCompare(b.title)));
+const browseResult = query ? undefined : await withPublishedContent(() => getEmDashCollection("pages", { status: "published", limit: 50 }));
+const browse = (browseResult?.entries ?? [])
+	.map((entry) => ({
+		href: pathFor(entry.id),
+		title: entry.data.title,
+		summary: entry.data.summary,
+		icon: ICONS[entry.id] ?? (entry.data.template === "legal" ? "file-text" : "panels-top-left"),
+	}))
+	.sort((a, b) => (a.href === "/" ? -1 : b.href === "/" ? 1 : a.title.localeCompare(b.title)));
 
 if (searchFailed) {
 	Astro.response.headers.set("Cache-Control", "no-store");
 	if (Astro.cache?.enabled) Astro.cache.set(false);
+} else if (browseResult?.error) {
+	// The browse cards failed to load: the page still offers search and popular searches, but this copy isn't cached.
+	keepOutOfCache(Astro, browseResult.error);
 } else {
 	// Collection tags also invalidate empty results after a new publication.
 	if (Astro.cache?.enabled) Astro.cache.set({ tags: ["pages", "posts"] });

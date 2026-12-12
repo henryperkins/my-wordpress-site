@@ -12,7 +12,7 @@ import { photoFor, postPhotoKey } from "../../lib/photos";
 import { BLOG_PATH, categoryPath, initials, readingTime } from "../../lib/posts";
 import { formatDate } from "../../lib/text";
 import { cachePage } from "../../lib/cache";
-import { contentUnavailable, rewriteNotFound } from "../../lib/content-response";
+import { contentUnavailable, keepOutOfCache, rewriteNotFound } from "../../lib/content-response";
 
 const slug = decodeSlug(Astro.params.slug);
 if (!slug) return rewriteNotFound(Astro);
@@ -58,7 +58,9 @@ const seo = getSeoMeta(post, {
 	defaultOgImage: ogImage,
 });
 
-await cachePage(Astro);
+// Related posts are extra: if they failed to load, the article still renders without them, but that copy isn't cached.
+if (recent.error) keepOutOfCache(Astro, recent.error);
+else await cachePage(Astro);
 ---
 
 <Base title={seo.title} pageTitle={seo.ogTitle} description={seo.description} image={seo.ogImage} canonical={seo.canonical} robots={seo.robots} type="article" content={{ collection: "posts", id: post.data.id, slug }}>
