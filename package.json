@@ -11,7 +11,7 @@
     "build": "astro build && node scripts/spacefast-output.mjs",
     "build:spacefast": "astro build && node scripts/spacefast-output.mjs",
     "preview": "astro preview",
-    "deploy": "astro build && wrangler deploy",
+    "deploy": "astro build && node scripts/deploy-checked.mjs",
     "typecheck": "astro check",
     "test": "node --test tests/*.test.ts tests/*.test.mjs",
     "test:browser": "playwright test",
