@@ -2,6 +2,7 @@
 import { getSiteSettingsWithCacheHint } from "emdash";
 import { EmDashBodyEnd, EmDashBodyStart, EmDashHead } from "emdash/ui";
 import { createPublicPageContext } from "emdash/page";
+import WebMcpSearch from "emdash/ui/webmcp-search";
 import { Font } from "astro:assets";
 import AlexWidget from "../components/AlexWidget.astro";
 import Footer from "../components/Footer.astro";
@@ -106,6 +107,9 @@ const cta = itemsOf(menus.header_cta)[0];
 			<AlexWidget />
 			<Footer siteTitle={siteTitle} logo={logo} tagline={tagline} items={primary} legal={itemsOf(menus.footer_legal)} contact={itemsOf(menus.footer_contact)} />
 		</div>
+		{/* Read-only `search_site` tool for in-browser AI agents (WebMCP); inert elsewhere. Runs the public
+		    full-text search only when an agent calls it. Routes match the AI search `urlTemplates`. */}
+		<WebMcpSearch collections={["pages", "posts"]} routeMap={{ pages: "/:slug", posts: "/blog/:slug" }} />
 		<EmDashBodyEnd page={pageCtx} />
 	</body>
 </html>

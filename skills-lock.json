@@ -5,13 +5,13 @@
       "source": "emdash-cms/skills",
       "sourceType": "github",
       "skillPath": "skills/building-emdash-site/SKILL.md",
-      "computedHash": "b1f9ffbcc892c6631ffdb58301259135600b459c5c5e07f867962cb13b77a186"
+      "computedHash": "322b01447dd8eb2d6bf0e5896ca89d3506d1c0391067f4d776c33e0ca63dae67"
     },
     "creating-plugins": {
       "source": "emdash-cms/skills",
       "sourceType": "github",
       "skillPath": "skills/creating-plugins/SKILL.md",
-      "computedHash": "c49a59bdd9f34f725b69fc06f09cb8a218c3dd79f8523b14e5ecee318765dfcc"
+      "computedHash": "bffc76d5a9cd8a4e5e587b1030213203f8beb946164a0a0f54de675f1fb82490"
     },
     "emdash-cli": {
       "source": "emdash-cms/skills",

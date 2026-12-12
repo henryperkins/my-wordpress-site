@@ -21,10 +21,10 @@
     "@astrojs/cloudflare": "^14.3.1",
     "@astrojs/react": "^6.0.5",
     "@cloudflare/ai-search-snippet": "0.0.42",
-    "@emdash-cms/cloudflare": "^1.6.0",
-    "@emdash-cms/plugin-forms": "0.2.14",
+    "@emdash-cms/cloudflare": "^1.7.1",
+    "@emdash-cms/plugin-forms": "0.2.16",
     "astro": "^7.3.2",
-    "emdash": "^1.6.0",
+    "emdash": "^1.7.1",
     "kysely": "0.29.6",
     "react": "19.2.4",
     "react-dom": "19.2.4"

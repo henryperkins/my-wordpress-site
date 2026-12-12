@@ -33,6 +33,12 @@ subrequests per invocation, and the Astro integration still creates that runner
 without limits. The local override stays. Follow the [upgrade work order](../.emdash/UPGRADE.md)
 for the added `098_user_last_login` migration.
 
+Retained for the upgrade to 1.7.1. The Cloudflare runner still defaults to 30
+subrequests, and the Astro integration still supplies no limit override. The
+local 100-subrequest budget and registry admin repairs are still in use. The
+new D1 batch behavior for sandboxed `putMany()` comes from the upstream runner
+and works through the existing adapter ([#5311](https://github.com/emdash-cms/emdash/pull/5311)).
+
 EmDash 1.0.1 set a default of 10 subrequests in the Cloudflare runner and
 passed no resource limits to its factory. Raising the parent Worker's
 `limits.subrequests` leaves the sandbox's per-invocation budget at the runner's
