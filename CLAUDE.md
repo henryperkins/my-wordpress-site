@@ -54,6 +54,7 @@ Requests sent with `Accept: application/json` get JSON. Ordinary posts get a 303
 **Search.** Two paths share `src/lib/search-results.ts`:
 - The header modal posts to `src/pages/api/ai-search/search.ts`. It calls the native plugin's handler, and `filterAISearchResponse` then drops results that aren't currently published and replaces index metadata with live CMS fields.
 - `/search` runs EmDash's full-text `search()` and applies the same publication check.
+- `Base.astro` adds EmDash's `WebMcpSearch` (`emdash/ui/webmcp-search`). In browsers with WebMCP it registers a read-only `search_site` tool for in-browser agents, backed by the public full-text search API; elsewhere it does nothing. Its route map must match the `aiSearch()` `urlTemplates`.
 
 `withPublishedContent()` reads in a fresh request context with edit mode off, because EmDash overlays drafts during edit and preview requests. AI search is unavailable under `pnpm dev`, which has no remote bindings. See `docs/plugin-ai-search.md`.
 

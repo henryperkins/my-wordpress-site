@@ -88,6 +88,7 @@ For new blocks or breaking block versions, inspect the existing schema, add the 
 - Preserve `cloudflare({ remoteBindings: false })` for local development so local seed/draft content cannot enter the production AI Search index. Public search results are checked against current published content; see `docs/plugin-ai-search.md`.
 - Enquiries use `ENQUIRY_EMAIL`, `ENQUIRY_FROM` and `ENQUIRY_TO`. Keep the sender on the onboarded domain and the recipient aligned with `destination_address`. Use Cloudflare Email Sending; preserve the Google Workspace MX records by leaving Email Routing disabled.
 - Preserve enquiry validation, honeypot handling, JSON responses for enhanced forms and 303 redirects for ordinary form posts. Missing email configuration logs locally and fails in production.
+- Two Cloudflare zone features add to live pages from outside this repo: the WebMCP bridge (`/.webmcp/bridge.js`, set under Agent Readiness > WebMCP, Content Credentials pack only) and Search for Agents (`agent:*` meta tags and `/.well-known/search`, served from a separate Cloudflare AI Search crawl). Both appear on `lakefrontdigital.io` hostnames, not on `workers.dev`, so test the Worker's own output there. Changing them is a dashboard decision for the owner.
 
 ## Visual character
 

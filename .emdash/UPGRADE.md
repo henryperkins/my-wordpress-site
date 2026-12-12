@@ -1149,3 +1149,7 @@ The local rehearsal applied both migrations to a copy of a populated 1.6.0 datab
 Both D1 targets applied `099_editorial_comments` and `100_options_prefix_index`. Post-deployment checks reported 99 known migrations applied with zero pending or unknown migrations on each target.
 
 The same verified build serves the [release preview](https://emdash-1-7-1.my-wordpress-site.lakefrontdigital.io) and 100% of production traffic on Worker version `2bb723ba-a6eb-46d0-9762-f25ec0b3eb9b`. Production routes, a media checksum, live AI search, and eight focused Chromium and WebKit checks passed. The admin sign-in screen loaded. Authenticated editing still requires a signed-in session.
+
+## Restored from `main` on 2026-12-12
+
+The 1.7.1 upgrade was deployed by hand and not committed. At 21:55 UTC on 2026-12-07, the automatic Workers Builds deployment of the next commit on `main` replaced Worker version `2bb723ba` with a 1.6.0 build. That build ran on the migrated databases until PR #10 committed the upgrade; its merge deployed 1.7.1 as version `4fd33ce9` at 12:13 UTC on 2026-12-12. Commit hand-deployed upgrades before anything else lands on `main`.
