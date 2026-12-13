@@ -1,4 +1,5 @@
 export const defaultModel = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+const deepSeekFlash = "@cf/deepseek-ai/deepseek-v4.1-flash-1017";
 
 // Capability evidence from Cloudflare's JSON Mode guide. Discovery, never this
 // set, determines the available models. New text models can qualify by test.
@@ -12,8 +13,9 @@ export const jsonModels = new Set([
 ]);
 
 // Keep short structured answers within their existing budgets. GPT-OSS
-// requires reasoning. Inkling defaults to high but permits turning it off.
+// requires reasoning. Inkling and DeepSeek V4.1 default to high but allow none.
 const reasoningEffort = new Map([
+	[deepSeekFlash, "none"],
 	["@cf/openai/gpt-oss-20b", "low"],
 	["@cf/openai/gpt-oss-120b", "low"],
 	["@cf/thinkingmachines/inkling-2-small", "none"],
@@ -41,10 +43,14 @@ export function modelControls(name) {
 }
 
 export function structuredInput(model, task, input) {
-	// Llama defaults to 0.6. Keep field classification stable unless the
-	// administrator has chosen their own sampling controls.
-	if (model === defaultModel && task === "assistant" && input.temperature == null && input.top_p == null)
-		return { ...input, temperature: 0 };
+	// Keep field classification stable without overriding explicit sampling controls.
+	if (
+		(model === defaultModel || model === deepSeekFlash) &&
+		task === "assistant" &&
+		input.temperature == null &&
+		input.top_p == null
+	)
+		input = { ...input, temperature: 0 };
 	if (!chatModels.has(model)) return input;
 	const { max_tokens, response_format, ...options } = input;
 	const effort = reasoningEffort.get(model);

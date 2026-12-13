@@ -50,7 +50,9 @@ A custom server adapter can expose `models({ page, per_page })` alongside `run(m
 
 The test route asks a native AI binding for a raw HTTP response so it can distinguish access, billing, rate limit and request errors without exposing the provider’s response body. Custom adapters may also return parsed results. The test rejects truncated completions, refusals and invalid task output. Inkling 2 Small uses a named chat schema with reasoning off. GPT-OSS uses low reasoning effort. Both still require a successful task check.
 
-The Assistant sample asks for required blog post fields. Studio checks both the JSON format and the selected group. A reply that selects all fields fails the second check. For Assistant questions and tests, Llama 3.3 70B uses temperature zero unless you set temperature or top-p. Post and theme suggestions keep their own sampling settings.
+The Assistant sample asks for required blog post fields. Studio checks both the JSON format and the selected group. A reply that selects all fields fails the second check. For Assistant questions and tests, Llama 3.3 70B and DeepSeek V4.1 Flash use temperature zero unless you set temperature or top-p. Post and theme suggestions keep their own sampling settings.
+
+For `@cf/deepseek-ai/deepseek-v4.1-flash-1017`, Studio turns off optional reasoning and sends a named JSON schema for all three tasks. If you choose this model as the default, test each inherited task before saving. Samples allow up to 48 output tokens for Assistant and 256 for post or theme suggestions. A lower **Maximum tokens** value also applies to the sample. Clearing it restores the sample limit.
 
 ## Add media after text review
 

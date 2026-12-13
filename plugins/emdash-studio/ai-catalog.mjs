@@ -47,7 +47,7 @@ function normalize(item) {
 		),
 		price: property("price") || property("pricing") || clean(item.price),
 		sunset: Number.isFinite(retirement) ? sunset : "",
-		// This message input profile is verified in the installed binding types.
+		// Known profiles use Cloudflare's model schemas or the installed binding types.
 		controls: modelControls(name),
 	};
 }

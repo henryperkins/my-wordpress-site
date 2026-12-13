@@ -24,6 +24,7 @@ const testInput = z
 	.refine(({ task, parameters }) => (parameters.max_tokens ?? 0) <= limits[task]);
 const saveInput = z.strictObject({ revision: z.string().min(1).max(128).nullable(), value: preferences });
 const evidenceKey = (ctx, task) => "ai-check:" + ctx.user.id + ":" + task;
+const sampleLimit = (task, cap = limits[task]) => Math.min(limits[task], 256, cap);
 
 async function testModel(ai, { model, task, parameters }) {
 	// Never use site copy, author instructions, theme settings or an MCP session.
@@ -45,7 +46,7 @@ async function testModel(ai, { model, task, parameters }) {
 		{
 			model,
 			baseTheme,
-			parameters: { ...parameters, max_tokens: Math.min(parameters.max_tokens ?? limits[task], 256) },
+			parameters: { ...parameters, max_tokens: sampleLimit(task, parameters.max_tokens) },
 		},
 		task,
 		prompt,
@@ -72,12 +73,16 @@ function providerFailure(status) {
 	return new AbilityError("Workers AI is unavailable for this request. Try again later or choose another model.", 502);
 }
 
-function sampleFailure(issue, task) {
-	if (issue === "length")
-		return new AbilityError(
-			"The model reached the token limit. Clear a custom token cap or choose a model that needs fewer reasoning tokens.",
-			502,
-		);
+function sampleFailure(issue, { task, parameters }) {
+	if (issue === "length") {
+		const limit = sampleLimit(task);
+		if (parameters.max_tokens !== undefined && parameters.max_tokens < limit)
+			return new AbilityError(
+				`The sample reached your ${parameters.max_tokens}-token limit. Raise or clear Maximum tokens in Advanced controls.`,
+				502,
+			);
+		return new AbilityError(`The sample reached Studio’s ${limit}-token limit. Try another model for this task.`, 502);
+	}
 	if (issue === "refusal") return new AbilityError("The model refused the sample. Choose a different model.", 502);
 	if (issue === "wrong_view")
 		return new AbilityError(
@@ -193,7 +198,7 @@ export function aiRoutes(config, getAI) {
 							result = await result.json();
 						}
 						const issue = completionIssue(result);
-						if (issue) failure = sampleFailure(issue, task);
+						if (issue) failure = sampleFailure(issue, ctx.input);
 						return result;
 					},
 				};
@@ -206,7 +211,7 @@ export function aiRoutes(config, getAI) {
 						}),
 					]);
 					if (issue) {
-						failure = sampleFailure(issue, task);
+						failure = sampleFailure(issue, ctx.input);
 						throw failure;
 					}
 				} catch {
@@ -214,7 +219,7 @@ export function aiRoutes(config, getAI) {
 					// A later failure invalidates a previous pass without changing site preferences.
 					await ctx.kv.set(evidenceKey(ctx, task), outcome(false));
 					if (Date.now() - start >= 45000) throw new AbilityError("Workers AI did not respond in time.", 504);
-					throw failure ?? sampleFailure(null, task);
+					throw failure ?? sampleFailure(null, ctx.input);
 				} finally {
 					clearTimeout(timer);
 				}

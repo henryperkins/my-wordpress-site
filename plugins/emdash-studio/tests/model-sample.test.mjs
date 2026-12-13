@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createPlugin } from "../index.mjs";
 import { defaultModel, structuredInput } from "../ai-compat.mjs";
+import { baseTheme } from "../theme.mjs";
 
+const deepseek = "@cf/deepseek-ai/deepseek-v4.1-flash-1017";
 const inkling = "@cf/thinkingmachines/inkling-2-small";
 const gpt = "@cf/openai/gpt-oss-120b";
 const post = { title: "Library opening", excerpt: "Opening on Monday", body: "The library opens on Monday." };
@@ -15,16 +17,19 @@ function sample(respond, source = "binding") {
 	const records = new Map();
 	const ai = {
 		source,
-		models: async () => [inkling, gpt, defaultModel].map((name) => ({ name, task: { name: "Text Generation" } })),
+		models: async () =>
+			[inkling, gpt, defaultModel, deepseek].map((name) => ({ name, task: { name: "Text Generation" } })),
 		async run(model, input, options) {
 			calls.push({ model, input, options });
 			return respond(input);
 		},
 	};
-	const route = createPlugin({}, { getAI: () => ai }).routes["settings/ai/test"];
+	const routes = createPlugin({}, { getAI: () => ai }).routes;
+	const route = routes["settings/ai/test"];
 	return {
 		calls,
 		records,
+		catalog: () => routes["settings/ai/models"].handler({ input: {} }),
 		run(model = gpt, task = "post", parameters = {}) {
 			return route.handler({
 				user: { id: "editor", role: 50 },
@@ -38,6 +43,59 @@ function sample(respond, source = "binding") {
 		},
 	};
 }
+
+test("DeepSeek V4.1 Flash exposes verified controls and uses non-reasoning chat for each task", async () => {
+	const listing = await sample().catalog();
+	const model = listing.models.find((row) => row.name === deepseek);
+	assert.equal(model.support, "test");
+	assert.deepEqual(model.controls, ["temperature", "top_p", "max_tokens"]);
+	for (const [task, answer, limit] of [
+		["assistant", { view: "required" }, 48],
+		["post", post, 256],
+		["theme", baseTheme, 256],
+	]) {
+		const s = sample(() => Response.json(completion(answer)));
+		assert.equal((await s.run(deepseek, task)).passed, true);
+		assert.equal(s.calls.length, 1);
+		const { input } = s.calls[0];
+		assert.equal(input.reasoning_effort, "none");
+		assert.equal(input.max_completion_tokens, limit);
+		assert.equal(input.max_tokens, undefined);
+		assert.equal(input.temperature, task === "assistant" ? 0 : undefined);
+		const { name, strict, schema } = input.response_format.json_schema;
+		assert.equal(name, "studio_" + task);
+		assert.equal(strict, true);
+		assert.equal(schema.additionalProperties, false);
+		assert.deepEqual(schema.required.sort(), Object.keys(answer).sort());
+	}
+	const tuned = sample(() => completion({ view: "required" }), "rest");
+	await tuned.run(deepseek, "assistant", { temperature: 0.2, top_p: 0.8, max_tokens: 36 });
+	const { input } = tuned.calls[0];
+	assert.equal(input.reasoning_effort, "none");
+	assert.equal(input.max_completion_tokens, 36);
+	assert.equal(input.temperature, 0.2);
+	assert.equal(input.top_p, 0.8);
+});
+
+test("truncation only suggests clearing a custom cap when that would increase the sample limit", async () => {
+	for (const [task, parameters, limit, custom] of [
+		["assistant", {}, 48, false],
+		["assistant", { max_tokens: 32 }, 32, true],
+		["post", { max_tokens: 512 }, 256, false],
+		["theme", { max_tokens: 80 }, 80, true],
+	]) {
+		const s = sample(() => completion({ view: "required" }, "length"));
+		await assert.rejects(s.run(gpt, task, parameters), (error) => {
+			assert.equal(error.status, 502);
+			assert.match(error.message, /token limit/i);
+			assert.ok(error.message.includes(String(limit)));
+			assert.equal(/clear/i.test(error.message), custom);
+			return true;
+		});
+		assert.equal(s.calls.length, 1);
+		assert.equal(s.records.get("ai-check:editor:" + task).passed, false);
+	}
+});
 
 test("Llama classifies a specific field subset with low variability and honors explicit sampling controls", async () => {
 	const answer = { view: "required" };
