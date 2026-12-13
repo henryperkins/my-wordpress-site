@@ -1,10 +1,10 @@
 # Alex and the Lakefront enquiry inbox
 
-Alex can explain services, offer a form or send one confirmed request per conversation. Henry arranges consultations by email. The first conversation is free. Alex has no calendar tool.
+Alex can explain services, offer a form or send one confirmed request per conversation. The draft also lets visitors book a [Free Website Consultation](https://cal.com/henry-perkins-dhxr4t/30min) or have Henry arrange a time by email. The appointment is 30 minutes by Cal Video.
 
 ## Review before launch
 
-1. Review the [Main draft and all three procedure drafts](https://elevenlabs.io/app/agents/agents/agent_7501m6sm6e8kea2tqzzvqqa6y2sb/architect?branchId=agtbrch_2101m6sm6t72fqa9gscwpzqg9e65). Keep tool mocking enabled in tests. The five Alex simulations cover a corrected email address, withdrawal, uncertain delivery, a repeated project request and browsing.
+1. Review the [Main draft and all three procedure drafts](https://elevenlabs.io/app/agents/agents/agent_7501m6sm6e8kea2tqzzvqqa6y2sb/architect?branchId=agtbrch_2101m6sm6t72fqa9gscwpzqg9e65). Keep tool mocking enabled in tests. The draft simulations cover booking, refusal, unavailable slots, pending approval, uncertain results, requests by email, withdrawal, delivery failure, duplicate prevention and browsing. With mocks disabled, booking a slot sends a real invitation.
 2. Release the site through its normal checked deployment before publishing Alex. Verify that the existing EmDash Forms plugin and both inboxes are active. An unsigned JSON POST to `/api/alex/enquiry` must return 401. The old widget can continue running during the rollout.
 3. Check the draft on the website with browser tools available. Confirm that an on-screen link needs a click, visitors can correct the populated form, and refusing permission ends intake. A dashboard conversation alone cannot exercise the website callbacks.
 4. Publish the reviewed agent and procedures together when ready. A genuine unmocked submission will create a Forms record and notify the owner. Check the first approved submission in EmDash and verify the reply address and notification separately.
@@ -15,7 +15,8 @@ To roll back, return the agent to its previous version before rolling back the w
 
 | Request | EmDash Forms inbox | Follow-up |
 | --- | --- | --- |
-| Consultation | Website Consultation | Henry emails to arrange a time |
+| Consultation by email | Website Consultation | Henry emails to arrange a time |
+| Confirmed Cal.com consultation with approved brief | Website Consultation | The notes identify the existing appointment. No further scheduling is needed. |
 | Project | Project enquiries | Henry replies about the brief |
 | Personal follow-up | Project enquiries | The notes include the requested reply channel |
 
@@ -25,11 +26,20 @@ The handler reuses the [existing inbox and email delivery](enquiry-inbox.md). A 
 
 | Result | What Alex can say |
 | --- | --- |
-| `submitted` | The request was submitted. Scheduling still happens by email. |
+| `submitted` | The request was submitted. This status alone cannot confirm a booking. |
 | `previous_request_unchanged` | The earlier request remains unchanged. Offer direct email for a correction. |
 | `saved_notification_unconfirmed` | The inbox has the request. Email notification is unconfirmed. |
 | Validation failure | Correct the affected fields and repeat verification and permission. |
 | Timeout or other failure | Delivery is uncertain. Offer the form or direct email. Never automatically resubmit. |
+
+## Scheduling in the ElevenLabs draft
+
+Only the verification step can use the two calendar webhooks. Both target the public 30-minute event. They require no stored Cal.com account key. The private EmDash webhook uses a separate credential.
+
+- `get_available_slots` reads `GET /v2/slots` using version `2024-09-04`. Alex asks for the date and visitor’s time zone and offers returned openings in that zone. The 15-minute buffer follows the appointment. Cal.com controls availability and the two-hour minimum notice.
+- `book_meeting` calls `POST /v2/bookings` using version `2026-02-25` after explicit approval of the read-back. It sends the selected instant in UTC, the visitor’s name, email and IANA time zone, and the fixed event type. Only an accepted result with the correct start confirms a time.
+- For a pending request, wait for confirmation. For a timeout, check Cal.com before any new attempt. The inbox’s duplicate protection applies only to the enquiry. It cannot prevent duplicate bookings.
+- If the visitor approves sending the brief, the agent records an accepted appointment in EmDash with notes beginning “Already booked via Cal.com”. A failed inbox notification leaves the appointment intact. The existing form and email request remain available independently.
 
 ## Credentials and browser behavior
 
