@@ -3,16 +3,22 @@ import { expect, test, type Locator } from "@playwright/test";
 async function expectSuitableSource(image: Locator) {
 	await image.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
 	await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0)).toBe(true);
-	const metrics = await image.evaluate((element: HTMLImageElement) => {
+	const metrics = await image.evaluate(async (element: HTMLImageElement) => {
 		const { width, height } = element.getBoundingClientRect();
 		const originalWidth = Number(element.getAttribute("width"));
 		const originalHeight = Number(element.getAttribute("height"));
 		// A cover crop may need more pixels than the panel's visible width.
 		const required = Math.min(originalWidth, Math.max(width, height * originalWidth / originalHeight) * devicePixelRatio);
 		const candidates = element.srcset.split(", ").map((candidate) => Number(candidate.match(/ (\d+)w$/)?.[1])).filter(Boolean).sort((a, b) => a - b);
+		// The responsive element reports a density-adjusted naturalWidth. Decode
+		// its selected resource alone to measure actual pixels for both the
+		// static Chicago print and Cloudflare's negotiated photo variants.
+		const selected = new Image();
+		selected.src = element.currentSrc;
+		await selected.decode();
 		return {
 			width, height, required,
-			selected: Number(element.currentSrc.match(/width=(\d+)/)?.[1]),
+			selected: selected.naturalWidth,
 			budget: candidates.find((candidate) => candidate >= required - 1) ?? originalWidth,
 		};
 	});

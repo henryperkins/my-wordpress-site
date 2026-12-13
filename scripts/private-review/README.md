@@ -1,5 +1,9 @@
 # Lakefront Digital private review
 
+The existing private Worker serves the original review at `3b5b217`. This branch carries a
+[separate implementation for acceptance review](fidelity.md). Building it locally leaves the
+hosted comparison, CMS and production site unchanged.
+
 The review lives at [lakefront-review.lfd.workers.dev](https://lakefront-review.lfd.workers.dev/). [The comparison](https://lakefront-review.lfd.workers.dev/review) holds the phone and desktop screenshots and a three-step walkthrough. Cloudflare Access accepts a one-time PIN for the single owner address on its application policy. The site has no public aliases.
 
 ## What runs here

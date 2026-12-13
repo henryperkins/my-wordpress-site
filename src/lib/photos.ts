@@ -35,6 +35,11 @@ export const postPhotoKey = (slug: string | null, photo?: string | null): string
 // responsive with WebP. At the edge, let Cloudflare negotiate the best format with the browser.
 const format = import.meta.env.DEV ? "webp" : "auto";
 const WIDTHS = [480, 640, 800, 1000, 1200, 1600, 2000];
+// The water is part of the Chicago print. Use the original six WebP exports
+// so edge format negotiation cannot change the colour or texture under the SVG.
+export const lakePrintSrcset = WIDTHS.filter((width) => width <= PHOTOS.ripple.width)
+	.map((width) => `/brand/lakefront-ripple-${width}.webp ${width}w`).join(", ");
+
 const resized = (src: string, width: number) => `/cdn-cgi/image/width=${width},quality=75,format=${format},fit=scale-down,onerror=redirect${src}`;
 
 /** Resized copies at the standard widths below the photo's own, plus one at its own width. */

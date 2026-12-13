@@ -18,6 +18,19 @@ const modulePath = (relativePath) =>
 // Preserve sandbox()'s check that the LOADER binding is configured.
 const sandboxRunner = sandbox() ? modulePath("./src/lib/plugin-sandbox.ts") : undefined;
 
+// Serve the same Latin subsets and weight selections on every build. The upstream
+// Google Fonts response can change even when the family and weight list do not.
+const latinFaces = (file, weights, style = "normal") =>
+	weights.map((weight) => ({
+		src: ["./src/fonts/" + file + ".woff2"],
+		style,
+		weight,
+		unicodeRange: [
+			"U+0000-00FF", "U+0131", "U+0152-0153", "U+02BB-02BC", "U+02C6", "U+02DA", "U+02DC", "U+0304",
+			"U+0308", "U+0329", "U+2000-206F", "U+20AC", "U+2122", "U+2191", "U+2193", "U+2212", "U+2215", "U+FEFF", "U+FFFD",
+		],
+	}));
+
 export default defineConfig({
 	output: "server",
 	// Keep `astro dev` off Cloudflare's remote bindings. AI_SEARCH only exists remotely, so a dev run would index
@@ -74,18 +87,22 @@ export default defineConfig({
 	// Lakefront Digital type pairing: Manrope (headings, nav, buttons) + Source Sans 3 (body, forms).
 	fonts: [
 		{
-			provider: fontProviders.google(),
+			provider: fontProviders.local(),
 			name: "Manrope",
 			cssVariable: "--font-display",
-			weights: [400, 500, 600, 700, 800],
+			options: { variants: latinFaces("manrope/latin", [400, 500, 600, 700, 800]) },
 			fallbacks: ["ui-sans-serif", "system-ui", "sans-serif"],
 		},
 		{
-			provider: fontProviders.google(),
+			provider: fontProviders.local(),
 			name: "Source Sans 3",
 			cssVariable: "--font-body",
-			weights: [400, 600, 700],
-			styles: ["normal", "italic"],
+			options: {
+				variants: [
+					...latinFaces("source-sans-3/latin", [400, 600, 700]),
+					...latinFaces("source-sans-3/latin-italic", [400, 600, 700], "italic"),
+				],
+			},
 			fallbacks: ["ui-sans-serif", "system-ui", "sans-serif"],
 		},
 	],

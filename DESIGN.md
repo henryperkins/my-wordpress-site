@@ -629,6 +629,10 @@ Components are engineered and plainly labelled. Every control looks built rather
   - Switches are 40 × 24px pill tracks.
 
 ### Navigation
+
+> The navigation and illustrated cover below describe the approved reference. See the
+> [fidelity review](scripts/private-review/fidelity.md) for the pending motion, keyboard
+> and compact-screen changes on the review branch.
 - **Header:**
   - A sticky 76px bar with a lightly textured paper background and a fine teal rule along the bottom.
   - The order runs: the 40px horizontal logo, the links, the coral header button, then the assistant's button.

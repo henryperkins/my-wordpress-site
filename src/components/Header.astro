@@ -99,13 +99,15 @@ if (cta && ctaAttrs && isCurrent(cta.url, Astro.url)) {
 			Talk with Alex
 		</Button>
 		<button type="button" class="lf-iconbtn lf-iconbtn--outline lfw-menu" aria-expanded="false" aria-controls="lfw-mobile-nav" aria-label="Open menu" data-menu-toggle>
-			<span class="lfw-menu__open">Menu</span>
-			<span class="lfw-menu__close">Close</span>
-			<svg class="lfw-menu__mark" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
-				<path d="M2 4h14" />
-				<path d="M2 9h14" />
-				<path d="M2 14h14" />
-			</svg>
+			<span class="lfw-menu__face">
+				<span class="lfw-menu__open">Menu</span>
+				<span class="lfw-menu__close">Close</span>
+				<svg class="lfw-menu__mark" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+					<path d="M4 5h16" />
+					<path d="M4 12h16" />
+					<path d="M4 19h16" />
+				</svg>
+			</span>
 		</button>
 	</div>
 	<nav class="lfw-mobile" id="lfw-mobile-nav" aria-label="Menu" hidden data-mobile-nav>
@@ -183,10 +185,16 @@ if (cta && ctaAttrs && isCurrent(cta.url, Astro.url)) {
 
 <style>
 	.lfw-menu__mark { flex: none; overflow: visible; }
-	.lfw-menu__mark path { transform-origin: 9px 9px; }
-	.lfw-menu[aria-expanded="true"] .lfw-menu__mark path:first-child { transform: rotate(45deg) translateY(5px); }
+	.lfw-menu__mark path {
+		transform-origin: 12px 12px;
+		/* Keep the original 2/24 stroke and round caps as each line stretches. */
+		vector-effect: non-scaling-stroke;
+		stroke-width: calc(17px * 2 / 24);
+	}
+	/* Fold the 16-unit Menu strokes into the 12 × 12 Lucide X. */
+	.lfw-menu[aria-expanded="true"] .lfw-menu__mark path:first-child { transform: rotate(45deg) translateY(7px) scaleX(1.06066); }
 	.lfw-menu[aria-expanded="true"] .lfw-menu__mark path:nth-child(2) { transform: scaleX(0); opacity: 0; }
-	.lfw-menu[aria-expanded="true"] .lfw-menu__mark path:last-child { transform: rotate(-45deg) translateY(-5px); }
+	.lfw-menu[aria-expanded="true"] .lfw-menu__mark path:last-child { transform: rotate(-45deg) translateY(-7px) scaleX(1.06066); }
 	@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
 		/* Keep the CMS links stationary. Scale a single strip to the width of each label. */
 		.lfw-nav[data-ink] { position: relative; }
@@ -207,6 +215,7 @@ if (cta && ctaAttrs && isCurrent(cta.url, Astro.url)) {
 			transition: opacity var(--dur-fast) var(--ease-current), transform var(--dur-base) var(--ease-current);
 		}
 		.lfw-nav[data-ink="start"]::before { transition-property: opacity; }
+		.lfw-nav:has(> a[aria-current="location"])::before { border-radius: 0; }
 		.lfw-nav[data-ink]:not([data-ink="off"])::before { opacity: 1; }
 	}
 	@media (prefers-reduced-motion: no-preference) {
@@ -229,20 +238,8 @@ if (cta && ctaAttrs && isCurrent(cta.url, Astro.url)) {
 		@starting-style {
 			:global(.js) .lfw-mobile:not([hidden]) { opacity: 0; transform: translateY(-8px) scale(.975, .94); }
 		}
-		:global(.js) .lfw-mobile:not([hidden]) > a,
-		:global(.js) .lfw-mobile:not([hidden]) > div {
-			animation: menu-line var(--dur-base) var(--ease-current) var(--line-delay, 0ms) backwards;
-		}
-		:global(.js) .lfw-mobile > :nth-child(2) { --line-delay: 24ms; }
-		:global(.js) .lfw-mobile > :nth-child(3) { --line-delay: 48ms; }
-		:global(.js) .lfw-mobile > :nth-child(4) { --line-delay: 72ms; }
-		:global(.js) .lfw-mobile > :nth-child(n+5) { --line-delay: 96ms; }
 		.lfw-mobile__consult :global(.lf-icon) { transition: transform var(--dur-base) var(--ease-current); }
 		.lfw-mobile__consult:is(:hover, :focus-visible) :global(.lf-icon) { transform: translateX(4px); }
-	}
-	@keyframes menu-line {
-		from { opacity: 0; transform: translateY(-7px); }
-		to { opacity: 1; transform: none; }
 	}
 	:global(.lfw-alex-trigger) {
 		flex: none;

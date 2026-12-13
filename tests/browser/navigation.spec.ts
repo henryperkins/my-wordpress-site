@@ -68,9 +68,11 @@ test("the labelled menu floats over the page and returns focus on Escape", async
 	const position = async () => Math.round((await growth.boundingBox())!.y);
 	const before = await position();
 	await expect(toggle.getByText("Menu")).toBeVisible();
+	const tapTarget = await toggle.boundingBox();
 	await toggle.focus();
 	await page.keyboard.press("Enter");
 	await expect(toggle.getByText("Close")).toBeVisible();
+	expect(await toggle.boundingBox()).toEqual(tapTarget);
 	await expect(toggle).toHaveAttribute("aria-expanded", "true");
 	await expect(menu.locator('[aria-current="location"]')).toHaveText("Growth");
 	expect(await position()).toBe(before);

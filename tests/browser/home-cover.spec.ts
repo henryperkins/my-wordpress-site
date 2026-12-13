@@ -6,6 +6,10 @@ test("the illustrated cover keeps both direct enquiry links on a phone", async (
 	await page.evaluate(() => document.fonts.ready);
 	const hero = page.locator(".lfw-cover");
 	await expect(hero.locator(".lake-print")).toHaveAttribute("aria-hidden", "true");
+	const water = hero.locator(".lake-print img");
+	await expect.poll(() => water.evaluate((el: HTMLImageElement) =>
+		el.naturalWidth > 0 && new URL(el.currentSrc).pathname.startsWith("/brand/lakefront-ripple-"),
+	)).toBe(true);
 	await expect(hero.getByRole("heading", { level: 1 })).toBeVisible();
 	for (const [label, href] of [
 		["Book a consultation", "/consultation#enquiry"],
@@ -19,6 +23,31 @@ test("the illustrated cover keeps both direct enquiry links on a phone", async (
 	await page.setViewportSize({ width: 320, height: 568 });
 	await expect(hero.getByRole("link", { name: "Book a consultation" })).toBeInViewport({ ratio: 1 });
 	await expect(page.locator("#about .harbor-light")).toHaveAttribute("aria-hidden", "true");
+});
+
+test("the Chicago print leaves both actions visible just above the short-screen breakpoint", async ({ page }) => {
+	await page.setViewportSize({ width: 360, height: 741 });
+	await page.goto("/");
+	await page.evaluate(() => document.fonts.ready);
+	const hero = page.locator(".lfw-cover");
+	const project = hero.getByRole("link", { name: "Start a project" });
+	for (const width of [320, 350, 360, 375, 390, 601, 768]) {
+		await page.setViewportSize({ width, height: 741 });
+		await expect(project, String(width)).toBeInViewport({ ratio: 1 });
+	}
+	// Preserve the approved scale on taller screens.
+	await page.setViewportSize({ width: 390, height: 844 });
+	expect((await hero.locator(".lfw-cover__art").boundingBox())?.width).toBeCloseTo(844 * 0.31, 0);
+});
+
+test("the October consultation heading retains its two lines at 430px", async ({ page }) => {
+	await page.setViewportSize({ width: 430, height: 832 });
+	await page.goto("/");
+	const heading = page.locator("#consultation h2");
+	await expect(heading).toBeVisible();
+	await page.evaluate(() => document.fonts.ready);
+	const lines = await heading.evaluate((el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight));
+	expect(lines).toBeCloseTo(2, 1);
 });
 
 test("illustrated starting points remain direct links without scripts", async ({ browser, baseURL }) => {

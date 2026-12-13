@@ -70,9 +70,12 @@
 
 	.lake-bearings, .lake-needle { transform-origin: 300px 300px; }
 	.lake-needle { transform: rotate(var(--bearing, 0deg)); transition: transform var(--dur-slow) var(--ease-current); }
-	.js [data-arriving] .lake-bearings { animation: align-chart 1.15s var(--ease-current); }
-	.js [data-arriving] .lake-voyage { animation: sail-in 2.4s var(--ease-current); transform-origin: 385px 429px; }
-	.js [data-arriving] .lake-wake { animation: trace-wake 1.8s var(--ease-current); }
+	/* Match the split layout from first paint. A stacked print starts at rest. */
+	@media (min-width: 901px) {
+		.js [data-arriving] .lake-bearings { animation: align-chart var(--dur-slow) var(--ease-current); }
+		.js [data-arriving] .lake-voyage { animation: sail-in var(--dur-tide) var(--ease-current); transform-origin: 385px 429px; }
+		.js [data-arriving] .lake-wake { animation: trace-wake calc(var(--dur-tide) * .75) var(--ease-current); }
+	}
 	.lake-night { transition: opacity var(--dur-tide) var(--ease-current); }
 	[data-night] .lake-night { transition-delay: 100ms; }
 	.lake-sun, .lake-moon, .lake-gulls, .lake-reflection, .lake-clouds, .lake-sloop {

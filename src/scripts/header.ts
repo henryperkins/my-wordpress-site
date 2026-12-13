@@ -43,10 +43,14 @@ if (header && inner) {
 	}
 
 	const isOpen = () => toggle?.getAttribute("aria-expanded") === "true";
+	const syncDivider = () => header.classList.toggle("is-scrolled", window.scrollY > 8 || isOpen());
+	syncDivider();
+	window.addEventListener("scroll", syncDivider, { passive: true });
 	const setOpen = (open: boolean) => {
 		if (!toggle || !panel) return;
 		toggle.setAttribute("aria-expanded", String(open));
 		toggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+		syncDivider();
 		// A closing panel can still be painted briefly during a discrete display transition.
 		panel.inert = !open;
 		panel.hidden = !open;

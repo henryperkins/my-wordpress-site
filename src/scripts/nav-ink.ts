@@ -10,8 +10,8 @@ export function followNavigation(nav: HTMLElement) {
 			delete nav.dataset.ink;
 			return;
 		}
-		const selected = hovered ?? links.find((link) => link.matches(":focus-visible"))
-			?? links.find((link) => link.matches("[aria-current], .is-current"));
+		// Keyboard focus has its own ring. Keep the section marker visible as focus moves.
+		const selected = hovered ?? links.find((link) => link.matches("[aria-current], .is-current"));
 		if (selected) {
 			const box = selected.getBoundingClientRect();
 			const edge = box.left - nav.getBoundingClientRect().left + 14;
@@ -35,7 +35,6 @@ export function followNavigation(nav: HTMLElement) {
 	};
 	nav.addEventListener("pointerleave", release);
 	nav.addEventListener("focusin", release);
-	nav.addEventListener("focusout", () => requestAnimationFrame(position));
 	motion.addEventListener("change", position);
 	new ResizeObserver(position).observe(nav);
 	position();

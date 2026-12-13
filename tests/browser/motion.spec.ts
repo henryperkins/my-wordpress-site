@@ -36,7 +36,32 @@ test("the Chicago print handles pointer, keyboard and interrupted changes withou
 	await expect(page).toHaveURL(/\/$/);
 });
 
-test("the desktop line tracks pointer and keyboard without changing the section", async ({ page }) => {
+test("only the side-by-side print has an entrance, and all three parts finish within one tide", async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: "no-preference" });
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto("/");
+	const print = page.locator("[data-lake-scene]");
+	// Computed names survive animationend, so this also checks a slow page load.
+	const entrance = () => print.evaluate((el) => [".lake-bearings", ".lake-voyage", ".lake-wake"].map((selector) => {
+		const style = getComputedStyle(el.querySelector(selector)!);
+		return [style.animationName, style.animationDuration];
+	}));
+	const still = [["none", "0s"], ["none", "0s"], ["none", "0s"]];
+	expect(await entrance()).toEqual(still);
+	await print.getByRole("button").click();
+	await expect(print).toHaveAttribute("data-night", "");
+	await page.setViewportSize({ width: 900, height: 900 });
+	expect(await entrance()).toEqual(still);
+	await page.setViewportSize({ width: 901, height: 900 });
+	await page.reload();
+	expect(await entrance()).toEqual([["align-chart", "0.36s"], ["sail-in", "0.64s"], ["trace-wake", "0.48s"]]);
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	// The global reduced-motion fallback sets durations to 1ms even without an animation.
+	expect((await entrance()).map(([name]) => name)).toEqual(["none", "none", "none"]);
+	expect(await print.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+});
+
+test("the desktop line follows the pointer and preserves the current section during keyboard navigation", async ({ page }) => {
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.goto("/services#growth");
 	const nav = page.locator(".lfw-nav");
@@ -61,7 +86,10 @@ test("the desktop line tracks pointer and keyboard without changing the section"
 	await current.focus();
 	await page.keyboard.press("Shift+Tab");
 	await expect(hosting).toBeFocused();
-	await lineAt(hosting);
+	await expect(hosting).toHaveCSS("outline-style", "solid");
+	await expect(hosting).toHaveCSS("outline-width", "2px");
+	await atRest(nav);
+	await lineAt(current);
 	await expect(current).toHaveText("Growth");
 	await page.emulateMedia({ reducedMotion: "reduce" });
 	await expect(nav).not.toHaveAttribute("data-ink");
@@ -75,6 +103,9 @@ test("reversing the menu during dismissal keeps focus and links usable", async (
 	const menu = page.locator("[data-mobile-nav]");
 	await toggle.click();
 	await expect(menu).toBeVisible();
+	await expect(menu).toHaveCSS("transition-duration", "0.22s, 0.22s");
+	expect(await menu.locator(":scope > *").evaluateAll((rows) =>
+		rows.every((row) => getComputedStyle(row).animationName === "none"))).toBe(true);
 	// Reverse within one frame. A pending exit must never hide a newly opened menu.
 	const inert = await toggle.evaluate((el) => {
 		const panel = document.querySelector<HTMLElement>("[data-mobile-nav]")!;

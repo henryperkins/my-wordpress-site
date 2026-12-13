@@ -327,6 +327,21 @@ h4,
   .lfw-cover__art { width: min(75vw, 31svh, 288px); }
   .lfw-cover .lf-eyebrow--list { font-size: var(--fs-micro); }
 }
+/* Just above the copy-first breakpoint, leave room through the second action.
+   The lead and eyebrow each wrap again on narrow phones. Only cap the print
+   when needed, so taller screens retain the original size and composition. */
+@media (max-width: 900px) and (min-height: 741px) {
+  .lfw-cover__art { max-width: calc(100svh - 424px); }
+  @media (max-width: 600px) {
+    .lfw-cover__art { max-width: calc(100svh - 532px); }
+  }
+  @media (max-width: 374px) {
+    .lfw-cover__art { max-width: calc(100svh - 572px); }
+  }
+  @media (max-width: 339px) {
+    .lfw-cover__art { max-width: calc(100svh - 600px); }
+  }
+}
 .lfw-paths--prints .lfw-path {
   --path-ic: clamp(var(--space-20), 10vw, var(--space-32));
   column-gap: var(--space-5);
@@ -334,6 +349,9 @@ h4,
 .lfw-paths--prints .lfw-path__icon { background: none; }
 .lfw-paths--prints .lfw-path__copy { padding-top: 0; }
 .lfw-paths--prints .lfw-path:focus-within .lfw-path__title { color: var(--text-link); }
+/* Retain fractional glyph advances so the consultation heading keeps its
+   two lines at 430px on engines that otherwise round each character. */
+.lfw-stepsplit__copy > .lfw-h2 { text-rendering: geometricPrecision; }
 @media (max-width: 600px) {
   .lfw-paths--prints .lfw-path {
     --path-ic: clamp(var(--space-16), 21vw, var(--space-24));
