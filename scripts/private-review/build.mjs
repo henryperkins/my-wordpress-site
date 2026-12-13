@@ -206,6 +206,12 @@ for (const [folder, slug] of [
 	}
 }
 for (const [name, path] of [
+	["navigation-1440.png", "/review/header-wide.webp"],
+	["navigation-390.png", "/review/menu-phone.webp"],
+]) {
+	encode(path, await sharp(join(captures, "candidate", name)).webp({ lossless: true }).toBuffer());
+}
+for (const [name, path] of [
 	["client.js", "/review.js"],
 	["review.css", "/review.css"],
 ])

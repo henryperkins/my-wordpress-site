@@ -4,7 +4,9 @@ The review lives at [lakefront-review.lfd.workers.dev](https://lakefront-review.
 
 ## What runs here
 
-The private Worker serves a point-in-time copy of the illustrated homepage and the four unchanged destination layouts rendered by the project’s production Astro build. A fresh local EmDash site supplies published pages, menus and branding. The builder takes the current legal sections from the public pages, strips their scripts and uses the project’s legal navigation code. Only the selected pages, the comparison, search and their referenced resources are packed. The blog, CMS, admin routes and customer records are absent.
+The private Worker serves a point-in-time copy of the illustrated homepage and the four destination layouts rendered by the project’s production Astro build. The updated header runs across these pages, the legal pages, search and the comparison. A fresh local EmDash site supplies published pages, menus and branding. The builder takes the current legal sections from the public pages, strips their scripts and uses the project’s legal navigation code. Only the selected pages, the comparison, search and their referenced resources are packed. The blog, CMS, admin routes and customer records are absent.
+
+[Open Growth](https://lakefront-review.lfd.workers.dev/services#growth) to check the section underline. On a phone, open **Menu** to see the active section and the two contact links. Press Escape to close the panel without losing your place. Choosing SEO in the service tabs restores the Services page marker.
 
 Ordinary and JavaScript form submissions use the project’s enquiry validator. A checked **Test a failed submission** box returns the entered values to the same browser for a retry. A successful test acknowledges the request without storing it or sending mail. The Alex buttons simulate a call and calendar choice. Phone and email links explain the simulation. Search runs against the bundled page summaries. There is no background synchronization.
 

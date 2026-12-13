@@ -111,6 +111,24 @@
 	gap: clamp(0.8rem, 2vw, 2rem);
 	margin-block: 1.9rem;
 }
+.review-nav {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(15rem, 30%);
+	gap: clamp(1.5rem, 4vw, 4rem);
+	align-items: start;
+	margin-block: 2.5rem;
+	padding-block: 2.25rem;
+	border-block: 1px solid #bdd4d4;
+}
+.review-nav h2 {
+	margin-top: 0;
+}
+.review-nav p {
+	margin-bottom: 1.5rem;
+}
+.review-nav a:has(img) {
+	display: block;
+}
 .review-guide figcaption {
 	font:
 		800 1.05rem/1.5 var(--font-display),
@@ -147,7 +165,8 @@
 	scroll-margin-top: 7rem;
 }
 @media (max-width: 720px) {
-	.review-guide .compare {
+	.review-guide .compare,
+	.review-nav {
 		grid-template-columns: 1fr;
 		gap: 1.5rem;
 	}

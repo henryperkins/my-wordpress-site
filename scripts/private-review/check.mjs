@@ -85,6 +85,14 @@ for (const engine of projects) {
 			if (u.hash) assert(hashes.get(u.pathname).has(decodeURIComponent(u.hash.slice(1))), "Missing anchor " + u.href);
 		}
 		console.log(engineName, links.size, "destinations, all anchors present.");
+		await first.setViewportSize({ width: 1440, height: 900 });
+		await first.goto("/services#growth");
+		const current = first.locator("header .lfw-nav a[aria-current]");
+		await expect(current).toHaveText("Growth");
+		await expect(current).toHaveAttribute("aria-current", "location");
+		await first.locator('[role="tab"][aria-controls="seo"]').click();
+		await expect(current).toHaveText("Services");
+		await expect(current).toHaveAttribute("aria-current", "page");
 		await first.close();
 		const mobile = await session({ width: 390, height: 844 });
 		const entry = async (text) => {
@@ -131,8 +139,25 @@ for (const engine of projects) {
 		await entry("See growth services");
 		await expect(mobile).toHaveURL(baseURL + "/services#growth");
 		await expect(mobile.locator("#growth")).toBeInViewport();
+		const menuButton = mobile.locator("[data-menu-toggle]");
+		const menu = mobile.getByRole("navigation", { name: "Menu", exact: true });
+		await mobile.evaluate(() => document.fonts.ready);
+		const top = async () => Math.round((await mobile.locator("#growth").boundingBox()).y);
+		const before = await top();
+		await expect(menuButton.getByText("Menu")).toBeVisible();
+		await menuButton.click();
+		await expect(menuButton.getByText("Close")).toBeVisible();
+		await expect(menu.locator('a[aria-current="location"]')).toHaveText("Growth");
+		await expect(menu.getByRole("link").last()).toHaveAccessibleDescription("AI assistant");
+		assert.equal(await top(), before);
+		if (shots) await mobile.screenshot({ path: shots + "/" + engineName + "-menu.png" });
+		await mobile.keyboard.press("Escape");
+		await expect(menuButton).toBeFocused();
+		await expect(menu).toBeHidden();
+		assert.equal(await top(), before);
 		await mobile.locator("#growth").getByRole("link", { name: "Explore SEO" }).click();
 		await expect(mobile).toHaveURL(baseURL + "/services#seo");
+		await expect(mobile.locator('[data-mobile-nav] a[aria-current]')).toHaveText("Services");
 		await expect(mobile.locator("#seo")).toBeVisible();
 		await mobile.goto("/");
 		await mobile.locator(".lfw-cover").getByRole("link", { name: "Start a project" }).click();
@@ -148,6 +173,7 @@ for (const engine of projects) {
 		await mobile.getByRole("navigation", { name: "Menu", exact: true }).getByRole("link", { name: "About" }).click();
 		await expect(mobile.locator("#about")).toContainText("Henry Perkins");
 		await expect(mobile.locator("#about")).toBeInViewport();
+		await expect(mobile.locator('[data-mobile-nav] a[aria-current]')).toHaveText("About");
 		for (const id of ["apps", "specs"]) {
 			await mobile.goto("/hosting#" + id);
 			await expect(mobile.locator("#" + id)).toBeInViewport();

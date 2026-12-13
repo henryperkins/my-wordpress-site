@@ -42,7 +42,8 @@ try {
 			const fields = await page.evaluate(() => ({
 				text: document.querySelector("main").innerText.replace(/\s+/g, " ").trim(),
 				links: Array.from(document.querySelectorAll("header a,main a,footer a"), (a) => [
-					a.textContent.trim(),
+					// The new mobile assistant link has a separate description. Compare its label and URL.
+					(a.querySelector("#lfw-menu-alex") ?? a).textContent.trim(),
 					a.getAttribute("href"),
 				]),
 				images: Array.from(document.images, (i) => [i.getAttribute("src"), i.alt]),
@@ -60,6 +61,25 @@ try {
 			}
 			console.log(summary);
 			await writeFile(join(dir, slug + ".html"), await res.body());
+			if (name === "candidate" && slug === "services") {
+				// Record the built navigation itself so a desktop reviewer can see the small-screen state.
+				for (const [width, height] of [[1440, 351], [390, 559]]) {
+					await page.setViewportSize({ width, height: 844 });
+					await page.goto("about:blank");
+					await page.goto(origin + "/services#growth");
+					await page.evaluate(() => document.fonts.ready);
+					if (width === 390) await page.getByRole("button", { name: "Open menu" }).click();
+					const selected = page.locator('header nav a[aria-current="location"]:visible');
+					await selected.waitFor();
+					assert.equal(await selected.innerText(), "Growth");
+					await page.screenshot({
+						path: join(dir, "navigation-" + width + ".png"),
+						clip: { x: 0, y: 0, width, height },
+						animations: "disabled",
+					});
+				}
+				await page.setViewportSize({ width: 1440, height: 948 });
+			}
 			if (slug !== "home") continue;
 			for (const [width, height] of [
 				[1440, 948],
