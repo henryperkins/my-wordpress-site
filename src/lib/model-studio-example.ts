@@ -122,12 +122,14 @@ const images = ready.filter((item) => item.mimeType.startsWith("image/"));
 const targets: MediaTarget[] = images.map(({ id }) => ({ kind: "item", id }));
 targets.push({ kind: "page", page: 2, cursor: images[12].id });
 
-async function lookup(context: MediaContext, position: number) {
-	const { site, userId, source, now } = context;
-	const slot = Math.floor(now / 300000);
-	const key = JSON.stringify([site, userId, source, slot, targets[position].kind, position]);
+const selectionLifetime = 5 * 60 * 1000;
+
+async function lookup(context: MediaContext, position: number, issuedAt = context.now) {
+	const { site, userId, source } = context;
+	const key = JSON.stringify([site, userId, source, issuedAt, targets[position].kind, position]);
 	const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
-	return Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
+	const hash = Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
+	return `${issuedAt}_${hash}`;
 }
 
 export const exampleMedia: ExampleMedia = {
@@ -142,8 +144,14 @@ export const exampleMedia: ExampleMedia = {
 	},
 	async resolve(context, ref, kind) {
 		if (context.source !== "example") return null;
+		// A list opened just before the clock rolls over still gets its full five minutes.
+		const match = /^(\d{1,16})_[a-f0-9]{64}$/.exec(ref);
+		if (!match) return null;
+		const issuedAt = Number(match[1]);
+		const age = context.now - issuedAt;
+		if (!Number.isSafeInteger(issuedAt) || age < 0 || age >= selectionLifetime) return null;
 		for (const [index, target] of targets.entries()) {
-			if (target.kind === kind && ref === (await lookup(context, index))) return { ...target };
+			if (target.kind === kind && ref === (await lookup(context, index, issuedAt))) return { ...target };
 		}
 		return null;
 	},

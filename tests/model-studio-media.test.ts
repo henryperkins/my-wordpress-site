@@ -98,6 +98,19 @@ test("example media mirrors the installed read schemas", async (t) => {
 	}
 });
 
+test("example selections last five minutes from issue, even across a clock boundary", async () => {
+	const { exampleMedia } = await import("../src/lib/model-studio-example.ts");
+	const context = { site: "https://site.invalid", userId: "editor-A", source: "example" as const, now: 299_999 };
+	for (const target of [{ kind: "item", id: "s03" }, { kind: "page", page: 2, cursor: "s13" }] as const) {
+		const ref = await exampleMedia.issue(context, target);
+		const read = (age: number) => exampleMedia.resolve({ ...context, now: context.now + age }, ref, target.kind);
+		assert.deepEqual(await read(1), target);
+		assert.deepEqual(await read(299_999), target);
+		assert.equal(await read(300_000), null);
+		assert.equal(await read(-1), null);
+	}
+});
+
 test("example references bind site, caller, source, time, position and operation", async () => {
 	const { exampleMedia } = await import("../src/lib/model-studio-example.ts");
 	const context = { site: "https://site.invalid", userId: "editor-A", now: 1234567, source: "example" };
