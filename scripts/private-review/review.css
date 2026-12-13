@@ -123,6 +123,14 @@
 .review-nav h2 {
 	margin-top: 0;
 }
+.review-motion {
+	align-items: center;
+	padding-bottom: 0;
+	border-bottom: 0;
+}
+.review-motion p:last-child {
+	margin-bottom: 0;
+}
 .review-nav p {
 	margin-bottom: 1.5rem;
 }

@@ -86,6 +86,16 @@ for (const engine of projects) {
 		}
 		console.log(engineName, links.size, "destinations, all anchors present.");
 		await first.setViewportSize({ width: 1440, height: 900 });
+		await first.goto("/");
+		const view = first.locator(".lake-switch");
+		await expect(view).toHaveAccessibleName("Show night view of Chicago");
+		await view.click();
+		await expect(first.locator(".lake-moon")).toHaveCSS("opacity", "1");
+		await expect(view).toHaveAccessibleName("Show day view of Chicago");
+		if (shots) await first.screenshot({ path: shots + "/" + engineName + "-night.png" });
+		await view.press("Enter");
+		await expect(first.locator(".lake-sun")).toHaveCSS("opacity", "1");
+		await expect(view).toHaveAccessibleName("Show night view of Chicago");
 		await first.goto("/services#growth");
 		const current = first.locator("header .lfw-nav a[aria-current]");
 		await expect(current).toHaveText("Growth");
@@ -204,6 +214,9 @@ for (const engine of projects) {
 		await mobile.close();
 		console.log(engineName, "7 routes, hosting, keyboard, app, mail retry, booking and local search passed.");
 		const plain = await session({ width: 390, height: 844 }, false);
+		await plain.goto("/");
+		await expect(plain.locator(".lake-print")).toBeVisible();
+		await expect(plain.locator(".lake-switch")).toBeHidden();
 		for (const path of ["/contact?service=hosting#enquiry", "/consultation#enquiry"]) {
 			await plain.goto(path);
 			await sample(plain);

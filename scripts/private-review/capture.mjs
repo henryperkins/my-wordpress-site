@@ -39,8 +39,18 @@ try {
 			assert.equal(page.url(), origin + path);
 			await page.locator("main h1").first().waitFor({ state: "attached" });
 			await page.evaluate(() => document.fonts.ready);
-			const fields = await page.evaluate(() => ({
-				text: document.querySelector("main").innerText.replace(/\s+/g, " ").trim(),
+			// The illustration's view switch adds a UI label, not CMS text. Compare
+			// the page copy with just this control omitted, then capture it in place.
+			const copy = await page.evaluate(() => {
+				const control = document.querySelector("button.lake-switch");
+				const wasHidden = control?.hidden;
+				if (control) control.hidden = true;
+				const text = document.querySelector("main").innerText.replace(/\s+/g, " ").trim();
+				if (control) control.hidden = wasHidden;
+				return text;
+			});
+			const fields = await page.evaluate((text) => ({
+				text,
 				links: Array.from(document.querySelectorAll("header a,main a,footer a"), (a) => [
 					// The new mobile assistant link has a separate description. Compare its label and URL.
 					(a.querySelector("#lfw-menu-alex") ?? a).textContent.trim(),
@@ -48,7 +58,7 @@ try {
 				]),
 				images: Array.from(document.images, (i) => [i.getAttribute("src"), i.alt]),
 				contact: document.querySelector("footer a[href^='mailto:']").textContent.trim(),
-			}));
+			}), copy);
 			assert(fields.contact.endsWith("@lakefrontdigital.io"));
 			const summary = name + " " + path + " " + fields.contact;
 			if (name === "live") references.set(slug, fields);
@@ -94,6 +104,14 @@ try {
 				await page.screenshot({ path: join(dir, "home-" + width + ".png"), animations: "disabled" });
 			}
 			await page.setViewportSize({ width: 1440, height: 948 });
+			if (name === "candidate") {
+				await page.getByRole("button", { name: "Show night view of Chicago" }).click();
+				await page.mouse.move(10, 90);
+				await page.locator(".lake-scene[data-night]").screenshot({
+					path: join(dir, "chicago-night.png"),
+					animations: "disabled",
+				});
+			}
 		}
 		await page.close();
 	}
