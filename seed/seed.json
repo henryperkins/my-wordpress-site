@@ -1916,8 +1916,8 @@
 			"items": [
 				{
 					"type": "custom",
-					"label": "hello@lakefrontdigital.io",
-					"url": "mailto:hello@lakefrontdigital.io"
+					"label": "henry@lakefrontdigital.io",
+					"url": "mailto:henry@lakefrontdigital.io"
 				},
 				{
 					"type": "custom",
@@ -3143,7 +3143,7 @@
 								{
 									"_key": "m70",
 									"_type": "link",
-									"href": "mailto:hello@lakefrontdigital.io"
+									"href": "mailto:henry@lakefrontdigital.io"
 								},
 								{
 									"_key": "m71",
@@ -3155,7 +3155,7 @@
 								{
 									"_type": "span",
 									"_key": "s72",
-									"text": "hello@lakefrontdigital.io",
+									"text": "henry@lakefrontdigital.io",
 									"marks": [
 										"m70"
 									]
@@ -3641,7 +3641,7 @@
 								{
 									"_key": "m1w",
 									"_type": "link",
-									"href": "mailto:hello@lakefrontdigital.io"
+									"href": "mailto:henry@lakefrontdigital.io"
 								}
 							],
 							"children": [
@@ -3654,7 +3654,7 @@
 								{
 									"_type": "span",
 									"_key": "s1x",
-									"text": "hello@lakefrontdigital.io",
+									"text": "henry@lakefrontdigital.io",
 									"marks": [
 										"m1w"
 									]
@@ -3773,7 +3773,7 @@
 								{
 									"_key": "m2e",
 									"_type": "link",
-									"href": "mailto:hello@lakefrontdigital.io"
+									"href": "mailto:henry@lakefrontdigital.io"
 								},
 								{
 									"_key": "m2h",
@@ -3785,7 +3785,7 @@
 								{
 									"_type": "span",
 									"_key": "s2f",
-									"text": "hello@lakefrontdigital.io",
+									"text": "henry@lakefrontdigital.io",
 									"marks": [
 										"m2e"
 									]
