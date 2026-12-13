@@ -3,6 +3,7 @@ import type { BlockComponentProps } from "emdash/ui";
 import type { PageContentBlock } from "../../../emdash-env";
 import Ctas from "../Ctas.astro";
 import Eyebrow from "../Eyebrow.astro";
+import LakePrint from "../LakePrint.astro";
 import Photo from "../Photo.astro";
 import Tag from "../Tag.astro";
 import Wave from "../Wave.astro";
@@ -19,6 +20,8 @@ const title = splitHeadline(value.headline, value.highlight);
 // "wave": the photo runs to the page's right edge behind a wave. Anything else, including older content without the
 // field, keeps the rounded photo panel.
 const wave = value.layout === "wave";
+// The illustrated cover uses only the bundled water texture. Preserve authored photo choices.
+const cover = Astro.url.pathname === "/" && index === 0 && !value.image && value.photo === "ripple";
 // The wave layout keeps its highlighted words on one line when they fit the headline's narrowest line (about 7em, at
 // 320 and 901px), such as "look after". Longer highlights, such as older content's "look after your website", wrap
 // like the rest of the headline instead of running off the page.
@@ -30,8 +33,8 @@ const lead = value.lead?.replace(/(\S)—(?=\S)/g, "$1⁠—");
 
 {
 	wave ? (
-		<section class="lfw-hero lfw-hero--wave" id={value.anchor_id || undefined}>
-			{/* The copy comes first in reading order; stacked, the grid shows the photo above it */}
+		<section class:list={["lfw-hero lfw-hero--wave", cover && "lfw-cover"]} id={value.anchor_id || undefined}>
+			{/* The copy comes first in reading order, even when the artwork stacks above it */}
 			<div class="lfw-hero__body">
 				{eyebrow.length > 1 && <Eyebrow items={eyebrow} />}
 				{eyebrow.length === 1 && <Eyebrow rule="leading">{eyebrow[0]}</Eyebrow>}
@@ -52,11 +55,15 @@ const lead = value.lead?.replace(/(\S)—(?=\S)/g, "$1⁠—");
 					)
 				}
 			</div>
-			<div class="lfw-hero__bleed">
-				<Photo image={value.image} photo={value.photo} fallback="shore" priority={index === 0} decorative={!value.image} layout="heroWave" />
-				<Wave name="wave-edge-vertical" class="lfw-hero__edge lfw-hero__edge--v" />
-				<Wave name="wave-edge-horizontal" class="lfw-hero__edge lfw-hero__edge--h" />
-			</div>
+			{cover ? (
+				<div class="lfw-cover__art"><LakePrint index={index} /></div>
+			) : (
+				<div class="lfw-hero__bleed">
+					<Photo image={value.image} photo={value.photo} fallback="shore" priority={index === 0} decorative={!value.image} layout="heroWave" />
+					<Wave name="wave-edge-vertical" class="lfw-hero__edge lfw-hero__edge--v" />
+					<Wave name="wave-edge-horizontal" class="lfw-hero__edge lfw-hero__edge--h" />
+				</div>
+			)}
 		</section>
 	) : (
 		<section class="lfw-hero" id={value.anchor_id || undefined}>

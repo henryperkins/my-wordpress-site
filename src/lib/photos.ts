@@ -71,6 +71,11 @@ const LAYOUTS = {
 	// The wave hero's photo spans the last two of its four tracks, to the page's right edge: half the view while the
 	// copy and photo tracks share the space (to 1160px), then the 580px track plus the right-hand margin (50vw + 20px
 	// from 1200px). It's as tall as the copy beside it, about 700px. Stacked, it's a full-width strip.
+	lakePrint: [
+		{ media: "(max-width: 600px)", width: "min(62vw, 25.63svh, 238px)" },
+		{ media: "(max-width: 900px)", width: "298px" },
+		{ width: "min(38vw, 480px)" },
+	],
 	heroWave: [
 		{ media: "(max-width: 900px)", width: "100vw", height: "clamp(200px, 46vw, 340px)" },
 		{ width: "max(50vw, min(100vw - 580px, 50vw + 20px))", height: "700px" },

@@ -286,3 +286,82 @@ h4,
     background: CanvasText;
   }
 }
+
+/* The illustrated home cover uses the same block, copy and photo selection as the wave hero. */
+.lfw-hero.lfw-cover {
+  border-block: 1px solid var(--border-default);
+  background: var(--surface-canvas) url("/images/paper-grain.svg");
+  margin-bottom: var(--space-16);
+}
+.lfw-cover .lfw-hero__body {
+  padding-block: var(--space-12);
+  gap: var(--space-5);
+}
+.lfw-cover .lfw-display {
+  letter-spacing: var(--ls-display);
+  line-height: 1.06;
+}
+.lfw-cover .lfw-brandword {
+  color: var(--teal-600);
+}
+.lfw-cover__art {
+  grid-column: 3;
+  grid-row: 1;
+  width: 100%;
+  align-self: center;
+  justify-self: center;
+}
+@media (max-width: 900px) {
+  .lfw-cover__art {
+    grid-column: 2;
+    width: min(100%, 360px);
+    margin-top: var(--space-4);
+  }
+  .lfw-cover .lfw-hero__body {
+    padding: var(--space-3) 0 var(--space-10);
+    gap: var(--space-4);
+  }
+  .lfw-cover .lfw-hero__pair { margin-top: 0; }
+  .lfw-hero.lfw-cover { margin-bottom: var(--space-10); }
+}
+@media (max-width: 600px) {
+  .lfw-cover__art { width: min(75vw, 31svh, 288px); }
+  .lfw-cover .lf-eyebrow--list { font-size: var(--fs-micro); }
+}
+.lfw-paths--prints .lfw-path {
+  --path-ic: clamp(var(--space-20), 10vw, var(--space-32));
+  column-gap: var(--space-5);
+}
+.lfw-paths--prints .lfw-path__icon { background: none; }
+.lfw-paths--prints .lfw-path__copy { padding-top: 0; }
+.lfw-paths--prints .lfw-path:focus-within .lfw-path__title { color: var(--text-link); }
+@media (max-width: 600px) {
+  .lfw-paths--prints .lfw-path {
+    --path-ic: clamp(var(--space-16), 21vw, var(--space-24));
+    column-gap: var(--space-3);
+  }
+}
+
+@media (min-width: 901px) {
+  .lfw-plainsplit__grid--harbor {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  }
+}
+
+/* On short screens put the offer first, so the artwork doesn't push both actions off-screen. */
+@media (max-width: 900px) and (max-height: 740px) {
+  .lfw-cover .lfw-hero__body {
+    grid-row: 1;
+    padding-block: var(--space-8) var(--space-4);
+  }
+  .lfw-cover__art {
+    grid-row: 2;
+    margin-block: 0 var(--space-6);
+  }
+}
+@media (max-width: 360px) and (max-height: 600px) {
+  .lfw-cover .lfw-hero__body {
+    padding-top: var(--space-4);
+    gap: var(--space-3);
+  }
+}

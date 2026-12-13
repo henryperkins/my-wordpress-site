@@ -1,0 +1,66 @@
+---
+import Icon from "./Icon.astro";
+
+// Keep the editor's service glyph inside the drawing. Art follows the glyph, even if routes move.
+interface Props { icon: string }
+const { icon } = Astro.props;
+---
+<span class="route-print" aria-hidden="true">
+	<svg viewBox="0 0 128 128" fill="none" stroke="var(--lake-navy)" stroke-width="1.6" stroke-linejoin="round">
+		<circle cx="64" cy="64" r="56" fill="var(--teal-50)" stroke="var(--foam-aqua)" stroke-dasharray="2 4" />
+		{icon === "layout-template" && (
+			<g>
+				<circle cx="94" cy="35" r="19" fill="var(--harbor-gold)" stroke="none" />
+				<path d="M13 47h80v59H13z" fill="var(--lake-navy)" />
+				<path d="M20 39h80v59H20z" fill="var(--foam-aqua)" />
+				<path d="M27 31h80v59H27z" fill="var(--foam-white)" />
+				<path d="M27 31h80v12H27z" fill="var(--current-teal)" />
+				<path d="M33 37h14" stroke="var(--foam-white)" stroke-width="3" stroke-dasharray="3 2" />
+			</g>
+		)}
+		{icon === "settings" && (
+			<g>
+				<circle cx="64" cy="64" r="44" fill="var(--current-teal)" />
+				<path d="M24 48l80 32M48 104l32-80" stroke="var(--foam-white)" stroke-width="9" />
+				<circle cx="64" cy="64" r="29" fill="var(--foam-white)" />
+				<circle cx="64" cy="64" r="49" />
+				<circle cx="109" cy="44.5" r="6" fill="var(--harbor-gold)" />
+			</g>
+		)}
+		{icon === "code-xml" && (
+			<g>
+				<path d="M13 82l51-26 51 26-51 26z" fill="var(--lake-navy)" />
+				<path d="M13 66l51-26 51 26-51 26z" fill="var(--foam-aqua)" />
+				<path d="M13 50l51-26 51 26-51 26z" fill="var(--foam-white)" />
+				<path d="M95 35V11m-12 12h24" stroke-dasharray="3 2" />
+				<circle cx="95" cy="23" r="6" fill="var(--harbor-gold)" />
+			</g>
+		)}
+		{icon === "chart-column" && (
+			<g>
+				<circle cx="86" cy="39" r="22" fill="var(--harbor-gold)" stroke="none" />
+				<path d="M18 92h24V76h22V60h22V44h22v61H18z" fill="var(--current-teal)" />
+				<path d="M42 77v28m22-45v45m22-61v61" />
+				<path d="M23 67l38-38m-17 0h17v17" stroke-width="4" />
+			</g>
+		)}
+	</svg>
+	<Icon name={icon} size={32} class="route-print__glyph" />
+</span>
+<style>
+	.route-print { position: relative; width: 100%; aspect-ratio: 1; display: grid; place-items: center; }
+	svg { width: 100%; height: 100%; }
+	.route-print :global(.route-print__glyph) {
+		position: absolute;
+		color: var(--lake-navy);
+		width: 26% !important;
+		height: 26% !important;
+	}
+	.route-print :global([data-icon="layout-template"]) { transform: translate(9%, 8%); }
+	.route-print :global([data-icon="code-xml"]) { transform: translateY(-42%); }
+	.route-print :global([data-icon="chart-column"]) { transform: translate(45%, 57%); color: var(--foam-white); }
+	@media (prefers-reduced-motion: no-preference) {
+		.route-print { transition: transform var(--dur-base) var(--ease-current); }
+		:global(.lfw-path--go:is(:hover, :focus-within)) .route-print { transform: translateY(-4px); }
+	}
+</style>

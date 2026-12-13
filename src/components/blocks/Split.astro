@@ -4,6 +4,7 @@ import type { PageContentBlock } from "../../../emdash-env";
 import Badge from "../Badge.astro";
 import Ctas from "../Ctas.astro";
 import Eyebrow from "../Eyebrow.astro";
+import HarborLight from "../HarborLight.astro";
 import Icon from "../Icon.astro";
 import Photo from "../Photo.astro";
 import Wave from "../Wave.astro";
@@ -15,7 +16,7 @@ import { cta, eyebrowItems, lines, pairs, paragraphs } from "../../lib/text";
 // the photo renders exactly as before.
 type Props = BlockComponentProps<Extract<PageContentBlock, { _type: "lf_split" }>>;
 
-const { value } = Astro.props;
+const { value, blockKey } = Astro.props;
 const night = !!value.night;
 const flip = !!value.photo_first;
 const body = paragraphs(value.body);
@@ -24,6 +25,7 @@ const rows = pairs(value.panel_rows);
 const panel = !!value.panel_title || rows.length > 0;
 
 const withPhoto = !value.no_photo;
+const harbor = Astro.url.pathname === "/" && (blockKey === "home-about" || value.anchor_id === "about") && !night && !withPhoto;
 // Without the photo, the status card stands beside the copy, on night only. A label, a title or rows make a card; a
 // badge alone doesn't.
 const card = night && (!!value.panel_label || panel);
@@ -91,9 +93,9 @@ const details = eyebrowItems(value.person_detail);
 		</section>
 	) : (
 		<section class:list={["lfw-plainsplit", night ? "lfw-section lfw-plainsplit--night" : "lfw-plainsplit--light"]} data-theme={night ? "night" : undefined} id={value.anchor_id || undefined}>
-			{!night && <Wave name="wave-curl-outline" class="lfw-plainsplit__curl" />}
+			{!night && !harbor && <Wave name="wave-curl-outline" class="lfw-plainsplit__curl" />}
 			<div class="lfw-container">
-				<div class:list={["lfw-plainsplit__grid", card && "lfw-plainsplit__grid--card"]}>
+				<div class:list={["lfw-plainsplit__grid", card && "lfw-plainsplit__grid--card", harbor && "lfw-plainsplit__grid--harbor"]}>
 					<div class="lfw-plainsplit__copy">
 						{value.eyebrow && <Eyebrow rule={night ? "leading" : "none"}>{value.eyebrow}</Eyebrow>}
 						<h2 class="lfw-h2 lfw-h2--tight">{value.headline}</h2>
@@ -134,6 +136,7 @@ const details = eyebrowItems(value.person_detail);
 						{/* The coral button's partner is a text link with an arrow, on light and night alike */}
 						<Ctas primary={cta(value.primary_cta_label, value.primary_cta_url)} secondary={cta(value.secondary_cta_label, value.secondary_cta_url)} size="lg" secondaryVariant="go" class="lfw-plainsplit__actions" />
 					</div>
+					{harbor && <HarborLight />}
 					{
 						card && (
 							<figure class="lfw-plainsplit__card">

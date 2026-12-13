@@ -725,6 +725,15 @@ The system's signature wayfinding: short uppercase labels above headlines.
 - A list, such as "Chicago · Websites · Hosting · Growth", separates its items with 5px Sunset Coral dots. Editors type the list with `·`.
 - A list wraps between items into balanced lines, and no line starts or ends on a dot. An item longer than a whole line wraps inside itself.
 
+### Illustrated home page
+
+The front page pairs a daytime view of the Chicago skyline with an evening view of the harbor light. Both are decorative. Titles, service links and contact actions remain visible as text. The art uses Lake Navy and the teal scale, with Harbor Gold for sunlight. Coral retains its role on primary actions.
+
+- **Cover.** On `/`, a leading wave hero using the bundled `ripple` photo renders `LakePrint.astro`. The lake is a crop of that responsive image. SVG supplies the shoreline, sailboat and chart markings. A fine paper texture spans the cover. The headline uses the display face at 1.06 leading with Teal 600 emphasis. The following section starts 64px below the cover, or 40px on stacked screens.
+- **Reading order.** Copy and both actions come first in the document. At 900px and below the drawing stacks above the copy, unless the screen is at most 740px tall, when it follows the offer. A different photo or an uploaded image restores the wave layout described below.
+- **Starting points.** The home `services` columns pair each service glyph with a small illustration. A new glyph gets the plain dotted disc. All four links remain direct and keyboard accessible. The art lifts slightly on hover or focus unless the visitor prefers reduced motion.
+- **Founder.** The light, photo-free home `about` block uses `HarborLight.astro` alongside the founder's introduction. At 900px and below the smaller illustration follows the text. Other light splits retain the curl.
+
 ### Wave Hero
 The hero block's "wave" layout, for the home page: the copy beside a photo that runs to the page's right edge behind a wave. The rounded photo panel stays the default.
 - **Grid:** four tracks, outside the container: minmax(pad, 1fr), minmax(0, 540px), minmax(0, 580px), minmax(pad, 1fr). The copy sits in track 2 and the photo spans tracks 3–4, straight under the header.

@@ -5,6 +5,7 @@ import Badge from "../Badge.astro";
 import Eyebrow from "../Eyebrow.astro";
 import GoLink from "../GoLink.astro";
 import Icon from "../Icon.astro";
+import RoutePrint from "../RoutePrint.astro";
 import SectionHead from "../SectionHead.astro";
 import { href } from "../../lib/text";
 
@@ -19,6 +20,7 @@ const rows = value.layout === "rows";
 // stop short of every crossing. Each route's padding and rules follow its place in the grid (site.css), so any number
 // of cards works, and an odd last card sits alone in the left column. Badges and benefits aren't shown here.
 const columns = value.layout === "columns";
+const illustrated = Astro.url.pathname === "/" && (blockKey === "home-services" || value.anchor_id === "services");
 // Cards follow the same rule as rows and columns: a linked card's link names only its destination (its label, or the
 // card's title when it has none) and stretches over the card, so the whole card is the target.
 const roomy = cards.length <= 2;
@@ -37,17 +39,17 @@ const grid = cards.length === 2 || cards.length === 4 ? "lfw-grid2" : "lfw-grid3
 						{value.lead && <p class="lfw-lead">{value.lead}</p>}
 					</div>
 				)}
-				<ul class="lfw-paths" role="list">
+				<ul class:list={["lfw-paths", illustrated && "lfw-paths--prints"]} role="list">
 					{cards.map((card) => {
 						const url = href(card.link_url);
 						// The link names only its destination and stretches over the route, so the whole route is the target
 						const go = url && card.link_label ? url : undefined;
 						// Existing copies of the home starting points used a different website glyph.
-						const icon = blockKey === "home-services" && card.icon === "panels-top-left" ? "layout-template" : card.icon;
+						const icon = illustrated && card.icon === "panels-top-left" ? "layout-template" : card.icon;
 						return (
 							<li class:list={["lfw-path", go && "lfw-path--go"]}>
 								<span class="lfw-path__icon" aria-hidden="true">
-									<Icon name={icon} size={32} />
+									{illustrated && icon ? <RoutePrint icon={icon} /> : <Icon name={icon} size={32} />}
 								</span>
 								<div class="lfw-path__copy">
 									<h3 class="lfw-path__title">{card.title}</h3>
