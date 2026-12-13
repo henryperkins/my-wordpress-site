@@ -22,7 +22,7 @@
 .lfw-header .lfw-nav a[aria-current="location"],.lfw-header .lfw-mobile a[aria-current="location"]{color:#07565b}
 /* Right-align the two original label widths within a single, stable tap target. */
 .lfw-header .lfw-menu{display:none!important;justify-content:flex-end;width:auto;min-width:94px;min-height:44px;padding:0;border:0;background:none;font:700 15px/1.1 var(--font-display);color:var(--lake-navy)}
-.lfw-menu__face{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding-inline:11px;min-width:86px;min-height:44px;border:1px solid #9cbfc3;border-radius:inherit;background:#f8fbfa}
+.lfw-menu__face{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding-inline:11px;min-width:86px;min-height:44px;border:1px solid #9cbfc3;border-radius:inherit;background:#f8fbfa;transition:inherit}
 .lfw-menu:is(:hover,[aria-expanded="true"]) .lfw-menu__face{background:#eaf4f3;border-color:#9abec1}
 .lfw-menu .lfw-menu__close,.lfw-menu[aria-expanded="true"] .lfw-menu__open{display:none}
 .lfw-menu[aria-expanded="true"] .lfw-menu__close{display:inline-flex}

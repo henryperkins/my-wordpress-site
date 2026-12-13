@@ -101,6 +101,7 @@ test("reversing the menu during dismissal keeps focus and links usable", async (
 	await page.goto("/");
 	const toggle = page.locator("[data-menu-toggle]");
 	const menu = page.locator("[data-mobile-nav]");
+	await expect(toggle.locator(".lfw-menu__face")).toHaveCSS("transition-property", /background-color.*border-color/);
 	await toggle.click();
 	await expect(menu).toBeVisible();
 	await expect(menu).toHaveCSS("transition-duration", "0.22s, 0.22s");
