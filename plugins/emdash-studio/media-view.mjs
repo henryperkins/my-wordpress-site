@@ -101,6 +101,16 @@ export function parseFilters(text, previous = {}) {
 }
 
 const plain = (msg, values) => msg.replace(/\{(\w+)\}/g, (_, name) => values[name]);
+
+export function assistantTranslator(i18n) {
+	return (message, values) => {
+		const translated = i18n._(message, values);
+		// Production Lingui can return the raw ID for a missing catalog entry.
+		// Format only that fallback, never a translation containing user data.
+		return values && translated === message ? plain(message, values) : translated;
+	};
+}
+
 export function filterImages(items, { terms = [], landscape, blankAlt } = {}, t = plain) {
 	const found = [];
 	for (const item of items) {

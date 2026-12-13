@@ -5,7 +5,15 @@ import { useLingui } from "@lingui/react";
 import { apiFetch, parseApiResponse } from "emdash/plugin-utils";
 
 import { LibraryLink, MediaResults } from "./media-results.jsx";
-import { appendPage, classifyTurn, filterImages, ordinalOf, parseFilters, resolveSelection } from "./media-view.mjs";
+import {
+	appendPage,
+	assistantTranslator,
+	classifyTurn,
+	filterImages,
+	ordinalOf,
+	parseFilters,
+	resolveSelection,
+} from "./media-view.mjs";
 
 const endpoint = "/_emdash/api/plugins/model-studio/assistant";
 
@@ -81,7 +89,7 @@ function mediaError(code, t) {
 
 export function Assistant({ ready }) {
 	const { i18n } = useLingui();
-	const t = (message, values) => i18n._(message, values);
+	const t = assistantTranslator(i18n);
 	const [status, setStatus] = React.useState(null);
 	const [checking, setChecking] = React.useState(true);
 	const [question, setQuestion] = React.useState("");
@@ -344,6 +352,7 @@ export function Assistant({ ready }) {
 								{result ? <Answer result={result} t={t} /> : message && <p>{message}</p>}
 								{index === turns.length - 1 && topic === "media" && media && (
 									<MediaResults
+										t={t}
 										result={media}
 										visible={visible}
 										pending={!!pending}

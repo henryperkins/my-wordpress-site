@@ -51,9 +51,7 @@ function Details({ item, onPreview, preview, previewFailed, pending, t }) {
 	);
 }
 
-export function MediaResults({ result, visible, onFilter, onMore, onDetails, onPreview, pending }) {
-	const { i18n } = useLingui();
-	const t = (message, values) => i18n._(message, values);
+export function MediaResults({ t, result, visible, onFilter, onMore, onDetails, onPreview, pending }) {
 	const { filters, detail, preview } = result;
 	return (
 		<div className="ms-media">

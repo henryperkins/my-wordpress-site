@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
 	appendPage,
+	assistantTranslator,
 	classifyTurn,
 	filterImages,
 	parseFilters,
@@ -30,6 +31,19 @@ const items = [
 	...Array.from({ length: 7 }, (_, i) => row(i + 6, { altState: "present", alt: "sky" })),
 ];
 const initial = appendPage(undefined, { items, canInspect: true, nextRef: "next", moreAvailable: true });
+test("production fallbacks format values once and preserve translated assistant messages", () => {
+	const t = assistantTranslator({ _: (message) => message });
+	const matches = filterImages(items, { terms: ["lake"], landscape: true }, t);
+	assert.equal(summary(initial, matches, t), "2 matches · 12 checked · 1 unknown alt text. More images available.");
+	assert.deepEqual(matches[0].reasons, ["Landscape, 2100 × 900", "Caption mentions lake"]);
+	assert.equal(t("Only {field} is required.", { field: "Title" }), "Only Title is required.");
+	const label = "Details for {filename}, result {position}";
+	const values = { filename: "$&{position}.webp", position: 2 };
+	assert.equal(t(label, values), "Details for $&{position}.webp, result 2");
+	const translated = assistantTranslator({ _: (_, { filename, position }) => `Bild ${position} · ${filename}` });
+	assert.equal(translated(label, values), "Bild 2 · $&{position}.webp");
+});
+
 test("only loaded records count", () => {
 	assert.equal(filterImages(items, { blankAlt: true }).length, 3);
 	assert.equal(filterImages(items, { terms: ["lake"] }).length, 4);
