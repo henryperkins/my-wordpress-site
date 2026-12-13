@@ -51,7 +51,8 @@ export async function enquirySubmissionId(token: SubmissionKey, enquiry: Enquiry
 
 /** Persist before mailing; successful sends are never repeated by a retry of the same request. */
 export async function deliverEnquiry(enquiry: Enquiry, token: SubmissionKey, inbox: EnquiryInbox, suspectedSpam = false): Promise<string> {
-	const formId = enquiry.page === "/consultation" ? ENQUIRY_FORM_IDS.consultation : ENQUIRY_FORM_IDS.project;
+	// Astro serves either spelling. Preserve the original path for the saved enquiry and retries.
+	const formId = /^\/consultation\/?$/.test(enquiry.page) ? ENQUIRY_FORM_IDS.consultation : ENQUIRY_FORM_IDS.project;
 	const form = await inbox.forms.getVersioned(formId);
 	if (!form) throw new Error("The enquiry form is unavailable");
 	if (form.value.status !== "active") throw new Error("The enquiry form is paused");

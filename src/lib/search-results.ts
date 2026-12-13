@@ -1,4 +1,4 @@
-import { getRequestContext, runWithContext } from "emdash";
+import { withPublishedContent } from "./published-content.ts";
 
 /** Search results stay as text; the Astro renderer supplies the only allowed markup (<mark>). */
 export interface SearchTextPart { text: string; marked: boolean }
@@ -104,15 +104,6 @@ export function searchResultDestination(collection: string, slug: string | null 
 	if ((collection !== "pages" && collection !== "posts") || !slug) return null;
 	const candidate = searchDestination(collection === "posts" ? `/blog/${encodeURIComponent(slug)}` : `/${encodeURIComponent(slug)}`);
 	return candidate?.collection === collection ? candidate : null;
-}
-
-/** Keep public search on live revisions, preserving locale and database routing. */
-export function withPublishedContent<T>(read: () => T): T {
-	const context = getRequestContext();
-	if (!context || (!context.editMode && context.preview === undefined)) return read();
-	// A fresh context also avoids reusing a collection query cached with draft
-	// overlays elsewhere in the editor request. Leave the outer context intact.
-	return runWithContext({ ...context, editMode: false, preview: undefined }, read);
 }
 
 /** Check published collection rows rather than preview revisions or index metadata. */

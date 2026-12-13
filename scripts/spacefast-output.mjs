@@ -68,7 +68,7 @@ export const promises = { readFile: async () => readFileSync() };
 await writeFile(
 	wrapperPath,
 	`import { bindExecution } from "../../src/spacefast/cloudflare-workers.mjs";
-import worker, { PluginBridge } from "./entry.mjs";
+import LakefrontWorker, { PluginBridge } from "./entry.mjs";
 
 const assets = {
 	fetch() {
@@ -106,9 +106,11 @@ export default {
 				return typeof value === "function" ? value.bind(target) : value;
 			},
 		});
-		return worker.fetch(request, bindings, context);
+		return new LakefrontWorker(context, bindings).fetch(request);
 	},
-	scheduled: worker.scheduled?.bind(worker),
+	scheduled(controller, env, ctx) {
+		return new LakefrontWorker(ctx, env).scheduled(controller);
+	},
 };
 `,
 	"utf8",

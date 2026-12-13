@@ -18,6 +18,15 @@ test.beforeEach(async ({ page }) => {
 	await page.route("**/api/enquiry", (route) => route.abort("blockedbyclient"));
 });
 
+test("form returns, retry tokens and preview links stay out of browser caches", async ({ request }) => {
+	for (const query of ["enquiry=invalid", "enquiry_token=" + crypto.randomUUID(), "_preview=example"]) {
+		const response = await request.get("/contact?" + query);
+		expect(response.status()).toBe(200);
+		expect(response.headers()["cache-control"]).toContain("private");
+		expect(response.headers()["cache-control"]).toContain("no-store");
+	}
+});
+
 async function openEnquiry(page: Page, path: string) {
 	await page.goto(path);
 	const form = page.locator("[data-enquiry] form");
@@ -339,6 +348,8 @@ test("a recovered draft starts a blank request after an enhanced success", async
 	const done = page.locator("[data-enquiry-done]");
 	await expect(done).toBeVisible();
 	await done.getByRole("link", { name: "Send another request" }).click();
+	await expect(done).toBeHidden();
+	await expect(form.getByLabel("Your name", { exact: true })).toBeFocused();
 	for (const name of ["name", "email", "phone", "notes"]) await expect(form.locator(`[name="${name}"]`)).toHaveValue("");
 	await expect(form.getByRole("alert")).toBeHidden();
 	await expect(form.locator('[aria-invalid="true"]')).toHaveCount(0);

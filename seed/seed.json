@@ -1869,7 +1869,7 @@
 				{
 					"type": "custom",
 					"label": "Growth",
-					"url": "/services#seo"
+					"url": "/services#growth"
 				},
 				{
 					"type": "custom",
@@ -2027,7 +2027,7 @@
 									"title": "A site that needs more customers",
 									"text": "SEO, content, social media and analytics to help people find you.",
 									"link_label": "See growth services",
-									"link_url": "/services#seo"
+									"link_url": "/services#growth"
 								}
 							]
 						},
@@ -2123,16 +2123,94 @@
 				"data": {
 					"title": "Services",
 					"template": "blocks",
-					"summary": "WordPress design and e-commerce, SEO, content, analytics, social media and performance work for small businesses, plus tech consulting and hosting.",
-					"keywords": "website performance, speed, security, maintenance, social media, analytics, Google Analytics, WordPress, e-commerce, SEO, keywords, link building, local SEO, content, blog, tech consulting, digital marketing, hosting",
+					"summary": "New websites and stores, managed WordPress hosting, app hosting, and growth services for small businesses across the US. Start a project or book a free first consultation.",
+					"keywords": "website performance, speed, security, maintenance, social media, analytics, Google Analytics, WordPress, e-commerce, SEO, keywords, link building, local SEO, content, blog, tech consulting, digital marketing, hosting, apps, app hosting, deployment, migrations, growth, ongoing care",
 					"content": [
 						{
 							"_type": "lf_page_intro",
 							"_version": 1,
 							"_key": "services-intro",
-							"eyebrow": "Services Overview",
-							"headline": "Services Designed to Elevate Your Online Presence",
-							"lead": "Each service is tailored to deliver exceptional results. From custom website design to content creation, we will help you achieve your digital marketing goals quickly and efficiently."
+							"eyebrow": "Websites, hosting, and growth",
+							"headline": "Help with your website, from build to everyday care",
+							"lead": "We build websites and stores, manage existing WordPress sites, and host apps. We also help small businesses get found through SEO, content, social media, and analytics. Based in Chicago, serving businesses across the US.",
+							"night": false
+						},
+						{
+							"_type": "lf_card_grid",
+							"_version": 1,
+							"_key": "services-start",
+							"headline": "Where are you starting from?",
+							"layout": "columns",
+							"cards": [
+								{
+									"icon": "layout-template",
+									"title": "A new website or store",
+									"text": "WordPress and WooCommerce, with hosting and ongoing care.",
+									"link_label": "Plan a new site",
+									"link_url": "/services#wordpress"
+								},
+								{
+									"icon": "settings",
+									"title": "An existing WordPress site",
+									"text": "Move to managed hosting, with updates, backups, and monitoring.",
+									"link_label": "Explore managed hosting",
+									"link_url": "/hosting#specs"
+								},
+								{
+									"icon": "code-xml",
+									"title": "An app or another platform",
+									"text": "Deployment and ongoing operation, scoped to your application.",
+									"link_label": "Explore app hosting",
+									"link_url": "/hosting#apps"
+								},
+								{
+									"icon": "chart-column",
+									"title": "A site that needs more customers",
+									"text": "SEO, content, social media, and analytics to help people find you.",
+									"link_label": "See growth services",
+									"link_url": "/services#growth"
+								}
+							]
+						},
+						{
+							"_type": "lf_card_grid",
+							"_version": 1,
+							"_key": "services-growth",
+							"anchor_id": "growth",
+							"eyebrow": "Growth services",
+							"headline": "Help people find you and understand what you offer",
+							"lead": "Start with the work your site needs most. We can help with search, content, social media connections, and understanding how visitors use your site.",
+							"layout": "rows",
+							"cards": [
+								{
+									"icon": "search",
+									"title": "SEO",
+									"text": "Review keywords, page information, links, and local search visibility.",
+									"link_label": "Explore SEO",
+									"link_url": "/services#seo"
+								},
+								{
+									"icon": "pen-line",
+									"title": "Content",
+									"text": "Explain your services, publish useful articles, and keep information current.",
+									"link_label": "Explore content",
+									"link_url": "/services#content"
+								},
+								{
+									"icon": "share-2",
+									"title": "Social media",
+									"text": "Connect your profiles, sharing tools, and feeds with your website.",
+									"link_label": "Explore social media",
+									"link_url": "/services#social"
+								},
+								{
+									"icon": "chart-line",
+									"title": "Analytics",
+									"text": "Set up Google Analytics and review where visitors come from and what they do.",
+									"link_label": "Explore analytics",
+									"link_url": "/services#analytics"
+								}
+							]
 						},
 						{
 							"_type": "lf_service_tabs",
@@ -2144,84 +2222,84 @@
 									"slug": "performance",
 									"tab_label": "Performance",
 									"icon": "gauge",
-									"name": "Website Performance Optimization",
-									"description": "We reduce load times for faster performance, protect against hacking and malware, and provide regular updates and troubleshooting.",
-									"features": "Speed Optimization | Reduce load times for faster performance.\nSecurity Enhancements | Protect against hacking and malware.\nRegular Maintenance | Perform updates, backups, and troubleshooting.",
-									"benefits": "Improves user experience, enhances SEO, and reduces security risks.",
+									"name": "Website performance and maintenance",
+									"description": "We review what slows your site down, make performance and security improvements, and handle regular maintenance.",
+									"features": "Speed | Review load times and improve how pages load.\nSecurity | Address security issues and keep software updated.\nMaintenance | Handle updates, backups, and troubleshooting.",
+									"benefits": "A clearer view of what needs attention, with ongoing help to keep the site maintained.",
 									"primary_cta_label": "Start a project",
 									"primary_cta_url": "/contact?service=performance#enquiry",
 									"secondary_cta_label": "Book a consultation",
-									"secondary_cta_url": "/consultation",
+									"secondary_cta_url": "/consultation#enquiry",
 									"photo": "glass"
 								},
 								{
 									"slug": "social",
 									"tab_label": "Social media",
 									"icon": "share-2",
-									"name": "Social Media Integration",
-									"description": "We link your website with social media accounts, enable easy content sharing, and embed social media feeds into your site.",
-									"features": "Connect Profiles | Link your website with social media accounts.\nEnable Sharing | Allow users to share content effortlessly.\nEmbed Feeds | Display social media feeds on your website.",
-									"benefits": "Increases engagement, broadens reach, and drives traffic back to your website.",
+									"name": "Connect your website and social media",
+									"description": "We connect your website with your social profiles, add sharing tools, and embed feeds where they help visitors.",
+									"features": "Profile links | Help visitors find your social accounts.\nSharing tools | Let visitors share your content.\nEmbedded feeds | Show posts from your social accounts on your site.",
+									"benefits": "Make it easier for visitors to move between your website and social accounts.",
 									"primary_cta_label": "Start a project",
 									"primary_cta_url": "/contact?service=social#enquiry",
 									"secondary_cta_label": "Book a consultation",
-									"secondary_cta_url": "/consultation",
+									"secondary_cta_url": "/consultation#enquiry",
 									"photo": "window"
 								},
 								{
 									"slug": "analytics",
 									"tab_label": "Analytics",
 									"icon": "chart-line",
-									"name": "Analytics Setup & Review",
-									"description": "We implement Google Analytics to track visitor behavior, teach you to understand analytics data, and provide regular performance reports.",
-									"features": "Implement Analytics | Track visitor behavior with Google Analytics.\nTrain on Data | Learn to interpret analytics effectively.\nReceive Reports | Get regular performance metrics reports.",
-									"benefits": "Enables data-driven decision-making, revealing traffic sources and user interactions.",
+									"name": "Understand how people use your site",
+									"description": "We set up Google Analytics, explain the reports, and review how visitors find and use your website.",
+									"features": "Analytics setup | Track traffic sources and visitor activity.\nHelp with reports | Learn what the numbers mean for your business.\nRegular reviews | See what is changing and where to focus next.",
+									"benefits": "Use what visitors do on your site to guide the next improvements.",
 									"primary_cta_label": "Start a project",
 									"primary_cta_url": "/contact?service=analytics#enquiry",
 									"secondary_cta_label": "Book a consultation",
-									"secondary_cta_url": "/consultation",
+									"secondary_cta_url": "/consultation#enquiry",
 									"photo": "ripple"
 								},
 								{
 									"slug": "wordpress",
 									"tab_label": "WordPress",
 									"icon": "layout-template",
-									"name": "WordPress Website Design and Development",
-									"description": "We create custom websites that reflect your brand's unique identity, ensuring optimal viewing on mobile and desktop devices. Our services include e-commerce integration for seamless online sales and ongoing maintenance to keep your site secure and updated.",
-									"features": "Custom Design | Create websites that reflect your brand's unique identity.\nE-commerce Integration | Seamlessly integrate online sales features.\nOngoing Maintenance | Ensure your site is secure and updated regularly.",
-									"benefits": "Enhances credibility, attracts visitors, and provides an effective communication platform.",
+									"name": "A new WordPress website or store",
+									"description": "We build a website around your business, make it work on phones and desktops, and add WooCommerce when you need a store. Hosting and ongoing care follow the build.",
+									"features": "Website design | Pages that explain your business and help visitors take the next step.\nWooCommerce stores | Product pages, a storefront, and payment setup.\nOngoing care | Hosting, updates, backups, and maintenance after launch.",
+									"benefits": "One point of contact for the build and the work that follows it.",
 									"primary_cta_label": "Start a project",
 									"primary_cta_url": "/contact?service=wordpress#enquiry",
 									"secondary_cta_label": "Book a consultation",
-									"secondary_cta_url": "/consultation",
+									"secondary_cta_url": "/consultation#enquiry",
 									"photo": "dock"
 								},
 								{
 									"slug": "seo",
 									"tab_label": "SEO",
 									"icon": "search",
-									"name": "SEO (Search Engine Optimization)",
-									"description": "We optimize your site with high-value keywords, meta tags, and content, alongside link-building strategies and social media tactics. Our local SEO services boost visibility in local search results.",
-									"features": "Keyword Optimization | Use high-value keywords and meta tags.\nLink-Building Strategies | Enhance content with quality backlinks.\nLocal SEO | Boost visibility in local search results.",
-									"benefits": "Higher search engine rankings lead to increased traffic, brand visibility, and more leads/sales.",
+									"name": "Help people find you in search",
+									"description": "We review your keywords, page information, content, and links, including how your business appears in local searches.",
+									"features": "Keywords and pages | Match page titles, descriptions, and content to what people search for.\nLinks | Review opportunities for relevant links to your site.\nLocal search | Improve the information people find when searching for businesses like yours.",
+									"benefits": "A focused plan for improving search visibility, based on your business and the site you have.",
 									"primary_cta_label": "Start a project",
 									"primary_cta_url": "/contact?service=seo#enquiry",
-									"secondary_cta_label": "Our SEO approach",
-									"secondary_cta_url": "/seo",
+									"secondary_cta_label": "Book a consultation",
+									"secondary_cta_url": "/consultation#enquiry",
 									"photo": "shore"
 								},
 								{
 									"slug": "content",
 									"tab_label": "Content",
 									"icon": "pen-line",
-									"name": "Content Creation and Management",
-									"description": "We produce valuable blog content, develop consistent messaging across platforms, and keep your content relevant and accurate.",
-									"features": "Blog Content | Produce valuable and engaging blog posts.\nConsistent Messaging | Maintain a unified brand voice across platforms.\nContent Updates | Keep information relevant and accurate.",
-									"benefits": "Drives engagement, establishes authority, supports SEO, and increases dwell time.",
+									"name": "Clear, useful content for your site",
+									"description": "We write blog posts, clarify your messaging, and update existing pages so visitors can understand what you offer.",
+									"features": "Blog posts | Answer questions your customers ask.\nConsistent messaging | Explain your business clearly across your pages.\nContent updates | Keep information accurate and useful.",
+									"benefits": "Content that helps visitors understand your business and decide what to do next.",
 									"primary_cta_label": "Start a project",
 									"primary_cta_url": "/contact?service=content#enquiry",
 									"secondary_cta_label": "Book a consultation",
-									"secondary_cta_url": "/consultation",
+									"secondary_cta_url": "/consultation#enquiry",
 									"photo": "wave"
 								}
 							]
@@ -2230,28 +2308,27 @@
 							"_type": "lf_card_grid",
 							"_version": 1,
 							"_key": "services-more",
-							"eyebrow": "More ways we help",
-							"headline": "Additional Services",
+							"headline": "More ways we can help",
 							"cards": [
 								{
 									"icon": "lightbulb",
-									"title": "Tech Consulting",
-									"text": "Expert guidance to maximize digital investments.",
-									"benefit": "Streamline operations and enhance customer experiences.",
-									"link_url": "/consultation"
+									"title": "Tech consulting",
+									"text": "Help with platform choices and technical decisions for your business. Start with a free first consultation; further work is quoted.",
+									"link_label": "Book a consultation",
+									"link_url": "/consultation#enquiry"
 								},
 								{
 									"icon": "server",
-									"title": "Small Business Hosting",
-									"text": "Optimized for WordPress, ensuring your site is always running smoothly.",
-									"benefit": "Reliable performance and scalability.",
+									"title": "Hosting and ongoing care",
+									"text": "WordPress hosting, updates, backups, monitoring, and maintenance. App hosting is scoped to the application.",
+									"link_label": "View hosting details",
 									"link_url": "/hosting"
 								},
 								{
 									"icon": "megaphone",
-									"title": "Digital Marketing",
-									"text": "Creation and execution to promote brands, engage audiences, and drive conversions.",
-									"benefit": "Broaden reach and boost sales.",
+									"title": "Digital marketing",
+									"text": "Plan and carry out marketing work around your business goals, with the scope agreed before it begins.",
+									"link_label": "Discuss your goals",
 									"link_url": "/contact?service=marketing#enquiry"
 								}
 							]
@@ -2266,38 +2343,49 @@
 				"data": {
 					"title": "Hosting",
 					"template": "blocks",
-					"summary": "Managed WordPress hosting for small businesses on AWS, with Cloudflare, NGINX caching, daily Jetpack backups and 24/7 New Relic monitoring.",
-					"keywords": "hosting, AWS, Cloudflare, CDN, DDoS, NGINX, SSL, Let's Encrypt, backups, Jetpack, New Relic, monitoring, uptime, WP Rocket, ManageWP, Zendesk, support, WooCommerce, e-commerce, PayPal, Stripe, inventory, storefront",
+					"summary": "Managed hosting and ongoing care for WordPress sites, WooCommerce stores, and apps. App hosting is assessed and scoped to the application; WordPress care includes updates, daily backups, and monitoring.",
+					"keywords": "hosting, AWS, Cloudflare, CDN, DDoS, NGINX, SSL, Let's Encrypt, backups, Jetpack, New Relic, monitoring, uptime, WP Rocket, ManageWP, Zendesk, support, WooCommerce, e-commerce, PayPal, Stripe, inventory, storefront, apps, app hosting, platforms, non-WordPress, deployment, migration, assessment, maintenance",
 					"content": [
 						{
 							"_type": "lf_page_intro",
 							"_version": 1,
 							"_key": "hosting-intro",
 							"night": true,
-							"eyebrow": "Hosting and E-commerce Solutions",
-							"headline": "Comprehensive WordPress Hosting and E-commerce Solutions for Small Businesses",
-							"lead": "This environment is designed to empower small businesses by providing a reliable, secure, and high-performing platform to manage their online presence and e-commerce activities effectively.",
-							"stats": "99.9% | Uptime target, with Cloudflare CDN and redundancy\n24/7 | Alerts from New Relic monitoring\nDaily | Automated Jetpack backups with easy restoration"
+							"eyebrow": "Hosting and ongoing care",
+							"headline": "Hosting and care for your website or app",
+							"lead": "We host and manage WordPress sites, WooCommerce stores, and apps for small businesses. Bring an existing site or start with a new build; we’ll assess what it needs and quote the ongoing care.",
+							"stats": "99.9% | Uptime target for WordPress hosting\n24/7 | New Relic alerts for WordPress hosting\nDaily | Jetpack backups for WordPress sites"
+						},
+						{
+							"_type": "lf_offer",
+							"_version": 1,
+							"_key": "hosting-apps",
+							"anchor_id": "apps",
+							"icon": "code-xml",
+							"headline": "Apps and other platforms",
+							"text": "We deploy and run apps and non-WordPress sites on infrastructure we manage. The setup, updates, backups, monitoring, and maintenance depend on the application. Tell us what it runs on and what you need help with; we’ll assess the requirements and agree the scope before quoting.",
+							"cta_label": "Request an app assessment",
+							"cta_url": "/contact?service=hosting#enquiry"
 						},
 						{
 							"_type": "lf_spec_tabs",
 							"_version": 1,
 							"_key": "hosting-specs",
 							"anchor_id": "specs",
-							"eyebrow": "Technical specifications",
-							"headline": "Hosting, Management, and E-commerce",
+							"eyebrow": "WordPress and WooCommerce",
+							"headline": "What our WordPress hosting includes",
 							"specs": [
 								{
 									"group": "Hosting",
 									"icon": "cloud",
-									"title": "Scalable Infrastructure",
-									"text": "Built on AWS to handle varying traffic loads efficiently.",
+									"title": "Infrastructure on AWS",
+									"text": "AWS infrastructure configured for your site and its traffic.",
 									"tags": "AWS"
 								},
 								{
 									"group": "Hosting",
 									"icon": "globe",
-									"title": "High Availability",
+									"title": "Availability",
 									"text": "Cloudflare CDN and redundancy support our 99.9% uptime target.",
 									"tags": "Cloudflare",
 									"tip_label": "What is a CDN?",
@@ -2306,14 +2394,14 @@
 								{
 									"group": "Hosting",
 									"icon": "shield-check",
-									"title": "Enhanced Security",
+									"title": "Security and backups",
 									"text": "Including Let's Encrypt SSL, daily Jetpack backups, and Cloudflare DDoS protection.",
 									"tags": "Let's Encrypt, Jetpack, Cloudflare"
 								},
 								{
 									"group": "Hosting",
 									"icon": "zap",
-									"title": "Performance Optimization",
+									"title": "Caching and delivery",
 									"text": "NGINX as reverse proxy and caching, combined with Cloudflare CDN.",
 									"tags": "NGINX, Cloudflare",
 									"tip_label": "What is a reverse proxy?",
@@ -2322,56 +2410,56 @@
 								{
 									"group": "Management",
 									"icon": "refresh-cw",
-									"title": "WordPress Optimization",
-									"text": "Tools like WP Rocket and ManageWP for updates and performance.",
+									"title": "Updates and performance",
+									"text": "WP Rocket and ManageWP for WordPress performance work and updates.",
 									"tags": "WP Rocket, ManageWP"
 								},
 								{
 									"group": "Management",
 									"icon": "activity",
-									"title": "Comprehensive Monitoring",
+									"title": "Monitoring",
 									"text": "New Relic for 24/7 alerts.",
 									"tags": "New Relic"
 								},
 								{
 									"group": "Management",
 									"icon": "history",
-									"title": "Backup and Recovery",
+									"title": "Backup and recovery",
 									"text": "Automated Jetpack backups with easy restoration.",
 									"tags": "Jetpack"
 								},
 								{
 									"group": "Management",
 									"icon": "headset",
-									"title": "Technical Support",
-									"text": "Zendesk for ticketing and quick resolution.",
+									"title": "Technical support",
+									"text": "Zendesk for tracking support requests.",
 									"tags": "Zendesk"
 								},
 								{
 									"group": "E-commerce",
 									"icon": "shopping-cart",
-									"title": "Seamless Integration",
+									"title": "Store setup",
 									"text": "WooCommerce for store setup.",
 									"tags": "WooCommerce"
 								},
 								{
 									"group": "E-commerce",
 									"icon": "credit-card",
-									"title": "Payment Gateways",
+									"title": "Payments",
 									"text": "PayPal and Stripe.",
 									"tags": "PayPal, Stripe"
 								},
 								{
 									"group": "E-commerce",
 									"icon": "package",
-									"title": "Inventory Management",
+									"title": "Inventory management",
 									"text": "Built-in WooCommerce tools.",
 									"tags": "WooCommerce"
 								},
 								{
 									"group": "E-commerce",
 									"icon": "store",
-									"title": "Customizable Storefronts",
+									"title": "Storefront design",
 									"text": "Themes and plugins from ThemeForest and WordPress Directory.",
 									"tags": "ThemeForest, WordPress Directory"
 								}
@@ -2382,10 +2470,10 @@
 							"_version": 1,
 							"_key": "hosting-offer",
 							"icon": "server",
-							"headline": "Small Business Hosting",
-							"text": "Optimized for WordPress, ensuring your site is always running smoothly.",
-							"benefit": "Reliable performance and scalability.",
-							"cta_label": "Get started",
+							"headline": "Move your WordPress site to us",
+							"text": "Hosting, WordPress updates, daily backups, monitoring, and maintenance, with one point of contact for ongoing care.",
+							"benefit": "We’ll review your current site and quote the move and ongoing management.",
+							"cta_label": "Discuss your hosting",
 							"cta_url": "/contact?service=hosting#enquiry"
 						}
 					]
@@ -2398,8 +2486,8 @@
 				"data": {
 					"title": "Contact",
 					"template": "blocks",
-					"summary": "Start a project: tell us about your website and what you need, and we’ll reply by email.",
-					"keywords": "contact, start a project, quote, estimate, email, phone, WordPress, hosting, SEO",
+					"summary": "Start a project for a new website, an existing WordPress site, an app, or growth services. Only name and email are required; we reply by email and quote the work after reviewing it.",
+					"keywords": "contact, start a project, quote, estimate, email, phone, WordPress, hosting, SEO, apps, app hosting, growth, migration, new website",
 					"content": [
 						{
 							"_type": "lf_enquiry",
@@ -2408,8 +2496,8 @@
 							"anchor_id": "enquiry",
 							"subject": "Project enquiry",
 							"eyebrow": "Start a project",
-							"headline": "Tell us about your website",
-							"lead": "Share a few details and we’ll reply by email. Every project is quoted once we know what it needs.",
+							"headline": "Tell us about your project",
+							"lead": "Share what you need for your website or app. We’ll reply by email and quote the work once we know what it needs.",
 							"needs_label": "What do you need?",
 							"needs": "wordpress | WordPress Design | Design · E-commerce · Maintenance\nperformance | Performance | Speed · Security · Maintenance\nseo | SEO | Keywords · Links · Local\ncontent | Content | Blog · Messaging · Updates\nanalytics | Analytics | Setup · Training · Reports\nsocial | Social Media | Profiles · Sharing · Feeds\nhosting | Hosting | WordPress sites and apps\nconsulting | Tech Consulting | Expert guidance\nmarketing | Digital Marketing | Promote · Engage · Convert",
 							"platform_label": "Is your current site built on WordPress?",
@@ -2428,7 +2516,7 @@
 									"icon": "calendar",
 									"title": "Book a consultation",
 									"note": "Your first consultation is free",
-									"url": "/consultation"
+									"url": "/consultation#enquiry"
 								},
 								{
 									"icon": "map-pin",

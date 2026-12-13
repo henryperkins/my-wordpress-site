@@ -92,7 +92,7 @@ Use **Recent images** for a fresh search or **Review blank alt text** for a loca
 
 The optional development adapter has `source: "example"`, `connect(userId)` and an async `media()` lookup provider. The host supplies only a verified caller. Every media request requires EmDash session authorization and the CSRF header. A separate MCP grant must allow `media:read`. Discovery checks at most eight pages for a unique compatible read-only `media_list` or `media_get`. A missing detail tool leaves browsing available. Errors never trigger a REST fallback. No new plugin abilities or tool consent are involved.
 
-The private route accepts only `{action:"recent"}`, `{action:"more",ref}` and `{action:"details",ref}`. The server constructs the tool arguments. Example references expire at five-minute boundaries and are scoped to origin, user, source and operation. These deterministic lookups are for fictional fixtures only. Real access would require separate approval, user-bound grants and authenticated references. Omit the optional media adapter to hide image controls while keeping field questions available. Live sources are always disabled for media.
+The private route accepts only `{action:"recent"}`, `{action:"more",ref}` and `{action:"details",ref}`. The server constructs the tool arguments. Example references expire five minutes after issue and are scoped to origin, user, source and operation. These deterministic lookups are for fictional fixtures only. Real access would require separate approval, user-bound grants and authenticated references. Omit the optional media adapter to hide image controls while keeping field questions available. Live sources are always disabled for media.
 
 ### Checking fields through REST
 

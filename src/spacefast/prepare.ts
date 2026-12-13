@@ -1,5 +1,5 @@
 import { createDialect } from "@emdash-cms/cloudflare/db/d1";
-import { applySeed, type SeedFile } from "emdash";
+import { applySeed, handleMediaUsageActivationAdvance, SchemaRegistry, type SeedFile } from "emdash";
 import { createDirectMigrationExecutor, getCoreMigrationIdentity } from "emdash/migrations";
 import { Kysely } from "kysely";
 
@@ -67,6 +67,15 @@ async function applyMigrations() {
 async function seedSampleContent() {
 	const db = new Kysely({ dialect: createDialect({ binding: "DB", session: "disabled" }) }) as EmDashDb;
 	try {
+		// Match EmDash's fresh-site setup order. Activation advances one existing collection per
+		// call, so creating both collections first would make the first runtime initialization fail.
+		// Only an empty local schema behind the startup lock is known to have no writers.
+		if ((await new SchemaRegistry(db).listCollections()).length === 0) {
+			const activation = await handleMediaUsageActivationAdvance(db, { writersDrained: true });
+			if (!activation.success || activation.data.outcome !== "active") {
+				throw new Error("Unable to initialize media tracking on the empty Spacefast database");
+			}
+		}
 		const loaded = (await import("../../seed/seed.json", { with: { type: "json" } })) as { default: SeedFile };
 		return await applySeed(db, loaded.default, {
 			includeContent: true,

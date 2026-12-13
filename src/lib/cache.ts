@@ -1,6 +1,7 @@
 import type { AstroGlobal } from "astro";
 import { getSiteSettingsWithCacheHint } from "emdash";
 import { loadMenus } from "./menus";
+import { hasPrivatePageParams } from "./public-cache-url";
 
 export interface EdgeCache {
 	/** Seconds the edge serves the page as fresh */
@@ -16,16 +17,14 @@ export interface EdgeCache {
  * opt-out. The settings and menu reads repeat Base.astro's; EmDash answers them from its per-request cache.
  */
 export async function cachePage(Astro: AstroGlobal, options: EdgeCache = { maxAge: 300, swr: 86400 }): Promise<void> {
-	// Ordinary form redirects can render private draft values. Opt out before
-	// streaming the layout, even when edge caching is disabled locally.
-	if (Astro.url.searchParams.has("enquiry")) {
+	// Previews, signed-in pages and form redirects can contain private values.
+	// Opt out before streaming, even when the edge cache is disabled locally.
+	if (Astro.locals.user || hasPrivatePageParams(Astro.url)) {
 		Astro.response.headers.set("Cache-Control", "private, no-store");
 		if (Astro.cache?.enabled) Astro.cache.set(false);
 		return;
 	}
 	if (!Astro.cache?.enabled) return;
-	// Signed-in renders show the admin link. Without cache options the adapter marks them no-store for the edge.
-	if (Astro.locals.user) return Astro.cache.set(false);
 	const [settings, { hints }] = await Promise.all([getSiteSettingsWithCacheHint(), loadMenus()]);
 	Astro.cache.set(settings.cacheHint);
 	Astro.cache.set({ tags: ["model-studio-theme"] });

@@ -10,7 +10,8 @@ import { linkAttrs } from "../lib/menus";
 import { truncate } from "../lib/text";
 import { cachePage } from "../lib/cache";
 import { keepOutOfCache } from "../lib/content-response";
-import { loadPublishedSearchEntries, searchExcerpt, searchResultDestination, withPublishedContent, type SearchTextPart } from "../lib/search-results";
+import { loadPublishedSearchEntries, searchExcerpt, searchResultDestination, type SearchTextPart } from "../lib/search-results";
+import { withPublishedContent } from "../lib/published-content";
 
 export const prerender = false;
 
@@ -74,12 +75,15 @@ if (searchFailed) {
 	keepOutOfCache(Astro, browseResult.error);
 } else {
 	// Collection tags also invalidate empty results after a new publication.
-	if (Astro.cache?.enabled) Astro.cache.set({ tags: ["pages", "posts"] });
+	if (Astro.cache?.enabled) {
+		if (browseResult) Astro.cache.set(browseResult.cacheHint);
+		Astro.cache.set({ tags: ["pages", "posts"] });
+	}
 	await cachePage(Astro, { maxAge: 60 });
 }
 ---
 
-<Base title={query ? `Search: ${query}` : "Search"} description="Search the site." robots={query ? "noindex" : undefined}>
+<Base title={query ? `Search: ${query}` : "Search"} description="Search the site." canonical={query ? undefined : new URL("/search", Astro.url).href} robots={query ? "noindex" : undefined}>
 	<section class="lfw-search">
 		<div class="lfw-container">
 			<Eyebrow rule="leading">Search</Eyebrow>

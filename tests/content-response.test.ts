@@ -1,7 +1,23 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AstroGlobal } from "astro";
-import { contentUnavailable, keepOutOfCache, rewriteNotFound } from "../src/lib/content-response.ts";
+import { contentUnavailable, invalidArchivePage, isInvalidCursor, keepOutOfCache, rewriteNotFound } from "../src/lib/content-response.ts";
+
+test("only a malformed EmDash cursor qualifies for an uncached archive error", () => {
+	assert.equal(isInvalidCursor(), false);
+	assert.equal(isInvalidCursor(new Error("Failed to load collection: D1 unavailable")), false);
+	assert.equal(isInvalidCursor(new Error("Failed to load collection: Invalid pagination cursor: malformed")), true);
+	assert.equal(isInvalidCursor(Object.assign(new Error(), { name: "InvalidCursorError" })), true);
+	const calls: unknown[] = [];
+	const context = {
+		cache: { enabled: true, set: (hint: unknown) => calls.push(hint) },
+		response: { status: 200, headers: new Headers() },
+	} as unknown as AstroGlobal;
+	invalidArchivePage(context);
+	assert.equal(context.response.status, 400);
+	assert.equal(context.response.headers.get("Cache-Control"), "no-store");
+	assert.deepEqual(calls, [false]);
+});
 
 test("a rewritten miss retains the original escaped pathname for redirect invalidation", async () => {
 	const calls: unknown[] = [];

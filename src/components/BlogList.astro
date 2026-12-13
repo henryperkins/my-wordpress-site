@@ -21,10 +21,14 @@ interface Props {
 	active?: string | null;
 	nextCursor?: string | null;
 	cursor?: string | null;
+	invalidCursor?: boolean;
 	basePath: string;
 }
 
-const { posts, featured, termsFor, categories, total, active = null, nextCursor, cursor, basePath } = Astro.props;
+const { posts, featured, termsFor, categories, total, active = null, nextCursor, cursor, invalidCursor, basePath } = Astro.props;
+const emptyMessage = invalidCursor
+	? "This link to older posts is invalid. Start with the newest posts."
+	: cursor ? "There are no older posts." : "No posts here yet.";
 const termsOf = (entry: Entry) => termsFor.get(entry.data.id) ?? [];
 const featuredTerms = featured ? termsOf(featured) : [];
 const chips = categories.filter((term) => term.count === undefined || term.count > 0);
@@ -82,7 +86,7 @@ const chips = categories.filter((term) => term.count === undefined || term.count
 				</div>
 			)
 		}
-		{!featured && posts.length === 0 && <p class="lfw-lead">No posts here yet.</p>}
+		{!featured && posts.length === 0 && <p class="lfw-lead">{emptyMessage}</p>}
 		{
 			(cursor || nextCursor) && (
 				<nav class="lfw-pager" aria-label="Pagination">

@@ -3,8 +3,8 @@ import type { APIRoute } from "astro";
 export const prerender = false;
 
 // Bundled photos load through Cloudflare Image Transformations, /cdn-cgi/image/<options>/<file> (see lib/photos.ts),
-// which the live zone answers before the Worker runs. Where no resizer sits in front of the site (astro dev, astro
-// preview, workers.dev) the request reaches this route instead, and the browser is sent to the original file.
+// which Cloudflare intercepts before the Worker runs. On hosts without a resizer this route
+// sends the browser to the original file instead.
 const FILE = /^(?:images|brand)\/[\w.-]+$/;
 
 export const GET: APIRoute = ({ params, url }) => {

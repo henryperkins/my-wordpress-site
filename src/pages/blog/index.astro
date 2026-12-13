@@ -6,7 +6,7 @@ import PageBlocks from "../../components/PageBlocks.astro";
 import PageIntro from "../../components/PageIntro.astro";
 import { BLOG_PATH, PAGE_SIZE } from "../../lib/posts";
 import { cachePage } from "../../lib/cache";
-import { contentUnavailable } from "../../lib/content-response";
+import { contentUnavailable, invalidArchivePage, isInvalidCursor } from "../../lib/content-response";
 
 // The blog index. Its intro (eyebrow, title, summary) and any blocks below the posts come from the page with the slug "blog".
 const cursor = Astro.url.searchParams.get("cursor") || undefined;
@@ -18,9 +18,10 @@ const [{ entry: page, cacheHint: pageHint, error: pageError }, termsResult, list
 	getSiteSettings(),
 ]);
 // Either failure would otherwise cache an empty blog, or one without its intro.
-const lookupError = pageError ?? list.error;
-if (lookupError) return contentUnavailable(Astro, lookupError);
-if (Astro.cache?.enabled) {
+if (pageError) return contentUnavailable(Astro, pageError);
+const invalidCursor = !!cursor && isInvalidCursor(list.error);
+if (list.error && !invalidCursor) return contentUnavailable(Astro, list.error);
+if (!invalidCursor && Astro.cache?.enabled) {
 	Astro.cache.set(pageHint);
 	Astro.cache.set(termsResult.cacheHint);
 	Astro.cache.set(list.cacheHint);
@@ -40,18 +41,20 @@ const seo = page
 	? getSeoMeta(page, { siteTitle, siteUrl: Astro.url.origin, path: BLOG_PATH, defaultDescription: page.data.summary || undefined })
 	: null;
 
-await cachePage(Astro);
+if (invalidCursor) invalidArchivePage(Astro);
+else await cachePage(Astro);
 ---
 
 <Base
 	title={cursor ? `${title} (older posts)` : (seo?.title ?? title)}
 	pageTitle={seo?.ogTitle}
-	description={seo?.description ?? page?.data.summary}
-	canonical={cursor ? undefined : seo?.canonical}
+	description={seo?.description || page?.data.summary || `Articles and guides from ${siteTitle}.`}
+	image={seo?.ogImage}
+	canonical={cursor ? undefined : (seo?.canonical ?? new URL(BLOG_PATH, Astro.url).href)}
 	robots={cursor ? "noindex, follow" : seo?.robots}
 	content={page ? { collection: "pages", id: page.data.id, slug: "blog" } : undefined}
 >
 	<PageIntro eyebrow={page?.data.eyebrow || "Blog"} title={title} lead={page?.data.summary} titleAttrs={page?.edit.title ?? {}} />
-	<BlogList posts={rest} featured={featured} termsFor={termsFor} categories={categories} total={total} nextCursor={list.nextCursor} cursor={cursor} basePath={BLOG_PATH} />
+	<BlogList posts={rest} featured={featured} termsFor={termsFor} categories={categories} total={total} nextCursor={list.nextCursor} cursor={cursor} invalidCursor={invalidCursor} basePath={BLOG_PATH} />
 	{page && <PageBlocks page={page} embedded />}
 </Base>
