@@ -1,0 +1,59 @@
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+// The suite needs public articles and writes to the local CMS. Give it a separate
+// project root so it cannot pick up a developer's .wrangler database or .dev.vars.
+const root = fileURLToPath(new URL("..", import.meta.url));
+const dir = await mkdtemp(join(tmpdir(), "lakefront-browser-"));
+let server;
+try {
+	for (const name of [
+		"package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "astro.config.mjs", "tsconfig.json",
+		"wrangler.jsonc", "worker-configuration.d.ts", "plugins", "public", "src", "seed", "tests/browser/fixtures",
+	]) {
+		await cp(join(root, name), join(dir, name), { recursive: true });
+	}
+	const seedPath = join(dir, "seed/seed.json");
+	const seed = JSON.parse(await readFile(seedPath, "utf8"));
+	for (const post of seed.content.posts) {
+		if (["seo-content-strategy", "on-page-optimization"].includes(post.slug)) post.status = "published";
+	}
+	await writeFile(seedPath, JSON.stringify(seed));
+
+	// Vite and the linked studio plugin both resolve dependencies from the project root.
+	execFileSync(process.execPath, [process.env.npm_execpath, "install", "--offline", "--frozen-lockfile"], { cwd: dir, stdio: "inherit" });
+	process.chdir(dir);
+	const local = createRequire(join(dir, "package.json"));
+	const { dev } = await import(pathToFileURL(local.resolve("astro")).href);
+	server = await dev({ root: dir, server: { host: "127.0.0.1", port: 0 }, logLevel: "error" });
+	const origin = "http://127.0.0.1:" + server.address.port;
+	const setup = await fetch(origin + "/_emdash/api/setup/dev-bypass", { redirect: "error" });
+	if (!setup.ok || !(await setup.json()).success) throw new Error("Local EmDash setup failed");
+	// Let Vite compile the first public page before browser timeouts start.
+	const home = await fetch(origin + "/", { redirect: "error" });
+	if (!home.ok || !(await home.text()).includes("data-header")) throw new Error("Local homepage failed to render");
+	const child = spawn(process.execPath, [fileURLToPath(import.meta.resolve("@playwright/test/cli")), "test", ...process.argv.slice(2)], {
+		cwd: root, stdio: "inherit", env: { ...process.env, PLAYWRIGHT_BASE_URL: origin },
+	});
+	const [code] = await once(child, "exit");
+	process.exitCode = code ?? 1;
+} catch (error) {
+	console.error(error);
+	process.exitCode = 1;
+} finally {
+	// The Cloudflare Vite plugin can leave watchers open after workerd has stopped.
+	// Bound shutdown so a completed test run always reaches temporary site cleanup.
+	try {
+		if (server) await Promise.race([server.stop(), delay(5000)]);
+	} finally {
+		process.chdir(root);
+		await rm(dir, { recursive: true, force: true });
+	}
+}
+process.exit(process.exitCode ?? 0);

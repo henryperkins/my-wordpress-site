@@ -33,6 +33,8 @@
 			"bucket_name": "my-dash-media","preview_bucket_name": "my-dash-media",
 		},
 	],
+	// The local runtime intercepts /cdn-cgi/image before Astro can serve the bundled fallback.
+	"images": { "binding": "IMAGES", "url_transformations": { "enabled": true } },
 	// Model Studio generation runs server-side. AI Search stays separate.
 	"ai": { "binding": "AI" },
 

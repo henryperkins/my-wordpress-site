@@ -15,6 +15,13 @@ const MESSAGES = {
 const fill = (template: string, name: string, email: string) =>
 	template.replace(/,?\s*\{name\}/g, name ? `, ${name}` : "").replace(/\{email\}/g, email || "you");
 
+// Validation and confirmation change the layout. Settle the new target immediately so
+// the next tap cannot miss a link or field still moving under a smooth scroll.
+function focusAndReveal(target: HTMLElement) {
+	target.focus({ preventScroll: true });
+	target.scrollIntoView({ block: "center", behavior: "instant" });
+}
+
 for (const root of document.querySelectorAll<HTMLElement>("[data-enquiry]")) {
 	const form = root.querySelector<HTMLFormElement>("form");
 	const done = root.querySelector<HTMLElement>("[data-enquiry-done]");
@@ -50,12 +57,7 @@ for (const root of document.querySelectorAll<HTMLElement>("[data-enquiry]")) {
 			const input = setError(name, errors[name] ?? "");
 			if (errors[name] && !first) first = input;
 		}
-		if (first) {
-			// Validation changes the layout. Reveal the field explicitly instead of relying
-			// on browser focus scrolling, which can leave it offscreen during a smooth scroll.
-			first.focus({ preventScroll: true });
-			first.scrollIntoView({ block: "center", behavior: "instant" });
-		}
+		if (first) focusAndReveal(first);
 	};
 
 	const showAlert = (message: string, offerEmail = false) => {
@@ -65,10 +67,7 @@ for (const root of document.querySelectorAll<HTMLElement>("[data-enquiry]")) {
 		if (text) text.textContent = message;
 		const email = alertBox.querySelector<HTMLElement>("[data-enquiry-email]");
 		if (email) email.hidden = !offerEmail;
-		if (message) {
-			alertBox.focus({ preventScroll: true });
-			alertBox.scrollIntoView({ block: "center", behavior: "instant" });
-		}
+		if (message) focusAndReveal(alertBox);
 	};
 
 	const setBusy = (busy: boolean) => {
@@ -115,7 +114,7 @@ for (const root of document.querySelectorAll<HTMLElement>("[data-enquiry]")) {
 				for (const el of done.querySelectorAll<HTMLElement>("[data-template]")) el.textContent = fill(el.dataset.template ?? "", first, email);
 				form.hidden = true;
 				done.hidden = false;
-				done.focus();
+				focusAndReveal(done);
 				return;
 			}
 			if (result.errors && Object.keys(result.errors).length) {
@@ -153,6 +152,7 @@ for (const root of document.querySelectorAll<HTMLElement>("[data-enquiry]")) {
 		done.hidden = true;
 		form.hidden = false;
 		if (location.search.includes("enquiry=")) history.replaceState(null, "", `${location.pathname}${location.hash}`);
-		form.querySelector<HTMLInputElement>('input:not([type="hidden"]):not([tabindex="-1"])')?.focus();
+		const first = form.querySelector<HTMLInputElement>('input:not([type="hidden"]):not([tabindex="-1"])');
+		if (first) focusAndReveal(first);
 	});
 }

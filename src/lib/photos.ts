@@ -31,10 +31,11 @@ export const photoFor = (key?: string | null, fallback = "shore"): BundledPhoto 
 export const postPhotoKey = (slug: string | null, photo?: string | null): string =>
 	slug === "on-page-optimization" && (!photo || photo === "window") ? "on-page-example" : photo || "window";
 
-// Cloudflare Image Transformations resizes the originals at the edge and sends AVIF or WebP to browsers that take them.
-// pages/cdn-cgi/image/[...path].ts answers the same URLs locally, where there is no resizer.
+// The local Cloudflare simulator encodes AVIF on the CPU for every request. Keep local resizing
+// responsive with WebP. At the edge, let Cloudflare negotiate the best format with the browser.
+const format = import.meta.env.DEV ? "webp" : "auto";
 const WIDTHS = [480, 640, 800, 1000, 1200, 1600, 2000];
-const resized = (src: string, width: number) => `/cdn-cgi/image/width=${width},quality=75,format=auto,fit=scale-down,onerror=redirect${src}`;
+const resized = (src: string, width: number) => `/cdn-cgi/image/width=${width},quality=75,format=${format},fit=scale-down,onerror=redirect${src}`;
 
 /** Resized copies at the standard widths below the photo's own, plus one at its own width. */
 export const srcsetFor = (photo: BundledPhoto, maxWidth = photo.width): string => {

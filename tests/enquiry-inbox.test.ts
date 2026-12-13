@@ -237,13 +237,15 @@ test("an unacknowledged successful send returns success, logs the failure and is
 	assert.equal(sends, 1, "delivery was already accepted by the provider, so a retry must not send it again");
 });
 
-test("consultation enquiries are saved under the consultation inbox", async () => {
-	const state = fixture();
-	const id = await deliverEnquiry({ ...enquiry, page: "/consultation", subject: "Website Consultation" }, token, state.inbox);
-	assert.equal(state.submissions.rows.get(id)!.value.formId, ENQUIRY_FORM_IDS.consultation);
-	assert.equal(state.forms.rows.get(ENQUIRY_FORM_IDS.project)!.value.submissionCount, 0);
-	assert.equal(state.forms.rows.get(ENQUIRY_FORM_IDS.consultation)!.value.submissionCount, 1);
-});
+for (const page of ["/consultation", "/consultation/"]) {
+	test(`enquiries from ${page} are saved in the consultation inbox`, async () => {
+		const state = fixture();
+		const id = await deliverEnquiry({ ...enquiry, page, subject: "Website Consultation" }, token, state.inbox);
+		assert.equal(state.submissions.rows.get(id)!.value.formId, ENQUIRY_FORM_IDS.consultation);
+		assert.equal(state.forms.rows.get(ENQUIRY_FORM_IDS.project)!.value.submissionCount, 0);
+		assert.equal(state.forms.rows.get(ENQUIRY_FORM_IDS.consultation)!.value.submissionCount, 1);
+	});
+}
 
 test("counter updates preserve a form setting edited concurrently", async () => {
 	const state = fixture();

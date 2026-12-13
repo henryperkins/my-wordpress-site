@@ -1,6 +1,18 @@
 import type { AstroGlobal } from "astro";
 import { pathTag } from "astro/cache/provider-utils";
 
+/** EmDash 1.7 wraps InvalidCursorError in a generic collection error. Keep real storage failures on the 503 path. */
+export function isInvalidCursor(error?: Error): boolean {
+	return error?.name === "InvalidCursorError" || !!error?.message.startsWith("Failed to load collection: Invalid pagination cursor:");
+}
+
+/** An invalid archive link still renders the navigation back to the newest posts. */
+export function invalidArchivePage(Astro: Pick<AstroGlobal, "cache" | "response">): void {
+	Astro.response.status = 400;
+	Astro.response.headers.set("Cache-Control", "no-store");
+	if (Astro.cache?.enabled) Astro.cache.set(false);
+}
+
 export async function rewriteNotFound(Astro: AstroGlobal): Promise<Response> {
 	// The adapter sees /404 after the rewrite. Redirect writes purge the originally requested path.
 	if (!Astro.cache?.enabled) return Astro.rewrite("/404");

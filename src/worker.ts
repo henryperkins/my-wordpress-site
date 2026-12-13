@@ -1,11 +1,9 @@
-import handler, { createScheduledHandler, PluginBridge } from "@emdash-cms/cloudflare/worker";
+import handler, { EmDashWorker, PluginBridge } from "@emdash-cms/cloudflare/worker";
 import { WorkerEntrypoint } from "cloudflare:workers";
+import { checkAlexNotifications } from "./lib/alex-monitor";
 import { publicCacheUrl } from "./lib/public-cache-url";
 
-import { checkAlexNotifications } from "./lib/alex-monitor";
-
 export { PluginBridge };
-const scheduled = createScheduledHandler();
 
 // Workers Cache looks up the URL before this entrypoint renders. Astro still owns lifetimes and purge tags.
 export class PublicPages extends WorkerEntrypoint<Env> {
@@ -23,18 +21,20 @@ export class PublicPages extends WorkerEntrypoint<Env> {
 	}
 }
 
-export default {
-	...handler,
-	fetch(request, env, ctx): Response | Promise<Response> {
+// EmDashWorker provides the RPC entrypoint used to invalidate cached pages after scheduled publication.
+export default class LakefrontWorker extends EmDashWorker {
+	override fetch(request: Request): Response | Promise<Response> {
 		// The Spacefast bundle runs this handler without ctx.exports, so its pages render directly.
-		const pages: typeof ctx.exports.PublicPages | undefined = ctx.exports?.PublicPages;
+		const pages = this.ctx.exports?.PublicPages;
 		const url = publicCacheUrl(request);
-		return url && pages ? pages.fetch(new Request(url, request)) : handler.fetch(request, env, ctx);
-	},
-	scheduled(controller, env, ctx) {
-		scheduled(controller, env, ctx);
-		if (new Date(controller.scheduledTime).getUTCMinutes() === 0 && env.DB) {
-			ctx.waitUntil(checkAlexNotifications(env.DB, controller.scheduledTime));
+		return url && pages ? pages.fetch(new Request(url, request)) : super.fetch(request);
+	}
+
+	override scheduled(controller: ScheduledController) {
+		const maintenance = super.scheduled(controller);
+		if (new Date(controller.scheduledTime).getUTCMinutes() === 0 && this.env.DB) {
+			this.ctx.waitUntil(checkAlexNotifications(this.env.DB, controller.scheduledTime));
 		}
-	},
-} satisfies ExportedHandler<Env>;
+		return maintenance;
+	}
+}

@@ -15,6 +15,7 @@
     "typecheck": "astro check",
     "test": "node --test tests/*.test.ts tests/*.test.mjs",
     "test:browser": "playwright test",
+    "test:browser:seeded": "node scripts/test-browser-seeded.mjs",
     "elevenlabs:widget": "node scripts/elevenlabs-widget.mjs"
   },
   "dependencies": {

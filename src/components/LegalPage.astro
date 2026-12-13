@@ -1,5 +1,5 @@
 ---
-import { getMenuWithCacheHint, type EditProxy } from "emdash";
+import { getMenu, type EditProxy } from "emdash";
 import { PortableText } from "emdash/ui";
 import type { Page } from "../../emdash-env";
 import Badge from "./Badge.astro";
@@ -20,9 +20,8 @@ const body = page.data.body ?? [];
 const toc = headings(body);
 const effective = formatDate(page.data.effective_date);
 
-const contactResult = await getMenuWithCacheHint("footer_contact");
-if (Astro.cache?.enabled) Astro.cache.set(contactResult.cacheHint);
-const contact = contactResult.data?.items ?? [];
+// cachePage already registers footer_contact before the page's final cache decision.
+const contact = (await getMenu("footer_contact"))?.items ?? [];
 const iconFor = (url: string) => (url.startsWith("mailto:") ? "mail" : url.startsWith("tel:") ? "phone" : "arrow-right");
 ---
 

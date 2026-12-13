@@ -40,7 +40,7 @@ pnpm install
 pnpm dev
 ```
 
-Open http://localhost:4321/_emdash/admin and complete the setup wizard. Choose to include sample content to get Home, Services, Hosting, Contact, Website Consultation, the blog intro page, four guides, Terms and Privacy Policy with the copy-book text; skip it to start from the schema, menus and blocks only.
+Open http://localhost:4321/_emdash/admin and complete the setup wizard. The sample content includes Home, Services, Hosting, Contact, Website Consultation, Terms and Privacy Policy. The blog introduction and four article outlines start as drafts. Skip sample content to start with just the schema, menus and blocks.
 
 ## Model Studio
 
@@ -108,7 +108,16 @@ Public results are checked against current published CMS content and deduplicate
 
 Use the pinned package manager (`corepack pnpm` also works when `pnpm` is not on your PATH). Run `pnpm test` with Node 24 for search publication and excerpt checks, then `pnpm typecheck` and `pnpm build`. `pnpm build` also writes the Spacefast Worker entry. `pnpm deploy` runs its own Astro build and publishes the Cloudflare Worker. Both keep database migrations on check.
 
-The browser suite expects a populated local database with the current Lakefront pages and `header_cta` pointing to `/consultation#enquiry`. Start `pnpm dev --port 4332`, then run `pnpm test:browser`. EmDash's development-only setup and sign-in helpers run under `pnpm dev`. For stable runs without development reloads, build and run `pnpm preview --port 4333` with an already prepared local database, then `PLAYWRIGHT_BASE_URL=http://127.0.0.1:4333 pnpm test:browser`. Install Chromium and WebKit with `pnpm exec playwright install chromium webkit` when needed. Valid form submissions are intercepted; real invalid local redirects and honeypot cleanup are exercised without sending enquiry emails.
+Run the full browser suite in an isolated local site after `pnpm install`.
+
+```bash
+pnpm exec playwright install chromium webkit
+pnpm test:browser:seeded
+```
+
+The command installs from the local pnpm store, starts Astro on a temporary loopback port, and sets up a separate EmDash database. It publishes two sample articles (`on-page-optimization` and `seo-content-strategy`) only in that copy. The tests intercept ordinary sends and exercise local form validation, spam handling and admin edits. The temporary site is removed after the run.
+
+For focused tests against an existing development database, run `pnpm dev --port 4332` and `pnpm test:browser` with a test file or grep filter. The admin tests require the development sign-in helper. To check a production build locally, run `pnpm preview --port 4333` and `node scripts/deploy-checked.mjs --check http://127.0.0.1:4333` against a prepared local database.
 
 ## Caching and photos
 
@@ -121,7 +130,7 @@ The browser suite expects a populated local database with the current Lakefront 
 - **Photos in `public/images` are resized at the edge** by Cloudflare Image Transformations.
   - `srcset` in `src/lib/photos.ts` points at `/cdn-cgi/image/...`, which serves AVIF or WebP.
   - Keep Transformations enabled for the zone. The bundled photos need about 70 of the free 5,000 unique transformations a month, and `onerror=redirect` falls back to the original file.
-  - Locally, `src/pages/cdn-cgi/image/[...path].ts` redirects those URLs to the original.
+  - The local Cloudflare runtime resizes these images with the `IMAGES` binding. Development requests WebP to avoid slow local AVIF encoding. On hosts without a resizer, `src/pages/cdn-cgi/image/[...path].ts` redirects to the original.
 - **Browser caching** (`public/_headers`): browsers keep photos and brand files for a week. Files under `/_astro/` are kept for a year, because their names change with their content.
 
 ## Editing pages

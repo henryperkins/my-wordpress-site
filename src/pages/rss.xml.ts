@@ -2,6 +2,7 @@ import type { APIRoute } from "astro";
 import { getEmDashCollection, getSiteSettings } from "emdash";
 import { contentUnavailable } from "../lib/content-response";
 import { postPath } from "../lib/posts";
+import { withPublishedContent } from "../lib/published-content";
 
 export const prerender = false;
 
@@ -14,14 +15,16 @@ export const GET: APIRoute = async (context) => {
 	const origin = site ?? new URL(url.origin);
 	const settings = await getSiteSettings();
 	const title = settings?.title || "Lakefront Digital";
-	const { entries, error } = await getEmDashCollection("posts", { orderBy: { published_at: "desc" }, limit: 20 });
+	const { entries, error } = await withPublishedContent(() =>
+		getEmDashCollection("posts", { status: "published", orderBy: { published_at: "desc" }, limit: 20 }),
+	);
 	// An empty feed reads as every post removed, and readers may keep it for the hour this response allows.
 	if (error) return contentUnavailable(context, error);
 
 	const items = entries
 		.filter((post) => post.data.publishedAt)
 		.map((post) => {
-			const link = new URL(postPath(post.id), origin).href;
+			const link = escapeXml(new URL(postPath(post.id), origin).href);
 			return `    <item>
       <title>${escapeXml(post.data.title || "Untitled")}</title>
       <link>${link}</link>
