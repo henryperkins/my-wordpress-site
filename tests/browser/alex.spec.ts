@@ -244,3 +244,78 @@ test("without JavaScript the assistant and its links are not offered", async ({ 
 		await context.close();
 	}
 });
+
+async function callAlexTool(page: Page, name: string, args: Record<string, string>) {
+	return page.locator("elevenlabs-convai").evaluate((widget, { name, args }) => {
+		const config = { clientTools: {} as Record<string, (params: typeof args) => string> };
+		widget.dispatchEvent(new CustomEvent("elevenlabs-convai:call", { detail: { config } }));
+		return config.clientTools[name](args);
+	}, { name, args });
+}
+
+test("Alex shows only approved links and leaves the call tab and form alone", async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 760 });
+	await watchVendor(page);
+	await page.goto("/");
+	await page.locator("[data-alex-start]").click();
+	await expect(page.locator("elevenlabs-convai")).toBeVisible();
+	const link = page.locator("[data-alex-action] a");
+	for (const pageName of ["https://example.com", "constructor", "__proto__"]) {
+		expect(await callAlexTool(page, "show_service_page", { page: pageName })).toBe("unavailable");
+		await expect(link).toHaveCount(0);
+	}
+	expect(await callAlexTool(page, "show_service_page", { page: "growth" })).toBe("link_shown");
+	await expect(link).toHaveAttribute("href", "/services#growth");
+	await expect(link).toHaveAttribute("rel", "noopener");
+	await expect(link).toHaveAttribute("target", "_blank");
+	expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+	await expect(page).toHaveURL(/\/$/);
+});
+
+test("a consultation stays on the page and existing typing wins over voice data", async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	await page.goto("/consultation");
+	const name = page.locator('[data-enquiry] input[name=name]');
+	await name.fill("Typed name");
+	const email = page.locator('[data-enquiry] input[name=email]');
+	const token = page.locator('[data-enquiry] input[name=enquiry_token]');
+	const original = await token.inputValue();
+	expect(await callAlexTool(page, "show_enquiry_form", {
+		intent: "consultation", name: "Different", email: "robin+web@example.com", phone: "3125550142",
+		website: "example.org", notes: "<b>Check hosting</b>", enquiry_token: "spoofed",
+	})).toBe("link_shown");
+	await expect(email).toHaveValue("");
+	const link = page.locator("[data-alex-action] a");
+	await expect(link).toHaveAttribute("href", "#enquiry");
+	await link.focus();
+	await page.keyboard.press("Enter");
+	await expect(name).toBeFocused();
+	await expect(name).toHaveValue("Typed name");
+	await expect(email).toHaveValue("robin+web@example.com");
+	await expect(page.locator("[data-enquiry] textarea")).toHaveValue("Website: example.org\n<b>Check hosting</b>");
+	await expect(token).toHaveValue(original);
+	await expect(page).toHaveURL(/\/consultation#enquiry$/);
+});
+
+test("a visitor can review a prefilled project in another tab without sending or exposing contact data", async ({ page, context }) => {
+	await page.setViewportSize({ width: 390, height: 820 });
+	const requests: string[] = [];
+	await context.route("**/api/enquiry", (route) => { requests.push(route.request().url()); return route.abort(); });
+	await page.goto("/hosting");
+	expect(await callAlexTool(page, "show_enquiry_form", {
+		intent: "follow_up", name: "Robin", email: "robin@example.com", phone: "3125550142",
+		preference: "phone", website: "example.com", notes: "Move a site", timeline: "Early spring",
+	})).toBe("link_shown");
+	const link = page.locator("[data-alex-action] a");
+	await expect(link).toHaveAttribute("href", "/contact#enquiry");
+	const popup = page.waitForEvent("popup");
+	await link.click();
+	const form = await popup;
+	await expect(form).toHaveURL(/\/contact#enquiry$/);
+	await expect(form.locator("[data-enquiry] input[name=email]")).toHaveValue("robin@example.com");
+	await expect(form.locator("[data-enquiry] input[name=website]")).toHaveValue("example.com");
+	await expect(form.locator("[data-enquiry] textarea")).toHaveValue(/Phone: 3125550142\nTimeline: Early spring\nMove a site/);
+	expect(await form.evaluate(() => !window.opener)).toBe(true);
+	await expect(page).toHaveURL(/\/hosting$/);
+	expect(requests).toEqual([]);
+});

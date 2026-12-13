@@ -35,15 +35,22 @@ export async function updateEnquiryTriage(
 	throw new Error("The saved enquiry changed concurrently");
 }
 
-export async function enquirySubmissionId(token: string, enquiry: Enquiry): Promise<string> {
+export class AlexRequestChanged extends Error {}
+
+type SubmissionKey = string | { alexConversationId: string };
+
+export async function enquirySubmissionId(token: SubmissionKey, enquiry: Enquiry): Promise<string> {
 	// Scope the retry token to its normalized payload. A reused or cached token cannot overwrite another enquiry.
-	const payload = JSON.stringify([token, enquiry.subject, enquiry.name, enquiry.email, enquiry.phone, enquiry.website, enquiry.timeline, enquiry.platform, enquiry.needs, enquiry.notes, enquiry.page]);
+	// Alex accepts one confirmed brief per call. A rephrased summary on retry must not send a second email.
+	const payload = typeof token === "object"
+		? JSON.stringify(["alex", token.alexConversationId])
+		: JSON.stringify([token, enquiry.subject, enquiry.name, enquiry.email, enquiry.phone, enquiry.website, enquiry.timeline, enquiry.platform, enquiry.needs, enquiry.notes, enquiry.page]);
 	const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(payload));
 	return `enquiry-${Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
 }
 
 /** Persist before mailing; successful sends are never repeated by a retry of the same request. */
-export async function deliverEnquiry(enquiry: Enquiry, token: string, inbox: EnquiryInbox, suspectedSpam = false): Promise<string> {
+export async function deliverEnquiry(enquiry: Enquiry, token: SubmissionKey, inbox: EnquiryInbox, suspectedSpam = false): Promise<string> {
 	const formId = enquiry.page === "/consultation" ? ENQUIRY_FORM_IDS.consultation : ENQUIRY_FORM_IDS.project;
 	const form = await inbox.forms.getVersioned(formId);
 	if (!form) throw new Error("The enquiry form is unavailable");
@@ -53,6 +60,12 @@ export async function deliverEnquiry(enquiry: Enquiry, token: string, inbox: Enq
 	let inserted = false;
 	for (let attempt = 0; attempt < 5; attempt++) {
 		const existing = await inbox.submissions.getVersioned(id);
+		if (existing && typeof token === "object") {
+			const saved = existing.value.data as unknown as Enquiry;
+			if (await enquirySubmissionId(id, saved) !== await enquirySubmissionId(id, enquiry)) {
+				throw new AlexRequestChanged();
+			}
+		}
 		// A flagged retry of a saved request cannot change its triage or trigger an email.
 		if (existing && (suspectedSpam || existing.value.deliveryState === "sent" || existing.value.deliveryState === "suppressed")) return id;
 		// A provider outcome can be ambiguous if the Worker stops after sending. Leave that record for review.

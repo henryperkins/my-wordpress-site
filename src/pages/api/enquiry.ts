@@ -1,13 +1,9 @@
 import type { APIRoute } from "astro";
 import { env } from "cloudflare:workers";
-import { PluginStorageRepository } from "emdash";
-import { getDb } from "emdash/runtime";
-import type { FormDefinition } from "@emdash-cms/plugin-forms";
-import { parseEnquiry, sendEnquiry } from "../../lib/enquiry";
-import { ENQUIRY_PLUGIN_ID, ENQUIRY_SUBMISSION_INDEXES } from "../../lib/enquiry-forms";
-import { deliverEnquiry, type StoredEnquiry } from "../../lib/enquiry-inbox";
+import { deliverEnquiry } from "../../lib/enquiry-inbox";
+import { openEnquiryInbox } from "../../lib/open-enquiry-inbox";
 import { deleteEnquiryDraft, saveEnquiryDraft, ENQUIRY_DRAFT_COOKIE, ENQUIRY_DRAFT_TTL, ENQUIRY_TOKEN } from "../../lib/enquiry-draft";
-import { ENQUIRY_FAILURE as FAILED, type Enquiry } from "../../lib/enquiry-data";
+import { parseEnquiry, ENQUIRY_FAILURE as FAILED, type Enquiry } from "../../lib/enquiry-data";
 
 export const prerender = false;
 
@@ -77,17 +73,7 @@ export const POST: APIRoute = async ({ request, url, locals, cookies }) => {
 	if (!parsed.enquiry) return wantsJson ? json({ ok: false, errors: parsed.errors }, 422) : back("invalid", parsed.draft, parsed.errors);
 
 	try {
-		// Anonymous site routes use EmDash's lightweight middleware and do not receive locals.emdash.
-		// getDb() reads the same request-scoped D1 session, including primary routing for this POST.
-		const db = locals.emdash?.db ?? await getDb();
-		const plugin = await db.selectFrom("_plugin_state").select("status").where("plugin_id", "=", ENQUIRY_PLUGIN_ID).executeTakeFirst();
-		if (plugin?.status !== "active") throw new Error("The enquiry inbox plugin is inactive");
-		await deliverEnquiry(parsed.enquiry, token, {
-			forms: new PluginStorageRepository<FormDefinition>(db, ENQUIRY_PLUGIN_ID, "forms", ["status", "createdAt", "slug"]),
-			submissions: new PluginStorageRepository<StoredEnquiry>(db, ENQUIRY_PLUGIN_ID, "submissions", ENQUIRY_SUBMISSION_INDEXES),
-			send: (enquiry) => sendEnquiry(enquiry, url.origin),
-			logError: (message) => console.error("[enquiry] inbox metadata update failed", message),
-		}, parsed.spam);
+		await deliverEnquiry(parsed.enquiry, token, await openEnquiryInbox(locals, url.origin), parsed.spam);
 	} catch (error) {
 		console.error("[enquiry] send failed", error);
 		return wantsJson ? json({ ok: false, message: FAILED }, 502) : back("failed", parsed.enquiry);

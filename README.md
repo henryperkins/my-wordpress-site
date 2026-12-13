@@ -64,6 +64,8 @@ Both public forms post to `/api/enquiry`. Enquiries are saved before confirmatio
 
 Public form fields, choices and copy still come from the Lakefront CMS page blocks. These Forms definitions manage the inbox; their editor does not change the public blocks. The adapter disables the stock public submit/definition routes and Portable Text form embeds, avoiding a second submission path. It does not enable extra notification emails, autoresponders, webhooks or automatic deletion. See [inbox operations and verification](docs/enquiry-inbox.md).
 
+[Alex voice intake](docs/alex-intake.md) uses the same Forms inboxes and owner notification through an authenticated webhook. The widget can also offer a service link or an editable enquiry form.
+
 ## CMS email (native Cloudflare provider)
 
 CMS login links, invitations and recovery mail use `cloudflareEmail()` from `@emdash-cms/cloudflare/plugins`, configured in `astro.config.mjs`. It sends through `CMS_EMAIL`, separately from the enquiry binding, using `welcome@webmail.lakefrontdigital.io` with replies to `hello@lakefrontdigital.io`. No Cloudflare API token is stored in EmDash.

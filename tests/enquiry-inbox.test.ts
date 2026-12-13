@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createHash, randomBytes } from "node:crypto";
+import { handleAlexEnquiry } from "../src/lib/alex-enquiry.ts";
+import { alexAgentId } from "../src/lib/elevenlabs.ts";
 import type { FormDefinition } from "@emdash-cms/plugin-forms";
 import type { ConditionalWriteResult, StorageCollection, VersionedValue } from "emdash";
 import type { Enquiry } from "../src/lib/enquiry-data.ts";
@@ -329,4 +332,101 @@ test("initial inbox definitions do not enable additional mail or automatic delet
 		assert.equal(form.settings.spamProtection, "honeypot");
 		assert.deepEqual(form.pages.flatMap((page) => page.fields).filter((field) => field.required).map((field) => field.name).sort(), ["email", "name"]);
 	}
+});
+
+const credential = randomBytes(32).toString("hex");
+const verifier = createHash("sha256").update(credential).digest("hex");
+const alex = {
+	agent_id: alexAgentId, conversation_id: "conv_synthetic_01", confirmed: true,
+	intent: "consultation", name: "Robin Lee", email: "robin+web@example.com",
+};
+
+async function submit(inbox: EnquiryInbox, changes: Record<string, unknown> = {}, key = credential) {
+	const request = new Request("https://lakefrontdigital.io/api/alex/enquiry", {
+		method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+		body: JSON.stringify({ ...alex, ...changes }),
+	});
+	const response = await handleAlexEnquiry(request, verifier, async () => inbox);
+	assert.match(response.headers.get("cache-control")!, /no-store/);
+	const body = await response.text();
+	assert.doesNotMatch(body, /@|Robin|conv_synthetic/);
+	return JSON.parse(body).status;
+}
+
+test("Alex rejects missing consent, interrupted intake, bad contact details and invalid authentication before persistence", async () => {
+	const state = fixture();
+	for (const key of ["", verifier, credential.slice(1)]) assert.equal(await submit(state.inbox, {}, key), "unauthorized");
+	for (const changes of [{ agent_id: "another" }, { conversation_id: "" }]) {
+		assert.equal(await submit(state.inbox, changes), "invalid_context");
+	}
+	for (const confirmed of [undefined, false, "true", null]) {
+		assert.equal(await submit(state.inbox, { confirmed }), "permission_required");
+	}
+	for (const changes of [{ name: "" }, { email: "robin at example dot com" }, { email: "x@example.org\r\nBcc: x" },
+		{ name: "a".repeat(121) }, { phone: "555" }, { preference: "phone" }, { intent: "book" }, { intent: "__proto__" }]) {
+		assert.equal(await submit(state.inbox, changes), "invalid_fields");
+	}
+	assert.equal(state.submissions.rows.size, 0);
+});
+
+test("Alex saves the verified address in the consultation inbox and ignores caller-supplied routing", async () => {
+	const sends: Enquiry[] = [];
+	const state = fixture(async (enquiry) => { sends.push(enquiry); });
+	assert.equal(await submit(state.inbox, { page: "/contact", subject: "fake", email: "robin.plus@example.com" }), "submitted");
+	assert.equal(sends.length, 1);
+	assert.equal(sends[0].email, "robin.plus@example.com");
+	assert.equal(sends[0].phone, "");
+	assert.equal(sends[0].page, "/consultation");
+	assert.equal(sends[0].subject, "Website Consultation via Alex");
+	const [saved] = state.submissions.rows.values();
+	assert.equal(saved.value.formId, ENQUIRY_FORM_IDS.consultation);
+	assert.equal(saved.value.deliveryState, "sent");
+	assert.equal(JSON.stringify(saved).includes(alex.conversation_id), false);
+});
+
+test("Alex saves a project or a personal reply in the project inbox with optional fields", async () => {
+	const state = fixture();
+	for (const intent of ["project", "follow_up"]) {
+		const fields = { intent, conversation_id: "conv_synthetic_" + intent, preference: "phone", phone: "+13125550142",
+			website: "example.org", timeline: "Spring", notes: "Blue Bakery needs hosting. Budget undecided." };
+		assert.equal(await submit(state.inbox, fields), "submitted");
+	}
+	assert.equal(state.submissions.rows.size, 2);
+	for (const { value } of state.submissions.rows.values()) {
+		assert.equal(value.formId, ENQUIRY_FORM_IDS.project);
+		assert.equal(value.data.timeline, "Spring");
+		assert.equal(value.data.website, "example.org");
+		assert.match(String(value.data.notes), /Preferred reply by phone.\nPhone: \+13125550142\nBlue Bakery/);
+	}
+});
+
+test("a repeated or rephrased Alex tool call never sends a second enquiry or overwrites confirmed fields", async () => {
+	let sends = 0;
+	const gate = deferred();
+	const started = deferred();
+	const state = fixture(async () => { sends++; started.resolve(); await gate.promise; });
+	const first = submit(state.inbox);
+	await started.promise;
+	assert.equal(await submit(state.inbox), "saved_notification_unconfirmed");
+	gate.resolve();
+	assert.equal(await first, "submitted");
+	assert.equal(await submit(state.inbox), "submitted");
+	assert.equal(await submit(state.inbox, { notes: "Different brief" }), "previous_request_unchanged");
+	assert.equal(await submit(state.inbox, { email: "someone@example.org" }), "previous_request_unchanged");
+	assert.equal(sends, 1);
+	assert.equal(state.submissions.rows.size, 1);
+});
+
+test("Alex distinguishes failed inbox storage from a persisted request with a failed email alert", async () => {
+	const broken = fixture();
+	broken.submissions.beforeWrite = () => { throw new Error("offline"); };
+	assert.equal(await submit(broken.inbox), "unconfirmed");
+	assert.equal(broken.submissions.rows.size, 0);
+	const state = fixture(async () => { throw new Error("mail unavailable"); });
+	assert.equal(await submit(state.inbox), "saved_notification_unconfirmed");
+	const [saved] = state.submissions.rows.values();
+	assert.equal(saved.value.deliveryState, "failed");
+	state.inbox.send = async () => {};
+	assert.equal(await submit(state.inbox), "submitted");
+	assert.equal(state.submissions.rows.size, 1);
 });

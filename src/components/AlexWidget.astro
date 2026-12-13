@@ -17,6 +17,7 @@ const formHref = onEnquiryPage ? "#enquiry" : "/contact#enquiry";
 			<h2 id="lfw-alex-title" class="lfw-card-title">Talk with Alex</h2>
 			<p class="lfw-p">Alex is Lakefront Digital’s AI assistant. <span id="lfw-alex-notice">ElevenLabs records and transcribes this call. You can <a href={formHref}>use the enquiry form</a> instead.</span></p>
 			<p role="status" class="lfw-alex-status lfw-vh" data-alex-status></p>
+			<div class="lfw-p lfw-alex-action" data-alex-action aria-live="polite"></div>
 		</div>
 		<div class="lfw-alex__slot">
 			<Button variant="outline" iconLeft="phone" class="lfw-alex__start" data-alex-start aria-describedby="lfw-alex-notice">Talk with Alex</Button>
@@ -26,6 +27,8 @@ const formHref = onEnquiryPage ? "#enquiry" : "/contact#enquiry";
 </section>
 
 <script>
+	import { registerAlexTools } from "../scripts/alex";
+
 	const section = document.querySelector<HTMLElement>("#talk-with-alex");
 	const widget = section?.querySelector<HTMLElement>("elevenlabs-convai");
 	const status = section?.querySelector<HTMLElement>("[data-alex-status]");
@@ -33,6 +36,8 @@ const formHref = onEnquiryPage ? "#enquiry" : "/contact#enquiry";
 	const notice = section?.querySelector<HTMLElement>("#lfw-alex-notice");
 
 	if (section && widget && status && start && notice) {
+		const action = section.querySelector<HTMLElement>("[data-alex-action]");
+		if (action) registerAlexTools(widget, action);
 		const label = start.querySelector<HTMLElement>(".lf-btn__label");
 		const idleLabel = label?.textContent ?? "";
 		let state: "idle" | "loading" | "ready" = "idle";
@@ -208,6 +213,10 @@ const formHref = onEnquiryPage ? "#enquiry" : "/contact#enquiry";
 		opacity: 0.72;
 		cursor: progress;
 	}
+	.lfw-alex-action:empty {
+		margin: 0;
+	}
+	.lfw-alex-action:not(:empty),
 	.lfw-alex-status:not(.lfw-vh) {
 		margin: 6px 0 0;
 	}
