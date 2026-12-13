@@ -24,6 +24,7 @@ function numericRange(field, key) {
 	const options = variants(field).filter((o) => o.type !== "null");
 	if (options.length !== 1) return;
 	const option = options[0];
+	if (field.readOnly || option.readOnly) return;
 	const [, low, high, integer] = numericControls[key];
 	if (!["integer", "number"].includes(option.type) || (option.type === "integer" && !integer)) return;
 	if (
@@ -47,21 +48,30 @@ function numericRange(field, key) {
 	return [start, end];
 }
 
+function adjustableSwitch(field) {
+	if (!field || field.type !== "boolean" || field.readOnly || "const" in field) return false;
+	if (["allOf", "anyOf", "oneOf", "not"].some((k) => k in field)) return false;
+	return !("enum" in field) || (Array.isArray(field.enum) && field.enum.includes(true) && field.enum.includes(false));
+}
+
 function reasoningFor(fields, metadata = {}) {
 	const effort = fields?.reasoning_effort;
-	const declared = values(effort);
+	const declared = effort?.readOnly ? [] : values(effort);
 	const advertised = metadata.supported_efforts;
 	const mandatory = metadata.mandatory === true;
+	const template = fields?.chat_template_kwargs;
 	const toggle =
-		fields?.chat_template_kwargs?.properties?.enable_thinking?.type === "boolean"
+		!template?.readOnly && adjustableSwitch(template?.properties?.enable_thinking)
 			? "template"
-			: fields?.enable_thinking?.type === "boolean"
+			: adjustableSwitch(fields?.enable_thinking)
 				? "toggle"
 				: null;
+	// The catalog describes the model. The selected message schema determines
+	// which parameters this API actually accepts. Require agreement when both
+	// sources declare a list of efforts.
 	const levels = efforts.filter(
 		(level) =>
-			(declared.length || advertised?.length) &&
-			(!declared.length || declared.includes(level)) &&
+			declared.includes(level) &&
 			(!advertised?.length || advertised.includes(level)) &&
 			(!mandatory || level !== "none"),
 	);
@@ -70,12 +80,16 @@ function reasoningFor(fields, metadata = {}) {
 	const switchable = !!toggle && !mandatory && !levels.includes("none");
 	const choices = switchable ? ["none", ...(levels.length ? levels : ["enabled"])] : levels;
 	if (!choices.length && !metadata.supported && !effort && !toggle) return;
-	const providerDefault = metadata.default_effort ?? effort?.default;
+	const providerDefault = [metadata.default_effort, effort?.default].find((level) => choices.includes(level));
+	const automatic =
+		providerDefault && providerDefault !== "none"
+			? providerDefault
+			: (choices.find((level) => level !== "none") ?? null);
 	return {
 		mandatory,
-		choices,
-		automatic: choices[0] ?? null,
-		default: choices.includes(providerDefault) ? providerDefault : metadata.default_enabled === true ? "enabled" : null,
+		choices: automatic ? choices : [],
+		automatic,
+		default: providerDefault ?? (choices.includes("enabled") && metadata.default_enabled ? "enabled" : null),
 		toggle: switchable ? toggle : null,
 	};
 }
@@ -103,11 +117,13 @@ export function catalogReasoning(properties) {
 function formatFor(field) {
 	if (!field) return "prompt";
 	let object = false;
+	let restricted = false;
 	for (const option of variants(field)) {
 		const props = option.properties;
 		const types = values(props?.type);
 		const schema = props?.json_schema;
-		if (schema || types.includes("json_schema")) {
+		if (types.length) restricted = true;
+		if ((!types.length && schema) || types.includes("json_schema")) {
 			const named = variants(schema).some(
 				(s) => s.properties?.name || s.properties?.schema || s.required?.includes?.("name"),
 			);
@@ -115,22 +131,15 @@ function formatFor(field) {
 		}
 		if (types.includes("json_object")) object = true;
 	}
-	return object ? "object" : undefined;
+	return object ? "object" : restricted ? "prompt" : undefined;
 }
 
-// Catalog metadata can advertise reasoning even when a binding has no
-// schema method. Keep all other unverified controls unavailable.
+// Reasoning support alone does not imply chat format, a particular token
+// parameter or an editable effort. Leave those choices to the provider.
 export function fromCatalog(metadata, fallback) {
 	const reasoning = reasoningFor(undefined, metadata);
 	if (!reasoning) return fallback;
-	const capabilities = {
-		format: reasoning.choices.length ? "named" : fallback.capabilities?.format,
-		tokens: reasoning.choices.length ? "max_completion_tokens" : fallback.capabilities?.tokens,
-		reasoning,
-	};
-	const controls = [...fallback.controls];
-	if (reasoning.choices.length) controls.push("reasoning_effort");
-	return { controls, capabilities };
+	return { ...fallback, capabilities: { ...fallback.capabilities, reasoning } };
 }
 
 export function fromSchema(schema, metadata) {

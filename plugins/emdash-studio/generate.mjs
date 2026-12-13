@@ -1,6 +1,6 @@
 import { requestProfile } from "./ai-catalog.mjs";
 import { AbilityError } from "./registry.mjs";
-import { limits } from "./ai-options.mjs";
+import { tokenLimit } from "./ai-options.mjs";
 import { fonts, spacing } from "./theme.mjs";
 import { structuredInput, structuredResponse } from "./ai-compat.mjs";
 export { defaultModel } from "./ai-compat.mjs";
@@ -32,6 +32,7 @@ Pick space from compact, regular, generous for section spacing. No CSS or markup
 export async function generate(ai, options, kind, prompt) {
 	const properties = schemas[kind];
 	const context = kind === "post" ? options.voice : JSON.stringify(options.baseTheme);
+	const profile = await requestProfile(ai, options, kind);
 	const request = {
 		messages: [
 			{ role: "system", content: instructions[kind] + "\nSite context: " + (context ?? "") },
@@ -46,10 +47,9 @@ export async function generate(ai, options, kind, prompt) {
 				additionalProperties: false,
 			},
 		},
-		max_tokens: limits[kind],
 		...options.parameters,
+		max_tokens: tokenLimit(profile, kind, options.parameters),
 	};
-	const profile = await requestProfile(ai, options, kind);
 	let result;
 	try {
 		result = await ai.run(options.model, structuredInput(options.model, kind, request, profile));

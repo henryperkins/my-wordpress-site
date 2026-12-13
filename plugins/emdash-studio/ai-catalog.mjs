@@ -1,5 +1,5 @@
 import { catalogReasoning, fromCatalog, fromSchema } from "./ai-capabilities.mjs";
-import { controlBounds, limits } from "./ai-options.mjs";
+import { tuningProblem } from "./ai-options.mjs";
 import { modelName } from "./ai-preferences.mjs";
 import { jsonModels, fallbackProfile } from "./ai-compat.mjs";
 import { AbilityError } from "./registry.mjs";
@@ -8,7 +8,7 @@ const clean = (value, limit = 200) => (typeof value === "string" ? value.slice(0
 
 const reasoningMetadata = new WeakMap();
 
-function normalize(item) {
+function normalize(item, canInspect) {
 	const name = clean(item?.name, 512);
 	if (!name) return null;
 	const task = clean(item.task?.name ?? item.task) || "Other";
@@ -54,7 +54,7 @@ function normalize(item) {
 		contextWindow: Number.isSafeInteger(contextWindow) && contextWindow > 0 ? contextWindow : undefined,
 		vision: flag("vision"),
 		tools: flag("function_calling"),
-		...fromCatalog(metadata, fallbackProfile(name)),
+		...fromCatalog(metadata, fallbackProfile(name, canInspect)),
 	};
 	reasoningMetadata.set(row, metadata);
 	return row;
@@ -79,7 +79,7 @@ export function catalogService() {
 					if (!Array.isArray(items)) throw new Error();
 					const before = byName.size;
 					for (const item of items) {
-						const row = normalize(item);
+						const row = normalize(item, typeof ai.schema === "function");
 						if (row) byName.set(row.name, row);
 					}
 					if (items.length < size) break;
@@ -145,24 +145,15 @@ export async function checkModel(ai, catalog, name, parameters, task) {
 function validateProfile(model, parameters, task) {
 	if (model.capabilities?.format === "unsupported")
 		throw new AbilityError("This model does not accept Studio’s text requests.");
-	if (task && model.ranges?.max_tokens?.[0] > limits[task])
-		throw new AbilityError("This model requires more tokens than this task allows.");
-	for (const [key, value] of Object.entries(parameters ?? {})) {
-		if (!model.controls.includes(key)) throw new AbilityError("This model does not support the selected controls.");
-		if (key === "reasoning_effort") {
-			if (!model.capabilities?.reasoning?.choices.includes(value))
-				throw new AbilityError("Choose a supported reasoning level.");
-			continue;
-		}
-		const [min, max] = controlBounds(model, key, task);
-		if (value < min || value > max) throw new AbilityError("A control is outside the model's supported range.");
-	}
+	const problem = tuningProblem(model, task, parameters);
+	if (problem) throw new AbilityError(problem);
 	return model;
 }
 
 export async function requestProfile(ai, options, task) {
 	if (options.profile) return options.profile;
 	const listing = ai?.models && options.catalog ? await options.catalog(ai) : null;
-	if (!listing?.models.length) return validateProfile(fallbackProfile(options.model), options.parameters, task);
+	if (!listing?.models.length)
+		return validateProfile(fallbackProfile(options.model, typeof ai?.schema === "function"), options.parameters, task);
 	return checkModel(ai, listing, options.model, options.parameters, task);
 }

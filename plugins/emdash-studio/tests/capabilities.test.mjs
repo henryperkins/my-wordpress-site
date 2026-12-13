@@ -112,7 +112,7 @@ test("discovery uses the selected message schema, shares it with tests and gener
 	assert.equal(info.controls.includes("top_p"), false);
 	assert.ok(["temperature", "top_k", "seed", "max_tokens", "reasoning_effort"].every((k) => info.controls.includes(k)));
 	assert.equal(info.capabilities.format, "named");
-	assert.equal(info.capabilities.reasoning.automatic, "none");
+	assert.equal(info.capabilities.reasoning.automatic, "high");
 	assert.doesNotMatch(JSON.stringify(info), /secret|private|api_key/);
 	const params = { top_k: 10, seed: 24, reasoning_effort: "low", temperature: 0.5 };
 	await f.check(params);
@@ -123,7 +123,7 @@ test("discovery uses the selected message schema, shares it with tests and gener
 	assert.deepEqual(f.lookups, [name]);
 	assert.deepEqual(
 		f.inputs.map((r) => r.max_completion_tokens),
-		[256, 384],
+		[384, 384],
 	);
 	for (const input of f.inputs) {
 		assert.equal(input.response_format.json_schema.name, "studio_post");
@@ -138,8 +138,8 @@ test("reasoning metadata distinguishes mandatory efforts, optional switches and 
 	const required = fixture({ properties: meta(["none", "high", "low"], true) });
 	await assert.rejects(required.check({ reasoning_effort: "none" }));
 	await required.check({}, "assistant");
-	assert.equal(required.inputs[0].reasoning_effort, "low");
-	assert.equal(required.inputs[0].max_completion_tokens, 48);
+	assert.equal(required.inputs[0].reasoning_effort, "high");
+	assert.equal(required.inputs[0].max_completion_tokens, 384);
 	const toggle = fixture({
 		getSchema: () =>
 			schema({
@@ -149,10 +149,10 @@ test("reasoning metadata distinguishes mandatory efforts, optional switches and 
 			}),
 	});
 	await toggle.check();
-	await toggle.check({ reasoning_effort: "enabled" });
+	await toggle.check({ reasoning_effort: "none" });
 	assert.deepEqual(
 		toggle.inputs.map((i) => i.chat_template_kwargs),
-		[{ enable_thinking: false }, { enable_thinking: true }],
+		[{ enable_thinking: true }, { enable_thinking: false }],
 	);
 	assert.equal(toggle.inputs[0].reasoning_effort, undefined);
 	const conflict = fixture({ properties: meta(["medium"], true) });
@@ -169,15 +169,15 @@ test("a new catalog model can describe reasoning without an input schema, with n
 	assert.equal(row.tools, true);
 	await assert.rejects(f.check({ top_p: 0.5 }));
 	await f.check();
-	assert.equal(f.inputs[0].reasoning_effort, "low");
-	assert.equal(f.inputs[0].max_completion_tokens, 256);
+	assert.equal(f.inputs[0].reasoning_effort, undefined);
+	assert.equal(f.inputs[0].max_tokens, 2048);
 });
 
 test("refresh invalidates a cached contract and old evidence, and a known name accepts updated metadata", async () => {
 	let current = schema();
 	const f = fixture({ model: "@cf/openai/gpt-oss-120b", getSchema: () => current });
 	await f.check();
-	assert.equal(f.inputs[0].reasoning_effort, "none");
+	assert.equal(f.inputs[0].reasoning_effort, "high");
 	current = schema({
 		messages: {},
 		max_tokens: { type: "integer" },
@@ -301,4 +301,111 @@ test("cold-start generation rediscovers saved settings without opening the admin
 	});
 	assert.deepEqual(result.result, post);
 	assert.equal(schemas, 1);
+});
+
+test("reasoning samples and live Assistant use the same allowance without disabling reasoning", async () => {
+	const { chooseView } = await import("../assistant.mjs");
+	const { catalogService } = await import("../ai-catalog.mjs");
+	const properties = meta(["none", "low", "high"]);
+	const getSchema = () =>
+		schema({
+			...fields,
+			max_completion_tokens: numeric("integer", 1, 8192),
+			chat_template_kwargs: { properties: { enable_thinking: { type: "boolean", default: true } } },
+		});
+	for (const [parameters, effort, cap] of [
+		[{}, "high", 2048],
+		[{ reasoning_effort: "low" }, "low", 2048],
+		[{ max_tokens: 48 }, "high", 48],
+		[{ reasoning_effort: "high", max_tokens: 640 }, "high", 640],
+		[{ reasoning_effort: "none" }, "none", 48],
+	]) {
+		const f = fixture({ properties, getSchema });
+		await f.check(parameters, "assistant");
+		const [input] = f.inputs;
+		assert.equal(input.reasoning_effort, effort);
+		assert.equal(input.max_completion_tokens, cap);
+		assert.equal(input.chat_template_kwargs, undefined);
+		assert.equal(input.max_tokens, undefined);
+		const calls = [];
+		const ai = {
+			models: async () => [{ name, task: "Text Generation", properties }],
+			schema: getSchema,
+			run: async (_, req) => {
+				calls.push(req);
+				return { response: { view: "required" } };
+			},
+		};
+		await chooseView(() => ai, { model: name, parameters, catalog: catalogService() }, {}, "Required?");
+		assert.equal(calls.length, 1);
+		assert.equal(calls[0].max_completion_tokens, cap);
+		assert.equal(calls[0].reasoning_effort, effort);
+	}
+});
+
+test("a catalog hint cannot add settings that a message schema omits or constrains", async () => {
+	const f = fixture({
+		properties: meta(["none", "low", "high"], true),
+		getSchema: () =>
+			schema({
+				messages: {},
+				max_tokens: { type: "integer", maximum: 240 },
+				chat_template_kwargs: { properties: { enable_thinking: { type: "boolean", const: true } } },
+				top_k: { type: "integer", const: 2 },
+				seed: { type: "integer", readOnly: true },
+			}),
+	});
+	const info = await f.info();
+	assert.deepEqual(info.controls, ["max_tokens"]);
+	for (const params of [
+		{ reasoning_effort: "low" },
+		{ reasoning_effort: "none" },
+		{ seed: 5 },
+		{ top_k: 2 },
+		{ temperature: 0 },
+		{ max_tokens: 241 },
+	]) {
+		await assert.rejects(f.check(params, "assistant"));
+		await assert.rejects(f.save(params));
+	}
+	assert.equal(f.inputs.length, 0);
+	await f.check({}, "assistant");
+	const [request] = f.inputs;
+	assert.equal(request.reasoning_effort, undefined);
+	assert.equal(request.chat_template_kwargs, undefined);
+	assert.equal(request.temperature, undefined);
+	assert.equal(request.max_tokens, 240);
+});
+
+test("failed schema lookup hides fallback tuning and rejects stale settings on a known model", async () => {
+	const f = fixture({
+		model: "@cf/thinkingmachines/inkling-2-small",
+		properties: meta(["none", "low", "high"]),
+		getSchema: () => {
+			throw Error("unavailable");
+		},
+	});
+	assert.deepEqual((await f.info()).controls, []);
+	for (const params of [{ max_tokens: 64 }, { temperature: 0.2 }, { reasoning_effort: "high" }]) {
+		await assert.rejects(f.check(params), /does not support/);
+		await assert.rejects(f.save(params), /does not support/);
+	}
+	assert.equal(f.inputs.length, 0);
+	await f.check({}, "assistant");
+	assert.equal(f.inputs[0].temperature, undefined);
+	assert.equal(f.inputs[0].reasoning_effort, undefined);
+});
+
+test("automatic never turns off reasoning and never chooses a provider default excluded by the schema", async () => {
+	const f = fixture({
+		properties: meta(["none", "low", "high"]),
+		getSchema: () =>
+			schema({ ...fields, reasoning_effort: { type: "string", enum: ["low", "none"], default: "none" } }),
+	});
+	const info = await f.info();
+	assert.deepEqual(info.capabilities.reasoning.choices, ["none", "low"]);
+	assert.equal(info.capabilities.reasoning.automatic, "low");
+	await assert.rejects(f.check({ reasoning_effort: "high" }));
+	await f.check();
+	assert.equal(f.inputs[0].reasoning_effort, "low");
 });

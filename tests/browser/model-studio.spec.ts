@@ -349,7 +349,7 @@ async function mockDashboard(
 				task,
 				parameters,
 				contract: discovery
-					? JSON.stringify([capabilities.format, capabilities.tokens, capabilities.reasoning, controls, ranges])
+					? JSON.stringify([capabilities.format, capabilities.tokens, capabilities.reasoning, controls, ranges, 512])
 					: undefined,
 				source: "binding",
 				passed,
@@ -401,7 +401,10 @@ test("an unseen model exposes only detected controls and sends the selected reas
 	await expect(slot).toContainText("Reasoning required");
 	await expect(slot).toContainText("Vision");
 	await slot.getByText("Advanced controls").click();
-	await expect(slot.getByLabel("Maximum tokens")).toHaveAttribute("max", "48");
+	await expect(slot.getByLabel("Maximum tokens")).toHaveAttribute("max", "512");
+	await slot.getByLabel("Maximum tokens").fill("513");
+	await expect(slot.getByRole("button", { name: "Test model" })).toBeDisabled();
+	await slot.getByLabel("Maximum tokens").fill("320");
 	await expect(slot.getByLabel("Temperature")).toHaveCount(0);
 	await expect(slot.getByLabel("Top-k")).toHaveAttribute("max", "40");
 	await slot.getByLabel("Top-k").fill("18");
@@ -410,9 +413,10 @@ test("an unseen model exposes only detected controls and sends the selected reas
 	await page.getByRole("option", { name: "High", exact: true }).click();
 	expect(writes()).toHaveLength(0);
 	await slot.getByRole("button", { name: "Test model" }).click();
+	await expect(dialog).toContainText("320 tokens, including any reasoning");
 	await dialog.getByRole("button", { name: "Run test" }).click();
 	await expect(slot.getByText(/Sample passed/)).toBeVisible();
-	expect(writes()[0].postDataJSON().parameters).toEqual({ top_k: 18, reasoning_effort: "high" });
+	expect(writes()[0].postDataJSON().parameters).toEqual({ top_k: 18, reasoning_effort: "high", max_tokens: 320 });
 	await expect(button("Save settings")).toBeEnabled();
 	await slot.getByLabel("Top-k").fill("19");
 	await expect(button("Save settings")).toBeDisabled();

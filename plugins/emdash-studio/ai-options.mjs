@@ -1,4 +1,8 @@
-export const limits = { assistant: 48, post: 2304, theme: 256 };
+// Completion limits include reasoning tokens. Keep the short task budgets for
+// models without reasoning, and when the editor explicitly turns it off.
+const standard = { assistant: 48, post: 2304, theme: 256 };
+const reasoningLimit = 2048;
+export const limits = { assistant: reasoningLimit, post: standard.post, theme: reasoningLimit };
 export const testLifetime = 24 * 60 * 60 * 1000;
 export const tasks = Object.keys(limits);
 export const defaults = { enabled: true, model: null, overrides: {}, parameters: {} };
@@ -17,17 +21,46 @@ export const numericControls = {
 };
 export const efforts = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
 export const tuningKeys = [...Object.keys(numericControls), "reasoning_effort"];
+export function taskLimit(model, task) {
+	return (model?.capabilities?.reasoning ? limits : standard)[task];
+}
 export function controlBounds(model, key, task) {
 	const [, low, high] = numericControls[key];
 	const [min, max] = model.ranges?.[key] ?? [low, high];
-	return [Math.max(low, min), Math.min(key === "max_tokens" ? limits[task] : high, max)];
+	return [Math.max(low, min), Math.min(key === "max_tokens" ? taskLimit(model, task) : high, max)];
+}
+
+export function tokenLimit(model, task, parameters = {}, sample = false) {
+	const reasoning = model?.capabilities?.reasoning && parameters.reasoning_effort !== "none";
+	const [min, max] = controlBounds(model, "max_tokens", task);
+	const automatic = Math.max(min, reasoning ? limits[task] : standard[task]);
+	const sampleMax = reasoning ? reasoningLimit : 256;
+	return Math.min(max, parameters.max_tokens ?? automatic, sample ? sampleMax : Infinity);
+}
+
+export function tuningProblem(model, task, parameters) {
+	if (task && model.ranges?.max_tokens?.[0] > taskLimit(model, task))
+		return "This model requires more tokens than this task allows.";
+	for (const [key, value] of Object.entries(parameters ?? {})) {
+		if (!model.controls.includes(key)) return "This model does not support the selected controls.";
+		if (key === "reasoning_effort") {
+			if (!model.capabilities?.reasoning?.choices.includes(value)) return "Choose a supported reasoning level.";
+			continue;
+		}
+		const [min, max] = controlBounds(model, key, task);
+		if (!Number.isFinite(value) || value < min || value > max || (numericControls[key][3] && !Number.isInteger(value)))
+			return "A control is outside the model's supported range.";
+	}
+	return null;
 }
 
 // Only normalized request fields participate. Never persist raw schemas or prompts.
-export function contractKey(model) {
+export function contractKey(model, task) {
 	if (!model?.capabilities && !model?.ranges) return undefined;
 	const { format, tokens, reasoning } = model.capabilities ?? {};
-	return JSON.stringify([format, tokens, reasoning, model.controls, model.ranges]);
+	const fields = [format, tokens, reasoning, model.controls, model.ranges];
+	if (reasoning) fields.push(tokenLimit(model, task, {}, true));
+	return JSON.stringify(fields);
 }
 
 export function resolveModels(siteModel, value) {

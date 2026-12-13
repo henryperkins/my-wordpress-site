@@ -4,7 +4,7 @@ import { discoverTools } from "./assistant-mcp.mjs";
 import { z } from "zod";
 import { hasPermission } from "@emdash-cms/auth";
 import { requestProfile } from "./ai-catalog.mjs";
-import { limits } from "./ai-options.mjs";
+import { tokenLimit } from "./ai-options.mjs";
 import { taskConfig } from "./ai-preferences.mjs";
 import { structuredInput, structuredResponse } from "./ai-compat.mjs";
 import { AbilityError } from "./registry.mjs";
@@ -100,8 +100,8 @@ export async function chooseView(getAI, options, tool, question, previousView) {
 							additionalProperties: false,
 						},
 					},
-					max_tokens: limits.assistant,
 					...parameters,
+					max_tokens: tokenLimit(profile, "assistant", parameters),
 				},
 				profile,
 			),

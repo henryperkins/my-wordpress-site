@@ -21,6 +21,8 @@ import {
 	resolveModels,
 	sameSettings,
 	tasks,
+	tokenLimit,
+	tuningProblem,
 } from "./ai-options.mjs";
 
 const endpoint = "/_emdash/api/plugins/model-studio/settings/ai";
@@ -58,9 +60,9 @@ function ModelDetails({ model, t, params }) {
 	if (model.vision) summary.push(t("Vision"));
 	if (model.tools) summary.push(t("Tool calling"));
 	if (reasoning) {
-		const level = params?.reasoning_effort ?? reasoning.automatic;
+		const level = reasoning.choices.includes(params?.reasoning_effort) ? params.reasoning_effort : reasoning.automatic;
 		const label = reasoning.mandatory ? t("Reasoning required") : t("Reasoning");
-		summary.push(level ? label + " · " + t(effortLabels[level]) : label);
+		summary.push(label + " · " + (level ? t(effortLabels[level]) : t("Provider default")));
 	}
 	if (model.inspected && !model.schemaFound && !model.ranges) summary.push(t("Catalog information only"));
 	return summary.length ? <p className="text-xs text-kumo-subtle">{summary.join(" · ")}</p> : null;
@@ -228,27 +230,25 @@ function Parameters({ task, model, value, onChange, t }) {
 			return { key, label, min, max, step: integer ? 1 : "any" };
 		})
 		.filter(({ min, max }) => min <= max);
-	const obsolete = Object.keys(value).some((key) =>
-		key === "reasoning_effort"
-			? !canReason || !reasoning.choices.includes(value[key])
-			: !supported.some((field) => field.key === key),
-	);
+	const problem = tuningProblem(model, task, value);
 	function change(key, v) {
 		const next = { ...value };
 		if (v === undefined) delete next[key];
 		else next[key] = v;
 		onChange(next);
 	}
-	if (!supported.length && !canReason && !obsolete)
+	if (!supported.length && !canReason && !problem)
 		return <p className="text-xs text-kumo-subtle">{t("No verified controls are available for this task.")}</p>;
 	return (
 		<>
-			{obsolete && (
+			{problem && (
 				<div className="ms-actions text-kumo-danger" role="alert">
-					{t("This model no longer supports the selected tuning.")}
-					<Button type="button" variant="secondary" size="sm" onClick={() => onChange({})}>
-						{t("Reset controls")}
-					</Button>
+					{t(problem)}
+					{Object.keys(value).length > 0 && (
+						<Button type="button" variant="secondary" size="sm" onClick={() => onChange({})}>
+							{t("Reset controls")}
+						</Button>
+					)}
 				</div>
 			)}
 			<details className="ms-tuning">
@@ -258,7 +258,7 @@ function Parameters({ task, model, value, onChange, t }) {
 						<Select
 							label={t("Reasoning effort")}
 							className="w-full"
-							value={value.reasoning_effort ?? "auto"}
+							value={reasoning.choices.includes(value.reasoning_effort) ? value.reasoning_effort : "auto"}
 							items={[
 								{ value: "auto", label: t("Automatic") + " · " + t(effortLabels[reasoning.automatic]) },
 								...reasoning.choices.map((level) => ({ value: level, label: t(effortLabels[level]) })),
@@ -279,7 +279,13 @@ function Parameters({ task, model, value, onChange, t }) {
 								min={min}
 								max={max}
 								step={step}
-								placeholder={key === "max_tokens" ? String(max) : fallback == null ? t("Default") : String(fallback)}
+								placeholder={
+									key === "max_tokens"
+										? String(tokenLimit(model, task, { reasoning_effort: value.reasoning_effort }))
+										: fallback == null
+											? t("Default")
+											: String(fallback)
+								}
 								description={min.toLocaleString() + " – " + max.toLocaleString()}
 								value={value[key] ?? ""}
 								onChange={(e) => change(key, e.target.value === "" ? undefined : Number(e.target.value))}
@@ -361,7 +367,7 @@ export function AISettings({ onSaved, onDirty, onBusy }) {
 			saved.source,
 			models[task],
 			draft.parameters[task],
-			contractKey(find(models[task])),
+			contractKey(find(models[task]), task),
 		);
 	const requireListing = changed.filter(
 		(task) => models[task] !== saved.siteModel || Object.keys(draft.parameters[task] ?? {}).length,
@@ -373,6 +379,11 @@ export function AISettings({ onSaved, onDirty, onBusy }) {
 	const selections = requireListing.map((task) => models[task]);
 	if (draft.model && draft.model !== saved.value.model) selections.push(draft.model);
 	const blocked = selections.some((name) => listing?.stale || !["supported", "test"].includes(find(name)?.support));
+	const invalid = (task) => {
+		const model = find(models[task]);
+		return !!model && !!tuningProblem(model, task, draft.parameters[task]);
+	};
+	const invalidSettings = tasks.some((task) => (draft.enabled || changed.includes(task)) && invalid(task));
 	function edit(next) {
 		setError("");
 		setNotice("");
@@ -413,7 +424,7 @@ export function AISettings({ onSaved, onDirty, onBusy }) {
 	}
 	function save(event) {
 		event.preventDefault();
-		if (!dirty || busy || pending.length || blocked) return;
+		if (!dirty || busy || pending.length || blocked || invalidSettings) return;
 		perform("save", async () => {
 			const result = await request("/save", { revision: saved.revision, value: draft });
 			setSaved({ ...saved, ...result });
@@ -568,7 +579,7 @@ export function AISettings({ onSaved, onDirty, onBusy }) {
 											size="sm"
 											icon={<Play />}
 											loading={busy === slot}
-											disabled={!available || !draft.enabled || !saved.value.enabled}
+											disabled={!available || invalid(slot) || !draft.enabled || !saved.value.enabled}
 											onClick={() => form.current.reportValidity() && setTest(slot)}
 										>
 											{t("Test model")}
@@ -634,7 +645,7 @@ export function AISettings({ onSaved, onDirty, onBusy }) {
 						variant="primary"
 						icon={<FloppyDisk />}
 						loading={busy === "save"}
-						disabled={!!busy || !dirty || !!pending.length || blocked}
+						disabled={!!busy || !dirty || !!pending.length || blocked || invalidSettings}
 					>
 						{t("Save settings")}
 					</Button>
@@ -679,6 +690,13 @@ export function AISettings({ onSaved, onDirty, onBusy }) {
 					{test && (
 						<p className="text-sm">
 							{t(labels[test])} · <code>{models[test]}</code>
+						</p>
+					)}
+					{test && (
+						<p className="text-sm">
+							{t("Sample limit")} ·{" "}
+							{tokenLimit(find(models[test]), test, draft.parameters[test], true).toLocaleString()}{" "}
+							{t("tokens, including any reasoning")}
 						</p>
 					)}
 					{test && find(models[test])?.requiresPaidAccess && (

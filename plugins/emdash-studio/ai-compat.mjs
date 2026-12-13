@@ -12,18 +12,18 @@ export const jsonModels = new Set([
 	"@cf/deepseek-ai/deepseek-r1-distill-qwen-32b",
 ]);
 
-// Keep short structured answers within their existing budgets. GPT-OSS
-// requires reasoning. Inkling and DeepSeek V4.1 default to high but allow none.
-const reasoningEffort = new Map([
-	[deepSeekFlash, "none"],
-	["@cf/openai/gpt-oss-20b", "low"],
-	["@cf/openai/gpt-oss-120b", "low"],
-	["@cf/thinkingmachines/inkling-2-small", "none"],
+// Offline compatibility only. Allow room for reasoning without sending an
+// effort or template flag unless the input schema supports that setting.
+const reasoningModels = new Set([
+	deepSeekFlash,
+	"@cf/openai/gpt-oss-20b",
+	"@cf/openai/gpt-oss-120b",
+	"@cf/thinkingmachines/inkling-2-small",
 ]);
 
 // These profiles require a named chat schema and a successful task check.
 const chatModels = new Set([
-	...reasoningEffort.keys(),
+	...reasoningModels,
 	"@cf/zai-org/glm-4.7-flash",
 	"@cf/zai-org/glm-5.2",
 	"@cf/zai-org/glm-5.3",
@@ -40,17 +40,17 @@ const chatModels = new Set([
 
 // Backward compatibility for installations with no schema access. Discovery
 // always takes precedence over these previously shipped binding defaults.
-export function fallbackProfile(model) {
+export function fallbackProfile(model, canInspect = false) {
 	const named = chatModels.has(model);
-	const effort = reasoningEffort.get(model);
 	return {
-		controls: jsonModels.has(model) || named ? ["temperature", "top_p", "max_tokens"] : [],
+		// Only legacy adapters without schema lookup use the original binding profiles.
+		controls: !canInspect && (jsonModels.has(model) || named) ? ["temperature", "top_p", "max_tokens"] : [],
 		...(named || jsonModels.has(model)
 			? {
 					capabilities: {
 						format: named ? "named" : "schema",
 						tokens: named ? "max_completion_tokens" : "max_tokens",
-						...(effort ? { reasoning: { automatic: effort, choices: [] } } : {}),
+						...(reasoningModels.has(model) ? { reasoning: { automatic: null, choices: [] } } : {}),
 					},
 				}
 			: {}),
