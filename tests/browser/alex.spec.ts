@@ -319,3 +319,36 @@ test("a visitor can review a prefilled project in another tab without sending or
 	await expect(page).toHaveURL(/\/hosting$/);
 	expect(requests).toEqual([]);
 });
+
+test("within one call Alex updates only untouched values and clears invalid actions", async ({ page }) => {
+	await page.goto("/consultation");
+	const invoke = (name: string, args: Record<string, string>) =>
+		page.locator("elevenlabs-convai").evaluate((widget, { name, args }) => {
+			const state = widget as HTMLElement & { mockCall?: { clientTools: Record<string, (args: Record<string, string>) => string> } };
+			if (!state.mockCall) {
+				state.mockCall = { clientTools: {} };
+				widget.dispatchEvent(new CustomEvent("elevenlabs-convai:call", { detail: { config: state.mockCall } }));
+			}
+			return state.mockCall.clientTools[name](args);
+		}, { name, args });
+	const link = page.locator("[data-alex-action] a");
+	const name = page.locator("[data-enquiry] input[name=name]");
+	const email = page.locator("[data-enquiry] input[name=email]");
+	await invoke("show_enquiry_form", { intent: "consultation", name: "First", email: "wrong@example.invalid" });
+	await link.click();
+	await email.fill("typed@example.invalid");
+	await invoke("show_enquiry_form", { intent: "consultation", name: "Corrected", email: "second@example.invalid" });
+	await link.click();
+	await expect(name).toHaveValue("Corrected");
+	await expect(email).toHaveValue("typed@example.invalid");
+	await expect(page.locator("[data-alex-review]")).toContainText("Check your contact details");
+	await name.fill("");
+	await invoke("show_enquiry_form", { intent: "consultation", name: "Third" });
+	await link.click();
+	await expect(name).toHaveValue("");
+	expect(await invoke("show_service_page", { page: "unknown" })).toBe("unavailable");
+	await expect(link).toHaveCount(0);
+	await invoke("show_service_page", { page: "growth" });
+	expect(await invoke("show_enquiry_form", { intent: "unknown" })).toBe("unavailable");
+	await expect(link).toHaveCount(0);
+});

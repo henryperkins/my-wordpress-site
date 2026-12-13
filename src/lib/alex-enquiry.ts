@@ -6,7 +6,7 @@ import { AlexRequestChanged, deliverEnquiry, enquirySubmissionId, type EnquiryIn
 const reply = (status: string, code = 200, fields?: string[]) =>
 	Response.json({ status, fields }, { status: code, headers: { "Cache-Control": "private, no-store" } });
 
-async function authenticated(request: Request, verifier: string): Promise<boolean> {
+export async function authenticated(request: Request, verifier: string): Promise<boolean> {
 	const match = /^Bearer ([a-f0-9]{64})$/.exec(request.headers.get("authorization") ?? "");
 	if (!match) return false;
 	const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(match[1]));
@@ -52,6 +52,8 @@ export async function handleAlexEnquiry(request: Request, verifier: string, open
 		if (body.preference === "phone" && !fields.phone) return reply("invalid_fields", 422, ["phone"]);
 		fields.preference = body.preference;
 	}
+	if (fields.phone && (!/^\+?[0-9(). -]+$/.test(fields.phone) || fields.phone.replace(/\D/g, "").length > 15)) return reply("invalid_fields", 422, ["phone"]);
+	if (fields.website && /@|[?#]|:\/\/[^/]*:/.test(fields.website)) return reply("invalid_fields", 422, ["website"]);
 	if (fields.email && /[<>,;:"\\]/.test(fields.email)) return reply("invalid_fields", 422, ["email"]);
 	form.set("subject", subjects[fields.intent]);
 	form.set("notes", alexNotes(fields));
@@ -68,7 +70,10 @@ export async function handleAlexEnquiry(request: Request, verifier: string, open
 			if (error instanceof AlexRequestChanged) return reply("previous_request_unchanged");
 			// The inbox may already hold the request even if email failed or is still sending.
 			const saved = await inbox.submissions.getVersioned(await enquirySubmissionId(key, enquiry));
-			if (saved) return reply("saved_notification_unconfirmed");
+			if (saved) {
+				console.warn("[alex] saved_notification_unconfirmed");
+				return reply("saved_notification_unconfirmed");
+			}
 		}
 	} catch {
 		// Never log the payload, authorization header or provider exceptions with visitor data.

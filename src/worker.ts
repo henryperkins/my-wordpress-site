@@ -2,7 +2,10 @@ import handler, { createScheduledHandler, PluginBridge } from "@emdash-cms/cloud
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { publicCacheUrl } from "./lib/public-cache-url";
 
+import { checkAlexNotifications } from "./lib/alex-monitor";
+
 export { PluginBridge };
+const scheduled = createScheduledHandler();
 
 // Workers Cache looks up the URL before this entrypoint renders. Astro still owns lifetimes and purge tags.
 export class PublicPages extends WorkerEntrypoint<Env> {
@@ -28,5 +31,10 @@ export default {
 		const url = publicCacheUrl(request);
 		return url && pages ? pages.fetch(new Request(url, request)) : handler.fetch(request, env, ctx);
 	},
-	scheduled: createScheduledHandler(),
+	scheduled(controller, env, ctx) {
+		scheduled(controller, env, ctx);
+		if (new Date(controller.scheduledTime).getUTCMinutes() === 0 && env.DB) {
+			ctx.waitUntil(checkAlexNotifications(env.DB, controller.scheduledTime));
+		}
+	},
 } satisfies ExportedHandler<Env>;

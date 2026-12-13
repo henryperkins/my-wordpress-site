@@ -426,7 +426,108 @@ test("Alex distinguishes failed inbox storage from a persisted request with a fa
 	assert.equal(await submit(state.inbox), "saved_notification_unconfirmed");
 	const [saved] = state.submissions.rows.values();
 	assert.equal(saved.value.deliveryState, "failed");
-	state.inbox.send = async () => {};
-	assert.equal(await submit(state.inbox), "submitted");
+	let retries = 0;
+	state.inbox.send = async () => { retries++; };
+	assert.equal(await submit(state.inbox), "saved_notification_unconfirmed");
+	assert.equal(retries, 0);
 	assert.equal(state.submissions.rows.size, 1);
+});
+
+import { handleAlexBooking, consultationEvent, type Attempt } from "../src/lib/alex-booking.ts";
+
+function bookingFixture() {
+	const secret = randomBytes(32).toString("hex");
+	const verifier = createHash("sha256").update(secret).digest("hex");
+	const ledger = new MemoryStorage<Attempt>();
+	const attendee = { name: "Synthetic Visitor", email: "test+site@example.invalid", timeZone: "America/Chicago" };
+	const start = "2027-01-12T16:00:00.000Z";
+	const body = { attendee, start, localTime: "2027-01-12T10:00", confirmed: true, conversation_id: "conv_synthetic_12345",
+		agent_id: alexAgentId, eventTypeId: consultationEvent };
+	const state = {
+		reads: 0, writes: 0, slot: start as string | undefined, timeout: false, replyCode: 200,
+		data: { status: "accepted", eventTypeId: consultationEvent, attendees: [attendee], start, end: "2027-01-12T16:30:00.000Z" },
+	};
+	const send = async (url: string | URL | Request, init?: RequestInit) => {
+		if (init?.method !== "POST") {
+			state.reads++;
+			assert.match(String(url), /^https:\/\/api\.cal\.com\/v2\/slots\?/);
+			assert.equal(JSON.stringify(init).includes(secret), false);
+			return Response.json({ status: "success", data: state.slot ? { date: [{ start: state.slot }] } : {} });
+		}
+		state.writes++;
+		assert.equal(String(url), "https://api.cal.com/v2/bookings");
+		assert.deepEqual(Object.keys(JSON.parse(String(init.body))).sort(), ["attendee", "eventTypeId", "start"]);
+		if (state.timeout) throw new Error("timeout");
+		return Response.json({ status: "success", data: state.data }, { status: state.replyCode });
+	};
+	async function invoke(changes: Record<string, unknown> = {}, auth = secret) {
+		const request = new Request("https://example.invalid/api/alex/booking", {
+			method: "POST", headers: { Authorization: "Bearer " + auth, "Content-Type": "application/json" },
+			body: JSON.stringify({ ...body, ...changes }),
+		});
+		const response = await handleAlexBooking(request, verifier, async () => ledger, send as typeof fetch, Date.parse("2026-12-01T12:00:00Z"));
+		return await response.json() as { status: string; data?: { status: string } };
+	}
+	return { state, body, ledger, invoke };
+}
+
+test("booking rejects wrong context, missing consent, invalid attendee, past or ambiguous time before network access", async () => {
+	const { state, body, invoke } = bookingFixture();
+	assert.equal((await invoke({}, "bad")).status, "unauthorized");
+	for (const change of [{ confirmed: false }, { agent_id: "other" }, { conversation_id: "bad" }, { eventTypeId: 0 },
+		{ start: "2020-01-12T16:00:00Z" }, { localTime: "2027-01-12T16:00" },
+		{ start: "2027-03-14T08:30:00Z", localTime: "2027-03-14T02:30" },
+		{ attendee: { ...body.attendee, timeZone: "Central" } }, { attendee: { ...body.attendee, email: "missing" } }]) {
+		assert.notEqual((await invoke(change)).status, "success");
+	}
+	assert.equal(state.reads + state.writes, 0);
+});
+
+test("a single accepted appointment is safe across concurrent retries and new sessions", async () => {
+	const { state, ledger, invoke } = bookingFixture();
+	await Promise.all([invoke(), invoke(), invoke()]);
+	assert.equal((await invoke()).data?.status, "accepted");
+	assert.equal((await invoke({ conversation_id: "conv_synthetic_second" })).status, "previous_attempt");
+	assert.equal(state.writes, 1);
+	assert.equal(JSON.stringify([...ledger.rows]).includes("example.invalid"), false);
+});
+
+test("provider uncertainty, pending decisions and mismatches never confirm or repeat a booking", async () => {
+	for (const variation of ["timeout", "pending", "awaiting_host", "duration", "time", "attendee", "event", "http"]) {
+		const { state, invoke } = bookingFixture();
+		if (variation === "timeout") state.timeout = true;
+		if (variation === "pending" || variation === "awaiting_host") state.data.status = variation;
+		if (variation === "duration") state.data.end = "2027-01-12T17:00:00Z";
+		if (variation === "time") state.data.start = "2027-01-12T16:30:00Z";
+		if (variation === "attendee") state.data.attendees = [];
+		if (variation === "event") state.data.eventTypeId++;
+		if (variation === "http") state.replyCode = 500;
+		for (let i = 0; i < 2; i++) {
+			const result = await invoke();
+			assert.notEqual(result.data?.status, "accepted");
+			if (variation === "pending" || variation === "awaiting_host") assert.equal(result.data?.status, "pending");
+		}
+		assert.equal(state.writes, 1);
+	}
+});
+
+test("no available slots makes zero writes and a newly selected offset is checked again", async () => {
+	const { state, invoke } = bookingFixture();
+	state.slot = undefined;
+	assert.equal((await invoke()).status, "conflict");
+	assert.equal(state.writes, 0);
+	state.slot = "2027-07-12T10:00:00-05:00";
+	state.data.start = "2027-07-12T15:00:00Z";
+	state.data.end = "2027-07-12T15:30:00Z";
+	assert.equal((await invoke({ start: state.data.start, localTime: "2027-07-12T10:00" })).data?.status, "accepted");
+	assert.equal(state.writes, 1);
+});
+
+test("both daylight saving overlaps use the selected instant, never a guessed offset", async () => {
+	for (const hour of ["06", "07"]) {
+		const { state, invoke } = bookingFixture();
+		state.slot = state.data.start = "2027-11-07T" + hour + ":30:00Z";
+		state.data.end = new Date(Date.parse(state.data.start) + 1800000).toISOString();
+		assert.equal((await invoke({ start: state.slot, localTime: "2027-11-07T01:30" })).data?.status, "accepted");
+	}
 });

@@ -65,6 +65,8 @@ export async function deliverEnquiry(enquiry: Enquiry, token: SubmissionKey, inb
 			if (await enquirySubmissionId(id, saved) !== await enquirySubmissionId(id, enquiry)) {
 				throw new AlexRequestChanged();
 			}
+			// A failed transport can still have accepted the message. Never resend from voice.
+			if (existing.value.deliveryState !== "sent") throw new Error("Owner notification needs review");
 		}
 		// A flagged retry of a saved request cannot change its triage or trigger an email.
 		if (existing && (suspectedSpam || existing.value.deliveryState === "sent" || existing.value.deliveryState === "suppressed")) return id;
