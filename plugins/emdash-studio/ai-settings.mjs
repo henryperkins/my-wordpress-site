@@ -34,8 +34,7 @@ async function testModel(ai, { model, task, parameters }) {
 			inputSchema: { type: "object", properties: { slug: { type: "string" } }, required: ["slug"] },
 		};
 		const view = await chooseView(() => ai, { model, parameters }, tool, "Which fields are required for a blog post?");
-		if (view !== "required") throw new Error();
-		return;
+		return view === "required" ? null : "wrong_view";
 	}
 	const prompt =
 		task === "post"
@@ -53,6 +52,7 @@ async function testModel(ai, { model, task, parameters }) {
 	);
 	if (task === "post") postSchema.parse(value);
 	else if (contrastProblem(theme.parse(value))) throw new Error();
+	return null;
 }
 
 // Use only the request's own status. The native binding throws an opaque
@@ -67,7 +67,8 @@ function providerFailure(status) {
 			"Workers AI rejected the request. Check the model’s structured output and tuning support.",
 			502,
 		);
-	if (status === 404) return new AbilityError("Model unavailable. Refresh the catalog and choose a current model.", 502);
+	if (status === 404)
+		return new AbilityError("Model unavailable. Refresh the catalog and choose a current model.", 502);
 	return new AbilityError("Workers AI is unavailable for this request. Try again later or choose another model.", 502);
 }
 
@@ -78,7 +79,17 @@ function sampleFailure(issue, task) {
 			502,
 		);
 	if (issue === "refusal") return new AbilityError("The model refused the sample. Choose a different model.", 502);
-	const expected = { post: "post", theme: "theme", assistant: "field selection" }[task];
+	if (issue === "wrong_view")
+		return new AbilityError(
+			"The model misunderstood the sample. It didn’t select the required fields. Try a different Assistant model.",
+			502,
+		);
+	if (task === "assistant")
+		return new AbilityError(
+			"The model returned an invalid field selection format. Try a different Assistant model.",
+			502,
+		);
+	const expected = { post: "post", theme: "theme" }[task];
 	return new AbilityError("The sample failed the required " + expected + " format check. Try a JSON mode model.", 502);
 }
 
@@ -188,12 +199,16 @@ export function aiRoutes(config, getAI) {
 				};
 				let timer;
 				try {
-					await Promise.race([
+					const issue = await Promise.race([
 						testModel(sample, ctx.input),
 						new Promise((_, reject) => {
 							timer = setTimeout(() => reject(new Error()), 45000);
 						}),
 					]);
+					if (issue) {
+						failure = sampleFailure(issue, task);
+						throw failure;
+					}
 				} catch {
 					controller.abort();
 					// A later failure invalidates a previous pass without changing site preferences.

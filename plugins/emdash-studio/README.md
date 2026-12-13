@@ -50,6 +50,8 @@ A custom server adapter can expose `models({ page, per_page })` alongside `run(m
 
 The test route asks a native AI binding for a raw HTTP response so it can distinguish access, billing, rate limit and request errors without exposing the provider’s response body. Custom adapters may also return parsed results. The test rejects truncated completions, refusals and invalid task output. Inkling 2 Small uses a named chat schema with reasoning off. GPT-OSS uses low reasoning effort. Both still require a successful task check.
 
+The Assistant sample asks for required blog post fields. Studio checks both the JSON format and the selected group. A reply that selects all fields fails the second check. For Assistant questions and tests, Llama 3.3 70B uses temperature zero unless you set temperature or top-p. Post and theme suggestions keep their own sampling settings.
+
 ## Add media after text review
 
 Use **Open saved draft** to continue in EmDash. In Lakefront, choose **Featured image** to select an existing library image or upload one. For an inline image, open the Portable Text block menu, choose **Image**, select a file and click **Insert image**. Select the block to review its alt text and caption. The [Media Library guide](https://docs.emdashcms.com/guides/media-library/) covers folders, provider support, edits and usage tracking.

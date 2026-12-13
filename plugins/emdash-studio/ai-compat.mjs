@@ -41,6 +41,10 @@ export function modelControls(name) {
 }
 
 export function structuredInput(model, task, input) {
+	// Llama defaults to 0.6. Keep field classification stable unless the
+	// administrator has chosen their own sampling controls.
+	if (model === defaultModel && task === "assistant" && input.temperature == null && input.top_p == null)
+		return { ...input, temperature: 0 };
 	if (!chatModels.has(model)) return input;
 	const { max_tokens, response_format, ...options } = input;
 	const effort = reasoningEffort.get(model);
