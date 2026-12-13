@@ -1,9 +1,12 @@
-import { limits } from "./ai-options.mjs";
+import { catalogReasoning, fromCatalog, fromSchema } from "./ai-capabilities.mjs";
+import { controlBounds, limits } from "./ai-options.mjs";
 import { modelName } from "./ai-preferences.mjs";
-import { jsonModels, modelControls } from "./ai-compat.mjs";
+import { jsonModels, fallbackProfile } from "./ai-compat.mjs";
 import { AbilityError } from "./registry.mjs";
 
 const clean = (value, limit = 200) => (typeof value === "string" ? value.slice(0, limit) : "");
+
+const reasoningMetadata = new WeakMap();
 
 function normalize(item) {
 	const name = clean(item?.name, 512);
@@ -27,29 +30,34 @@ function normalize(item) {
 	const text =
 		/^(text[ -]generation|chat|text-to-text|multimodal|vision-language)$/i.test(task) ||
 		(/^image-to-text$/i.test(task) && tags.some((tag) => /^(chat|multimodal|vision-language)$/i.test(tag)));
-	const known = jsonModels.has(name) || tags.some((tag) => /^json[ -]?mode$/i.test(tag));
+	const flag = (key) => props.some((p) => p?.property_id === key && [true, "true"].includes(p.value));
+	const known = jsonModels.has(name) || flag("json_mode") || tags.some((tag) => /^json[ -]?mode$/i.test(tag));
 	const support = retired
 		? "retired"
-		: !modelName.safeParse(name).success || !text
+		: !modelName.safeParse(name).success || !text || tags.some((tag) => /^moderation$/i.test(tag))
 			? "unsupported"
 			: known
 				? "supported"
 				: "test";
-	return {
+	const metadata = catalogReasoning(props);
+	const contextWindow = Number(props.find((p) => p?.property_id === "context_window")?.value);
+	const row = {
 		name,
 		task,
 		support,
 		tags,
 		author: clean(item.author) || property("author") || name.split("/").at(-2) || "",
 		description: clean(item.description, 500),
-		requiresPaidAccess: props.some(
-			(p) => p?.property_id === "require_workers_paid" && (p.value === "true" || p.value === true),
-		),
+		requiresPaidAccess: flag("require_workers_paid"),
 		price: property("price") || property("pricing") || clean(item.price),
 		sunset: Number.isFinite(retirement) ? sunset : "",
-		// Known profiles use Cloudflare's model schemas or the installed binding types.
-		controls: modelControls(name),
+		contextWindow: Number.isSafeInteger(contextWindow) && contextWindow > 0 ? contextWindow : undefined,
+		vision: flag("vision"),
+		tools: flag("function_calling"),
+		...fromCatalog(metadata, fallbackProfile(name)),
 	};
+	reasoningMetadata.set(row, metadata);
+	return row;
 }
 
 export function catalogService() {
@@ -101,58 +109,60 @@ export function catalogService() {
 	};
 }
 
-// Prefer verified binding profiles. For previously unseen models, inspect only the
-// selected name, and only return controls described for structured message input.
+// Rows belong to one catalog snapshot. Refresh and expiry replace the rows,
+// so a different binding or a new schema cannot reuse old capability data.
 const details = new WeakMap();
 
-function controlRanges(schema) {
-	const input = schema?.input;
-	const variants = input?.oneOf ?? input?.anyOf ?? [input];
-	if (!Array.isArray(variants)) return {};
-	const fields = variants.find(
-		(branch) => branch?.properties?.messages && branch.properties.response_format,
-	)?.properties;
-	const ranges = {};
-	for (const key of ["temperature", "top_p", "max_tokens"]) {
-		const field = fields?.[key];
-		if (!field || !["integer", "number"].includes(field.type)) continue;
-		if (field.type === "integer" && key !== "max_tokens") continue;
-		if (["enum", "const", "exclusiveMinimum", "exclusiveMaximum", "multipleOf"].some((k) => k in field)) continue;
-		const min = field.minimum ?? 0;
-		const max = field.maximum ?? (key === "max_tokens" ? limits.post : 1);
-		if (Number.isFinite(min) && Number.isFinite(max) && min <= max) ranges[key] = [min, max];
-	}
-	return ranges;
-}
-
 async function inspect(ai, model) {
-	if (model.controls.length || !ai?.schema) return model;
+	if (!ai?.schema) return model;
 	const cached = details.get(model);
 	if (cached) return cached;
 	try {
-		const ranges = controlRanges(await ai.schema(model.name));
-		const result = { ...model, controls: Object.keys(ranges), ranges };
+		const info = fromSchema(await ai.schema(model.name), reasoningMetadata.get(model));
+		if (!info) return model;
+		const result = { ...model, capabilities: undefined, ...info, schemaFound: true };
 		details.set(model, result);
 		return result;
 	} catch {
-		// Missing schema access does not prevent testing an untuned assignment.
 		return model;
 	}
 }
 
-export async function checkModel(ai, catalog, name, parameters, readSchema = false) {
+export async function inspectModel(ai, catalog, name) {
 	if (catalog.stale || !catalog.models.length)
 		throw new AbilityError("Refresh the Workers AI catalog before changing models.", 503);
-	const row = catalog.models.find((model) => model.name === name);
+	const row = catalog.models.find((m) => m.name === name);
 	if (!row || !["supported", "test"].includes(row.support))
 		throw new AbilityError("Choose a current Workers AI text model.");
-	const values = Object.entries(parameters ?? {});
-	const model = readSchema || values.length ? await inspect(ai, row) : row;
-	for (const [key, value] of values) {
+	return inspect(ai, row);
+}
+
+export async function checkModel(ai, catalog, name, parameters, task) {
+	const model = await inspectModel(ai, catalog, name);
+	return validateProfile(model, parameters, task);
+}
+
+function validateProfile(model, parameters, task) {
+	if (model.capabilities?.format === "unsupported")
+		throw new AbilityError("This model does not accept Studio’s text requests.");
+	if (task && model.ranges?.max_tokens?.[0] > limits[task])
+		throw new AbilityError("This model requires more tokens than this task allows.");
+	for (const [key, value] of Object.entries(parameters ?? {})) {
 		if (!model.controls.includes(key)) throw new AbilityError("This model does not support the selected controls.");
-		const range = model.ranges?.[key];
-		if (range && (value < range[0] || value > range[1]))
-			throw new AbilityError("A control is outside the model's supported range.");
+		if (key === "reasoning_effort") {
+			if (!model.capabilities?.reasoning?.choices.includes(value))
+				throw new AbilityError("Choose a supported reasoning level.");
+			continue;
+		}
+		const [min, max] = controlBounds(model, key, task);
+		if (value < min || value > max) throw new AbilityError("A control is outside the model's supported range.");
 	}
 	return model;
+}
+
+export async function requestProfile(ai, options, task) {
+	if (options.profile) return options.profile;
+	const listing = ai?.models && options.catalog ? await options.catalog(ai) : null;
+	if (!listing?.models.length) return validateProfile(fallbackProfile(options.model), options.parameters, task);
+	return checkModel(ai, listing, options.model, options.parameters, task);
 }

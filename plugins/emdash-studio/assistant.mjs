@@ -3,6 +3,7 @@ import { mediaRoute, mediaSource } from "./media-route.mjs";
 import { discoverTools } from "./assistant-mcp.mjs";
 import { z } from "zod";
 import { hasPermission } from "@emdash-cms/auth";
+import { requestProfile } from "./ai-catalog.mjs";
 import { limits } from "./ai-options.mjs";
 import { taskConfig } from "./ai-preferences.mjs";
 import { structuredInput, structuredResponse } from "./ai-compat.mjs";
@@ -74,29 +75,36 @@ function localView(question, previousView) {
 
 // The model can select a view, never a tool name, collection, arguments or
 // answer text. No credentials, request headers or tool results enter the prompt.
-export async function chooseView(getAI, { model, parameters }, tool, question, previousView) {
+export async function chooseView(getAI, options, tool, question, previousView) {
+	const { model, parameters } = options;
 	const choices = [...views, "unsupported"];
 	try {
 		const ai = await getAI();
+		const profile = await requestProfile(ai, options, "assistant");
 		const result = await ai.run(
 			model,
-			structuredInput(model, "assistant", {
-				messages: [
-					{ role: "system", content: viewInstructions(tool) },
-					{ role: "user", content: JSON.stringify({ previousView, question }) },
-				],
-				response_format: {
-					type: "json_schema",
-					json_schema: {
-						type: "object",
-						properties: { view: { type: "string", enum: choices } },
-						required: ["view"],
-						additionalProperties: false,
+			structuredInput(
+				model,
+				"assistant",
+				{
+					messages: [
+						{ role: "system", content: viewInstructions(tool) },
+						{ role: "user", content: JSON.stringify({ previousView, question }) },
+					],
+					response_format: {
+						type: "json_schema",
+						json_schema: {
+							type: "object",
+							properties: { view: { type: "string", enum: choices } },
+							required: ["view"],
+							additionalProperties: false,
+						},
 					},
+					max_tokens: limits.assistant,
+					...parameters,
 				},
-				max_tokens: limits.assistant,
-				...parameters,
-			}),
+				profile,
+			),
 		);
 		const value = structuredResponse(result);
 		return z.strictObject({ view: z.enum(choices) }).parse(value).view;

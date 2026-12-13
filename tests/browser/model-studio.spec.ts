@@ -275,13 +275,27 @@ const initial = { enabled: true, model: null, overrides: {}, parameters: {} };
 
 async function mockDashboard(
 	page: Page,
-	{ admin = true, connected = true, conflict = false, failSecondTest = false, staleRefresh = false } = {},
+	{
+		admin = true,
+		connected = true,
+		conflict = false,
+		failSecondTest = false,
+		staleRefresh = false,
+		discovery = false,
+	} = {},
 ) {
 	let revision = "first";
 	let value = initial;
 	let checks = {};
 	let tested = 0;
 	const requests: Request[] = [];
+	const capabilities = {
+		format: "named",
+		tokens: "max_completion_tokens",
+		reasoning: { choices: ["low", "high"], mandatory: true, automatic: "low" },
+	};
+	const controls = ["top_k", "max_tokens", "reasoning_effort"];
+	const ranges = { top_k: [1, 40], max_tokens: [1, 512] };
 	const models = [siteModel, selectedModel, candidate, imageModel].map((name, index) => ({
 		name,
 		author: name.split("/")[1],
@@ -289,6 +303,7 @@ async function mockDashboard(
 		task: index === 3 ? "Text-to-Image" : "Text Generation",
 		support: ["supported", "supported", "test", "unsupported"][index],
 		requiresPaidAccess: name === candidate,
+		vision: discovery && name === candidate,
 		controls: index < 2 ? ["temperature", "top_p", "max_tokens"] : [],
 	}));
 	await page.route("**/model-studio/ai/status", (route) =>
@@ -319,10 +334,28 @@ async function mockDashboard(
 				issue: !connected ? "offline" : staleRefresh && url.searchParams.has("refresh") ? "denied" : null,
 				stale: staleRefresh && url.searchParams.has("refresh"),
 			});
+		if (action === "/model") {
+			return json(
+				url.searchParams.get("name") === candidate
+					? { controls, ranges, capabilities, schemaFound: true, vision: true }
+					: { controls: [] },
+			);
+		}
 		if (action === "/test") {
 			const { model, task, parameters } = request.postDataJSON();
 			const passed = !(failSecondTest && ++tested === 2);
-			const sample = { model, task, parameters, source: "binding", passed, elapsed: 127, at: Date.now() };
+			const sample = {
+				model,
+				task,
+				parameters,
+				contract: discovery
+					? JSON.stringify([capabilities.format, capabilities.tokens, capabilities.reasoning, controls, ranges])
+					: undefined,
+				source: "binding",
+				passed,
+				elapsed: 127,
+				at: Date.now(),
+			};
 			checks = { ...checks, [task]: sample };
 			if (!passed)
 				return route.fulfill({
@@ -341,12 +374,51 @@ async function mockDashboard(
 			revision = "next";
 			return json({ value, revision });
 		}
-		return json({ value, revision, siteModel, checks, source: connected ? "binding" : "offline" });
+		return json({
+			value,
+			revision,
+			siteModel,
+			checks,
+			canInspect: discovery,
+			source: connected ? "binding" : "offline",
+		});
 	});
 	const ui = await openStudio(page);
 	const writes = () => requests.filter((r) => r.method() === "POST");
 	return { ...ui, requests, writes };
 }
+
+test("an unseen model exposes only detected controls and sends the selected reasoning level for review", async ({
+	page,
+}) => {
+	const { studio, button, writes } = await mockDashboard(page, { discovery: true });
+	await button("Settings").click();
+	const slot = studio.getByRole("region", { name: "Assistant" });
+	await slot.getByRole("button", { name: "Change" }).click();
+	const dialog = page.getByRole("dialog");
+	await dialog.getByRole("button", { name: "Choose " + candidate, exact: true }).click();
+	await expect(slot).toContainText("Named JSON schema");
+	await expect(slot).toContainText("Reasoning required");
+	await expect(slot).toContainText("Vision");
+	await slot.getByText("Advanced controls").click();
+	await expect(slot.getByLabel("Maximum tokens")).toHaveAttribute("max", "48");
+	await expect(slot.getByLabel("Temperature")).toHaveCount(0);
+	await expect(slot.getByLabel("Top-k")).toHaveAttribute("max", "40");
+	await slot.getByLabel("Top-k").fill("18");
+	await slot.getByText("Automatic · Low").click();
+	await expect(page.getByRole("option", { name: "Off", exact: true })).toHaveCount(0);
+	await page.getByRole("option", { name: "High", exact: true }).click();
+	expect(writes()).toHaveLength(0);
+	await slot.getByRole("button", { name: "Test model" }).click();
+	await dialog.getByRole("button", { name: "Run test" }).click();
+	await expect(slot.getByText(/Sample passed/)).toBeVisible();
+	expect(writes()[0].postDataJSON().parameters).toEqual({ top_k: 18, reasoning_effort: "high" });
+	await expect(button("Save settings")).toBeEnabled();
+	await slot.getByLabel("Top-k").fill("19");
+	await expect(button("Save settings")).toBeDisabled();
+	await expect(slot.getByText(/Sample passed/)).toHaveCount(0);
+	expect(writes()).toHaveLength(1);
+});
 
 test("discover models, test a post override with approval and save reviewed settings", async ({ page }) => {
 	const { studio, button, requests, writes } = await mockDashboard(page);

@@ -3,8 +3,7 @@ import { createPlugin as studio } from "emdash-studio";
 
 // Local development keeps remoteBindings off, including the production AI Search namespace.
 // Opt into real inference independently with dedicated Workers AI credentials in .dev.vars.
-function getAI() {
-	if (!import.meta.env.DEV) return env.AI;
+function localAI() {
 	const { STUDIO_ACCOUNT_ID: account, STUDIO_AI_TOKEN: token } = env as Env & {
 		STUDIO_ACCOUNT_ID?: string;
 		STUDIO_AI_TOKEN?: string;
@@ -15,7 +14,7 @@ function getAI() {
 		const response = await fetch(base + "/models/" + path, {
 			headers: { Authorization: "Bearer " + token },
 			signal: AbortSignal.timeout(10000),
-			redirect: "error",
+			redirect: "manual",
 		});
 		if (!response.ok) throw Object.assign(new Error("Model metadata unavailable"), { status: response.status });
 		const { result, success } = await response.json<{ result: unknown; success: boolean }>();
@@ -34,7 +33,7 @@ function getAI() {
 			const url = base + "/run/" + model.split("/").map(encodeURIComponent).join("/");
 			const response = await fetch(url, {
 				method: "POST",
-				redirect: "error",
+				redirect: "manual",
 				headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
 				body: JSON.stringify(input),
 				signal: options?.signal ?? AbortSignal.timeout(45000),
@@ -47,7 +46,7 @@ function getAI() {
 
 export function createPlugin(options = {}) {
 	return studio(options, {
-		getAI,
+		getAI: import.meta.env.DEV ? localAI : undefined,
 		assistant: import.meta.env.DEV
 			? {
 					source: "example",

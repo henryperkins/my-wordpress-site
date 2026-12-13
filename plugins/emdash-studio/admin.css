@@ -216,6 +216,7 @@
 	grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .ms-studio .ms-parameters {
+	align-items: start;
 	margin-block: 12px;
 }
 .ms-catalog-dialog {

@@ -38,37 +38,60 @@ const chatModels = new Set([
 	"@cf/qwen/qwen3.8-27b",
 ]);
 
-export function modelControls(name) {
-	return jsonModels.has(name) || chatModels.has(name) ? ["temperature", "top_p", "max_tokens"] : [];
+// Backward compatibility for installations with no schema access. Discovery
+// always takes precedence over these previously shipped binding defaults.
+export function fallbackProfile(model) {
+	const named = chatModels.has(model);
+	const effort = reasoningEffort.get(model);
+	return {
+		controls: jsonModels.has(model) || named ? ["temperature", "top_p", "max_tokens"] : [],
+		...(named || jsonModels.has(model)
+			? {
+					capabilities: {
+						format: named ? "named" : "schema",
+						tokens: named ? "max_completion_tokens" : "max_tokens",
+						...(effort ? { reasoning: { automatic: effort, choices: [] } } : {}),
+					},
+				}
+			: {}),
+	};
 }
 
-export function structuredInput(model, task, input) {
-	// Keep field classification stable without overriding explicit sampling controls.
+export function structuredInput(model, task, input, profile = fallbackProfile(model)) {
+	const { max_tokens, response_format, reasoning_effort, ...options } = input;
+	const { format, tokens, reasoning } = profile.capabilities ?? {};
+	const effort = reasoning_effort ?? reasoning?.automatic;
+	if (reasoning?.toggle && ["none", "enabled"].includes(effort)) {
+		const enable_thinking = effort === "enabled";
+		if (reasoning.toggle === "template") options.chat_template_kwargs = { enable_thinking };
+		else options.enable_thinking = enable_thinking;
+	} else if (effort) options.reasoning_effort = effort;
 	if (
-		(model === defaultModel || model === deepSeekFlash) &&
 		task === "assistant" &&
-		input.temperature == null &&
-		input.top_p == null
+		profile.controls.includes("temperature") &&
+		(profile.ranges?.temperature?.[0] ?? 0) <= 0 &&
+		options.temperature == null &&
+		options.top_p == null
 	)
-		input = { ...input, temperature: 0 };
-	if (!chatModels.has(model)) return input;
-	const { max_tokens, response_format, ...options } = input;
-	const effort = reasoningEffort.get(model);
-	if (effort) options.reasoning_effort = effort;
-	return {
-		...options,
-		max_completion_tokens: max_tokens,
-		response_format: {
-			type: "json_schema",
-			json_schema: { name: "studio_" + task, strict: true, schema: response_format.json_schema },
-		},
-	};
+		options.temperature = 0;
+	options[tokens ?? "max_tokens"] = Math.min(max_tokens, profile.ranges?.max_tokens?.[1] ?? max_tokens);
+	const schema = response_format.json_schema;
+	if (format === "named") {
+		options.response_format = { type: "json_schema", json_schema: { name: "studio_" + task, strict: true, schema } };
+	} else if (format === "object" || format === "prompt") {
+		if (format === "object") options.response_format = { type: "json_object" };
+		options.messages = input.messages.map((m) =>
+			m.role === "system"
+				? { ...m, content: m.content + "\nReturn only JSON matching this schema. " + JSON.stringify(schema) }
+				: m,
+		);
+	} else options.response_format = response_format;
+	return options;
 }
 
 export function completionIssue(result) {
 	const choice = result?.choices?.[0];
-	if (choice?.finish_reason === "length" || result?.incomplete_details?.reason === "max_output_tokens")
-		return "length";
+	if (choice?.finish_reason === "length" || result?.incomplete_details?.reason === "max_output_tokens") return "length";
 	if (choice?.finish_reason === "content_filter" || choice?.message?.refusal) return "refusal";
 	if (choice?.finish_reason && choice.finish_reason !== "stop") return "incomplete";
 	return null;

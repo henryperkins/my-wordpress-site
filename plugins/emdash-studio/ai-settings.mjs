@@ -7,8 +7,8 @@ import { completionIssue } from "./ai-compat.mjs";
 import { chooseView } from "./assistant.mjs";
 import { baseTheme, contrastProblem } from "./theme.mjs";
 import { AbilityError } from "./registry.mjs";
-import { catalogService, checkModel } from "./ai-catalog.mjs";
-import { changedTasks, limits, matchesCheck, tasks, resolveModels, testLifetime } from "./ai-options.mjs";
+import { catalogService, checkModel, inspectModel } from "./ai-catalog.mjs";
+import { changedTasks, contractKey, limits, matchesCheck, tasks, resolveModels, testLifetime } from "./ai-options.mjs";
 import { modelName, tuning, preferences, readPreferences, settingsKey } from "./ai-preferences.mjs";
 
 const admin = { permission: "plugins:manage" };
@@ -26,7 +26,7 @@ const saveInput = z.strictObject({ revision: z.string().min(1).max(128).nullable
 const evidenceKey = (ctx, task) => "ai-check:" + ctx.user.id + ":" + task;
 const sampleLimit = (task, cap = limits[task]) => Math.min(limits[task], 256, cap);
 
-async function testModel(ai, { model, task, parameters }) {
+async function testModel(ai, { model, task, parameters }, profile) {
 	// Never use site copy, author instructions, theme settings or an MCP session.
 	if (task === "assistant") {
 		const tool = {
@@ -34,7 +34,12 @@ async function testModel(ai, { model, task, parameters }) {
 			description: "Read the fields of a collection.",
 			inputSchema: { type: "object", properties: { slug: { type: "string" } }, required: ["slug"] },
 		};
-		const view = await chooseView(() => ai, { model, parameters }, tool, "Which fields are required for a blog post?");
+		const view = await chooseView(
+			() => ai,
+			{ model, parameters, profile },
+			tool,
+			"Which fields are required for a blog post?",
+		);
 		return view === "required" ? null : "wrong_view";
 	}
 	const prompt =
@@ -45,6 +50,7 @@ async function testModel(ai, { model, task, parameters }) {
 		ai,
 		{
 			model,
+			profile,
 			baseTheme,
 			parameters: { ...parameters, max_tokens: sampleLimit(task, parameters.max_tokens) },
 		},
@@ -73,9 +79,9 @@ function providerFailure(status) {
 	return new AbilityError("Workers AI is unavailable for this request. Try again later or choose another model.", 502);
 }
 
-function sampleFailure(issue, { task, parameters }) {
+function sampleFailure(issue, { task, parameters }, profile) {
 	if (issue === "length") {
-		const limit = sampleLimit(task);
+		const limit = sampleLimit(task, profile.ranges?.max_tokens?.[1]);
 		if (parameters.max_tokens !== undefined && parameters.max_tokens < limit)
 			return new AbilityError(
 				`The sample reached your ${parameters.max_tokens}-token limit. Raise or clear Maximum tokens in Advanced controls.`,
@@ -119,7 +125,7 @@ async function checks(ctx) {
 }
 
 export function aiRoutes(config, getAI) {
-	const catalog = catalogService();
+	const catalog = config.catalog ?? catalogService();
 	async function status(ctx) {
 		const [{ value }, ai] = await Promise.all([readPreferences(ctx), getAI()]);
 		return {
@@ -148,8 +154,12 @@ export function aiRoutes(config, getAI) {
 			input: z.strictObject({ name: modelName }),
 			async handler(ctx) {
 				const ai = await getAI();
-				const { controls, ranges } = await checkModel(ai, await catalog(ai), ctx.input.name, undefined, true);
-				return { controls, ranges };
+				const { controls, ranges, capabilities, schemaFound } = await inspectModel(
+					ai,
+					await catalog(ai),
+					ctx.input.name,
+				);
+				return { controls, ranges, ...(capabilities ? { capabilities, schemaFound } : {}) };
 			},
 		},
 		"settings/ai/test": {
@@ -163,7 +173,9 @@ export function aiRoutes(config, getAI) {
 				const ai = await getAI();
 				if (!ai?.run) throw new AbilityError("Connect Workers AI before testing.", 503);
 				const listing = await catalog(ai);
-				await checkModel(ai, listing, model, parameters);
+				const profile = await checkModel(ai, listing, model, parameters, task);
+				if (profile.ranges?.max_tokens?.[0] > sampleLimit(task))
+					throw new AbilityError("The model’s minimum exceeds Studio’s sample limit.");
 				await reserveTest(ctx);
 				const start = Date.now();
 				const outcome = (passed) => ({
@@ -174,6 +186,7 @@ export function aiRoutes(config, getAI) {
 					at: Date.now(),
 					elapsed: Date.now() - start,
 					source: listing.source,
+					contract: contractKey(profile),
 				});
 				const controller = new AbortController();
 				let failure;
@@ -198,20 +211,20 @@ export function aiRoutes(config, getAI) {
 							result = await result.json();
 						}
 						const issue = completionIssue(result);
-						if (issue) failure = sampleFailure(issue, ctx.input);
+						if (issue) failure = sampleFailure(issue, ctx.input, profile);
 						return result;
 					},
 				};
 				let timer;
 				try {
 					const issue = await Promise.race([
-						testModel(sample, ctx.input),
+						testModel(sample, ctx.input, profile),
 						new Promise((_, reject) => {
 							timer = setTimeout(() => reject(new Error()), 45000);
 						}),
 					]);
 					if (issue) {
-						failure = sampleFailure(issue, ctx.input);
+						failure = sampleFailure(issue, ctx.input, profile);
 						throw failure;
 					}
 				} catch {
@@ -219,7 +232,7 @@ export function aiRoutes(config, getAI) {
 					// A later failure invalidates a previous pass without changing site preferences.
 					await ctx.kv.set(evidenceKey(ctx, task), outcome(false));
 					if (Date.now() - start >= 45000) throw new AbilityError("Workers AI did not respond in time.", 504);
-					throw failure ?? sampleFailure(null, ctx.input);
+					throw failure ?? sampleFailure(null, ctx.input, profile);
 				} finally {
 					clearTimeout(timer);
 				}
@@ -249,9 +262,9 @@ export function aiRoutes(config, getAI) {
 					if (newDefault) await checkModel(ai, listing, value.model);
 					const recent = await checks(ctx);
 					for (const task of changed) {
-						const model = await checkModel(ai, listing, after[task], value.parameters[task]);
+						const model = await checkModel(ai, listing, after[task], value.parameters[task], task);
 						const check = recent[task];
-						const matches = matchesCheck(check, listing.source, model.name, value.parameters[task]);
+						const matches = matchesCheck(check, listing.source, model.name, value.parameters[task], contractKey(model));
 						if (matches ? !check.passed : model.support === "test")
 							throw new AbilityError("Test the selected model for " + task + " before saving.");
 					}

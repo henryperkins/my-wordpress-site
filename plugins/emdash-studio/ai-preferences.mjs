@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { AbilityError } from "./registry.mjs";
-import { defaults, limits, tasks, resolveModels } from "./ai-options.mjs";
+import { defaults, efforts, limits, numericControls, tasks, resolveModels } from "./ai-options.mjs";
 
 export const settingsKey = "workers-ai";
 export const modelName = z
@@ -8,9 +8,13 @@ export const modelName = z
 	.max(200)
 	.regex(/^@?[a-zA-Z0-9][\w.-]*(?:\/[a-zA-Z0-9_][\w.:+-]*)+$/);
 export const tuning = z.strictObject({
-	temperature: z.number().min(0).max(1).optional(),
-	top_p: z.number().min(0.01).max(1).optional(),
-	max_tokens: z.number().int().min(32).max(limits.post).optional(),
+	...Object.fromEntries(
+		Object.entries(numericControls).map(([key, [, min, max, integer]]) => {
+			const type = integer ? z.number().int() : z.number();
+			return [key, type.min(min).max(max).optional()];
+		}),
+	),
+	reasoning_effort: z.enum([...efforts, "enabled"]).optional(),
 });
 const taskRecord = (schema) => z.strictObject(Object.fromEntries(tasks.map((task) => [task, schema.optional()])));
 export const preferences = z

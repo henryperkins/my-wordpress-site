@@ -1,4 +1,6 @@
 import { definePlugin } from "emdash";
+import { nativeAI } from "./ai-binding.mjs";
+import { catalogService } from "./ai-catalog.mjs";
 import { aiRoutes } from "./ai-settings.mjs";
 import { assistantRoutes } from "./assistant.mjs";
 import { studioAbilities, themeKey } from "./abilities.mjs";
@@ -23,7 +25,7 @@ export function modelStudio(options = {}) {
 async function workersAI() {
 	try {
 		const { env } = await import("cloudflare:workers");
-		return env.AI;
+		return nativeAI(env.AI);
 	} catch {
 		return null;
 	}
@@ -40,6 +42,7 @@ export function createPlugin(options = {}, { getAI = workersAI, purge, registerA
 		excerptField: "excerpt",
 		bodyField: "content",
 		...options,
+		catalog: catalogService(),
 	};
 	const registry = studioAbilities(config, { getAI, purge });
 	registerAbilities?.(registry);

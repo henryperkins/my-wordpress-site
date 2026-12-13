@@ -25,11 +25,22 @@ In production the adapter uses the Worker’s `AI` binding. The default model is
 Open **Model Studio → Settings** with a plugin administrator account. On an existing site with the `AI` binding, changing models needs no code or deployment. The connection badge identifies the configured adapter. A passed sample verifies that a particular task worked at the displayed time.
 
 1. Use **Browse models** to set the default. Search by model name or tag, or filter by task, author and compatibility. Studio lists the Workers AI catalog returned to this account. Image, speech, embedding and other unrelated models remain visible for reference.
-2. Use **Change** beside Assistant, Post suggestions or Theme suggestions to override one task. **Use default** removes that override. Post suggestions also drive the editor sidebar. Changing an effective model clears that task’s tuning. Expand **Advanced controls** where available to adjust temperature, top-p or the output token cap.
+2. Use **Change** beside Assistant, Post suggestions or Theme suggestions to override one task. **Use default** removes that override. Post suggestions also drive the editor sidebar. Changing an effective model clears that task’s tuning. Expand **Advanced controls** to review the available reasoning and sampling settings.
 3. Choose **Test model** for a task. **Run test** sends one synthetic sample to Cloudflare and uses inference quota. It sends no site content, writing guidance, admin credentials or MCP results. Nothing is saved to content, theme or preferences. Studio checks the response against the task schema and shows the outcome and elapsed time. Models marked **Needs test** require a pass for every affected task and its current tuning. A failed retest supersedes the previous pass.
 4. Review the affected tasks and choose **Save settings**. Another administrator’s change causes a conflict. Use **Reload settings** to get their version before reapplying your changes. **Discard** reverts local edits. **Restore defaults** stages the enabled, untuned site default and clears all overrides. It requires a save.
 
 Turn **Enable Workers AI** off and save to block tests, AI interpretation and generation, including any already authorized generation tool. Local field questions still require a configured assistant source. Examples, manual review and theme previews remain available. Saving the switch does not grant MCP access or change the public site.
+
+### Model discovery
+
+Studio reads the Workers AI catalog and inspects the input schema of each selected model. **Refresh catalog** checks for new models and replaces the cached schemas. Discovery uses metadata requests only. It sends no prompts or site content and runs no inference.
+
+- The catalog shows the context window, vision support, tool calling and paid access when Cloudflare reports them. These indicators describe the model. Studio keeps its existing permissions and tool restrictions.
+- **Automatic** turns off optional reasoning when supported. Otherwise it selects the lowest available effort. Mandatory reasoning cannot be turned off. Assistant uses temperature zero when supported unless you set temperature or top-p.
+- Depending on the schema, **Advanced controls** can include temperature, top-p, top-k, seed, repetition, frequency and presence penalties, maximum tokens and reasoning effort. Studio applies its own bounds and the provider’s limits together. Only supported settings reach the model.
+- Studio distinguishes named and direct JSON schemas, JSON object mode and prompted JSON. It validates every answer locally. The Assistant sample must select required fields. An answer that selects all fields fails even if the JSON is valid.
+- Assistant samples allow up to 48 output tokens. Post and theme samples allow up to 256. A lower custom cap or provider maximum applies. Models with mandatory reasoning may still exhaust the sample budget. Studio never retries automatically.
+- The native adapter checks for schema support on the AI binding, then tries the public Cloudflare model page’s synchronous input schema for official catalog entries. A custom adapter can implement `schema(name)` using `GET /accounts/{account_id}/ai/models/schema?model=…`. If metadata is incomplete, Studio uses catalog hints and previously verified compatibility defaults where available. An unverified text model needs a successful sample for each affected task.
 
 ### Private settings API
 
@@ -40,19 +51,13 @@ All paths below are relative to `/_emdash/api/plugins/model-studio`. Use EmDash�
 | `GET /ai/status` | `plugins:read` | Effective model names, enabled and connection flags, and whether to show Settings |
 | `GET /settings/ai` | `plugins:manage` | Non-secret preferences, revision, descriptor default, connection source and recent caller checks |
 | `GET /settings/ai/models` | `plugins:manage` | Normalized catalog, timestamp and discovery issues. Use `?refresh=1` for a new listing |
-| `GET /settings/ai/model?name=…` | `plugins:manage` | Verified tuning controls and optional ranges for one discovered model |
+| `GET /settings/ai/model?name=…` | `plugins:manage` | Normalized output format, reasoning options, tuning controls and ranges for a selected model |
 | `POST /settings/ai/test` | `plugins:manage` | Validate one `{ task, model, parameters, confirmed: true }` sample |
 | `POST /settings/ai/save` | `plugins:manage` | Compare and save `{ revision, value }` as one native plugin setting |
 
-EmDash stores the non-secret `workers-ai` value using `ctx.settings.getVersioned` and `compareAndSet`. Each request resolves the task override first, then the saved default, the site descriptor’s `model` and finally the package default. The plugin stores per-user rate limits and the latest check per task in its private KV. Checks are valid for 24 hours for the same user, adapter, model, task and parameters. Tests have a three-second minimum interval per user and a 45-second timeout with no automatic retry. The catalog uses a one-hour in-memory cache per plugin instance. Stale catalog choices stay visible and cannot authorize a new assignment.
+EmDash stores the non-secret `workers-ai` value using `ctx.settings.getVersioned` and `compareAndSet`. Each request resolves the task override first, then the saved default, the site descriptor’s `model` and finally the package default. The plugin stores per-user rate limits and the latest check per task in its private KV. Checks are valid for 24 hours for the same user, adapter, model, task, parameters and detected request format. Tests have a three-second minimum interval per user and a 45-second timeout with no automatic retry. The catalog uses a one-hour in-memory cache per plugin instance. Stale catalog choices stay visible and cannot authorize a new assignment.
 
-A custom server adapter can expose `models({ page, per_page })` alongside `run(model, input, options)`. Optionally implement `schema(name)` to supply model-specific input metadata. Binding-only installations use maintained profiles. Unrecognized text models can qualify by passing a task test. A profile or sample does not guarantee future availability. Every response is still validated. Credentials belong in server bindings or host secrets.
-
-The test route asks a native AI binding for a raw HTTP response so it can distinguish access, billing, rate limit and request errors without exposing the provider’s response body. Custom adapters may also return parsed results. The test rejects truncated completions, refusals and invalid task output. Inkling 2 Small uses a named chat schema with reasoning off. GPT-OSS uses low reasoning effort. Both still require a successful task check.
-
-The Assistant sample asks for required blog post fields. Studio checks both the JSON format and the selected group. A reply that selects all fields fails the second check. For Assistant questions and tests, Llama 3.3 70B and DeepSeek V4.1 Flash use temperature zero unless you set temperature or top-p. Post and theme suggestions keep their own sampling settings.
-
-For `@cf/deepseek-ai/deepseek-v4.1-flash-1017`, Studio turns off optional reasoning and sends a named JSON schema for all three tasks. If you choose this model as the default, test each inherited task before saving. Samples allow up to 48 output tokens for Assistant and 256 for post or theme suggestions. A lower **Maximum tokens** value also applies to the sample. Clearing it restores the sample limit.
+A custom server adapter can expose `models({ page, per_page })` and `schema(name)` alongside `run(model, input, options)`. The test route accepts a native HTTP response or a parsed result. It reports access, billing, rate-limit and request errors without exposing the provider’s response body. Credentials belong in server bindings or host secrets.
 
 ## Add media after text review
 

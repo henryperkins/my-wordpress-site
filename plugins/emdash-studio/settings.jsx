@@ -11,7 +11,17 @@ import {
 } from "@phosphor-icons/react";
 import { useLingui } from "@lingui/react";
 import { apiFetch, parseApiResponse } from "emdash/plugin-utils";
-import { changedTasks, defaults, limits, matchesCheck, resolveModels, sameSettings, tasks } from "./ai-options.mjs";
+import {
+	changedTasks,
+	contractKey,
+	controlBounds,
+	defaults,
+	numericControls,
+	matchesCheck,
+	resolveModels,
+	sameSettings,
+	tasks,
+} from "./ai-options.mjs";
 
 const endpoint = "/_emdash/api/plugins/model-studio/settings/ai";
 const labels = {
@@ -28,11 +38,33 @@ const issues = {
 	partial: "Only part of the catalog loaded. Refresh to get the remaining models.",
 	empty: "Cloudflare returned no models. Check your account and refresh.",
 };
-const controls = {
-	temperature: ["Temperature", 0, 1, 0.01],
-	top_p: ["Top-p", 0.01, 1, 0.01],
-	max_tokens: ["Maximum tokens", 32, null, 1],
+const effortLabels = {
+	none: "Off",
+	enabled: "On",
+	minimal: "Minimal",
+	low: "Low",
+	medium: "Medium",
+	high: "High",
+	xhigh: "Extra high",
+	max: "Maximum",
 };
+const formats = { named: "Named JSON schema", schema: "JSON schema", object: "JSON object", prompt: "Prompted JSON" };
+
+function ModelDetails({ model, t, params }) {
+	const { format, reasoning } = model.capabilities ?? {};
+	const summary = [];
+	if (formats[format]) summary.push(t(formats[format]));
+	if (model.contextWindow) summary.push(model.contextWindow.toLocaleString() + " " + t("context tokens"));
+	if (model.vision) summary.push(t("Vision"));
+	if (model.tools) summary.push(t("Tool calling"));
+	if (reasoning) {
+		const level = params?.reasoning_effort ?? reasoning.automatic;
+		const label = reasoning.mandatory ? t("Reasoning required") : t("Reasoning");
+		summary.push(level ? label + " · " + t(effortLabels[level]) : label);
+	}
+	if (model.inspected && !model.schemaFound && !model.ranges) summary.push(t("Catalog information only"));
+	return summary.length ? <p className="text-xs text-kumo-subtle">{summary.join(" · ")}</p> : null;
+}
 
 async function request(path, body) {
 	const response = await apiFetch(
@@ -50,15 +82,24 @@ async function request(path, body) {
 
 async function inspectSelection(listing, record, choices) {
 	if (!record.canInspect || listing.stale) return listing;
-	const selected = new Set(Object.values(resolveModels(record.siteModel, choices)));
+	const selected = new Set([
+		choices.model ?? record.siteModel,
+		...Object.values(resolveModels(record.siteModel, choices)),
+	]);
 	const pending = listing.models.filter(
-		(m) => selected.has(m.name) && !m.controls.length && !m.inspected && ["supported", "test"].includes(m.support),
+		(m) => selected.has(m.name) && !m.inspected && ["supported", "test"].includes(m.support),
 	);
 	if (!pending.length) return listing;
 	const details = await Promise.all(
 		pending.map(async (m) => {
 			const info = await request("/model?name=" + encodeURIComponent(m.name)).catch(() => null);
-			return { ...m, ...info, inspected: true };
+			return {
+				...m,
+				...info,
+				capabilities: info ? info.capabilities : m.capabilities,
+				inspected: true,
+				support: info?.capabilities?.format === "unsupported" ? "unsupported" : m.support,
+			};
 		}),
 	);
 	return { ...listing, models: listing.models.map((m) => details.find((row) => row.name === m.name) ?? m) };
@@ -140,6 +181,7 @@ function Catalog({ listing, slot, selected, canTest, onChoose, t }) {
 								<p className="text-xs text-kumo-subtle">
 									{m.task} · {m.author} {m.tags.length > 0 && "· " + m.tags.join(", ")} {m.price && "· " + m.price}
 								</p>
+								<ModelDetails model={m} t={t} />
 								{m.requiresPaidAccess && <p className="text-xs font-medium">{t("Paid access required")}</p>}
 								{m.description && <p>{m.description}</p>}
 								{m.sunset && (
@@ -176,47 +218,81 @@ function Catalog({ listing, slot, selected, canTest, onChoose, t }) {
 }
 
 function Parameters({ task, model, value, onChange, t }) {
+	const reasoning = model.capabilities?.reasoning;
+	const canReason = model.controls.includes("reasoning_effort") && reasoning?.choices.length;
 	const supported = model.controls
+		.filter((key) => Object.hasOwn(numericControls, key))
 		.map((key) => {
-			const [label, low, high, step] = controls[key];
-			const [providerMin, providerMax] = model.ranges?.[key] ?? [low, high ?? limits[task]];
-			const min = Math.max(low, providerMin);
-			const max = Math.min(high ?? limits[task], providerMax);
-			return { key, label, min, max, step };
+			const [label, , , integer] = numericControls[key];
+			const [min, max] = controlBounds(model, key, task);
+			return { key, label, min, max, step: integer ? 1 : "any" };
 		})
 		.filter(({ min, max }) => min <= max);
-	if (!supported.length)
-		return <p className="text-xs text-kumo-subtle">{t("No controls are available for this task.")}</p>;
+	const obsolete = Object.keys(value).some((key) =>
+		key === "reasoning_effort"
+			? !canReason || !reasoning.choices.includes(value[key])
+			: !supported.some((field) => field.key === key),
+	);
+	function change(key, v) {
+		const next = { ...value };
+		if (v === undefined) delete next[key];
+		else next[key] = v;
+		onChange(next);
+	}
+	if (!supported.length && !canReason && !obsolete)
+		return <p className="text-xs text-kumo-subtle">{t("No verified controls are available for this task.")}</p>;
 	return (
-		<details className="ms-tuning">
-			<summary className="text-xs text-kumo-subtle">{t("Advanced controls")}</summary>
-			<div className="ms-parameters">
-				{supported.map(({ key, label, min, max, step }) => {
-					return (
-						<Input
-							key={key}
-							type="number"
-							label={t(label)}
-							min={min}
-							max={max}
-							step={step}
-							placeholder={t("Default")}
-							description={min + " – " + max}
-							value={value[key] ?? ""}
-							onChange={(e) => {
-								const next = { ...value };
-								if (e.target.value === "") delete next[key];
-								else next[key] = Number(e.target.value);
-								onChange(next);
-							}}
+		<>
+			{obsolete && (
+				<div className="ms-actions text-kumo-danger" role="alert">
+					{t("This model no longer supports the selected tuning.")}
+					<Button type="button" variant="secondary" size="sm" onClick={() => onChange({})}>
+						{t("Reset controls")}
+					</Button>
+				</div>
+			)}
+			<details className="ms-tuning">
+				<summary className="text-xs text-kumo-subtle">{t("Advanced controls")}</summary>
+				<div className="ms-parameters">
+					{!!canReason && (
+						<Select
+							label={t("Reasoning effort")}
+							className="w-full"
+							value={value.reasoning_effort ?? "auto"}
+							items={[
+								{ value: "auto", label: t("Automatic") + " · " + t(effortLabels[reasoning.automatic]) },
+								...reasoning.choices.map((level) => ({ value: level, label: t(effortLabels[level]) })),
+							]}
+							onValueChange={(level) => level && change("reasoning_effort", level === "auto" ? undefined : level)}
 						/>
-					);
-				})}
-			</div>
-			<p className="text-xs text-kumo-subtle">
-				{t("Leave blank for defaults. Changing the model clears these values.")}
-			</p>
-		</details>
+					)}
+					{supported.map(({ key, label, min, max, step }) => {
+						const fallback =
+							task === "assistant" && key === "temperature" && min === 0 && value.top_p == null
+								? 0
+								: model.capabilities?.defaults?.[key];
+						return (
+							<Input
+								key={key}
+								type="number"
+								label={t(label)}
+								min={min}
+								max={max}
+								step={step}
+								placeholder={key === "max_tokens" ? String(max) : fallback == null ? t("Default") : String(fallback)}
+								description={min.toLocaleString() + " – " + max.toLocaleString()}
+								value={value[key] ?? ""}
+								onChange={(e) => change(key, e.target.value === "" ? undefined : Number(e.target.value))}
+							/>
+						);
+					})}
+				</div>
+				<p className="text-xs text-kumo-subtle">
+					{reasoning?.default && t("Provider reasoning default") + " · " + t(effortLabels[reasoning.default]) + ". "}
+					{t("Leave blank for defaults. Changing the model clears these values.")}
+				</p>
+			</details>
+		</>
 	);
 }
 
@@ -279,7 +355,14 @@ export function AISettings({ onSaved, onDirty, onBusy }) {
 	const canPick = !!listing?.models.length;
 	const changed = changedTasks(saved.siteModel, saved.value, draft);
 	const find = (name) => listing?.models.find((m) => m.name === name);
-	const hasCheck = (task) => matchesCheck(saved.checks[task], saved.source, models[task], draft.parameters[task]);
+	const hasCheck = (task) =>
+		matchesCheck(
+			saved.checks[task],
+			saved.source,
+			models[task],
+			draft.parameters[task],
+			contractKey(find(models[task])),
+		);
 	const requireListing = changed.filter(
 		(task) => models[task] !== saved.siteModel || Object.keys(draft.parameters[task] ?? {}).length,
 	);
@@ -506,10 +589,8 @@ export function AISettings({ onSaved, onDirty, onBusy }) {
 							{!base && needsTest(slot) && (
 								<p className="text-xs text-kumo-subtle">{t("Test this assignment before saving.")}</p>
 							)}
-							{!base && available && !model.controls.length && (
-								<p className="text-xs text-kumo-subtle">{t("Tuning controls are unavailable for this model.")}</p>
-							)}
-							{!base && model?.controls.length > 0 && !listing.stale && (
+							{!base && available && <ModelDetails model={model} t={t} params={draft.parameters[slot]} />}
+							{!base && available && (
 								<Parameters
 									key={name}
 									task={slot}

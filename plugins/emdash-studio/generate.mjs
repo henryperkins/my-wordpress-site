@@ -1,3 +1,4 @@
+import { requestProfile } from "./ai-catalog.mjs";
 import { AbilityError } from "./registry.mjs";
 import { limits } from "./ai-options.mjs";
 import { fonts, spacing } from "./theme.mjs";
@@ -48,9 +49,10 @@ export async function generate(ai, options, kind, prompt) {
 		max_tokens: limits[kind],
 		...options.parameters,
 	};
+	const profile = await requestProfile(ai, options, kind);
 	let result;
 	try {
-		result = await ai.run(options.model, structuredInput(options.model, kind, request));
+		result = await ai.run(options.model, structuredInput(options.model, kind, request, profile));
 	} catch {
 		throw new AbilityError(
 			"Workers AI could not generate this suggestion. Check the binding, model and quota, then retry.",
