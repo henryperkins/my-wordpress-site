@@ -42,6 +42,20 @@ pnpm dev
 
 Open http://localhost:4321/_emdash/admin and complete the setup wizard. Choose to include sample content to get Home, Services, Hosting, Contact, Website Consultation, the blog intro page, four guides, Terms and Privacy Policy with the copy-book text; skip it to start from the schema, menus and blocks only.
 
+## Model Studio
+
+Open **Model Studio** in EmDash to prepare an unpublished post, preview a theme on the homepage, or inspect the available abilities. Examples and manual edits work without credentials. Only an explicit theme confirmation changes the public design.
+
+In local development, open **Model Studio → Assistant** and ask “Which fields does a blog post have?” Then try “Which ones are required?” and “What about the others?” The [example MCP server](src/lib/model-studio-example.ts) runs in memory using the starter schema. Live site access is disconnected. The example works without tokens or inference. Admins with Workers AI configured can opt into AI interpretation of post-field questions.
+
+**Assistant → Recent images** opens a read-only example with 15 fictional records. Ask “Which have blank alt text?” and “Show landscape images about the lake from those 12.” Inspect the second match, then choose **Preview** for an optional local illustration. **More images** checks the remaining three. Searches use metadata only, with no AI requests or access to site media. [See the demo and its limits](docs/model-studio-workers-ai.md#review-example-images).
+
+EmDash handles drafts, revisions and publishing. **Save as draft** uses EmDash’s content API as the signed-in user. For AI assistants, use EmDash’s built-in `content_create` with draft status after review. The four Studio MCP tools cover Workers AI suggestions and theme inspection and preview.
+
+Administrators can configure **Model Studio → Settings**. Browse the Workers AI catalog, choose a default and override Assistant, Post suggestions or Theme suggestions. The saved-post sidebar uses the post choice. **Test model** asks for confirmation before sending a synthetic sample to Cloudflare. **Save settings** uses versioned EmDash plugin settings and takes effect on the next request. See the [Workers AI dashboard guide](docs/model-studio-workers-ai.md) for setup, permissions and recovery.
+
+The [native plugin](plugins/emdash-studio/README.md) is linked locally. The [Lakefront adapter](src/lib/model-studio.ts) uses the Worker’s `AI` binding in production. For optional local discovery and inference, set `STUDIO_ACCOUNT_ID` and `STUDIO_AI_TOKEN` in the ignored `.dev.vars` file and restart the dev server. Inference sends the brief to Cloudflare and uses quota. Keep `remoteBindings: false` so local drafts stay out of production AI Search.
+
 ## Database migrations in production
 
 The production Worker checks for pending migrations at startup. Set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the shell, build the site, and run `pnpm exec emdash migrate --status --wrangler-config wrangler.jsonc` to inspect the production D1 target. Follow the [upgrade work order](.emdash/UPGRADE.md) for backup, migration and deployment. After migrating, `pnpm exec wrangler deploy` publishes the existing build. Local development applies migrations automatically.

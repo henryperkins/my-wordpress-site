@@ -1,0 +1,35 @@
+{
+  "name": "emdash-studio",
+  "version": "0.1.0",
+  "description": "Review Workers AI post drafts and preview design tokens in EmDash",
+  "type": "module",
+  "exports": {
+    ".": "./index.mjs",
+    "./admin": "./admin.jsx"
+  },
+  "files": [
+    "*.mjs",
+    "index.d.mts",
+    "admin.jsx",
+    "assistant.jsx",
+    "media-results.jsx",
+    "settings.jsx",
+    "admin.css",
+    "tests",
+    "editor.jsx"
+  ],
+  "dependencies": {
+    "@emdash-cms/auth": "^1.6.0",
+    "zod": "^4.6.7"
+  },
+  "peerDependencies": {
+    "emdash": "^1.6.0",
+    "react": ">=18",
+    "@cloudflare/kumo": "2.19.0",
+    "@lingui/react": "5.9.5",
+    "@phosphor-icons/react": "2.1.10"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  }
+}

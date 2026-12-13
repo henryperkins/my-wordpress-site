@@ -1,0 +1,245 @@
+# Model Studio for EmDash
+
+Model Studio is a native EmDash plugin for preparing blog drafts and trying changes to an existing theme. It follows the [WordPress Abilities API](https://developer.wordpress.org/apis/abilities-api/) pattern. Trusted code registers named operations, and the admin UI, authenticated HTTP clients and approved MCP tools use the same definitions.
+
+EmDash owns the content lifecycle. Use its [native tools](https://docs.emdashcms.com/reference/mcp-server/) for content, media, taxonomies, revisions, menus and publishing. Studio adds Workers AI suggestions and reviewable styling for your theme. Before registering a custom ability, check the built-in tools for an existing operation.
+
+## Try it in Lakefront
+
+Start the site with `pnpm dev`. Sign in to EmDash and open **Model Studio** at `/_emdash/admin/plugins/model-studio/studio`.
+
+- **Post draft** — Try the example, type your own copy or generate a suggestion. Review the facts and edit the title, excerpt and body. Put each paragraph on its own line and prefix subheadings with `## `. **Save as draft** sends the reviewed fields to EmDash as a new, unpublished post. Follow **Open saved draft** to continue in the native editor. Publish separately there.
+- **Theme** — Try the example or describe a look, such as “Use warm ivory, forest green links, serif headings and generous spacing.” Adjust the controls and check the desktop and mobile homepage previews. Confirming a change applies it across the site. Restoring the original theme removes the overrides.
+- **Assistant** — Ask “Which fields does a blog post have?” Check the field names, types and required flags. Follow up with “Which ones are required?” or “And the others?” Choose **Draft fields** to see the configured title, excerpt and body mappings. Lakefront development uses an example schema, which may differ from the running site.
+- **Abilities** — Inspect each operation’s input, output, required permission and MCP availability.
+- **Settings** — Choose and test Workers AI models for each task, then save the reviewed preferences. Only users with `plugins:manage` see this tab.
+
+Administrators can also open a saved post and expand **Model Studio** in the EmDash editor sidebar. Enter a brief or choose **Try example**, then review the suggested title, excerpt and body. **Replace selected** sends only the checked fields to the editor. EmDash may autosave those changes. The plugin leaves the slug and SEO fields alone. If the post changed during review, select the fields again against the new revision.
+
+Examples and manual edits work without inference. To enable generation locally, add `STUDIO_ACCOUNT_ID` and `STUDIO_AI_TOKEN` to the site's ignored `.dev.vars` file and restart the dev server. Scope the token to that account and allow Workers AI catalog reads and inference as needed. Each operation can be denied separately. Lakefront’s adapter makes these requests server-side through the Cloudflare REST API. Keep remote bindings disabled for local development.
+
+In production the adapter uses the Worker’s `AI` binding. The default model is `@cf/meta/llama-3.3-70b-instruct-fp8-fast`. Each generation sends the brief and either the configured writing guidance or the base theme to Cloudflare and consumes inference quota. Keep secrets and private client material out of briefs. Generation alone saves nothing.
+
+## Configure Workers AI
+
+Open **Model Studio → Settings** with a plugin administrator account. On an existing site with the `AI` binding, changing models needs no code or deployment. The connection badge identifies the configured adapter. A passed sample verifies that a particular task worked at the displayed time.
+
+1. Use **Browse models** to set the default. Search by model name or tag, or filter by task, author and compatibility. Studio lists the Workers AI catalog returned to this account. Image, speech, embedding and other unrelated models remain visible for reference.
+2. Use **Change** beside Assistant, Post suggestions or Theme suggestions to override one task. **Use default** removes that override. Post suggestions also drive the editor sidebar. Changing an effective model clears that task’s tuning. Expand **Advanced controls** where available to adjust temperature, top-p or the output token cap.
+3. Choose **Test model** for a task. **Run test** sends one synthetic sample to Cloudflare and uses inference quota. It sends no site content, writing guidance, admin credentials or MCP results. Nothing is saved to content, theme or preferences. Studio checks the response against the task schema and shows the outcome and elapsed time. Models marked **Needs test** require a pass for every affected task and its current tuning. A failed retest supersedes the previous pass.
+4. Review the affected tasks and choose **Save settings**. Another administrator’s change causes a conflict. Use **Reload settings** to get their version before reapplying your changes. **Discard** reverts local edits. **Restore defaults** stages the enabled, untuned site default and clears all overrides. It requires a save.
+
+Turn **Enable Workers AI** off and save to block tests, AI interpretation and generation, including any already authorized generation tool. Local field questions still require a configured assistant source. Examples, manual review and theme previews remain available. Saving the switch does not grant MCP access or change the public site.
+
+### Private settings API
+
+All paths below are relative to `/_emdash/api/plugins/model-studio`. Use EmDash’s `apiFetch` for session authentication and CSRF protection. These routes add no MCP tools.
+
+| Request | Permission | Result |
+| --- | --- | --- |
+| `GET /ai/status` | `plugins:read` | Effective model names, enabled and connection flags, and whether to show Settings |
+| `GET /settings/ai` | `plugins:manage` | Non-secret preferences, revision, descriptor default, connection source and recent caller checks |
+| `GET /settings/ai/models` | `plugins:manage` | Normalized catalog, timestamp and discovery issues. Use `?refresh=1` for a new listing |
+| `GET /settings/ai/model?name=…` | `plugins:manage` | Verified tuning controls and optional ranges for one discovered model |
+| `POST /settings/ai/test` | `plugins:manage` | Validate one `{ task, model, parameters, confirmed: true }` sample |
+| `POST /settings/ai/save` | `plugins:manage` | Compare and save `{ revision, value }` as one native plugin setting |
+
+EmDash stores the non-secret `workers-ai` value using `ctx.settings.getVersioned` and `compareAndSet`. Each request resolves the task override first, then the saved default, the site descriptor’s `model` and finally the package default. The plugin stores per-user rate limits and the latest check per task in its private KV. Checks are valid for 24 hours for the same user, adapter, model, task and parameters. Tests have a three-second minimum interval per user and a 45-second timeout with no automatic retry. The catalog uses a one-hour in-memory cache per plugin instance. Stale catalog choices stay visible and cannot authorize a new assignment.
+
+A custom server adapter can expose `models({ page, per_page })` alongside `run(model, input, options)`. Optionally implement `schema(name)` to supply model-specific input metadata. Binding-only installations use maintained profiles. Unrecognized text models can qualify by passing a task test. A profile or sample does not guarantee future availability. Every response is still validated. Credentials belong in server bindings or host secrets.
+
+## Add media after text review
+
+Use **Open saved draft** to continue in EmDash. In Lakefront, choose **Featured image** to select an existing library image or upload one. For an inline image, open the Portable Text block menu, choose **Image**, select a file and click **Insert image**. Select the block to review its alt text and caption. The [Media Library guide](https://docs.emdashcms.com/guides/media-library/) covers folders, provider support, edits and usage tracking.
+
+The sidebar replaces an entire checked field. Leave the body unchecked if you want to retain embedded images, links or custom blocks. Replacing the body with Studio text removes those blocks from that draft. Studio leaves separate media fields and library files alone.
+
+**Open Media Library** opens EmDash in a separate tab. The example images exist only in development. Opening a result, viewing a preview or asking for placement leaves the draft unchanged.
+
+## Read-only assistant
+
+Lakefront’s development adapter connects an MCP SDK client to an in-memory mock server for each turn. The mock returns field definitions from the starter seed and two pages of fictional media. It never connects to the site MCP endpoint. The production adapter and standalone package have no connection by default. Missing credentials, denied access and invalid responses never trigger a fallback to example data.
+
+The private routes under `/_emdash/api/plugins/model-studio` use the normal EmDash authentication and CSRF checks.
+
+| Request | Permission | Purpose |
+| --- | --- | --- |
+| `GET /assistant` | `schema:read` | Report the configured source and AI control visibility |
+| `POST /assistant/media` | `plugins:read` and `media:read` | Inspect example metadata using `recent`, `more` or `details` |
+| `POST /assistant/ask` | `schema:read` | Interpret simple English field questions locally |
+| `POST /assistant/ask-ai` | `plugins:manage` | Use Workers AI to interpret questions when the administrator opts in |
+
+Both field-question routes accept a question up to 500 characters and an optional previous view (`all`, `required`, `optional` or `mapped`). The UI keeps the last ten exchanges in memory until you clear the chat or leave the tab. Only the current question and previous view go to the plugin. With AI enabled, Cloudflare also receives the allowed tool’s description and input schema. This consumes inference quota. Never enter credentials or sensitive information. AI selects a view or declines the question. Studio renders field facts directly from the validated result. No post text, field results or authentication context goes to the model.
+
+Following [EmDash Build’s discovery pattern](https://github.com/emdash-cms/emdash-build/blob/835bf00b8a05e159eb5d739363109543fe27bd17/src/worker/agent.ts#L5510-L5565), the plugin checks `tools/list` for one compatible `schema_get_collection` with a read-only annotation and EmDash 1.6’s string `slug` input. It uses the configured collection, regardless of the question. Field questions can only call that tool. The assistant exposes no MCP tools and needs no plugin tool consent. It cannot edit fields, save, publish or apply themes.
+
+### Example library
+
+Use **Recent images** for a fresh search or **Review blank alt text** for a local filter. Each page checks at most 12 ready images. **More images** requests one more page, up to five pages total. The example has 12 images on the first page and three on the second. Filename, caption and alt filters work on checked metadata in the browser. A new filter replaces the previous one unless you explicitly ask to narrow it. A blank value means null, empty or whitespace. Missing or unreadable alt text is unknown. Review the purpose of each placement before deciding whether alt text is necessary.
+
+**Details** refreshes the item at its current position. **Preview** loads a bundled illustration for either lake example. The assistant never follows asset URLs from tool output. Media follow-ups and mixed requests stay local even with AI interpretation enabled. The current search is kept in memory. Clear chat, leave Assistant or start a fresh search to remove results. The session is rechecked when the tab regains focus.
+
+The optional development adapter has `source: "example"`, `connect(userId)` and an async `media()` lookup provider. The host supplies only a verified caller. Every media request requires EmDash session authorization and the CSRF header. A separate MCP grant must allow `media:read`. Discovery checks at most eight pages for a unique compatible read-only `media_list` or `media_get`. A missing detail tool leaves browsing available. Errors never trigger a REST fallback. No new plugin abilities or tool consent are involved.
+
+The private route accepts only `{action:"recent"}`, `{action:"more",ref}` and `{action:"details",ref}`. The server constructs the tool arguments. Example references expire at five-minute boundaries and are scoped to origin, user, source and operation. These deterministic lookups are for fictional fixtures only. Real access would require separate approval, user-bound grants and authenticated references. Omit the optional media adapter to hide image controls while keeping field questions available. Live sources are always disabled for media.
+
+### Checking fields through REST
+
+For an independent check, the [EmDash REST API](https://docs.emdashcms.com/reference/rest-api/) accepts an authenticated editor session with `schema:read`. Use `GET /_emdash/api/schema/collections/{slug}/fields` and inspect `data.items`. In EmDash 1.6.0, getting the collection alone omits fields by default. In an admin module you can also use the existing helper to check the mapped collection.
+
+```js
+import { apiFetch, parseApiResponse } from "emdash/plugin-utils";
+
+const { collection } = await parseApiResponse(await apiFetch("/_emdash/api/plugins/model-studio/post-target"));
+const fieldsPath = "/_emdash/api/schema/collections/" + encodeURIComponent(collection) + "/fields";
+const { items } = await parseApiResponse(await apiFetch(fieldsPath));
+```
+
+A session can authorize this REST read independently of MCP. The assistant never retries missing or denied MCP access through REST.
+
+### Where hooks fit
+
+EmDash’s [hook reference](https://docs.emdashcms.com/reference/hooks/) covers events such as content saves and public page rendering. In 1.6.0, no hook authorizes an MCP client or discovers tools. Studio uses the authenticated private route’s `ctx.user` for the caller and MCP discovery for the tool. It subscribes only to [`page:fragments`](https://docs.emdashcms.com/reference/hooks/#pagefragments) for approved theme CSS in the public head. Asking a question never invokes a save, publish or theme action.
+
+### Connecting after site-owner approval
+
+For a future authorized integration, supply the optional `assistant` service to the runtime `createPlugin` wrapper. See [StudioAssistant](index.d.mts). Keep it out of serialized descriptor options.
+
+1. Use `source: "site"`. The plugin passes only the host-authenticated `ctx.user.id` to `connect(userId)`. Resolve a previously verified grant for that user and this site from protected server storage. Return `null` when none exists. Never substitute a shared administrator token or forward a session cookie.
+2. Create a request-scoped SDK client for the trusted site’s `/_emdash/api/mcp` endpoint using that user’s OAuth grant or personal access token with `schema:read`. EmDash 1.6 checks this scope and requires Editor or higher at tool execution. Listing a tool alone does not establish authorization.
+3. Return `{ userId, client }` with the stored grant owner’s ID. Studio checks the match and closes the client after the turn. Never log tokens, headers or raw transport errors. The host must implement the grant flow and identity verification before enabling a live client. Live transport and inference have not been verified.
+
+Run the package tests with `node --test tests/*.test.mjs`. In Lakefront, restart the dev server after native plugin changes and run `corepack pnpm test:browser tests/browser/model-studio.spec.ts` against the local example.
+
+## Install in another Cloudflare Astro site
+
+This trusted package runs in the host process. Use EmDash 1.6 or later in the 1.x series with React 18 or later. Run `npm pack` in the plugin directory. In the target site, install the archive with the same admin dependencies used by EmDash 1.6.0. The UI uses the host’s Kumo controls and Lingui context. [Match Kumo to the installed admin](https://docs.emdashcms.com/plugins/creating-native-plugins/distributing/#match-the-admins-kumo-version) before upgrading.
+
+```sh
+pnpm add /path/to/emdash-studio-0.1.0.tgz @cloudflare/kumo@2.19.0 @lingui/react@5.9.5 @phosphor-icons/react@2.1.10
+```
+
+Add the descriptor to the existing EmDash integration in `astro.config.mjs`.
+
+```js
+import { modelStudio } from "emdash-studio";
+
+// Add studio to the plugins array in the existing emdash({ ... }) call.
+const studio = modelStudio({
+  collection: "posts",
+  titleField: "title",
+  excerptField: "excerpt",
+  bodyField: "content",
+  voice: "Write clear guides for small-business owners.",
+});
+```
+
+1. Add `"ai": { "binding": "AI" }` to the site’s Wrangler configuration. Set the optional descriptor `model` to choose the initial [JSON mode](https://developers.cloudflare.com/workers-ai/features/json-mode/) default. Administrators can change it later in Settings. The Lakefront-only local REST adapter is separate from the package.
+2. Match the collection's string title, text excerpt and Portable Text body fields. Set `excerptField: null` to omit it from the saved entry. Any other required fields must be satisfied by the site.
+3. Render `<EmDashHead page={page} />` in the public layout using [EmDash's page context](https://docs.emdashcms.com/plugins/creating-native-plugins/page-fragments/). Map the `tokens` option to your CSS variable names and set `baseTheme` to match your original colors, font choice and spacing. See [theme.mjs](theme.mjs) for the complete mappings. Without matching variables the overrides have no visible effect.
+4. Restart development or rebuild the host for the native entrypoints to load. If the site caches HTML, provide a runtime `purge` callback to invalidate affected pages after theme changes. Lakefront uses the `model-studio-theme` tag.
+
+The default sidebar targets saved `posts` with `title`, `excerpt` and `content`. For another collection, use an admin entry module like the one below. Set the registration descriptor’s `adminEntry` and the runtime’s `admin.entry` to that module, and match its field mapping to the server options.
+
+```jsx
+import { createEditorPanels } from "emdash-studio/admin";
+export { pages } from "emdash-studio/admin";
+
+export const contentEditorPanels = createEditorPanels({
+  collection: "articles", titleField: "title", excerptField: "summary", bodyField: "body"
+});
+```
+
+## Discover and run abilities
+
+The private HTTP base is `/_emdash/api/plugins/model-studio`. Use an EmDash session with `X-EmDash-Request: 1` on every request, or a bearer token with the `admin` scope. The caller also needs the route permission.
+
+| Operation | Permission | MCP eligible |
+| --- | --- | --- |
+| `studio/generate-post`, `studio/generate-theme` | `plugins:manage` | Yes, consumes quota |
+| `studio/get-theme`, `studio/preview-theme` | `plugins:read` | Yes |
+| `studio/apply-theme`, `studio/reset-theme` | `plugins:manage` | No |
+
+With `plugins:read`, use `GET /categories`, `GET /categories/{slug}`, `GET /abilities`, `GET /abilities?category=appearance` or `GET /abilities/{namespace}/{slug}`. Discovery returns descriptions, annotations, permissions, route names and JSON Schemas. To run an ability, POST its input object directly to the returned route. For example, in a signed-in admin module, preview a palette without writing anything.
+
+```js
+import { apiFetch, parseApiResponse } from "emdash/plugin-utils";
+
+const base = "/_emdash/api/plugins/model-studio";
+const ability = await parseApiResponse(await apiFetch(base + "/abilities/studio/preview-theme"));
+const response = await apiFetch(base + "/" + ability.route, {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    canvas: "#fffaf0", ink: "#162d26", link: "#225540",
+    type: "editorial", space: "generous",
+  }),
+});
+const outcome = await parseApiResponse(response);
+console.log(outcome.result.problem ?? outcome.result.css);
+```
+
+EmDash rejects unauthorized requests and invalid route inputs. The registry validates the result before returning it. Execution errors use EmDash’s error response and are raised by `parseApiResponse`. An accepted preview can include a contrast warning in `result.problem`.
+
+### Saving a reviewed draft
+
+In the admin, a private `GET /post-target` returns only the configured collection and field names. **Save as draft** calls EmDash’s [content endpoint](https://docs.emdashcms.com/reference/rest-api/) directly with `POST /_emdash/api/content/{collection}`, `status: "draft"` and the reviewed data. EmDash checks `content:create` for the signed-in user, sets the author and validates the collection schema. Studio requests no plugin content-write capability. A denied request leaves the text available for review.
+
+### MCP
+
+EmDash provides the [site MCP server](https://docs.emdashcms.com/guides/ai-tools/). Use OAuth or a personal access token. An admin browser cookie alone does not authenticate MCP requests. Point a remote client at the deployed site URL. A local client can use the development server’s origin. For example, use the following commands in Codex with your own domain.
+
+```sh
+codex mcp add emdash-site --url https://example.com/_emdash/api/mcp
+codex mcp login emdash-site
+```
+
+The [documentation MCP server](https://docs.emdashcms.com/docs-mcp/) at `https://docs.emdashcms.com/mcp` is a separate read-only search service. It requires no credentials and has no access to posts or settings.
+
+In **Plugins**, review Model Studio’s tools and explicitly enable plugin MCP tools. Connect the client to `/_emdash/api/mcp` and grant the narrow token scope `mcp:tools:model-studio` plus the appropriate role permissions. Use the client’s tool list to verify consent. For example, the preview tool is `model-studio__studio__preview-theme`. Changes to tool definitions can require renewed consent. The two public theme mutations have no MCP tool.
+
+Studio exposes four tools for post suggestions, theme suggestions, reading the theme and previewing it. The plugin scope alone cannot save a draft. Clients that used `studio/create-draft` should switch to EmDash’s built-in `content_create` after review. That tool requires a separate `content:write` scope and the appropriate EmDash role. Request it only when you intend to allow content changes.
+
+For Lakefront, use `schema_get_collection` to confirm the field names, then pass the reviewed title, excerpt and body to `content_create` with `collection: "posts"` and `status: "draft"`. Map the body to `data.content`. The core MCP tool accepts Markdown for Portable Text fields. Publishing requires separate approval.
+
+Try asking “Propose a warm, high-contrast theme, check the result with preview-theme and give me a review link.” Resolve `result.reviewPath` against the site origin. Opening that link loads five validated theme values into the preview without writing to the site. The assistant can also supply those values directly when Workers AI is offline.
+
+### Validation and approval
+
+Briefs are limited to 3,000 characters. Draft fields accept plain text up to 160 characters for the title, 400 for the excerpt and 16,000 for the body. The plugin converts paragraphs and headings to Portable Text and has no publication ability.
+
+Themes accept three six-digit hex colors, a built-in type choice and a section spacing preset. Model output cannot supply CSS, scripts or font URLs. Applying a theme requires a light canvas with relative luminance of at least 0.8 and text and link contrast of at least 4.5 to 1 against it. Check other surfaces separately. Lakefront retains the coral action colors and night palette.
+
+For an approved change, read `studio/get-theme` and send the returned `revision`, including an initial `null`, and `confirmed: true`. Applying also takes the reviewed `theme` object. If another session saved a change, read the new version and review again. The override lives in plugin KV. The public head hook emits screen-only styles while an override is active.
+
+## Register a site ability
+
+Use a trusted runtime adapter to pass callbacks. Keep the descriptor options serializable and free of credentials. In the site’s `astro.config.mjs`, point the descriptor’s `entrypoint` at the absolute path of the adapter, retaining the rest of `modelStudio()`. Install Zod 4 in the host if importing it directly. For example, add a read-only ability to the existing content category.
+
+```js
+import { createPlugin as studio } from "emdash-studio";
+import { z } from "zod";
+
+export function createPlugin(options) {
+  return studio(options, {
+    registerAbilities(registry) {
+      registry.registerAbility({
+        name: "site/count-words",
+        category: "content",
+        label: "Count words",
+        description: "Count whitespace-separated words in a supplied draft.",
+        permission: "plugins:read",
+        annotations: { readonly: true, idempotent: true },
+        mcp: false,
+        input: z.strictObject({ text: z.string().max(16000) }),
+        output: z.strictObject({ count: z.number().int().nonnegative() }),
+        async execute(ctx, { text }) {
+          return { count: text.match(/\S+/g)?.length ?? 0 };
+        },
+      });
+    },
+  });
+}
+```
+
+Use `registerCategory({ slug, label, description })` before adding abilities to a new category. Each ability needs a unique `namespace/slug` and a valid EmDash permission. Use `canExecute(ctx, input)` for an additional check. Setting `mcp: true` makes a tool eligible for administrator consent. Lakefront already supplies `getAI` and `purge` in its adapter, so add the registration callback alongside them.

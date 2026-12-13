@@ -33,6 +33,9 @@
 			"bucket_name": "my-dash-media","preview_bucket_name": "my-dash-media",
 		},
 	],
+	// Model Studio generation runs server-side. AI Search stays separate.
+	"ai": { "binding": "AI" },
+
 	// Site search (the aiSearch() plugin in astro.config.mjs). The binding reaches every instance in the
 	// "emdash" AI Search namespace, which must exist before deploying; the plugin uses emdash-ai-search.
 	"ai_search_namespaces": [{ "binding": "AI_SEARCH", "namespace": "emdash" }],

@@ -1,0 +1,875 @@
+import { expect, test, type Page, type Request } from "@playwright/test";
+
+const root = "/_emdash/api/plugins/model-studio/";
+const headers = { "X-EmDash-Request": "1" };
+
+// Use a populated local EmDash dev server. These tests never enable MCP or submit a theme change.
+test.beforeEach(async ({ baseURL }) => {
+	test.skip(!baseURL || !["127.0.0.1", "localhost"].includes(new URL(baseURL).hostname), "Local EmDash only");
+	test.setTimeout(150_000);
+});
+
+test("only authenticated, CSRF-protected requests can inspect and run Studio abilities", async ({ request }) => {
+	const denied = await request.get(root + "abilities");
+	expect([401, 403]).toContain(denied.status());
+	await request.get("/_emdash/api/auth/dev-bypass");
+	expect((await request.get(root + "abilities")).status()).toBe(403);
+	const response = await request.get(root + "abilities?category=appearance", { headers });
+	const { data } = await response.json();
+	expect(data).toHaveLength(5);
+	const content = await request.get(root + "abilities?category=content", { headers });
+	expect((await content.json()).data).toEqual([expect.objectContaining({ name: "studio/generate-post" })]);
+	const preview = data.find((item: { name: string }) => item.name === "studio/preview-theme");
+	const invalid = await request.post(root + preview.route, { headers, data: { css: "body{}" } });
+	expect(invalid.status()).toBe(400);
+	const valid = await request.post(root + preview.route, {
+		headers,
+		data: { canvas: "#ffffff", ink: "#123456", link: "#234567", space: "compact", type: "site" },
+	});
+	const result = (await valid.json()).data.result;
+	expect(result.css).toContain("--section-y:72px");
+	expect(result.reviewPath).toContain("/_emdash/admin/plugins/model-studio/studio?studioPreview=");
+});
+
+async function openStudio(page: Page, query = "") {
+	await page.request.get("/_emdash/api/auth/dev-bypass");
+	await page.goto("/_emdash/admin/plugins/model-studio/studio" + query, { timeout: 60_000 });
+	const studio = page.locator(".ms-studio");
+	const button = (name: string) =>
+		studio.getByRole(
+			["Post draft", "Theme", "Mobile", "Assistant", "Abilities", "Settings"].includes(name) ? "tab" : "button",
+			{
+				name,
+				exact: true,
+			},
+		);
+	const welcome = page.getByRole("button", { name: "Get Started" });
+	await expect(welcome.or(button("Try example")).first()).toBeVisible({ timeout: 100_000 });
+	if (await welcome.isVisible()) await welcome.click();
+	await expect(button("Try example")).toBeVisible({ timeout: 30_000 });
+	return { studio, button };
+}
+
+test("previewing and inspecting abilities leave the public theme alone", async ({ page }) => {
+	const { studio, button } = await openStudio(page, "?studioPreview=fff9ee-34251f-884016-editorial-compact");
+	await expect(studio.getByText("Shared preview loaded.", { exact: false })).toBeVisible();
+	await expect(studio.getByText("#FFF9EE", { exact: true })).toBeVisible();
+	await button("Try example").click();
+	const home = page.frameLocator('iframe[title="Homepage preview"]');
+	await expect
+		.poll(() => home.locator("html").evaluate((el) => getComputedStyle(el).getPropertyValue("--section-y").trim()), {
+			timeout: 20_000,
+		})
+		.toBe("120px");
+	await button("Mobile").click();
+	await expect(studio.locator("iframe")).toHaveCSS("width", "390px");
+	await button("Apply theme").click();
+	await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+	await button("Discard").click();
+	await expect(button("Apply theme")).toBeDisabled();
+	await button("Abilities").click();
+	await expect(studio.locator("details")).toHaveCount(6);
+	await expect(studio.locator("summary").getByText("MCP", { exact: true })).toHaveCount(4);
+	await studio.locator("summary").filter({ hasText: "Preview theme" }).click();
+	await expect(studio.locator("pre:visible")).toContainText("canvas");
+	await button("Theme").click();
+	await page.setViewportSize({ width: 390, height: 844 });
+	await expect.poll(() => studio.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+test("only an explicit save sends reviewed text to EmDash's draft endpoint", async ({ page }) => {
+	const saves: Request[] = [];
+	await page.route(
+		/\/_emdash\/api\/(content\/|plugins\/model-studio\/abilities\/studio\/create-draft\/run)/,
+		(route) => {
+			if (route.request().method() !== "POST") return route.continue();
+			saves.push(route.request());
+			return saves.length === 1
+				? route.fulfill({ status: 403, json: { success: false, error: { message: "Draft creation denied" } } })
+				: route.fulfill({
+						status: 201,
+						json: { success: true, data: { item: { id: "example-id", status: "draft" } } },
+					});
+		},
+	);
+	const { studio, button } = await openStudio(page);
+	await button("Post draft").click();
+	await button("Try example").click();
+	const title = studio.getByLabel("Title");
+	const save = button("Save as draft");
+	await title.fill("A draft under review");
+	await studio.getByLabel("Excerpt").fill("Reviewed summary");
+	await studio.getByLabel("Body").fill("## Reviewed heading\nReviewed paragraph");
+	expect(saves).toHaveLength(0);
+	await save.click();
+	await expect(studio.getByText("Draft creation denied")).toBeVisible();
+	await expect(title).toHaveValue("A draft under review");
+	await save.click();
+	await expect(studio.getByRole("link", { name: "Open saved draft" })).toHaveAttribute(
+		"href",
+		"/_emdash/admin/content/posts/example-id",
+	);
+	expect(saves).toHaveLength(2);
+	const block = (style: string, text: string) =>
+		expect.objectContaining({ style, children: [expect.objectContaining({ text })] });
+	for (const request of saves) {
+		expect(new URL(request.url()).pathname).toBe("/_emdash/api/content/posts");
+		expect(request.headers()["x-emdash-request"]).toBe("1");
+		expect(request.postDataJSON()).toEqual({
+			status: "draft",
+			data: {
+				title: "A draft under review",
+				excerpt: "Reviewed summary",
+				content: [block("h2", "Reviewed heading"), block("normal", "Reviewed paragraph")],
+			},
+		});
+	}
+});
+
+test("the assistant accepts questions only from a signed-in caller with CSRF protection", async ({ request }) => {
+	const path = root + "assistant/ask";
+	const data = { question: "Which fields does a blog post have?" };
+	expect([401, 403]).toContain((await request.post(path, { data, headers })).status());
+	await request.get("/_emdash/api/auth/dev-bypass");
+	expect((await request.post(path, { data })).status()).toBe(403);
+	const injected = await request.post(path, { data: { ...data, tool: "content_publish", slug: "pages" }, headers });
+	expect(injected.status()).toBe(400);
+	const settings = await request.get(root + "assistant", { headers });
+	expect((await settings.json()).data.source).toBe("example");
+});
+
+test("ask about post fields and follow up on the mock schema without writing", async ({ page }) => {
+	const { studio, button } = await openStudio(page);
+	const requests: Request[] = [];
+	await page.route("**/_emdash/api/**", (route) => {
+		const request = route.request();
+		const path = new URL(request.url()).pathname;
+		if (request.method() !== "GET" || path === "/_emdash/api/mcp") {
+			requests.push(request);
+			if (path !== root + "assistant/ask") return route.abort();
+		}
+		return route.continue();
+	});
+	await button("Assistant").click();
+	await expect(studio.getByText(/mock MCP server/)).toBeVisible();
+	const question = studio.getByRole("textbox", { name: "Question" });
+	const log = studio.getByRole("log");
+	await expect(button("Send")).toBeDisabled();
+	await question.fill("Which fields does a blog post have?");
+	await question.press("Enter");
+	await expect(log.getByText("Only Title is required.")).toBeVisible({ timeout: 30000 });
+	await expect(log.locator("dt")).toHaveCount(6);
+	await expect(log.getByText("Featured image", { exact: true })).toBeVisible();
+	await expect(log.getByText("schema_get_collection")).toBeVisible();
+	await expect(question).toBeFocused();
+	await button("Required").click();
+	await expect(log.getByText("Required fields (1)")).toBeVisible();
+	await question.fill("And the others?");
+	await button("Send").click();
+	await expect(log.getByText("Optional fields (5)")).toBeVisible();
+	await button("Draft fields").click();
+	await expect(log.getByText("Fields Studio fills in a draft (3)")).toBeVisible();
+	await question.fill("Publish the post");
+	await question.press("Enter");
+	await expect(log.getByText(/I can’t make changes/)).toBeVisible();
+	expect(requests).toHaveLength(5);
+	expect(requests[2].postDataJSON()).toEqual({ question: "And the others?", previousView: "required" });
+	for (const request of requests) {
+		expect(new URL(request.url()).pathname).toBe(root + "assistant/ask");
+		expect(request.headers()["x-emdash-request"]).toBe("1");
+		expect(request.headers().authorization).toBeUndefined();
+	}
+	await button("Clear chat").click();
+	await expect(log.locator("dt")).toHaveCount(0);
+	await expect(question).toHaveValue("");
+});
+
+test("mobile assistant keeps denied questions editable and the existing examples available", async ({ page }) => {
+	const { studio, button } = await openStudio(page);
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" });
+	await button("Assistant").click();
+	await expect(button("Abilities")).toBeInViewport();
+	await page.route(
+		"**/model-studio/assistant/ask",
+		(route) => route.fulfill({ status: 403, json: { success: false, error: { message: "Schema access denied" } } }),
+		{ times: 1 },
+	);
+	const example = "Which fields does a blog post have?";
+	await button(example).click();
+	await expect(studio.getByRole("alert")).toHaveText("Schema access denied");
+	await expect(studio.getByRole("textbox", { name: "Question" })).toHaveValue(example);
+	await button("Send").click();
+	await expect(studio.getByText("Blog post fields (6)")).toBeVisible({ timeout: 30000 });
+	await expect(studio.getByRole("alert")).toHaveCount(0);
+	expect(await studio.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+	await button("Post draft").click();
+	await button("Try example").click();
+	await expect(studio.getByLabel("Title")).not.toHaveValue("");
+});
+
+test("AI interpretation is opt-in and a disconnected assistant never offers site reads", async ({ page }) => {
+	// Simulate availability and intercept inference before the page loads. No quota is used.
+	await page.route("**/model-studio/abilities/studio/get-theme/run", async (route) => {
+		const response = await route.fetch();
+		const json = await response.json();
+		json.data.result.ready = true;
+		await route.fulfill({ response, json });
+	});
+	const ai: Request[] = [];
+	await page.route("**/model-studio/assistant/ask-ai", (route) => {
+		ai.push(route.request());
+		return route.fulfill({ json: { success: true, data: { view: "unsupported" } } });
+	});
+	const { studio, button } = await openStudio(page);
+	await button("Assistant").click();
+	const toggle = studio.getByRole("switch", { name: /Use Workers AI/ });
+	await expect(toggle).not.toBeChecked();
+	await toggle.click();
+	await expect(studio.getByText(/use inference quota/)).toBeVisible();
+	expect(ai).toHaveLength(0);
+	await studio.getByRole("textbox", { name: "Question" }).fill("Change the theme");
+	await button("Send").click();
+	await expect(studio.getByText(/I can’t make changes/)).toBeVisible();
+	expect(ai).toHaveLength(1);
+	expect(ai[0].postDataJSON()).toEqual({ question: "Change the theme" });
+	await button("Post draft").click();
+	await page.route("**/model-studio/assistant", (route) =>
+		route.fulfill({ json: { success: true, data: { source: null, canUseAI: false } } }),
+	);
+	await button("Assistant").click();
+	await expect(studio.getByText(/Site MCP access isn’t connected/)).toBeVisible();
+	await expect(button("Send")).toHaveCount(0);
+});
+
+test("Workers AI configuration requires a session and CSRF protection and rejects arbitrary inputs", async ({
+	request,
+}) => {
+	const settings = root + "settings/ai";
+	for (const path of [settings, settings + "/models", settings + "/model?name=%40cf%2Fmeta%2Ftest"]) {
+		expect([401, 403]).toContain((await request.get(path, { headers })).status());
+	}
+	await request.get("/_emdash/api/auth/dev-bypass");
+	const current = await request.get(settings, { headers });
+	expect(current.ok()).toBe(true);
+	const { data } = await current.json();
+	expect(data).toHaveProperty("siteModel");
+	expect(data).not.toHaveProperty("token");
+	expect((await request.get(settings)).status()).toBe(403);
+	for (const [path, body] of [
+		["test", { model: data.siteModel, task: "post", confirmed: false, parameters: {}, prompt: "do not run" }],
+		["save", { revision: data.revision, value: { ...data.value, endpoint: "example.invalid" } }],
+	] as const) {
+		const url = settings + "/" + path;
+		expect((await request.post(url, { data: body })).status()).toBe(403);
+		expect((await request.post(url, { data: body, headers })).status()).toBe(400);
+	}
+	expect((await (await request.get(settings, { headers })).json()).data.revision).toBe(data.revision);
+});
+
+const siteModel = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+const selectedModel = "@hf/nousresearch/hermes-2-pro-mistral-7b";
+const candidate = "@cf/example/new-chat";
+const imageModel = "@cf/example/image";
+const initial = { enabled: true, model: null, overrides: {}, parameters: {} };
+
+async function mockDashboard(
+	page: Page,
+	{ admin = true, connected = true, conflict = false, failSecondTest = false, staleRefresh = false } = {},
+) {
+	let revision = "first";
+	let value = initial;
+	let checks = {};
+	let tested = 0;
+	const requests: Request[] = [];
+	const models = [siteModel, selectedModel, candidate, imageModel].map((name, index) => ({
+		name,
+		author: name.split("/")[1],
+		tags: [],
+		task: index === 3 ? "Text-to-Image" : "Text Generation",
+		support: ["supported", "supported", "test", "unsupported"][index],
+		controls: index < 2 ? ["temperature", "top_p", "max_tokens"] : [],
+	}));
+	await page.route("**/model-studio/ai/status", (route) =>
+		route.fulfill({
+			json: {
+				success: true,
+				data: {
+					canManage: admin,
+					ready: connected,
+					enabled: value.enabled,
+					models: { assistant: siteModel, theme: siteModel, post: siteModel },
+				},
+			},
+		}),
+	);
+	// Intercept every settings request. No account, configuration or inference is touched.
+	await page.route("**/model-studio/settings/ai**", async (route) => {
+		const request = route.request();
+		requests.push(request);
+		const url = new URL(request.url());
+		const action = url.pathname.slice((root + "settings/ai").length);
+		const json = (data: unknown) => route.fulfill({ json: { success: true, data } });
+		if (action === "/models")
+			return json({
+				source: "binding",
+				models: connected ? models : [],
+				updated: connected ? Date.now() : null,
+				issue: !connected ? "offline" : staleRefresh && url.searchParams.has("refresh") ? "denied" : null,
+				stale: staleRefresh && url.searchParams.has("refresh"),
+			});
+		if (action === "/test") {
+			const { model, task, parameters } = request.postDataJSON();
+			const passed = !(failSecondTest && ++tested === 2);
+			const sample = { model, task, parameters, source: "binding", passed, elapsed: 127, at: Date.now() };
+			checks = { ...checks, [task]: sample };
+			if (!passed)
+				return route.fulfill({
+					status: 502,
+					json: { success: false, error: { message: "Invalid structured output." } },
+				});
+			return json(sample);
+		}
+		if (action === "/save") {
+			if (conflict)
+				return route.fulfill({
+					status: 409,
+					json: { success: false, error: { message: "A different admin saved first." } },
+				});
+			value = request.postDataJSON().value;
+			revision = "next";
+			return json({ value, revision });
+		}
+		return json({ value, revision, siteModel, checks, source: connected ? "binding" : "offline" });
+	});
+	const ui = await openStudio(page);
+	const writes = () => requests.filter((r) => r.method() === "POST");
+	return { ...ui, requests, writes };
+}
+
+test("discover models, test a post override with approval and save reviewed settings", async ({ page }) => {
+	const { studio, button, requests, writes } = await mockDashboard(page);
+	await button("Settings").click();
+	const save = button("Save settings");
+	const post = studio.getByRole("region", { name: "Post suggestions" });
+	const theme = studio.getByRole("region", { name: "Theme suggestions" });
+	const dialog = page.getByRole("dialog");
+	await expect(save).toBeDisabled();
+	await button("Refresh catalog").click();
+	await expect.poll(() => requests.some((r) => r.url().endsWith("models?refresh=1"))).toBe(true);
+	await button("Browse models").click();
+	await expect(dialog.getByRole("button", { name: "Choose " + imageModel })).toBeDisabled();
+	await dialog.getByLabel("Search models").fill("nousresearch");
+	await expect(dialog.getByRole("listitem")).toHaveCount(1);
+	await dialog.getByRole("button", { name: "Choose " + selectedModel }).click();
+	await expect(theme.getByText(selectedModel)).toBeVisible();
+	await theme.getByText("Advanced controls").click();
+	await theme.getByLabel("Temperature").fill("0.3");
+	await theme.getByLabel("Maximum tokens").fill("200");
+	await post.getByRole("button", { name: "Change" }).click();
+	await dialog.getByRole("button", { name: "Choose " + candidate }).click();
+	await expect(save).toBeDisabled();
+	await post.getByRole("button", { name: "Test model" }).click();
+	await expect(dialog.getByText(/uses inference quota/)).toBeVisible();
+	await dialog.getByRole("button", { name: "Cancel" }).click();
+	expect(writes()).toHaveLength(0);
+	await post.getByRole("button", { name: "Test model" }).click();
+	await dialog.getByRole("button", { name: "Run test" }).click();
+	await expect(post.getByText(/Sample passed/)).toBeVisible();
+	expect(writes()).toHaveLength(1);
+	expect(writes()[0].postDataJSON()).toEqual({ model: candidate, task: "post", parameters: {}, confirmed: true });
+	await save.click();
+	await expect(studio.getByText(/Settings saved/)).toBeVisible();
+	expect(writes()).toHaveLength(2);
+	expect(writes()[1].postDataJSON()).toEqual({
+		revision: "first",
+		value: {
+			enabled: true,
+			model: selectedModel,
+			overrides: { post: candidate },
+			parameters: { theme: { temperature: 0.3, max_tokens: 200 } },
+		},
+	});
+	for (const request of requests) expect(request.headers()["x-emdash-request"]).toBe("1");
+	await button("Post draft").click();
+	await expect(studio.getByText(/Workers AI · new-chat/)).toBeVisible();
+	await button("Settings").click();
+	await expect(post.getByText(candidate)).toBeVisible();
+	await expect(post.getByText(/Sample passed/)).toBeVisible();
+	await post.getByRole("button", { name: "Use default" }).click();
+	await expect(post.getByText(selectedModel)).toBeVisible();
+	await button("Discard").click();
+	await expect(post.getByText(candidate)).toBeVisible();
+	await button("Restore defaults").click();
+	await expect(post.getByText(siteModel)).toBeVisible();
+	expect(writes()).toHaveLength(2);
+	await save.click();
+	await expect(studio.getByText(/Settings saved/)).toBeVisible();
+	expect(writes().at(-1)?.postDataJSON()).toEqual({ revision: "next", value: initial });
+});
+
+test("mobile settings preserve unsaved work through cancel and a revision conflict", async ({ page }) => {
+	const { studio, button, writes } = await mockDashboard(page, { conflict: true });
+	await page.setViewportSize({ width: 390, height: 844 });
+	await button("Settings").click();
+	await button("Browse models").click();
+	const dialog = page.getByRole("dialog");
+	await expect(dialog.getByText(/Browse all Workers AI models/)).toBeVisible();
+	await expect.poll(() => dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+	await dialog.getByRole("button", { name: "Choose " + selectedModel }).click();
+	await button("Post draft").click();
+	await expect(dialog.getByText("Discard unsaved settings?")).toBeVisible();
+	await dialog.getByRole("button", { name: "Cancel" }).click();
+	expect(writes()).toHaveLength(0);
+	await button("Save settings").click();
+	await expect(studio.getByRole("alert")).toContainText("A different admin saved first.");
+	await expect(studio.getByRole("region", { name: "Default model" })).toContainText(selectedModel);
+	await button("Reload settings").click();
+	await expect(studio.getByRole("region", { name: "Default model" })).toContainText(siteModel);
+	await expect(button("Save settings")).toBeDisabled();
+	await expect.poll(() => studio.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+	expect(writes()).toHaveLength(1);
+});
+
+test("offline settings allow disabling AI without losing manual edits or examples", async ({ page }) => {
+	const { studio, button, writes } = await mockDashboard(page, { connected: false });
+	await button("Post draft").click();
+	await button("Try example").click();
+	await studio.getByLabel("Title").fill("Keep this");
+	await button("Settings").click();
+	await expect(studio.getByText("Not connected")).toBeVisible();
+	await expect(button("Browse models")).toBeDisabled();
+	await expect(button("Test model").first()).toBeDisabled();
+	await studio.getByRole("switch", { name: "Enable Workers AI" }).click();
+	await button("Save settings").click();
+	await expect(studio.getByText(/Settings saved/)).toBeVisible();
+	expect(writes()).toHaveLength(1);
+	expect(writes()[0].postDataJSON().value).toEqual({ ...initial, enabled: false });
+	await button("Post draft").click();
+	await expect(studio.getByLabel("Title")).toHaveValue("Keep this");
+	await studio.getByLabel("Article brief").fill("Check");
+	await expect(button("Generate post")).toBeDisabled();
+	await expect(button("Try example")).toBeEnabled();
+});
+
+test("the dashboard is hidden without the native manage permission", async ({ page }) => {
+	const { studio, button, requests } = await mockDashboard(page, { admin: false });
+	await button("Abilities").click();
+	await expect(studio.locator("details")).toHaveCount(6);
+	await expect(button("Settings")).toHaveCount(0);
+	await button("Post draft").click();
+	await studio.getByLabel("Article brief").fill("An example");
+	await expect(button("Generate post")).toBeDisabled();
+	await expect(studio.getByText(/Generation requires plugin management access/)).toBeVisible();
+	expect(requests).toHaveLength(0);
+});
+
+test("a failed retest or a stale catalog cannot approve a changed assignment", async ({ page }) => {
+	const { studio, button, writes } = await mockDashboard(page, { failSecondTest: true, staleRefresh: true });
+	await button("Settings").focus();
+	await page.keyboard.press("Enter");
+	const assistant = studio.getByRole("region", { name: "Assistant", exact: true });
+	await assistant.getByRole("button", { name: "Change" }).click();
+	const dialog = page.getByRole("dialog");
+	await dialog.getByRole("combobox", { name: /Author/i }).click();
+	await page.getByRole("option", { name: "example", exact: true }).click();
+	await expect(dialog.getByRole("listitem")).toHaveCount(2);
+	await dialog.getByRole("button", { name: "Choose " + candidate }).click();
+	const run = async () => {
+		await assistant.getByRole("button", { name: "Test model" }).click();
+		await dialog.getByRole("button", { name: "Run test" }).click();
+	};
+	await run();
+	await expect(button("Save settings")).toBeEnabled();
+	await run();
+	await expect(studio.getByRole("alert")).toContainText("Invalid structured output");
+	await expect(assistant.getByText(/Sample failed/)).toBeVisible();
+	await expect(button("Save settings")).toBeDisabled();
+	await run();
+	await expect(button("Save settings")).toBeEnabled();
+	await button("Refresh catalog").click();
+	await expect(studio.getByText(/denied catalog access/)).toBeVisible();
+	await expect(assistant.getByText(candidate)).toBeVisible();
+	await expect(assistant.getByRole("button", { name: "Test model" })).toBeDisabled();
+	await expect(button("Save settings")).toBeDisabled();
+	await button("Browse models").click();
+	await expect(dialog.getByRole("button", { name: "Choose " + selectedModel })).toBeDisabled();
+	await page.keyboard.press("Escape");
+	await expect(dialog).toHaveCount(0);
+	expect(writes()).toHaveLength(3);
+	expect(writes().every((r) => r.url().endsWith("/test"))).toBe(true);
+});
+
+const mediaPath = root + "assistant/media";
+
+async function mediaSession(page: Page, ai = false) {
+	if (ai)
+		await page.route("**/model-studio/abilities/studio/get-theme/run", async (route) => {
+			const response = await route.fetch();
+			const json = await response.json();
+			json.data.result.ready = true;
+			await route.fulfill({ response, json });
+		});
+	const { studio, button } = await openStudio(page);
+	const mediaPosts: Request[] = [],
+		inferenceRequests: Request[] = [],
+		mutations: Request[] = [];
+	await page.route("**/*", (route) => {
+		const request = route.request();
+		const path = new URL(request.url()).pathname;
+		if (path === mediaPath && request.method() === "POST") {
+			mediaPosts.push(request);
+			return route.continue();
+		}
+		if (/\/(ask-ai|generate-|ai\/run)/.test(path)) inferenceRequests.push(request);
+		else if (
+			!["GET", "HEAD"].includes(request.method()) ||
+			path.startsWith("/_emdash/api/mcp") ||
+			path.startsWith("/_emdash/api/media/")
+		)
+			mutations.push(request);
+		else return route.fallback();
+		return route.abort();
+	});
+	await button("Assistant").click();
+	await expect(studio.getByText("Example library", { exact: true }).first()).toBeVisible();
+	if (ai) await studio.getByRole("switch", { name: /Use Workers AI/ }).click();
+	const box = studio.getByRole("textbox", { name: "Question", exact: true });
+	async function ask(text: string) {
+		await box.fill(text);
+		await box.press("Enter");
+		await expect(box).toHaveValue("");
+	}
+	function check(actions: string[]) {
+		expect(mediaPosts.map((r) => r.postDataJSON().action)).toEqual(actions);
+		for (const r of mediaPosts) {
+			expect(r.headers()["x-emdash-request"]).toBe("1");
+			expect(r.headers().authorization).toBeUndefined();
+			expect(Object.keys(r.postDataJSON()).sort()).toEqual(
+				r.postDataJSON().action === "recent" ? ["action"] : ["action", "ref"],
+			);
+		}
+		expect(inferenceRequests).toHaveLength(0);
+		expect(mutations).toHaveLength(0);
+	}
+	return {
+		studio,
+		button,
+		box,
+		ask,
+		check,
+		counts: studio.locator(".ms-media [role=status]"),
+		details: studio.getByRole("button", { name: /Details for/ }),
+	};
+}
+
+test("media assistant shows partial results and inspects the visible selection", async ({ page }, info) => {
+	await page.emulateMedia({ colorScheme: "light" });
+	await page.setViewportSize({ width: 1440, height: 1024 });
+	const { studio, button, box, ask, check, counts, details } = await mediaSession(page);
+	const initial = page.url();
+	await button("Recent images").click();
+	await expect(counts).toContainText(/12 matches.*12 checked.*More images/i, { timeout: 20000 });
+	await expect(details).toHaveCount(12);
+	await ask("Which have blank alt text?");
+	await expect(counts).toContainText(/3 matches.*12 checked.*1 unknown/);
+	await expect(details).toHaveCount(3);
+	await ask("Show landscape images about the lake from those 12.");
+	await expect(details).toHaveCount(2);
+	await expect(studio.getByText(/Caption mentions lake/)).toBeVisible();
+	await expect(studio.getByText(/Filename mentions lake/)).toBeVisible();
+	await expect(details.nth(1)).toHaveAccessibleName(/lake-walk\.webp/);
+	if (process.env.STUDIO_EVIDENCE && info.project.name === "chromium")
+		await page.screenshot({ path: process.env.STUDIO_EVIDENCE + "/matches.png" });
+	await ask("Show me the second one.");
+	const panel = studio.getByRole("region", { name: "Image details" });
+	await expect(panel).toContainText("lake-walk.webp");
+	await expect(panel).toContainText("1600 × 1200");
+	await expect(panel).toContainText("A path beside the water");
+	await expect(box).toBeFocused();
+	await expect(panel.getByRole("img")).toHaveCount(0);
+	await expect(panel.getByRole("heading")).toHaveCSS("color", await panel.evaluate((el) => getComputedStyle(el).color));
+	await expect.poll(() => studio.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+	expect(page.url()).toBe(initial);
+	await button("Preview").click();
+	await expect(panel.getByRole("img")).toBeVisible();
+	await expect
+		.poll(() => panel.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth))
+		.toBeGreaterThan(0);
+	if (process.env.STUDIO_EVIDENCE && info.project.name === "chromium")
+		await page.screenshot({ path: process.env.STUDIO_EVIDENCE + "/preview.png" });
+	await ask("Use this as my featured image.");
+	await expect(studio.getByText(/native picker/i)).toBeVisible();
+	const link = studio.getByRole("link", { name: "Open Media Library" });
+	await expect(link).toHaveAttribute("href", "/_emdash/admin/media");
+	await expect(link).toHaveAttribute("target", "_blank");
+	check(["recent", "details"]);
+});
+
+test("media assistant stays local with AI enabled", async ({ page }, info) => {
+	const { studio, button, box, ask, check, counts, details } = await mediaSession(page, true);
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" });
+	await ask("Show post fields and images");
+	await expect(studio.getByText(/one topic/i)).toBeVisible();
+	check([]);
+	await button("Review blank alt text").press("Enter");
+	await expect(counts).toContainText("3 matches", { timeout: 15000 });
+	await ask("What else can you tell me?");
+	await expect(studio.getByText(/one topic/i)).toHaveCount(2);
+	await ask("Show required fields and the second result");
+	await ask("Can I use it in a post field?");
+	await ask("Show the featured_image and alt_text fields");
+	await expect(studio.getByText(/one topic/i)).toHaveCount(5);
+	check(["recent"]);
+	await button("Clear filters").press("Enter");
+	const search = studio.getByRole("searchbox", { name: "Filter images" });
+	await search.fill("steps");
+	await expect(details).toHaveCount(2);
+	await details.nth(1).focus();
+	await page.keyboard.press("Enter");
+	const panel = studio.getByRole("region", { name: "Image details" });
+	await expect(panel).toContainText("Stone steps in a garden");
+	await expect(panel.getByRole("heading")).toHaveCSS("color", await panel.evaluate((el) => getComputedStyle(el).color));
+	await expect(panel).toContainText(/preview unavailable/i);
+	await expect(box).toBeFocused();
+	await expect.poll(() => studio.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+	if (process.env.STUDIO_EVIDENCE && info.project.name === "chromium")
+		await page.screenshot({ path: process.env.STUDIO_EVIDENCE + "/mobile.png" });
+	await ask("Show more details for the second one");
+	await expect(panel).toContainText("Stone steps in a garden");
+	check(["recent", "details", "details"]);
+	await button("More images").click();
+	await expect(counts).toContainText(/15 checked.*No more pages/);
+	await expect(button("More images")).toHaveCount(0);
+	await ask("More images");
+	await search.fill("koala");
+	await expect(counts).toContainText("0 matches");
+	await expect(details).toHaveCount(0);
+	check(["recent", "details", "details", "more"]);
+});
+
+test("media assistant ignores a late page after clear or exit", async ({ page }) => {
+	const { studio, button, details } = await mediaSession(page);
+	for (const action of ["clear", "exit", "identity", "source"]) {
+		let release!: () => void;
+		const gate = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		let held!: () => void;
+		const waiting = new Promise<void>((resolve) => {
+			held = resolve;
+		});
+		await page.route(
+			"**/assistant/media",
+			async (route) => {
+				const response = await route.fetch();
+				held();
+				await gate;
+				await route.fulfill({ response }).catch(() => {
+					/* aborted on reset */
+				});
+			},
+			{ times: 1 },
+		);
+		await button("Recent images").click();
+		await waiting;
+		await expect(studio.getByText("Checking images…")).toBeVisible();
+		if (action === "clear") await button("Clear chat").click();
+		else if (action === "exit") {
+			await button("Post draft").click();
+			await button("Assistant").click();
+			await expect(button("Recent images")).toBeVisible();
+		} else {
+			const accessStarted = Promise.withResolvers<void>();
+			const accessResponse = Promise.withResolvers<void>();
+			await page.route(
+				"**/model-studio/assistant",
+				async (route) => {
+					const response = await route.fetch();
+					const json = await response.json();
+					if (action === "identity") {
+						json.data.accessKey = "different";
+						accessStarted.resolve();
+						await accessResponse.promise;
+					} else json.data.mediaSource = null;
+					await route.fulfill({ response, json });
+				},
+				{ times: 1 },
+			);
+			await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+			if (action === "identity") {
+				await accessStarted.promise;
+				try {
+					release();
+					await expect(studio.getByText("Checking images…")).toHaveCount(0);
+					await expect(details).toHaveCount(0);
+					await expect(studio.getByText("Checking access…")).toBeVisible();
+				} finally {
+					accessResponse.resolve();
+				}
+				await expect(button("Recent images")).toBeVisible();
+			}
+		}
+		await expect(studio.getByText("Checking images…")).toHaveCount(0);
+		release();
+		await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+		await expect(details).toHaveCount(0);
+		await expect(studio.getByText("shore.jpg", { exact: true })).toHaveCount(0);
+	}
+	await expect(button("Recent images")).toHaveCount(0);
+	await expect(button("Which fields does a blog post have?")).toBeVisible();
+});
+
+test("media assistant keeps failed searches recoverable and never reuses stale selections", async ({ page }) => {
+	const { studio, button, box, counts, details } = await mediaSession(page);
+	function fail(status: number) {
+		return page.route(
+			"**/assistant/media",
+			(route) =>
+				route.fulfill({ status, json: { success: false, error: { message: "Internal error must stay private" } } }),
+			{ times: 1 },
+		);
+	}
+	const alert = studio.getByRole("alert");
+	await fail(403);
+	await button("Recent images").click();
+	await expect(alert).toContainText(/denied/i);
+	await expect(button("Retry")).toBeVisible();
+	await expect(box).toHaveValue("Recent images");
+	await button("Retry").click();
+	await expect(counts).toContainText("12 checked");
+	await fail(502);
+	await details.first().click();
+	await expect(details.first()).toBeDisabled();
+	await expect(button("More images")).toBeEnabled();
+	await expect(counts).toContainText(/12 checked.*More images available/);
+	await fail(502);
+	await button("More images").click();
+	await expect(counts).toContainText(/12 checked.*partial/i);
+	await expect(details.first()).toBeDisabled();
+	await button("Retry").click();
+	await expect(counts).toContainText("15 checked");
+	for (const [status, message] of [
+		[404, /no longer available/i],
+		[409, /expired/i],
+	] as const) {
+		await fail(status);
+		await details.first().click();
+		await expect(alert).toContainText(message);
+		await expect(details.first()).toBeDisabled();
+		if (status === 404) {
+			await expect(counts).toContainText(/15 checked.*No more pages/);
+			await expect(details.nth(1)).toBeEnabled();
+		}
+		await button("Recent images").click();
+		await expect(details.first()).toBeEnabled();
+	}
+	await fail(503);
+	await button("Recent images").click();
+	await expect(alert).toContainText(/connect/i);
+	await expect(details).toHaveCount(0);
+	await page.route(
+		"**/assistant/media",
+		(route) =>
+			route.fulfill({
+				json: {
+					success: true,
+					data: { source: "example", items: [], nextRef: null, moreAvailable: false, canInspect: false },
+				},
+			}),
+		{ times: 1 },
+	);
+	await button("Retry").click();
+	await expect(counts).toContainText("0 checked");
+	await expect(studio.getByText(/no images returned/i)).toBeVisible();
+	await page.route("**/assistant/ask", (route) => route.continue());
+	await button("All fields").click();
+	await expect(studio.getByText("Blog post fields (6)")).toBeVisible();
+});
+
+test("media assistant requires EmDash authorization and CSRF", async ({ request }) => {
+	const data = { action: "recent" };
+	expect([401, 403]).toContain((await request.post(mediaPath, { data, headers })).status());
+	await request.get("/_emdash/api/auth/dev-bypass");
+	expect((await request.post(mediaPath, { data })).status()).toBe(403);
+	for (const injected of [{ id: "invented" }, { tool: "media_list" }, { userId: "other" }, { cursor: "raw" }])
+		expect((await request.post(mediaPath, { data: { ...data, ...injected }, headers })).status()).toBe(400);
+	const allowed = await request.post(mediaPath, { data, headers });
+	expect(allowed.status()).toBe(200);
+	expect(allowed.headers()["cache-control"]).toMatch(/private,\s*no-store/);
+	const page = (await allowed.json()).data;
+	expect(page.source).toBe("example");
+	expect(page.items).toHaveLength(12);
+	for (const item of page.items) {
+		expect(item).not.toHaveProperty("id");
+		expect(item).not.toHaveProperty("url");
+	}
+});
+
+test("media assistant leaves the saved-post sidebar and embedded blocks alone", async ({ page }) => {
+	const { button, ask, counts, check } = await mediaSession(page);
+	const draft = await page.evaluateHandle(
+		async (path) => (await import(path)).mount(),
+		"/tests/browser/fixtures/model-studio-sidebar.jsx",
+	);
+	const panel = page.getByRole("complementary", { name: "Mock saved post" });
+	const choose = async () => {
+		await panel.getByRole("button", { name: "Try example" }).click();
+		await panel.getByText("Review title", { exact: true }).click();
+	};
+	const replace = panel.getByRole("button", { name: "Replace selected" });
+	await choose();
+	await button("Recent images").click();
+	await expect(counts).toContainText("12 checked");
+	await ask("Use this as my featured image.");
+	expect(await draft.evaluate((d) => d.calls)).toEqual([]);
+	await draft.evaluate((d) => d.snapshot.revision++);
+	await replace.click();
+	await expect(panel.getByRole("alert")).toContainText("post changed");
+	expect(await draft.evaluate((d) => d.calls)).toEqual([]);
+	await choose();
+	await draft.evaluate((d) => (d.snapshot.readOnly = true));
+	await replace.click();
+	await expect(panel.getByRole("alert")).toContainText("read-only");
+	expect(await draft.evaluate((d) => d.calls)).toEqual([]);
+	await draft.evaluate((d) => (d.snapshot.readOnly = false));
+	await choose();
+	await replace.click();
+	await expect(panel.getByRole("status")).toContainText("updated");
+	expect(await draft.evaluate((d) => d.calls)).toEqual([
+		{ operations: [expect.objectContaining({ field: "title", op: "set" })], options: { expectedRevision: 2 } },
+	]);
+	expect(await draft.evaluate((d) => d.snapshot.content)).toEqual([{ _type: "image", asset: "fixture" }]);
+	check(["recent"]);
+});
+
+test("media assistant separates field context and asks again after the visible order changes", async ({ page }) => {
+	const { studio, button, box, ask, details, check } = await mediaSession(page);
+	const questions: Request[] = [];
+	await page.route("**/assistant/ask", (route) => {
+		questions.push(route.request());
+		return route.continue();
+	});
+	await button("Which fields does a blog post have?").click();
+	await expect(studio.getByText("Blog post fields (6)")).toBeVisible();
+	await button("Recent images").click();
+	await expect(details).toHaveCount(12);
+	await box.fill("Show me the second one.");
+	await studio.getByRole("searchbox", { name: "Filter images" }).fill("lake");
+	await expect(details).toHaveCount(2);
+	await box.press("Enter");
+	await expect(studio.getByText(/Choose a current result/)).toBeVisible();
+	await ask("Which post fields are required?");
+	await expect(studio.getByText("Required fields (1)")).toBeVisible();
+	expect(questions.map((q) => q.postDataJSON())).toEqual([
+		{ question: "Which fields does a blog post have?" },
+		{ question: "Which post fields are required?", previousView: "all" },
+	]);
+	for (let i = 0; i < 10; i++) await ask("Show fields and images");
+	await expect(studio.getByRole("log").locator(".ms-turn")).toHaveCount(10);
+	await expect(studio.getByText("Blog post fields (6)")).toHaveCount(0);
+	await button("Clear chat").click();
+	await expect(details).toHaveCount(0);
+	check(["recent"]);
+});

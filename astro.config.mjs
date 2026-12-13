@@ -7,6 +7,7 @@ import { aiSearch, cloudflareEmail } from "@emdash-cms/cloudflare/plugins";
 import { formsPlugin } from "@emdash-cms/plugin-forms";
 import { defineConfig, fontProviders } from "astro/config";
 import emdash from "emdash/astro";
+import { modelStudio } from "emdash-studio";
 
 // Virtual modules import these files by absolute path. Forward slashes keep Rolldown from
 // treating a Windows path as an unresolved specifier.
@@ -45,6 +46,12 @@ export default defineConfig({
 			// Site search: Cloudflare AI Search through the AI_SEARCH namespace binding in wrangler.jsonc.
 			// Posts live under /blog, so their result links need their own template.
 			plugins: [
+				{
+					...modelStudio({
+						voice: "Lakefront Digital writes plain-English guides for small businesses in the US. Use we for the business, without implying a team. Focus on ongoing website care. Do not invent business claims.",
+					}),
+					entrypoint: modulePath("./src/lib/model-studio.ts"),
+				},
 				{
 					...formsPlugin(),
 					entrypoint: modulePath("./src/lib/forms-plugin.ts"),

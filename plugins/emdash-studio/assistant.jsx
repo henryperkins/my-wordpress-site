@@ -1,0 +1,473 @@
+import * as React from "react";
+import { Badge, Button, Input, Loader, Switch } from "@cloudflare/kumo";
+import { Images, PaperPlaneTilt, Trash, TextAa } from "@phosphor-icons/react";
+import { useLingui } from "@lingui/react";
+import { apiFetch, parseApiResponse } from "emdash/plugin-utils";
+
+import { LibraryLink, MediaResults } from "./media-results.jsx";
+import { appendPage, classifyTurn, filterImages, ordinalOf, parseFilters, resolveSelection } from "./media-view.mjs";
+
+const endpoint = "/_emdash/api/plugins/model-studio/assistant";
+
+function Answer({ result, t }) {
+	if (result.view === "unsupported") {
+		return <p>{t("I can explain post fields and help find images. I can’t make changes.")}</p>;
+	}
+	const headings = {
+		all: t("Blog post fields"),
+		required: t("Required fields"),
+		optional: t("Optional fields"),
+		mapped: t("Fields Studio fills in a draft"),
+	};
+	const required = result.fields.filter((item) => item.required);
+	const roles = { title: t("Title"), excerpt: t("Excerpt"), body: t("Body") };
+	return (
+		<div className="space-y-2">
+			<h3 className="font-semibold">
+				{headings[result.view]} ({result.fields.length})
+			</h3>
+			{result.fields.length === 0 && <p>{t("No fields match this question.")}</p>}
+			{result.view === "all" && result.fields.length > 0 && (
+				<p>
+					{required.length === 0
+						? t("All of these fields are optional.")
+						: required.length === 1
+							? t("Only {field} is required.", { field: required[0].label })
+							: t("The schema marks {count} fields as required.", { count: required.length })}
+				</p>
+			)}
+			{result.view === "mapped" && result.fields.length > 0 && (
+				<p>{t("Studio sends these fields to EmDash when you save a reviewed draft.")}</p>
+			)}
+			<dl>
+				{result.fields.map(({ slug, label, type, required, mapped }) => (
+					<div key={slug} className="ms-field border-t">
+						<dt>{label}</dt>
+						<dd className="text-xs text-kumo-subtle">
+							<code>{slug}</code> · {type} · {required ? t("Required") : t("Optional")}
+							{result.view === "mapped" && <> · {roles[mapped]}</>}
+						</dd>
+					</div>
+				))}
+			</dl>
+			<p className="text-xs text-kumo-subtle">
+				{result.source === "example" ? t("Example schema") : t("Site schema")} · <code>{result.tool}</code> ·{" "}
+				{result.collection}
+			</p>
+		</div>
+	);
+}
+
+function filtersFor(text = "", previous) {
+	const { terms, ...flags } = parseFilters(text, previous);
+	return { ...flags, query: terms.join(" ") };
+}
+function mediaError(code, t) {
+	switch (code) {
+		case 401:
+			return t("Sign in again to browse images.");
+		case 403:
+			return t("Image access denied. Check your permissions.");
+		case 404:
+			return t("This image is no longer available. Start a new search.");
+		case 409:
+			return t("Selection expired. Start a new search.");
+		case 503:
+			return t("Couldn’t connect to the example library. Try again.");
+		default:
+			return t("Couldn’t verify the image metadata. Try again.");
+	}
+}
+
+export function Assistant({ ready }) {
+	const { i18n } = useLingui();
+	const t = (message, values) => i18n._(message, values);
+	const [status, setStatus] = React.useState(null);
+	const [checking, setChecking] = React.useState(true);
+	const [question, setQuestion] = React.useState("");
+	const [turns, setTurns] = React.useState([]);
+	const [pending, setPending] = React.useState("");
+	const [error, setError] = React.useState("");
+	const [useAI, setUseAI] = React.useState(false);
+	const [topic, setTopic] = React.useState("fields");
+	const [media, setMedia] = React.useState(null);
+	const [retry, setRetry] = React.useState(null);
+	const log = React.useRef(null);
+	const form = React.useRef(null);
+	const active = React.useRef(null);
+	const composedOrder = React.useRef(null);
+	const filters = media && { ...media.filters, terms: media.filters.query.toLowerCase().split(/\s+/).filter(Boolean) };
+	const visible = media ? filterImages(media.items, filters, t) : [];
+	const order = visible.map((item) => item.key).join(",");
+	const examples = [
+		[t("Which fields does a blog post have?"), t("All fields")],
+		[t("Which ones are required?"), t("Required")],
+		[t("Which ones are optional?"), t("Optional")],
+		[t("Which fields does Studio fill?"), t("Draft fields")],
+	];
+
+	function reset() {
+		active.current?.controller.abort();
+		active.current = null;
+		composedOrder.current = null;
+		setTurns([]);
+		setPending("");
+		setError("");
+		setQuestion("");
+		setRetry(null);
+		setMedia(null);
+		setTopic("fields");
+		setUseAI(false);
+	}
+
+	React.useEffect(() => {
+		let session, check;
+		async function refresh() {
+			// Hide the conversation and cancel the previous request before
+			// awaiting identity. An old page can arrive before the status GET.
+			check?.abort();
+			setChecking(true);
+			if (active.current) {
+				active.current.controller.abort();
+				setQuestion(active.current.text);
+				active.current = null;
+				setPending("");
+			}
+			if (document.hidden) return;
+			check = new AbortController();
+			const { signal } = check;
+			try {
+				const data = await parseApiResponse(await apiFetch(endpoint, { signal }));
+				if (signal.aborted) return;
+				const identity = JSON.stringify([data.accessKey, data.source, data.mediaSource, data.canUseAI]);
+				if (session !== identity) reset();
+				session = identity;
+				setStatus(data);
+			} catch {
+				if (signal.aborted) return;
+				session = null;
+				reset();
+				setStatus(null);
+				setError(t("Couldn’t check assistant access. Reopen the assistant to retry."));
+			} finally {
+				if (!signal.aborted) setChecking(false);
+			}
+		}
+		refresh();
+		window.addEventListener("focus", refresh);
+		document.addEventListener("visibilitychange", refresh);
+		return () => {
+			window.removeEventListener("focus", refresh);
+			document.removeEventListener("visibilitychange", refresh);
+			check?.abort();
+			active.current?.controller.abort();
+		};
+	}, []);
+	React.useEffect(() => {
+		const last = log.current?.lastElementChild;
+		if (last) log.current.scrollTop = last.offsetTop;
+		if (!pending && (turns.length || error)) form.current?.querySelector("input")?.focus();
+	}, [turns, pending, error]);
+
+	function filter(next = filtersFor()) {
+		setMedia({ ...media, filters: next, detail: null, preview: null });
+		setRetry(null);
+		setError("");
+	}
+
+	async function preview() {
+		const selection = media.detail;
+		try {
+			const { previewImage } = await import("./media-preview.mjs");
+			setMedia((current) =>
+				current?.detail === selection ? { ...current, preview: previewImage(selection.filename) } : current,
+			);
+		} catch {
+			setMedia((current) => (current?.detail === selection ? { ...current, previewFailed: true } : current));
+		}
+	}
+
+	async function send(value, forced, selection, source = media) {
+		const text = value.trim();
+		if (!text || active.current) return;
+		const intent = forced ?? classifyTurn(text, topic);
+		const schema = intent === "fields";
+		const changed = !forced && composedOrder.current !== null && composedOrder.current !== order;
+		composedOrder.current = null;
+		setQuestion("");
+		setError("");
+		setRetry(null);
+		setTopic(schema ? "fields" : "media");
+		function record(message, result) {
+			setTurns((items) => [...items.slice(-9), { text, message, result }]);
+		}
+		if (intent === "clarify")
+			return record(t("Choose one topic. Ask about post fields or try an image filter such as “landscape”."));
+		if (intent === "handoff")
+			return record(
+				t(
+					"Use the native picker in EmDash. Choose Open saved draft → Featured image, or Image → Insert image in the body. Review metadata changes in the Media Library. Example files are fictional.",
+				),
+			);
+		if (!schema && status.mediaSource !== "example")
+			return record(t("Image browsing isn’t connected. Use the Media Library or ask about post fields."));
+		const nextFilters = intent === "filter" ? filtersFor(text, filters) : filtersFor();
+		if (intent === "filter" && media) {
+			filter(nextFilters);
+			const matches = filterImages(media.items, {
+				...nextFilters,
+				terms: nextFilters.query.split(" ").filter(Boolean),
+			});
+			return record(
+				t("{matches} of {checked} checked images match.", { matches: matches.length, checked: media.items.length }),
+			);
+		}
+		let command;
+		if (schema) {
+			const previousView = turns.findLast(({ result }) => result && result.view !== "unsupported")?.result.view;
+			command = { question: text, previousView };
+		} else if (intent === "details") {
+			const ordinal = selection?.position ?? ordinalOf(text);
+			const ref = resolveSelection(visible, ordinal);
+			if (changed || !ref || (selection && ref !== selection.ref) || !source?.canInspect)
+				return record(t("Choose a current result by number or use its Details button."));
+			command = { action: "details", ref };
+		} else if (intent === "more") {
+			if (!source?.nextRef) return record(t("No next page is available. Try Recent images or the Media Library."));
+			command = { action: "more", ref: source.nextRef };
+		} else {
+			setMedia(null);
+			command = { action: "recent" };
+		}
+		const controller = new AbortController();
+		active.current = { controller, text };
+		const { signal } = controller;
+		setPending(text);
+		let code;
+		try {
+			const response = await apiFetch(endpoint + (schema ? (useAI ? "/ask-ai" : "/ask") : "/media"), {
+				method: "POST",
+				signal,
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify(command),
+			});
+			code = response.status;
+			const data = await parseApiResponse(response);
+			if (signal.aborted) return;
+			if (schema) return record(null, data);
+			if (data.source !== status.mediaSource) throw new Error();
+			if (command.action === "details") {
+				if (data.item.key !== visible.find((row) => row.ref === command.ref)?.key) throw new Error();
+				setMedia({ ...source, detail: data.item, preview: null, previewFailed: false });
+			} else {
+				const previous = command.action === "more" ? source : null;
+				setMedia({ ...appendPage(previous, data), filters: previous?.filters ?? nextFilters });
+			}
+			record(
+				command.action === "details"
+					? t("Refreshed the metadata for {filename}.", { filename: data.item.filename })
+					: t("Checked {count} images on this page.", { count: data.items.length }),
+			);
+		} catch (cause) {
+			if (signal.aborted) return;
+			setQuestion(text);
+			setError(schema ? cause.message || t("Couldn’t answer. Try again.") : mediaError(code, t));
+			if (!schema) {
+				const stale = [401, 403, 404, 409].includes(code);
+				if (code === 401 || code === 403) setMedia(null);
+				else if (source && command.action !== "recent") {
+					const list = { ...source, detail: null, preview: null };
+					if (command.action === "more" || code === 409) {
+						setMedia({ ...list, canInspect: false, nextRef: null });
+					} else if (code === 404) {
+						// A removed selection does not invalidate its neighbors or the page.
+						setMedia({
+							...list,
+							items: list.items.map((item) => (item.ref === command.ref ? { ...item, ref: null } : item)),
+						});
+					} else {
+						setMedia({ ...list, canInspect: false });
+					}
+				}
+				if (!stale || command.action === "recent")
+					setRetry({ text, intent, selection, previous: command.action === "recent" ? null : source });
+			}
+		} finally {
+			if (!signal.aborted) {
+				active.current = null;
+				setPending("");
+			}
+		}
+	}
+	if (checking)
+		return (
+			<div role="status">
+				<Loader size="sm" /> {t("Checking access…")}
+			</div>
+		);
+	const library = status?.mediaSource === "example";
+	return (
+		<section className="ms-chat text-sm" aria-label={t("Assistant")}>
+			<div className="ms-row">
+				<div className="ms-actions">
+					<h2 className="text-base font-semibold">{topic === "media" ? t("Images") : t("Post fields")}</h2>
+					<Badge variant="secondary">{t("Read only")}</Badge>
+					{library && <Badge variant="secondary">{t("Example library")}</Badge>}
+				</div>
+				<div className="ms-actions">
+					{library && <LibraryLink />}
+					{(turns.length > 0 || pending || retry || media) && (
+						<Button variant="ghost" size="sm" icon={<Trash aria-hidden="true" />} onClick={reset}>
+							{t("Clear chat")}
+						</Button>
+					)}
+				</div>
+			</div>
+			{status && !status.source && (
+				<p>{t("Site MCP access isn’t connected. You can still use Theme and Post draft.")}</p>
+			)}
+			{status?.source && (
+				<>
+					<p className="text-kumo-subtle">
+						{status.source === "example"
+							? library
+								? t(
+										"Ask about the example schema or browse fictional images. The mock MCP server has no live site access.",
+									)
+								: t("The mock MCP server uses the starter schema. Live site access is off.")
+							: t("Answers come from your site’s post schema. The assistant can’t make changes.")}
+					</p>
+					<div ref={log} role="log" aria-label={t("Conversation")} className="ms-log">
+						{turns.map(({ text, message, result }, index) => (
+							<div key={index} className="ms-turn">
+								<p className="ms-question rounded-lg bg-kumo-tint">{text}</p>
+								{result ? <Answer result={result} t={t} /> : message && <p>{message}</p>}
+								{index === turns.length - 1 && topic === "media" && media && (
+									<MediaResults
+										result={media}
+										visible={visible}
+										pending={!!pending}
+										onFilter={filter}
+										onMore={() => send(t("More images"), "more")}
+										onDetails={(position, ref) =>
+											send(t("Details for image {position}", { position }), "details", { position, ref })
+										}
+										onPreview={preview}
+									/>
+								)}
+							</div>
+						))}
+						{pending && (
+							<div className="ms-turn">
+								<p className="ms-question rounded-lg bg-kumo-tint">{pending}</p>
+								<p className="ms-actions" role="status">
+									<Loader size="sm" /> {topic === "media" ? t("Checking images…") : t("Checking post fields…")}
+								</p>
+							</div>
+						)}
+					</div>
+					<div className="ms-actions ms-suggestions">
+						{library && (
+							<div className="ms-actions">
+								<Button
+									icon={<Images aria-hidden="true" />}
+									variant="outline"
+									disabled={!!pending}
+									onClick={() => send(t("Recent images"), "recent")}
+								>
+									{t("Recent images")}
+								</Button>
+								<Button
+									variant="outline"
+									icon={<TextAa aria-hidden="true" />}
+									disabled={!!pending}
+									onClick={() => send(t("Review blank alt text"), "filter")}
+								>
+									{t("Review blank alt text")}
+								</Button>
+							</div>
+						)}
+						<div className="ms-actions">
+							{examples
+								.filter((_, index) => turns.length || index !== 2)
+								.map(([text, label]) => (
+									<Button key={text} variant="ghost" disabled={!!pending} onClick={() => send(text, "fields")}>
+										{turns.length ? label : text}
+									</Button>
+								))}
+						</div>
+					</div>
+					<form
+						ref={form}
+						className="ms-composer"
+						onSubmit={(event) => {
+							event.preventDefault();
+							send(question);
+						}}
+					>
+						<Input
+							aria-label={t("Question")}
+							placeholder={library ? t("Ask about images or post fields…") : t("Ask about post fields…")}
+							maxLength={500}
+							readOnly={!!pending}
+							value={question}
+							onChange={(event) => {
+								if (!question || !event.target.value) composedOrder.current = order;
+								setQuestion(event.target.value);
+								setRetry(null);
+							}}
+						/>
+						<Button
+							type="submit"
+							variant="primary"
+							icon={<PaperPlaneTilt aria-hidden="true" />}
+							disabled={!!pending || !question.trim()}
+						>
+							{t("Send")}
+						</Button>
+					</form>
+					{ready && status.canUseAI && (
+						<Switch
+							checked={useAI}
+							onCheckedChange={setUseAI}
+							disabled={!!pending}
+							label={t("Use Workers AI to interpret field questions")}
+						/>
+					)}
+					<div className="text-xs text-kumo-subtle space-y-1">
+						<p>
+							{useAI
+								? t(
+										"Field questions go to Cloudflare Workers AI and use inference quota. Leave out sensitive information.",
+									)
+								: t("No AI requests. Ask about all, required, optional or mapped fields.")}
+						</p>
+						{library && (
+							<p>
+								{t(
+									"Image searches check metadata only and never use AI. Decorative images can have blank alt text. Check alt text and crops for each placement.",
+								)}
+							</p>
+						)}
+					</div>
+				</>
+			)}
+			{error && (
+				<div className="ms-actions rounded-md bg-kumo-danger/10 p-3">
+					<p className="text-kumo-danger" role="alert">
+						{error}
+					</p>
+					{retry && (
+						<Button
+							size="sm"
+							variant="secondary"
+							onClick={() => send(retry.text, retry.intent, retry.selection, retry.previous)}
+						>
+							{t("Retry")}
+						</Button>
+					)}
+				</div>
+			)}
+		</section>
+	);
+}

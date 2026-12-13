@@ -28,6 +28,7 @@ export async function cachePage(Astro: AstroGlobal, options: EdgeCache = { maxAg
 	if (Astro.locals.user) return Astro.cache.set(false);
 	const [settings, { hints }] = await Promise.all([getSiteSettingsWithCacheHint(), loadMenus()]);
 	Astro.cache.set(settings.cacheHint);
+	Astro.cache.set({ tags: ["model-studio-theme"] });
 	for (const hint of hints) Astro.cache.set(hint);
 	Astro.cache.set(options);
 	// Only the edge copy is purged on change, so browsers must ask again on every visit. Astro used to add this beside

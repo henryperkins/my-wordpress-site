@@ -20,18 +20,33 @@ importers:
       '@cloudflare/ai-search-snippet':
         specifier: 0.0.42
         version: 0.0.42
+      '@cloudflare/kumo':
+        specifier: 2.19.0
+        version: 2.19.0(@date-fns/tz@1.5.0)(@phosphor-icons/react@2.1.10(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(@types/react@19.3.0)(date-fns@4.4.0)(echarts@6.1.0)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(zod@4.6.7)
+      '@emdash-cms/auth':
+        specifier: 1.7.1
+        version: 1.7.1(astro@7.4.14(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))(kysely@0.29.6)
       '@emdash-cms/cloudflare':
         specifier: ^1.7.1
         version: 1.7.1(9f871cca0c08645bc1baadab3f29956b)
       '@emdash-cms/plugin-forms':
         specifier: 0.2.16
         version: 0.2.16(6e0a45fcc2806c7e9c53e2e53c864299)
+      '@lingui/react':
+        specifier: 5.9.5
+        version: 5.9.5(react@19.2.4)
+      '@phosphor-icons/react':
+        specifier: 2.1.10
+        version: 2.1.10(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       astro:
         specifier: ~7.4.14
         version: 7.4.14(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1)
       emdash:
         specifier: ^1.7.1
         version: 1.7.1(@astrojs/react@6.0.6(@types/node@26.6.12)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(esbuild@0.28.2)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(yaml@2.9.1))(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)(@atcute/identity@2.0.2(@atcute/lexicons@2.1.1)(typescript@6.0.3))(@date-fns/tz@1.5.0)(@floating-ui/dom@1.8.0)(@tiptap/extensions@3.32.0(@tiptap/core@3.32.0(@tiptap/pm@3.32.0))(@tiptap/pm@3.32.0))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(astro@7.4.14(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))(date-fns@4.4.0)(echarts@6.1.0)(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(typescript@6.0.3)
+      emdash-studio:
+        specifier: link:./plugins/emdash-studio
+        version: link:plugins/emdash-studio
       kysely:
         specifier: 0.29.6
         version: 0.29.6
@@ -41,6 +56,9 @@ importers:
       react-dom:
         specifier: 19.2.4
         version: 19.2.4(react@19.2.4)
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@astrojs/check':
         specifier: ^0.9.12
@@ -51,6 +69,9 @@ importers:
       '@elevenlabs/elevenlabs-js':
         specifier: ^2.82.0
         version: 2.82.0
+      '@modelcontextprotocol/sdk':
+        specifier: 1.32.2
+        version: 1.32.2(zod@4.6.7)
       '@playwright/test':
         specifier: 1.62.1
         version: 1.62.1
