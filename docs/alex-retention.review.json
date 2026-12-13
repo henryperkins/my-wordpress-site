@@ -1,0 +1,35 @@
+{
+  "status": "review_only",
+  "activation": false,
+  "policy": {
+    "raw_call_audio_days": 30,
+    "identifiable_transcripts_days": 90,
+    "unconverted_enquiries_maximum_months": 24,
+    "applies_to_existing_records": false,
+    "scope": "New records after a separately approved effective date. Exclude clients and legal holds."
+  },
+  "elevenlabs_proposal": {
+    "note": "The agent exposes one retention period. The proposed separate audio and transcript schedules require a verified audio lifecycle. A common 30-day period is a possible alternative if separately approved.",
+    "candidate_for_joint_30_day_expiry_only": {
+      "retention_days": 30,
+      "delete_audio": true,
+      "delete_transcript_and_pii": true,
+      "apply_to_existing_conversations": false
+    }
+  },
+  "emdash_proposal": {
+    "apply_global_form_expiry": false,
+    "reason": "Global form retention could include converted clients and existing entries.",
+    "eligible": "Only new unconverted enquiries outside a legal hold after the approved effective date.",
+    "action_before_activation": "Verify dry-run counts. Reconcile Forms, business email, notifications and exports."
+  },
+  "other_systems": [
+    "Review Cal.com and connected calendar retention separately.",
+    "Set limits for keyed booking attempts, server logs, exports, webhooks and backups."
+  ],
+  "verification": [
+    "Prove that existing records, client records and legal holds are unaffected.",
+    "Test synthetic expired and non-expired records.",
+    "Obtain approval before activating deletion."
+  ]
+}
