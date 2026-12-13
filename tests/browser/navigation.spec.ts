@@ -28,6 +28,83 @@ test("mobile header leaves the primary action to the page", async ({ page }) => 
 	await expect(page.locator(".lfw-hero").getByRole("link", { name: "Book a consultation" })).toHaveCount(1);
 });
 
+test("the section marker follows direct links, service tabs and history in both layouts", async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto("/services#growth");
+	const expectCurrent = async (name: string, type: "page" | "location") => {
+		for (const nav of [".lfw-nav", ".lfw-mobile"]) {
+			const current = page.locator(nav + " a[aria-current]");
+			await expect(current).toHaveCount(1);
+			await expect(current).toHaveText(name);
+			await expect(current).toHaveAttribute("aria-current", type);
+		}
+	};
+	await expectCurrent("Growth", "location");
+	await page.locator('[role="tab"][aria-controls="seo"]').click();
+	await expect(page).toHaveURL(/\/services#seo$/);
+	await expectCurrent("Services", "page");
+	await page.locator(".lfw-nav").getByRole("link", { name: "Growth" }).click();
+	await expectCurrent("Growth", "location");
+	await page.goBack();
+	await expectCurrent("Services", "page");
+	await page.goForward();
+	await expectCurrent("Growth", "location");
+	await page.locator(".lfw-nav").getByRole("link", { name: "About" }).click();
+	await expectCurrent("About", "location");
+	await page.getByRole("banner").locator(".lfw-logo-link").click();
+	await expect(page.locator("header nav [aria-current]")).toHaveCount(0);
+});
+
+test("the labelled menu floats over the page and returns focus on Escape", async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto("/services#growth");
+	const toggle = page.locator("[data-menu-toggle]");
+	const menu = page.getByRole("navigation", { name: "Menu", exact: true });
+	const growth = page.locator("#growth");
+	await expect(growth).toBeInViewport();
+	await page.evaluate(() => document.fonts.ready);
+	const position = async () => Math.round((await growth.boundingBox())!.y);
+	const before = await position();
+	await expect(toggle.getByText("Menu")).toBeVisible();
+	await toggle.focus();
+	await page.keyboard.press("Enter");
+	await expect(toggle.getByText("Close")).toBeVisible();
+	await expect(toggle).toHaveAttribute("aria-expanded", "true");
+	await expect(menu.locator('[aria-current="location"]')).toHaveText("Growth");
+	expect(await position()).toBe(before);
+	const rows = await menu.getByRole("link").evaluateAll((links) => links.map((link) => link.getBoundingClientRect().height));
+	expect(Math.min(...rows)).toBeGreaterThanOrEqual(48);
+	await page.keyboard.press("Tab");
+	await expect(menu.getByRole("link").first()).toBeFocused();
+	await page.keyboard.press("Escape");
+	await expect(menu).toBeHidden();
+	await expect(toggle).toBeFocused();
+	expect(await position()).toBe(before);
+	await toggle.click();
+	await page.mouse.click(10, 650);
+	await expect(toggle).toHaveAttribute("aria-expanded", "false");
+	await expect(page).toHaveURL(/\/services#growth$/);
+	await toggle.click();
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await expect(toggle).toHaveAttribute("aria-expanded", "false");
+	await expect(page.locator(".lfw-nav [aria-current]")).toHaveText("Growth");
+});
+
+test("the landscape menu keeps the last action reachable and closes on focus leaving", async ({ page }) => {
+	await page.setViewportSize({ width: 667, height: 375 });
+	await page.goto("/");
+	const menu = page.getByRole("navigation", { name: "Menu", exact: true });
+	await page.getByRole("button", { name: "Open menu" }).click();
+	const last = menu.getByRole("link", { name: "Talk with Alex" });
+	await expect(last).toBeInViewport({ ratio: 1 });
+	await last.focus();
+	await page.keyboard.press("Tab");
+	await expect(menu).toBeHidden();
+	await expect(page.locator("[data-menu-toggle]")).toHaveAttribute("aria-expanded", "false");
+});
+
 test("menu links to part of a page are never marked as the current page", async ({ page }) => {
 	await page.setViewportSize({ width: 1440, height: 900 });
 	for (const path of ["/", "/services", "/consultation"]) {

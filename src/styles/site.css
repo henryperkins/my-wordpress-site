@@ -6,10 +6,7 @@
 .lfw-container{width:100%;max-width:var(--container-max);margin:0 auto;padding:0 var(--container-pad);box-sizing:border-box}
 
 /* Header */
-.lfw-header{position:sticky;top:0;z-index:var(--z-header);background:color-mix(in srgb,var(--foam-white) 90%,transparent);-webkit-backdrop-filter:saturate(1.4) blur(12px);backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid transparent;transition:border-color var(--dur-base) var(--ease-current)}
-/* Without the blur, 10% of a night section's text would read through the bar, so it goes solid. */
-@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.lfw-header{background:var(--foam-white)}}
-.lfw-header.is-scrolled{border-bottom-color:var(--border-default)}
+.lfw-header{position:sticky;top:0;z-index:var(--z-header);background:#f8fbfa url("/images/paper-grain.svg");border-bottom:1px solid #a7c7c9}
 /* --header-cover is how much of the top of the view the pinned header covers (0 where it scrolls with the page). A focused control or an anchor target outside the header stops below it instead of under it. The header's own controls get no margin: they never need scrolling to, and a root scroll-padding would scroll the page whenever one took focus. */
 :root{--header-cover:var(--header-h)}
 :where(main,footer) :where(a[href],button,input,select,textarea,summary,[tabindex]){scroll-margin-top:calc(var(--header-cover) + 8px);scroll-margin-bottom:8px}
@@ -18,11 +15,14 @@
 .lfw-nav{display:flex;align-items:center;gap:4px;margin-left:auto}
 .lfw-nav a{position:relative;display:inline-flex;align-items:center;height:40px;padding:0 14px;border-radius:8px;font:600 15px/1 var(--font-display);color:var(--text-strong);text-decoration:none;transition:background-color var(--dur-fast) var(--ease-current),color var(--dur-fast) var(--ease-current)}
 .lfw-nav a:hover{background:var(--action-ghost-bg-hover);color:var(--text-strong)}
-.lfw-nav a[aria-current="page"]{color:var(--deep-water)}
-.lfw-nav a[aria-current="page"]::after{content:"";position:absolute;left:14px;right:14px;bottom:2px;height:2px;border-radius:2px;background:var(--current-teal)}
-.lfw-menu{display:none!important}
-.lfw-mobile{display:none}
-@media (max-width:1080px){.lfw-nav{display:none!important}.lfw-logo-link{margin-right:auto}.lfw-menu{display:inline-flex!important}.lfw-mobile{display:flex;flex-direction:column;gap:4px;padding:8px var(--container-pad) 20px;border-top:1px solid var(--border-default);background:var(--surface-canvas)}.lfw-mobile a{padding:12px 0;font:700 18px/1.2 var(--font-display);color:var(--text-strong);text-decoration:none}.lfw-mobile .lf-btn{margin-top:8px}}
+.lfw-nav a[aria-current]{color:var(--deep-water)}
+.lfw-nav a[aria-current]::after{content:"";position:absolute;left:14px;right:14px;bottom:2px;height:2px;border-radius:2px;background:var(--current-teal)}
+.lfw-nav a[aria-current="location"]::after{background:#087c80}
+.lfw-header .lfw-menu{display:none!important;width:auto;min-width:94px;min-height:44px;gap:8px;padding-inline:11px;border:1px solid #9cbfc3;background:#f8fbfa;font:700 15px/1.1 var(--font-display);color:var(--lake-navy)}
+.lfw-header .lfw-menu:is(:hover,[aria-expanded="true"]){background:#eaf4f3;border-color:#9abec1}
+.lfw-menu .lfw-menu__close,.lfw-menu[aria-expanded="true"] .lfw-menu__open{display:none}
+.lfw-menu[aria-expanded="true"] .lfw-menu__close{display:inline-flex}
+@media (max-width:1080px){.lfw-nav{display:none!important}.lfw-header .lfw-menu{display:inline-flex!important}}
 
 /* Type helpers */
 .lfw-display{margin:0;font:var(--type-hero);letter-spacing:-.03em;color:var(--text-strong);text-wrap:balance}
@@ -254,7 +254,6 @@
 
 /* Header tools: the admin icon for signed-in editors */
 .lfw-tools{display:flex;align-items:center;gap:2px}
-@media (max-width:1080px){.lfw-header .lfw-menu{margin-left:4px}}
 
 /* Legal */
 .lfw-legal-meta{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
@@ -352,11 +351,18 @@ a.lf-card{color:inherit;text-decoration:none}
 .lfw-nav,.lfw-header__cta{flex:none}
 .lfw-nav a{white-space:nowrap}
 .lfw-sitelogo{display:block;width:auto;max-width:none}
-.lfw-mobile{display:flex;flex-direction:column;gap:4px;padding:8px var(--container-pad) 20px;border-top:1px solid var(--border-default);background:var(--surface-canvas)}
+.lfw-mobile{display:flex;flex-direction:column;padding:6px 20px 5px;border-top:1px solid #adcbca;background:#fcfdfb}
 .lfw-mobile[hidden]{display:none!important}
-.lfw-mobile a{padding:12px 0;font:700 18px/1.2 var(--font-display);color:var(--text-strong);text-decoration:none}
-.lfw-mobile a[aria-current="page"]{color:var(--deep-water);text-decoration-line:underline;text-decoration-color:var(--current-teal);text-decoration-thickness:2px;text-underline-offset:6px}
-.lfw-mobile .lf-btn{margin-top:8px}
+/* Float over the page without moving the reading position. Without JS, keep the links in normal flow. */
+.js .lfw-mobile{--menu-edge:max(clamp(12px,3.8vw,32px),(100% - var(--container-max))/2 + var(--container-pad));position:absolute;top:calc(100% + 8px);right:var(--menu-edge);width:min(390px,100% - 2 * var(--menu-edge));box-sizing:border-box;border:1px solid #adcbca;border-radius:12px;box-shadow:0 12px 34px #062d4019,0 2px 4px #062d400a}
+.lfw-mobile a{display:flex;flex:none;align-items:center;justify-content:space-between;gap:4px;min-width:0;min-height:48px;overflow-wrap:anywhere;font:700 18px/1.25 var(--font-display);color:var(--text-strong);text-decoration:none}
+.lfw-mobile a:hover{color:var(--deep-water)}
+.lfw-mobile a[aria-current]{color:var(--deep-water);text-decoration:underline 2px var(--current-teal);text-underline-offset:6px}
+.lfw-mobile__actions{display:flex;flex:none;flex-direction:column;margin-top:5px;padding-top:5px;border-top:1px solid #a9c8c7}
+.lfw-mobile a[aria-current="location"]{text-decoration-color:#00787c}
+.lfw-mobile .lfw-mobile__consult{color:#005f62}
+.lfw-mobile__hint{flex:none;color:#3d606b;font:500 16px/1.2 var(--font-body)}
+@media (max-width:355px){.lfw-mobile{padding-inline:16px}.lfw-mobile a{font-size:16px}.lfw-mobile__hint{font-size:14px}}
 .lfw-header[data-collapsed] .lfw-nav,.lfw-header[data-collapsed] .lfw-header__cta{display:none!important}
 .lfw-header[data-collapsed] .lfw-menu{display:inline-flex!important}
 @media (min-width:1081px){.lfw-header:not([data-collapsed]) .lfw-mobile{display:none!important}}
@@ -365,11 +371,16 @@ a.lf-card{color:inherit;text-decoration:none}
 @media (max-width:1080px){html:not(.js) .lfw-header{position:relative}html:not(.js){--header-cover:0px}}
 /* Collapsed navigation leaves the primary action to the page and keeps the full brand visible. */
 @media (max-width:1080px){.lfw-header__cta{display:none!important}}
-@media (max-width:600px){.lfw-header__in{gap:8px}.lfw-tools{gap:4px}.lfw-menu{width:44px;height:44px}}
+@media (max-width:600px){.lfw-header__in{gap:8px}.lfw-tools{gap:4px}}
+/* Keep the wordmark and the editor shortcut side by side on small phones. */
+@media (max-width:359px){.lfw-header__in:has(.lfw-tools){gap:4px;padding-inline:8px}.lfw-header__in:has(.lfw-tools) .lf-logo{gap:6px!important}}
 /* Short screens (a landscape phone, 400% zoom): a pinned 76px bar would cover a fifth to a third of the view, so the header scrolls away with the page, and the enquiry aside, taller than the view, stops sticking */
 @media (max-height:480px){.lfw-header{position:relative}:root{--header-cover:0px}.lfw-aside{position:static}}
+/* A landscape phone can show all six links at 375px high. On shorter screens the whole page scrolls. */
+@media (max-height:480px){.js .lfw-mobile{top:100%;right:0;width:100%;padding-block:4px;border-radius:0 0 12px 12px}}
+@media (max-height:408px){.lfw-mobile a{min-height:44px}.lfw-mobile__actions{margin-top:3px;padding-top:3px}}
 /* While the header is pinned, a long menu scrolls inside its panel instead of running off the bottom of the screen */
-@media (min-height:481px){.js .lfw-mobile{max-height:calc(100vh - var(--header-h));max-height:calc(100dvh - var(--header-h));overflow-y:auto;overscroll-behavior:contain}}
+@media (min-height:481px){.js .lfw-mobile{max-height:calc(100vh - var(--header-h) - 22px);max-height:calc(100dvh - var(--header-h) - 22px);overflow-y:auto;overscroll-behavior:contain}}
 
 /* Photos: uploaded (EmDash Image) or bundled */
 .lfw-about__media,.lfw-panel__media,.lfw-product__media,.lfw-aside__img{position:relative}
@@ -432,8 +443,6 @@ a.lf-card{color:inherit;text-decoration:none}
 
 /* Layout, header and section spacing for the theme's routes */
 .lfw main:focus{outline:none}
-.lfw-menu .lfw-menu__close,.lfw-menu[aria-expanded="true"] .lfw-menu__open{display:none}
-.lfw-menu[aria-expanded="true"] .lfw-menu__close{display:inline-flex}
 .lfw-sechead__text{display:flex;flex-direction:column;align-items:flex-start;gap:14px}
 .lfw-intro+.lfw-section{margin-top:56px}
 .lfw-search+.lfw-section{margin-top:32px}
@@ -564,10 +573,10 @@ a.lf-tag:focus-visible{outline:2px solid transparent;box-shadow:var(--ring-focus
 .lfw-subnav{position:absolute;left:0;top:calc(100% + 8px);z-index:calc(var(--z-header) + 1);display:flex;flex-direction:column;gap:2px;min-width:220px;padding:8px;border:1px solid var(--border-default);border-radius:var(--radius-lg);background:var(--surface-card);box-shadow:var(--shadow-lg);animation:lfw-enter var(--dur-base) var(--ease-current) both}
 .lfw-subnav[hidden]{display:none}
 .lfw-nav .lfw-subnav a{height:auto;padding:11px 12px;font:600 15px/1.3 var(--font-display)}
-.lfw-nav .lfw-subnav a[aria-current="page"]{background:var(--surface-sunken);color:var(--deep-water)}
-.lfw-nav .lfw-subnav a[aria-current="page"]::after{display:none}
-.lfw-mobile__sub{display:flex;flex-direction:column;margin:-4px 0 4px;padding-left:16px;border-left:2px solid var(--border-default)}
-.lfw-mobile .lfw-mobile__sub a{padding:10px 0;font:600 16px/1.2 var(--font-display)}
+.lfw-nav .lfw-subnav a[aria-current]{background:var(--surface-sunken);color:var(--deep-water)}
+.lfw-nav .lfw-subnav a[aria-current]::after{display:none}
+.lfw-mobile__sub{display:flex;flex:none;flex-direction:column;margin:0 0 4px;padding-left:16px;border-left:2px solid var(--border-default)}
+.lfw-mobile .lfw-mobile__sub a{padding:6px 0;font:600 16px/1.2 var(--font-display)}
 html:not(.js) .lfw-navgroup:is(:hover,:focus-within)>.lfw-subnav[hidden]{display:flex}
 /* Without JavaScript the panel opens on hover, so bridge the gap above it to keep it open on the way down */
 html:not(.js) .lfw-subnav::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:10px}
@@ -863,4 +872,4 @@ html:not(.js) .lfw-subnav::before{content:"";position:absolute;left:0;right:0;bo
 
 
 /* Forced colours (Windows high contrast) paint every background as the canvas and every border solid, so the current-page, selection and list marks are redrawn in system colours */
-@media (forced-colors:active){.lfw-nav a[aria-current="page"]::after,.lfw-nav__btn.is-current::after{background:Highlight}.lfw-nav .lfw-subnav a[aria-current="page"]::after{display:block}.lfw-toc ol,.lfw-toc a{border-left-color:Canvas}.lfw-toc a[aria-current]{border-left-color:Highlight}.lfw-chip[aria-current]{border-color:Highlight;background:Highlight;color:HighlightText}.lfw-chip[aria-current] b{color:HighlightText}.lfw-prose ul>li::before{background:CanvasText}}
+@media (forced-colors:active){.lfw-nav a[aria-current]::after,.lfw-nav__btn.is-current::after{background:Highlight}.lfw-nav .lfw-subnav a[aria-current]::after{display:block}.lfw-toc ol,.lfw-toc a{border-left-color:Canvas}.lfw-toc a[aria-current]{border-left-color:Highlight}.lfw-chip[aria-current]{border-color:Highlight;background:Highlight;color:HighlightText}.lfw-chip[aria-current] b{color:HighlightText}.lfw-prose ul>li::before{background:CanvasText}}

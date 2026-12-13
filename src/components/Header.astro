@@ -15,8 +15,8 @@ import type { MenuItem, SiteLogo } from "../lib/types";
 // On phones the page owns the primary action; the header keeps ordinary navigation links.
 // The assistant's launcher ("Talk with Alex") follows the coral button's rule: an outline button beside it while the links
 // fit, an ordinary menu link once they collapse. Both jump to the band in AlexWidget.astro, which loads the assistant.
-// Menu links that point at part of a page (/#about, /services#seo) are never marked as the current page.
-// The modal sits after <header>: the header's backdrop-filter would confine its fixed overlay to the bar.
+// The server knows the page. The browser alone knows which section was requested.
+// The modal sits outside the sticky header's stacking context.
 interface Props {
 	siteTitle: string;
 	logo?: SiteLogo | null;
@@ -30,15 +30,16 @@ const { siteTitle, logo, items, cta, popular = [], admin = false } = Astro.props
 const current = (url: string) => (isCurrentPage(url, Astro.url) ? "page" : undefined);
 const kids = (item: MenuItem): MenuItem[] => (item.children ?? []) as MenuItem[];
 const groupCurrent = (item: MenuItem) => isCurrentPage(item.url, Astro.url) || kids(item).some((child) => isCurrentPage(child.url, Astro.url));
-const pathOf = (url: string) => {
+const destinationOf = (url: string) => {
 	try {
-		return new URL(url, Astro.url).pathname.replace(/\/+$/, "") || "/";
+		const target = new URL(url, Astro.url);
+		return target.origin + (target.pathname.replace(/\/+$/, "") || "/") + target.search + target.hash;
 	} catch {
 		return url;
 	}
 };
 // On mobile the parent is a link, so children that repeat it ("All services") are left out.
-const subItems = (item: MenuItem) => kids(item).filter((child) => pathOf(child.url) !== pathOf(item.url));
+const subItems = (item: MenuItem) => kids(item).filter((child) => destinationOf(child.url) !== destinationOf(item.url));
 const ctaAttrs = cta ? linkAttrs(cta) : undefined;
 // On the destination page, preserve tracking/validation query parameters and entered form data.
 // An explicit query in the CMS destination still requests that different navigation.
@@ -98,8 +99,10 @@ if (cta && ctaAttrs && isCurrent(cta.url, Astro.url)) {
 			Talk with Alex
 		</Button>
 		<button type="button" class="lf-iconbtn lf-iconbtn--outline lfw-menu" aria-expanded="false" aria-controls="lfw-mobile-nav" aria-label="Open menu" data-menu-toggle>
-			<Icon name="menu" class="lfw-menu__open" />
-			<Icon name="x" class="lfw-menu__close" />
+			<span class="lfw-menu__open">Menu</span>
+			<span class="lfw-menu__close">Close</span>
+			<Icon name="menu" size={17} class="lfw-menu__open" />
+			<Icon name="x" size={17} class="lfw-menu__close" />
 		</button>
 	</div>
 	<nav class="lfw-mobile" id="lfw-mobile-nav" aria-label="Menu" hidden data-mobile-nav>
@@ -121,14 +124,20 @@ if (cta && ctaAttrs && isCurrent(cta.url, Astro.url)) {
 				</>
 			))
 		}
-		{
-			cta && (
-				<a {...ctaAttrs} aria-current={current(cta.url)}>
-					{cta.label}
-				</a>
-			)
-		}
-		<a href="#talk-with-alex" data-alex-trigger>Talk with Alex</a>
+		<div class="lfw-mobile__actions">
+			{
+				cta && (
+					<a {...ctaAttrs} class="lfw-mobile__consult" aria-current={current(cta.url)}>
+						{cta.label}
+						<Icon name="arrow-right" size={19} />
+					</a>
+				)
+			}
+			<a href="#talk-with-alex" data-alex-trigger aria-labelledby="lfw-menu-alex" aria-describedby="lfw-menu-alex-kind">
+				<span id="lfw-menu-alex">Talk with Alex</span>
+				<span id="lfw-menu-alex-kind" class="lfw-mobile__hint">AI assistant</span>
+			</a>
+		</div>
 	</nav>
 </header>
 

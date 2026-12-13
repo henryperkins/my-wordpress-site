@@ -69,6 +69,8 @@ for (const root of document.querySelectorAll<HTMLElement>("[data-tabs]")) {
 		root.dataset.switched = "";
 		select(index, focus);
 		history.replaceState(null, "", `#${panels[index]!.id}`);
+		// replaceState doesn't fire hashchange. Keep the header's section marker in sync.
+		window.dispatchEvent(new Event("lakefront:sectionchange"));
 	};
 	selector?.addEventListener("change", () => {
 		const index = panels.findIndex((panel) => panel!.id === selector.value);

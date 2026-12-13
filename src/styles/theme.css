@@ -112,8 +112,7 @@ search-modal-snippet {
     --hit: calc(var(--space-10) + var(--space-1));
   }
 
-  .lfw-tools .lf-iconbtn,
-  .lfw-menu {
+  .lfw-tools .lf-iconbtn {
     width: var(--hit);
     height: var(--hit);
   }

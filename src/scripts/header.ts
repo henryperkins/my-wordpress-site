@@ -1,28 +1,49 @@
-// Header: scrolled border, the mobile menu, menu groups (Services › SEO), collapsing the nav into the menu whenever a
-// long CMS menu would overflow, and returning focus when the search modal closes.
+// Responsive CMS navigation, section links and focus return when search closes.
 const header = document.querySelector<HTMLElement>("[data-header]");
 const inner = header?.querySelector<HTMLElement>(".lfw-header__in");
 const toggle = header?.querySelector<HTMLButtonElement>("[data-menu-toggle]");
 const panel = header?.querySelector<HTMLElement>("[data-mobile-nav]");
 const groups = [...(header?.querySelectorAll<HTMLElement>("[data-navgroup]") ?? [])];
-const page = document.querySelector<HTMLElement>("main");
 
 if (header && inner) {
+	// The server marks the current page. A matching section takes its place in each
+	// layout until the visitor navigates to another part of the page.
+	const path = (url: Location | HTMLAnchorElement) => url.pathname.replace(/\/+$/, "") || "/";
+	for (const nav of header.querySelectorAll("nav")) {
+		const links = [...nav.querySelectorAll<HTMLAnchorElement>("a[href]")].filter((link) => !link.closest(".lfw-mobile__actions"));
+		const sections = links.filter((link) => link.hash && link.origin === location.origin && path(link) === path(location));
+		if (!sections.length) continue;
+		const pages = links.filter((link) => link.getAttribute("aria-current") === "page");
+		const buttons = [...nav.querySelectorAll(".lfw-nav__btn")];
+		const pageButtons = buttons.filter((button) => button.classList.contains("is-current"));
+		const syncCurrent = () => {
+			const section = sections.find((link) => link.hash === location.hash);
+			for (const link of sections) {
+				if (link === section) link.setAttribute("aria-current", "location");
+				else link.removeAttribute("aria-current");
+			}
+			for (const link of pages) {
+				if (section) link.removeAttribute("aria-current");
+				else link.setAttribute("aria-current", "page");
+			}
+			for (const button of buttons) {
+				const current = section ? button.closest("[data-navgroup]")?.contains(section) : pageButtons.includes(button);
+				button.classList.toggle("is-current", !!current);
+			}
+		};
+		syncCurrent();
+		window.addEventListener("hashchange", syncCurrent);
+		window.addEventListener("pageshow", syncCurrent);
+		window.addEventListener("lakefront:sectionchange", syncCurrent);
+	}
+
 	const isOpen = () => toggle?.getAttribute("aria-expanded") === "true";
-	const syncScrolled = () => header.classList.toggle("is-scrolled", window.scrollY > 8 || isOpen());
 	const setOpen = (open: boolean) => {
 		if (!toggle || !panel) return;
-		// Closing the panel while the header is pinned would pull the page up under the visitor by the panel's height.
-		// Chrome's scroll anchoring holds the page still; Safari has none, so measure the page and scroll it back.
-		const before = !open && isOpen() ? page?.getBoundingClientRect().top : undefined;
 		toggle.setAttribute("aria-expanded", String(open));
 		toggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
 		panel.hidden = !open;
-		syncScrolled();
-		if (page && before !== undefined) {
-			const moved = page.getBoundingClientRect().top - before;
-			if (Math.abs(moved) > 1) window.scrollBy({ top: moved, behavior: "instant" });
-		}
+		if (open) panel.scrollTop = 0;
 	};
 	const menuShown = () => !!toggle && getComputedStyle(toggle).display !== "none";
 
@@ -48,9 +69,7 @@ if (header && inner) {
 			if (!group.contains(event.relatedTarget as Node | null)) setGroup(group, false);
 		});
 	}
-	// A press outside an open menu closes it. The mobile panel's press goes no further: closing the panel can move the
-	// page under the pointer, so the click that ends the same press is dropped rather than landing on whatever slid
-	// into its place.
+	// A tap outside the open mobile panel dismisses it without activating the page below.
 	let dropClick = false;
 	document.addEventListener("pointerdown", (event) => {
 		const target = event.target as Node;
@@ -109,12 +128,8 @@ if (header && inner) {
 		if (isOpen() && !menuShown()) setOpen(false);
 	};
 
-	window.addEventListener("scroll", syncScrolled, { passive: true });
 	// The first ResizeObserver callback follows layout. CSS already collapses small screens.
-	new ResizeObserver(() => {
-		syncScrolled();
-		measure();
-	}).observe(inner);
+	new ResizeObserver(measure).observe(inner);
 	document.fonts.addEventListener("loadingdone", measure);
 	mobile.addEventListener("change", measure);
 }

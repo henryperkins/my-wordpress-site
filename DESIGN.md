@@ -344,7 +344,7 @@ The palette follows a water-texture progression, from Lake Navy through Deep Wat
   - On navy it carries links, eyebrows, tab ink, check marks and the focus ring, and footer links turn to it on hover.
   - The same value is the hover border for tags and choice cards.
 - **Lake Mist** (#C1DCE4): the default border.
-  - Cards, dropdowns, the tab baseline, and the header hairline once the page scrolls.
+  - Cards, dropdowns and the tab baseline. The header has a permanent teal hairline.
   - Step rules.
   - Text selection and search-result highlights.
 
@@ -459,7 +459,7 @@ The page is a single 1200px column, padded clamp(20px, 4vw, 40px) at the sides. 
 - A section an editor has anchored follows the same rule, whichever block it is. A light section stops 16px under the bar. A block that pads inside its own box (a night band, an intro or a hero) stops flush against it, so its own padding gives the space.
 - On short screens (480px tall or less, such as a landscape phone or 400% zoom) the header scrolls with the page instead of pinning, because a pinned bar would cover a fifth to a third of the view.
 - At 1080px, or whenever its menu would overflow, the links collapse into a menu button, and the coral header button and the assistant's button leave the bar.
-- The collapsed bar keeps the full logo and the menu button. Booking becomes an ordinary menu link; the page owns the primary action.
+- The collapsed bar keeps the full logo and a labelled Menu button. Booking and the assistant sit together below a divider in the menu.
 - Without JavaScript the menu panel is always open, so the header scrolls with the page instead of pinning it.
 
 **Breakpoints in use:** 1080px, 1000px (the wave hero's button pair, and the accountability band's curl), 960px, 900px, 760px, 700px, 600px and 480px (full-width button pairs).
@@ -564,7 +564,7 @@ Components are engineered and plainly labelled. Every control looks built rather
   - Its focus ring takes 2px corners.
   - It's the secondary action beside a coral button in the hosting band, the accountability band's link, and each route column's action, where it stretches over its route.
 - **Icon buttons:** 40px squares with 8px corners, transparent, with a teal wash on hover.
-  - The outline version adds a Lake Mist border, as on the mobile menu button. That button is 44px square at 600px and below.
+  - The outline version adds a Lake Mist border. The mobile menu button is 44px tall and wide enough for both the label and icon.
 - **Pairs on phones:** at 480px and below, a stacked primary and its partner run full width, so the two read as one decision. In the CTA band this starts at 560px, because a ghost partner that wraps under its coral button would sit indented by its own padding. The hero's pair also stacks full width from 901 to 1080px, where its copy column is too narrow for both large buttons side by side. The wave hero's pair stacks from 901 to 1000px instead.
 - **Long labels:** a label too long for its line wraps inside its button, centred, and the button grows from its 44px or 52px minimum. This holds at any width for button pairs and the button beside a section heading. Link-style actions in route rows and cards wrap the same way, with the arrow at the end.
 - **Note under a pair:** a line or two that answers the question before the click, such as "Not sure what you need? Your first consultation is free. Either way, we reply by email."
@@ -630,7 +630,7 @@ Components are engineered and plainly labelled. Every control looks built rather
 
 ### Navigation
 - **Header:**
-  - A sticky 76px bar at 90% Foam White with a light blur, or solid Foam White where the browser can't blur. A Lake Mist hairline appears once the page scrolls.
+  - A sticky 76px bar with a lightly textured paper background and a fine teal rule along the bottom.
   - The order runs: the 40px horizontal logo, the links, the coral header button, then the assistant's button.
   - The assistant's button ("Talk with Alex") is the coral button's outline partner: a small outline button with a 16px phone icon, 44px tall. It jumps to the assistant band above the footer and asks for the assistant to load (see Assistant Band).
   - There's no search button (owner's choice, 2026-11-05): Cmd/Ctrl+K opens search from anywhere, and the footer links to /search.
@@ -639,22 +639,23 @@ Components are engineered and plainly labelled. Every control looks built rather
 - **Links:**
   - Manrope 600 at 15px, 40px tall, with 14px sides and 8px corners, and a teal wash on hover.
   - The current page shows Deep Water text over a 2px Current Teal bar, sitting 2px above the bottom and inset 14px.
-  - A link to part of a page (a URL with a #fragment, such as Growth → /services#growth or About → /#about) is never marked as the current page.
+  - A matching section link such as Growth (*/services#growth*) or About (*/#about*) takes the underline and `aria-current="location"`. Following a link to an unlisted section, such as the SEO tab, restores the page marker. Without JavaScript the server can only mark the page.
 - **Groups:**
   - A button with a chevron that turns 180° when open.
   - The dropdown is a White panel at least 220px wide, with 14px corners, a Lake Mist border and the lg shadow. It rises 8px as it enters.
   - The current item takes a Teal 50 fill and Deep Water text.
 - **Mobile, at 1080px or whenever the menu would overflow:**
-  - The links collapse into an outline menu button that toggles between menu and close icons. The coral header action leaves the bar, and so does the assistant's button.
-  - A panel of links in Manrope 700 at 18px, on a solid Foam White ground.
+  - An outline button pairs “Menu” with a three-line icon and “Close” with an X. Both desktop actions move into the panel.
+  - The panel sits 8px below the bar over the page. It has 12px corners and a maximum width of 390px. On short screens it fills the width directly under the bar and scrolls with the page.
+  - Rows are at least 48px tall with 18px Manrope 700 labels. Labels drop to 16px at widths up to 355px. Screens up to 408px tall use 44px targets.
   - The current page is Deep Water, underlined by a 2px Current Teal line 6px below the text.
   - Child links indent 16px behind a 2px Lake Mist rule.
-  - The consultation action is an ordinary text link. On its destination page it uses a fragment link, preserving query parameters and entered enquiry details.
-  - "Talk with Alex" follows it as the panel's last link. Without JavaScript the assistant can't run, so neither its button nor its link is shown.
-  - The panel closes on Escape, on a tap or click outside it, when focus leaves the header, and when search opens over the page. The tap that closes it does nothing else: closing moves the page under the finger, so a tap let through could land on the wrong link.
+  - Below a fine divider, the consultation link has a right arrow. On its destination page it uses a fragment link, preserving query parameters and entered enquiry details.
+  - “Talk with Alex” follows with “AI assistant” as its visible and accessible description. Without JavaScript the assistant stays hidden.
+  - Escape closes the panel and returns focus to the Menu button. The panel also closes when focus leaves the header, a visitor chooses a link or search opens. A tap outside dismisses the panel without activating the page below.
   - Closing it while the header is pinned keeps the page where it was, and a menu taller than the screen scrolls inside its panel.
 - **Phones, at 600px and below:**
-  - The bar keeps the full horizontal logo and the 44px menu button.
+  - The bar keeps the full horizontal logo and the 44px-tall menu button.
   - The page owns the coral primary action, including while the menu is expanded.
 - **Tabs:**
   - Underline tabs: Manrope 600 at 15px and 48px tall, turning from Ink 500 to Lake Navy when selected, over a 2px Current Teal ink bar that slides in 360ms.
@@ -703,7 +704,7 @@ The band above the footer, on every page, where a visitor can talk with Alex, La
 ### Search
 Cmd/Ctrl+K opens search in a modal over the page. When it closes, focus returns to whatever had it. If nothing did, or that control is now hidden, focus goes to a visible header control: the menu button while the menu is collapsed, otherwise the logo's home link. It's Cloudflare's search component, restyled from inside (see `docs/plugin-ai-search.md`). Without JavaScript, the footer's Search link leads to /search.
 - **Panel:** a White panel under the header, 600px wide, with 14px corners, a Lake Mist border and the lg shadow, over a navy scrim with no blur. It rises 8px as it enters, like a dropdown.
-  - On phones (600px and below) it fills the screen. Its search row stands where the header was, and an outline close button takes the menu button's place.
+  - On phones (600px and below) it fills the screen. Its search row stands where the header was. The close button aligns with the menu button’s right edge.
   - On short screens (480px tall or less) it starts 12px from the top and uses the height.
 - **Search row:** the search glyph, the field in Source Sans 3 at 17px, and a close button (an icon button, 44px on touch). While the field has focus, the row's rule turns Current Teal.
 - **Results:** H5 titles over a two-line summary at 15px and the page's path at 14px, both in Ink 500. The selected result takes a Teal 50 fill, a Current Teal edge and a Deep Water title. Favourite stars are round icon buttons in Ink 500.
@@ -944,7 +945,7 @@ The starting-points form of a card grid (its "columns" layout), such as the home
 - **Don't** set Current Teal text at body or label size. Use Deep Water.
 - **Don't** use the crest's artwork colours (#012A53, #178F96, #FEBE38) in UI.
 - **Don't** let it look like a stock WordPress theme: no template layouts, stock handshake photos, walls of icons or sliders.
-- **Don't** add startup SaaS gloss: no purple gradients, glowing blobs, frosted-glass cards or dashboard screenshots as the hero. The sticky header's light blur is the only translucent surface.
+- **Avoid** purple gradients, glowing blobs, frosted-glass cards and dashboard screenshots as the hero. The sticky header uses opaque paper.
 - **Don't** reach for big-agency spectacle: no oversized type stunts, scroll-jacking, heavy or bouncy motion, or theatrical case-study reveals.
 - **Don't** use grey or black shadows, or coloured glows.
 - **Don't** present generated or stock images as client work. Client sites appear only as real screenshots, used with permission.

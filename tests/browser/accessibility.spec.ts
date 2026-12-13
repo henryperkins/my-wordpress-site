@@ -254,12 +254,12 @@ for (const width of [390, 1440]) {
 		const box = (await close.boundingBox())!;
 		expect(box.width).toBeGreaterThanOrEqual(width <= 1080 ? 44 : 40);
 		if (menu) {
-			// On phones the search fills the screen, its close button where the menu button sat. Wait out the 8px rise.
+			// Search fills the screen. The icon aligns with the right edge of the wider, labelled Menu button.
 			await expect.poll(async () => (await dialog.boundingBox())!.y).toBe(0);
 			const sheet = (await dialog.boundingBox())!;
 			expect([sheet.x, sheet.width, sheet.height].map(Math.round)).toEqual([0, width, 844]);
 			const placed = (await close.boundingBox())!;
-			expect([placed.x, placed.y, placed.width, placed.height].map(Math.round)).toEqual([menu.x, menu.y, menu.width, menu.height].map(Math.round));
+			expect([placed.x + placed.width, placed.y, placed.height].map(Math.round)).toEqual([menu.x + menu.width, menu.y, menu.height].map(Math.round));
 		}
 		await close.click();
 		await expect(dialog).toBeHidden();
