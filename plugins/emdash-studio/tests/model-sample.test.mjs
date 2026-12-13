@@ -7,6 +7,11 @@ import { baseTheme } from "../theme.mjs";
 const deepseek = "@cf/deepseek-ai/deepseek-v4.1-flash-1017";
 const inkling = "@cf/thinkingmachines/inkling-2-small";
 const gpt = "@cf/openai/gpt-oss-120b";
+const efforts = {
+	[deepseek]: ["max", "high", "low", "none"],
+	[inkling]: ["max", "high", "medium", "low", "minimal", "none"],
+	[gpt]: ["low", "medium", "high"],
+};
 const post = { title: "Library opening", excerpt: "Opening on Monday", body: "The library opens on Monday." };
 const completion = (value, finish_reason = "stop") => ({
 	choices: [{ finish_reason, message: { role: "assistant", content: JSON.stringify(value) } }],
@@ -32,8 +37,7 @@ function sample(respond, source = "binding", inspect = true) {
 								response_format: { properties: { json_schema: classic ? {} : { required: ["name", "schema"] } } },
 								...(!classic && {
 									reasoning_effort: {
-										type: "string",
-										enum: name === gpt ? ["low", "medium", "high"] : ["high", "low", "none"],
+										anyOf: [{ type: "string", enum: efforts[name] }, { type: "null" }],
 										default: name === gpt ? "medium" : "high",
 									},
 								}),
@@ -68,7 +72,7 @@ function sample(respond, source = "binding", inspect = true) {
 	};
 }
 
-test("DeepSeek V4.1 Flash exposes verified controls and keeps its reasoning default for each task", async () => {
+test("DeepSeek V4.1 Flash uses High by default and passes Maximum through for each task", async () => {
 	const listing = await sample().catalog();
 	const model = listing.models.find((row) => row.name === deepseek);
 	assert.equal(model.support, "test");
@@ -96,7 +100,14 @@ test("DeepSeek V4.1 Flash exposes verified controls and keeps its reasoning defa
 		assert.equal(name, "studio_" + task);
 		assert.equal(strict, true);
 		assert.equal(schema.additionalProperties, false);
-		assert.deepEqual(schema.required.sort(), Object.keys(answer).sort());
+		assert.deepEqual(schema.required.toSorted(), Object.keys(answer).sort());
+
+		const parameters = { reasoning_effort: "max" };
+		const check = await s.run(deepseek, task, parameters);
+		assert.equal(check.passed, true);
+		assert.deepEqual(check.parameters, parameters);
+		assert.equal(s.calls.length, 2);
+		assert.deepEqual(s.calls[1].input, { ...input, ...parameters });
 	}
 	const tuned = sample(() => completion({ view: "required" }), "rest");
 	await tuned.run(deepseek, "assistant", { temperature: 0.2, top_p: 0.8, max_tokens: 36 });
@@ -105,6 +116,16 @@ test("DeepSeek V4.1 Flash exposes verified controls and keeps its reasoning defa
 	assert.equal(input.max_completion_tokens, 36);
 	assert.equal(input.temperature, 0.2);
 	assert.equal(input.top_p, 0.8);
+});
+
+test("DeepSeek rejects aliases outside its advertised reasoning levels before inference", async () => {
+	const s = sample(() => assert.fail("Unexpected inference"));
+	const { reasoning } = (await s.inspect(deepseek)).capabilities;
+	assert.deepEqual(reasoning.choices, ["none", "low", "high", "max"]);
+	for (const reasoning_effort of ["minimal", "medium", "xhigh"]) {
+		await assert.rejects(s.run(deepseek, "assistant", { reasoning_effort }), /supported reasoning level/);
+	}
+	assert.equal(s.calls.length, 0);
 });
 
 test("truncation only suggests clearing a custom cap when that would increase the sample limit", async () => {

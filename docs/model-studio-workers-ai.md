@@ -13,22 +13,32 @@ Sign in to EmDash as an administrator and open **Model Studio → Settings**. Th
 
 ### Task examples and limits
 
-| Task | Where the choice applies | Test validation | Maximum output tokens |
-| --- | --- | --- | ---: |
-| Assistant | Optional Workers AI interpretation of a field question | Recognizes a request for required fields using synthetic tool metadata | 48 |
-| Post suggestions | Post draft, the saved-post editor sidebar and any already authorized post generation tool | Valid title, excerpt and body for a fictional library opening | 2,304 |
-| Theme suggestions | Theme preview suggestions and any already authorized theme generation tool | Valid color, font and spacing tokens with adequate contrast | 256 |
+Reasoning and the final answer share the completion limit. These are Studio’s default token budgets. A lower **Maximum tokens** setting or model limit takes precedence.
 
-Tests use at most 256 output tokens, or the task’s lower configured limit. One confirmed test makes a single inference attempt. It can use paid quota even if validation fails or the request times out. Studio waits up to 45 seconds and does not retry automatically. Leave three seconds between tests. The dashboard allows temperature from 0 to 1, top-p from 0.01 to 1 and integer token limits from 32 to the task maximum. A narrower model range takes precedence.
+| Task | What the sample checks | Sample with reasoning | Sample without reasoning | Regular request with / without reasoning |
+| --- | --- | ---: | ---: | ---: |
+| Assistant | Selects required fields from synthetic tool metadata | 2,048 | 48 | 2,048 / 48 |
+| Post suggestions | Returns a title, excerpt and body for a fictional library opening | 2,048 | 256 | 2,304 / 2,304 |
+| Theme suggestions | Returns colors, type and spacing with sufficient contrast | 2,048 | 256 | 2,048 / 256 |
+
+The post setting also applies to the saved-post editor sidebar. The confirmation dialog shows the sample limit. Each confirmed test makes one inference attempt and may use paid quota even if validation fails. Studio waits up to 45 seconds and does not retry automatically. Leave three seconds between tests.
+
+### Reasoning and tuning
+
+Under **Advanced controls**, **Automatic** uses the model’s active reasoning default. If the default is off or unknown, Studio chooses the lowest supported active level or enables thinking when a switch is available. Only an explicit **Off** selection requests disabled reasoning. Models without an adjustable setting manage their own reasoning.
+
+To use maximum effort, choose **Reasoning effort → Maximum** on each applicable task and test it again before saving. This setting changes the effort requested from the model. **Maximum tokens** separately caps the combined reasoning and answer. For example, DeepSeek V4.1 Flash supports Off, Low, High and Maximum. Automatic selects High.
+
+When supported, the dashboard allows temperature from 0 to 1, top-p from 0.01 to 1 and integer token limits from 32 to the task maximum. A narrower model range takes precedence.
 
 ### Understanding compatibility
 
 - **JSON mode** identifies a supported model from Cloudflare’s [JSON Mode guide](https://developers.cloudflare.com/workers-ai/features/json-mode/) or catalog tags. A test is recommended. A listing alone cannot verify the account’s ability to run a model.
 - **Needs test** identifies a possible structured-text model. Test each changed assignment with its current tuning. A successful check is valid for that administrator, source, model, task and parameters for 24 hours. Retesting replaces the prior result for that task. A failed sample blocks that changed assignment until a successful test or a different choice.
-- **Paid access required** reflects the Cloudflare catalog. For example, [Inkling 2 Small](https://developers.cloudflare.com/workers-ai/models/inkling-2-small/) requires Workers Paid or prepaid AI Gateway credits. Studio uses a named JSON schema and turns off optional reasoning for Inkling. GPT-OSS always uses reasoning, so Studio requests low effort to leave room for the answer.
+- **Paid access required** reflects the Cloudflare catalog. For example, [Inkling 2 Small](https://developers.cloudflare.com/workers-ai/models/inkling-2-small/) requires Workers Paid or prepaid AI Gateway credits.
 - **Other workflow** covers unsupported input formats and models for images, audio, embeddings or other tasks without a matching Studio action. **Retired** models cannot be newly assigned. Neither group consumes inference quota while browsing.
 
-Studio discovers names from the provider. The compatibility profiles in [ai-compat.mjs](../plugins/emdash-studio/ai-compat.mjs) describe how to send structured output requests for known binding types. The native and chat completions response formats are both validated. Other text models can qualify through a task test using Workers AI’s message and JSON schema format. Only text is sent, including for multimodal models. Unsupported protocols may fail the test. Every new response is validated even after a successful test.
+Studio checks the [selected model’s input schema](../plugins/emdash-studio/ai-capabilities.mjs) against Cloudflare’s catalog. When both list reasoning levels, Studio offers only those they share. **Refresh catalog** reloads the available models and clears cached schemas. The [compatibility profiles](../plugins/emdash-studio/ai-compat.mjs) provide a fallback when discovery is unavailable. Studio sends only text, including for multimodal models, and validates every answer.
 
 ## Review example images
 
@@ -75,12 +85,14 @@ EmDash handles session authentication, CSRF checks, route permissions and versio
 | Unavailable or cached model | Refresh the catalog. A failed refresh keeps cached choices visible when available. Stale rows cannot authorize a new assignment. Choose a replacement if the model is no longer offered. |
 | Request rejected | Clear custom tuning and check the model’s support for structured output. |
 | Paid access, permission or quota error | Check the Cloudflare plan, model access or rate limits indicated by the error. |
-| Token limit reached | Clear a custom low cap. If the task still runs out of tokens, try a model that does not require reasoning. Studio keeps its sample token limits and never retries automatically. |
+| Token limit reached | Clear a low **Maximum tokens** value and check the limit in the confirmation dialog. If a reasoning model still shows 48 tokens for Assistant, refresh the catalog and check the task’s reasoning setting. |
 | Refusal or invalid task format | Try a JSON mode model such as the site default. Failed samples cannot approve a new model assignment. |
 | Save conflict | Another session saved first. Note the changes you want, reload settings and review the latest choices before saving. |
 | Return to the original model offline | Use **Restore defaults**, review that inference will be enabled and save. This leaves the public theme and content alone. |
 
 ## Verification
+
+The [13 December 2026 live checks](verification/2026-12-13-model-studio/README.md) cover Inkling 2 Small at High and DeepSeek V4.1 Flash at High and Maximum across all three tasks.
 
 Use Node 24 and the pinned Corepack pnpm. Run `corepack pnpm typecheck`, `corepack pnpm test`, `corepack pnpm build` and `corepack pnpm test:browser tests/browser/model-studio.spec.ts` against a populated local site. The automated tests use controlled model responses. They never require live inference, publication, a public theme change or enabling site MCP consent.
 
