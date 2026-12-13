@@ -140,6 +140,7 @@ function Catalog({ listing, slot, selected, canTest, onChoose, t }) {
 								<p className="text-xs text-kumo-subtle">
 									{m.task} · {m.author} {m.tags.length > 0 && "· " + m.tags.join(", ")} {m.price && "· " + m.price}
 								</p>
+								{m.requiresPaidAccess && <p className="text-xs font-medium">{t("Paid access required")}</p>}
 								{m.description && <p>{m.description}</p>}
 								{m.sunset && (
 									<p className="text-xs text-kumo-subtle">
@@ -598,6 +599,9 @@ export function AISettings({ onSaved, onDirty, onBusy }) {
 						<p className="text-sm">
 							{t(labels[test])} · <code>{models[test]}</code>
 						</p>
+					)}
+					{test && find(models[test])?.requiresPaidAccess && (
+						<p className="text-sm">{t("This model requires Workers Paid or prepaid AI Gateway credits.")}</p>
 					)}
 					<div className="flex gap-2">
 						<Button type="button" variant="secondary" onClick={() => setTest(null)}>

@@ -48,6 +48,8 @@ EmDash stores the non-secret `workers-ai` value using `ctx.settings.getVersioned
 
 A custom server adapter can expose `models({ page, per_page })` alongside `run(model, input, options)`. Optionally implement `schema(name)` to supply model-specific input metadata. Binding-only installations use maintained profiles. Unrecognized text models can qualify by passing a task test. A profile or sample does not guarantee future availability. Every response is still validated. Credentials belong in server bindings or host secrets.
 
+The test route asks a native AI binding for a raw HTTP response so it can distinguish access, billing, rate limit and request errors without exposing the provider’s response body. Custom adapters may also return parsed results. The test rejects truncated completions, refusals and invalid task output. Inkling 2 Small uses a named chat schema with reasoning off. GPT-OSS uses low reasoning effort. Both still require a successful task check.
+
 ## Add media after text review
 
 Use **Open saved draft** to continue in EmDash. In Lakefront, choose **Featured image** to select an existing library image or upload one. For an inline image, open the Portable Text block menu, choose **Image**, select a file and click **Insert image**. Select the block to review its alt text and caption. The [Media Library guide](https://docs.emdashcms.com/guides/media-library/) covers folders, provider support, edits and usage tracking.

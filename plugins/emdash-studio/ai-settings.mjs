@@ -3,6 +3,7 @@ import { z } from "zod";
 import { theme } from "./abilities.mjs";
 import { postSchema } from "./content.mjs";
 import { generate } from "./generate.mjs";
+import { completionIssue } from "./ai-compat.mjs";
 import { chooseView } from "./assistant.mjs";
 import { baseTheme, contrastProblem } from "./theme.mjs";
 import { AbilityError } from "./registry.mjs";
@@ -38,7 +39,7 @@ async function testModel(ai, { model, task, parameters }) {
 	}
 	const prompt =
 		task === "post"
-			? "Write a short title, excerpt and one sentence about a library opening on Monday."
+			? "The library opens Monday. Return only JSON with title, excerpt and body. Use at most eight words per field."
 			: "Suggest a white canvas with dark text and regular spacing.";
 	const value = await generate(
 		ai,
@@ -52,6 +53,33 @@ async function testModel(ai, { model, task, parameters }) {
 	);
 	if (task === "post") postSchema.parse(value);
 	else if (contrastProblem(theme.parse(value))) throw new Error();
+}
+
+// Use only the request's own status. The native binding throws an opaque
+// InferenceUpstreamError by default and its last-request fields are shared.
+function providerFailure(status) {
+	if (status === 429) return new AbilityError("Workers AI is rate limited or out of quota.", 429);
+	if (status === 402) return new AbilityError("Workers AI requires paid access. Check billing for this model.", 403);
+	if (status === 401 || status === 403)
+		return new AbilityError("Workers AI denied inference. Check the account and model permissions.", 403);
+	if (status === 400 || status === 422)
+		return new AbilityError(
+			"Workers AI rejected the request. Check the model’s structured output and tuning support.",
+			502,
+		);
+	if (status === 404) return new AbilityError("Model unavailable. Refresh the catalog and choose a current model.", 502);
+	return new AbilityError("Workers AI is unavailable for this request. Try again later or choose another model.", 502);
+}
+
+function sampleFailure(issue, task) {
+	if (issue === "length")
+		return new AbilityError(
+			"The model reached the token limit. Clear a custom token cap or choose a model that needs fewer reasoning tokens.",
+			502,
+		);
+	if (issue === "refusal") return new AbilityError("The model refused the sample. Choose a different model.", 502);
+	const expected = { post: "post", theme: "theme", assistant: "field selection" }[task];
+	return new AbilityError("The sample failed the required " + expected + " format check. Try a JSON mode model.", 502);
 }
 
 async function reserveTest(ctx) {
@@ -132,16 +160,30 @@ export function aiRoutes(config, getAI) {
 					source: listing.source,
 				});
 				const controller = new AbortController();
-				let failureStatus;
+				let failure;
 				// The timeout also cancels both the native binding and the local REST request.
 				const sample = {
 					async run(name, input) {
+						const options = { signal: controller.signal };
+						if (listing.source === "binding") options.returnRawResponse = true;
+						let result;
 						try {
-							return await ai.run(name, input, { signal: controller.signal });
+							result = await ai.run(name, input, options);
 						} catch (error) {
-							failureStatus = error?.status;
-							throw new Error();
+							failure = providerFailure(error?.status);
+							throw failure;
 						}
+						if (result instanceof Response) {
+							if (!result.ok) {
+								failure = providerFailure(result.status);
+								await result.body?.cancel();
+								throw failure;
+							}
+							result = await result.json();
+						}
+						const issue = completionIssue(result);
+						if (issue) failure = sampleFailure(issue, task);
+						return result;
 					},
 				};
 				let timer;
@@ -156,14 +198,8 @@ export function aiRoutes(config, getAI) {
 					controller.abort();
 					// A later failure invalidates a previous pass without changing site preferences.
 					await ctx.kv.set(evidenceKey(ctx, task), outcome(false));
-					if (failureStatus === 429) throw new AbilityError("Workers AI is rate limited or out of quota.", 429);
-					if ([401, 403].includes(failureStatus))
-						throw new AbilityError("Workers AI denied inference. Check the account and model permissions.", 403);
 					if (Date.now() - start >= 45000) throw new AbilityError("Workers AI did not respond in time.", 504);
-					throw new AbilityError(
-						"Model test failed. Check access, quota and structured output support for this task.",
-						502,
-					);
+					throw failure ?? sampleFailure(null, task);
 				} finally {
 					clearTimeout(timer);
 				}

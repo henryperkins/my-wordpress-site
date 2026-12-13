@@ -11,11 +11,17 @@ export const jsonModels = new Set([
 	"@cf/deepseek-ai/deepseek-r1-distill-qwen-32b",
 ]);
 
-// These binding types accept ChatCompletionsInput, not the older bare
-// JSON schema. Require a real task check even when the transport is known.
+// Keep short structured answers within their existing budgets. GPT-OSS
+// requires reasoning. Inkling defaults to high but permits turning it off.
+const reasoningEffort = new Map([
+	["@cf/openai/gpt-oss-20b", "low"],
+	["@cf/openai/gpt-oss-120b", "low"],
+	["@cf/thinkingmachines/inkling-2-small", "none"],
+]);
+
+// These profiles require a named chat schema and a successful task check.
 const chatModels = new Set([
-	"@cf/openai/gpt-oss-20b",
-	"@cf/openai/gpt-oss-120b",
+	...reasoningEffort.keys(),
 	"@cf/zai-org/glm-4.7-flash",
 	"@cf/zai-org/glm-5.2",
 	"@cf/zai-org/glm-5.3",
@@ -37,6 +43,8 @@ export function modelControls(name) {
 export function structuredInput(model, task, input) {
 	if (!chatModels.has(model)) return input;
 	const { max_tokens, response_format, ...options } = input;
+	const effort = reasoningEffort.get(model);
+	if (effort) options.reasoning_effort = effort;
 	return {
 		...options,
 		max_completion_tokens: max_tokens,
@@ -47,9 +55,19 @@ export function structuredInput(model, task, input) {
 	};
 }
 
+export function completionIssue(result) {
+	const choice = result?.choices?.[0];
+	if (choice?.finish_reason === "length" || result?.incomplete_details?.reason === "max_output_tokens")
+		return "length";
+	if (choice?.finish_reason === "content_filter" || choice?.message?.refusal) return "refusal";
+	if (choice?.finish_reason && choice.finish_reason !== "stop") return "incomplete";
+	return null;
+}
+
 // Workers AI exposes both the original response envelope and chat completions.
 // Every caller still applies its task-specific schema before using the value.
 export function structuredResponse(result) {
+	if (completionIssue(result)) return null;
 	const value = result?.response ?? result?.choices?.[0]?.message?.content;
 	if (typeof value !== "string") return value;
 	if (value.length > 65536) return null;

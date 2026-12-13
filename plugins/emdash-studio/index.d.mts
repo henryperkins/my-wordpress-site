@@ -99,7 +99,7 @@ export function createPlugin(
 					source?: "rest" | "binding";
 					models?(params: { page: number; per_page: number }): Promise<unknown[]>;
 					schema?(name: string): Promise<unknown>;
-					run(model: string, input: unknown, options?: { signal: AbortSignal }): Promise<unknown>;
+					run(model: string, input: unknown, options?: { signal: AbortSignal; returnRawResponse?: boolean }): Promise<unknown>;
 			  }
 			| null
 			| undefined

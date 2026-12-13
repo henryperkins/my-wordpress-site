@@ -42,6 +42,9 @@ function normalize(item) {
 		tags,
 		author: clean(item.author) || property("author") || name.split("/").at(-2) || "",
 		description: clean(item.description, 500),
+		requiresPaidAccess: props.some(
+			(p) => p?.property_id === "require_workers_paid" && (p.value === "true" || p.value === true),
+		),
 		price: property("price") || property("pricing") || clean(item.price),
 		sunset: Number.isFinite(retirement) ? sunset : "",
 		// This message input profile is verified in the installed binding types.

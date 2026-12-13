@@ -25,6 +25,7 @@ Tests use at most 256 output tokens, or the task’s lower configured limit. One
 
 - **JSON mode** identifies a supported model from Cloudflare’s [JSON Mode guide](https://developers.cloudflare.com/workers-ai/features/json-mode/) or catalog tags. A test is recommended. A listing alone cannot verify the account’s ability to run a model.
 - **Needs test** identifies a possible structured-text model. Test each changed assignment with its current tuning. A successful check is valid for that administrator, source, model, task and parameters for 24 hours. Retesting replaces the prior result for that task. A failed sample blocks that changed assignment until a successful test or a different choice.
+- **Paid access required** reflects the Cloudflare catalog. For example, [Inkling 2 Small](https://developers.cloudflare.com/workers-ai/models/inkling-2-small/) requires Workers Paid or prepaid AI Gateway credits. Studio uses a named JSON schema and turns off optional reasoning for Inkling. GPT-OSS always uses reasoning, so Studio requests low effort to leave room for the answer.
 - **Other workflow** covers unsupported input formats and models for images, audio, embeddings or other tasks without a matching Studio action. **Retired** models cannot be newly assigned. Neither group consumes inference quota while browsing.
 
 Studio discovers names from the provider. The compatibility profiles in [ai-compat.mjs](../plugins/emdash-studio/ai-compat.mjs) describe how to send structured output requests for known binding types. The native and chat completions response formats are both validated. Other text models can qualify through a task test using Workers AI’s message and JSON schema format. Only text is sent, including for multimodal models. Unsupported protocols may fail the test. Every new response is validated even after a successful test.
@@ -72,7 +73,10 @@ EmDash handles session authentication, CSRF checks, route permissions and versio
 | Catalog access denied | Check metadata read permissions. An already configured model may still work for inference. |
 | Missing controls | The binding profile or input schema has not confirmed support. Try the model with its defaults. |
 | Unavailable or cached model | Refresh the catalog. A failed refresh keeps cached choices visible when available. Stale rows cannot authorize a new assignment. Choose a replacement if the model is no longer offered. |
-| Failed test | Check model access, quota, response format and token budget. The active settings have not changed. |
+| Request rejected | Clear custom tuning and check the model’s support for structured output. |
+| Paid access, permission or quota error | Check the Cloudflare plan, model access or rate limits indicated by the error. |
+| Token limit reached | Clear a custom low cap. If the task still runs out of tokens, try a model that does not require reasoning. Studio keeps its sample token limits and never retries automatically. |
+| Refusal or invalid task format | Try a JSON mode model such as the site default. Failed samples cannot approve a new model assignment. |
 | Save conflict | Another session saved first. Note the changes you want, reload settings and review the latest choices before saving. |
 | Return to the original model offline | Use **Restore defaults**, review that inference will be enabled and save. This leaves the public theme and content alone. |
 

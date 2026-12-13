@@ -288,6 +288,7 @@ async function mockDashboard(
 		tags: [],
 		task: index === 3 ? "Text-to-Image" : "Text Generation",
 		support: ["supported", "supported", "test", "unsupported"][index],
+		requiresPaidAccess: name === candidate,
 		controls: index < 2 ? ["temperature", "top_p", "max_tokens"] : [],
 	}));
 	await page.route("**/model-studio/ai/status", (route) =>
@@ -367,10 +368,12 @@ test("discover models, test a post override with approval and save reviewed sett
 	await theme.getByLabel("Temperature").fill("0.3");
 	await theme.getByLabel("Maximum tokens").fill("200");
 	await post.getByRole("button", { name: "Change" }).click();
+	await expect(dialog.getByText("Paid access required")).toBeVisible();
 	await dialog.getByRole("button", { name: "Choose " + candidate }).click();
 	await expect(save).toBeDisabled();
 	await post.getByRole("button", { name: "Test model" }).click();
 	await expect(dialog.getByText(/uses inference quota/)).toBeVisible();
+	await expect(dialog.getByText(/Workers Paid or prepaid AI Gateway credits/)).toBeVisible();
 	await dialog.getByRole("button", { name: "Cancel" }).click();
 	expect(writes()).toHaveLength(0);
 	await post.getByRole("button", { name: "Test model" }).click();
