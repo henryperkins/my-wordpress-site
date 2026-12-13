@@ -48,7 +48,7 @@
 	"send_email": [
 		{
 			"name": "ENQUIRY_EMAIL",
-			"destination_address": "hello@lakefrontdigital.io",
+			"destination_address": "henry@lakefrontdigital.io",
 		},
 		// CMS login links and invitations go to their user's address, independently of enquiries.
 		// Cloudflare still enforces verified recipients and the onboarded sender domain.
@@ -59,7 +59,7 @@
 	],
 	"vars": {
 		"ENQUIRY_FROM": "website@lakefrontdigital.io",
-		"ENQUIRY_TO": "hello@lakefrontdigital.io",
+		"ENQUIRY_TO": "henry@lakefrontdigital.io",
 	},
 	// Sandboxed plugins require Worker Loader, available on Workers paid plans.
 	"worker_loaders": [{ "binding": "LOADER" }],

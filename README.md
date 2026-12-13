@@ -68,13 +68,13 @@ Cloudflare branch previews share the sample D1 database `my-wordpress-site-previ
 2. In `wrangler.jsonc`: the `send_email` binding `ENQUIRY_EMAIL` sets `destination_address`; `ENQUIRY_FROM` must be an address on the domain; `ENQUIRY_TO` must match the destination.
 3. `pnpm deploy`.
 
-Locally, Wrangler simulates the binding and logs where it wrote the message. Missing email configuration logs the enquiry in development and returns a delivery error in production. The form works without JavaScript. A valid submission that fills the spam-check field goes into the form’s **Archived** inbox for review, with its email notification suppressed.
+Locally, Wrangler simulates the binding and logs where it wrote the message. Missing email configuration logs the enquiry in development and marks the saved notification as failed in production. The form works without JavaScript. A valid submission that fills the spam-check field goes into the form’s **Archived** inbox for review, with its email notification suppressed.
 
 ## Enquiry inbox (Forms)
 
 The native `@emdash-cms/plugin-forms` dependency supplies **Forms**, **Submissions**, CSV export and the **Recent Submissions** dashboard widget. On its first activation, the local adapter creates inbox definitions for **Project enquiries** and **Website Consultation**, preserving existing definitions on later activations.
 
-Both public forms post to `/api/enquiry`. Enquiries are saved before confirmation. Failed email attempts keep their saved enquiry, and a retry reuses the same record. Retries after a successful send return the saved record. Ordinary form failures retain entered values in a private, 30-minute KV draft. Result pages bypass page caches. Inbox details show **Email notification** as `Sending`, `Sent`, `Failed` or `Suppressed (spam check)`. `Sent` means Cloudflare accepted the message.
+Both public forms post to `/api/enquiry`. Enquiries are saved before confirmation. Once the inbox saves an enquiry, the visitor sees confirmation even if the email notification fails. A retry reuses the same record. Retries after a successful send return the saved record. Ordinary form failures retain entered values in a private, 30-minute KV draft. Result pages bypass page caches. Inbox details show **Email notification** as `Sending`, `Sent`, `Failed` or `Suppressed (spam check)`. `Sent` means Cloudflare accepted the message.
 
 Public form fields, choices and copy still come from the Lakefront CMS page blocks. These Forms definitions manage the inbox; their editor does not change the public blocks. The adapter disables the stock public submit/definition routes and Portable Text form embeds, avoiding a second submission path. It does not enable extra notification emails, autoresponders, webhooks or automatic deletion. See [inbox operations and verification](docs/enquiry-inbox.md).
 

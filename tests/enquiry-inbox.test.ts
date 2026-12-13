@@ -85,15 +85,33 @@ test("accepted enquiries are saved before email and finish as new inbox records 
 	assert.equal(state.forms.rows.get(ENQUIRY_FORM_IDS.project)!.value.submissionCount, 1);
 });
 
-test("provider failure retains the enquiry as failed and rejects the request", async () => {
-	const state = fixture(async () => { throw new Error("Provider unavailable"); });
-	await assert.rejects(deliverEnquiry(enquiry, token, state.inbox));
+test("provider failure confirms the saved web enquiry and flags the notification for review", async () => {
+	const state = fixture(async () => { throw Object.assign(new Error("Private provider details"), { code: "E_RECIPIENT_SUPPRESSED" }); });
+	const id = await deliverEnquiry(enquiry, token, state.inbox);
+	assert.equal(id, await enquirySubmissionId(token, enquiry));
+	assert.equal(state.errors.length, 1);
+	assert.ok(state.errors[0]!.includes(id));
+	assert.match(state.errors[0]!, /E_RECIPIENT_SUPPRESSED/);
+	assert.doesNotMatch(state.errors[0]!, /Private provider details/);
 	assert.equal(state.submissions.rows.size, 1);
 	const record = [...state.submissions.rows.values()][0]!.value;
 	assert.equal(record.deliveryState, "failed");
 	assert.match(String(record.data.email_notification), /fail|not sent|unsent/i);
 	assert.equal(record.data.email, enquiry.email);
 	assert.equal(record.data.notes, enquiry.notes);
+});
+
+test("consultation stays confirmed if both email and the failure status update fail", async () => {
+	const state = fixture(async () => { throw new Error("Mail unavailable"); });
+	state.submissions.beforeWrite = (_id, _revision, value) => {
+		if (value.deliveryState === "failed") throw new Error("Database unavailable");
+	};
+	const request = { ...enquiry, page: "/consultation" };
+	const id = await deliverEnquiry(request, token, state.inbox);
+	assert.equal(state.submissions.rows.get(id)!.value.deliveryState, "sending");
+	assert.equal(state.errors.length, 2);
+	assert.equal(await deliverEnquiry(request, token, state.inbox), id);
+	assert.equal(state.errors.length, 2);
 });
 
 test("flagged requests are durably archived once in their own inbox without notification", async () => {
@@ -125,8 +143,9 @@ test("retrying a failed delivery reuses its inbox record and a subsequent sent r
 	const state = fixture(async () => {
 		if (++sends === 1) throw new Error("Provider unavailable");
 	});
-	await assert.rejects(deliverEnquiry(enquiry, token, state.inbox));
 	const id = await deliverEnquiry(enquiry, token, state.inbox);
+	assert.equal(state.submissions.rows.get(id)!.value.deliveryState, "failed");
+	assert.equal(await deliverEnquiry(enquiry, token, state.inbox), id);
 	assert.equal(await deliverEnquiry(enquiry, token, state.inbox), id);
 	assert.equal(sends, 2);
 	assert.equal(state.submissions.rows.size, 1);
@@ -158,6 +177,7 @@ test("simultaneous retries cannot send the same enquiry twice", { timeout: 2000 
 	releaseSend.resolve();
 	const results = await settled;
 	assert.equal(results[0]!.status, "fulfilled");
+	assert.deepEqual(results[1], results[0]);
 	assert.equal(sends, 1);
 	assert.equal(state.submissions.rows.size, 1);
 	assert.equal([...state.submissions.rows.values()][0]!.value.deliveryState, "sent");
@@ -233,7 +253,7 @@ test("an unacknowledged successful send returns success, logs the failure and is
 	assert.equal(state.submissions.rows.get(id)!.value.deliveryState, "sending");
 	assert.equal(state.errors.length, 1);
 	assert.match(state.errors[0]!, /sent.*status.*could not be saved/i);
-	await assert.rejects(deliverEnquiry(enquiry, token, state.inbox));
+	assert.equal(await deliverEnquiry(enquiry, token, state.inbox), id);
 	assert.equal(sends, 1, "delivery was already accepted by the provider, so a retry must not send it again");
 });
 

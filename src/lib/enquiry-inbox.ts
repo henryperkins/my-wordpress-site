@@ -69,10 +69,9 @@ export async function deliverEnquiry(enquiry: Enquiry, token: SubmissionKey, inb
 			// A failed transport can still have accepted the message. Never resend from voice.
 			if (existing.value.deliveryState !== "sent") throw new Error("Owner notification needs review");
 		}
-		// A flagged retry of a saved request cannot change its triage or trigger an email.
-		if (existing && (suspectedSpam || existing.value.deliveryState === "sent" || existing.value.deliveryState === "suppressed")) return id;
-		// A provider outcome can be ambiguous if the Worker stops after sending. Leave that record for review.
-		if (existing && existing.value.deliveryState !== "failed") throw new Error("This enquiry's email delivery is already in progress or needs review");
+		// A saved web request is confirmed even if its notification is still in flight.
+		// Only a known failure can be retried, and never on a flagged request.
+		if (existing && (suspectedSpam || existing.value.deliveryState !== "failed")) return id;
 		const submission: StoredEnquiry = existing ? {
 			...existing.value,
 			data: { ...existing.value.data, email_notification: "Sending" },
@@ -116,7 +115,13 @@ export async function deliverEnquiry(enquiry: Enquiry, token: SubmissionKey, inb
 	} catch (error) {
 		try { await markDelivery(id, "failed", inbox); }
 		catch (updateError) { inbox.logError?.(`Failed delivery status could not be saved: ${String(updateError)}`); }
-		throw error;
+		// Voice intake distinguishes an unconfirmed notification from a completed send.
+		if (typeof token === "object") throw error;
+		// Keep provider messages (which can contain contact details) out of logs.
+		const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
+		const reason = typeof code === "string" && /^E_[A-Z0-9_]{1,60}$/.test(code) ? code : "unknown";
+		inbox.logError?.(`Notification failed for saved enquiry ${id} (${reason})`);
+		return id;
 	}
 	try { await markDelivery(id, "sent", inbox); }
 	catch (error) {

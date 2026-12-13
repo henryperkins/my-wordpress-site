@@ -16,6 +16,6 @@ export async function openEnquiryInbox(locals: App.Locals, origin: string): Prom
 		forms: new PluginStorageRepository<FormDefinition>(db, ENQUIRY_PLUGIN_ID, "forms", ["status", "createdAt", "slug"]),
 		submissions: new PluginStorageRepository<StoredEnquiry>(db, ENQUIRY_PLUGIN_ID, "submissions", ENQUIRY_SUBMISSION_INDEXES),
 		send: (enquiry) => sendEnquiry(enquiry, origin),
-		logError: (message) => console.error("[enquiry] inbox metadata update failed", message),
+		logError: (message) => console.error("[enquiry]", message),
 	};
 }

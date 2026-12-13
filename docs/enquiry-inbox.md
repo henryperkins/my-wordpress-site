@@ -44,7 +44,7 @@ Without JavaScript, a failed return URL carries the UUID back to its hidden
 field. The key is not authentication and grants no read access. Changed details
 or a new key create a separate enquiry.
 
-Ordinary form validation and delivery failures retain normalized form values and
+Ordinary form validation and inbox storage failures retain normalized form values and
 field errors for 30 minutes in the adapter's existing `SESSION` KV binding. Each
 failure uses a fresh `lf-enquiry-draft:` key with KV `expirationTtl: 1800`;
 `lf_enquiry_draft` is an opaque HttpOnly, SameSite=Lax cookie, Secure on HTTPS.
@@ -60,9 +60,13 @@ feedback and the retry link still work.
 Insert-only and revision-fenced writes prevent concurrent requests from claiming
 the same send and preserve owner triage changes. The adapter also replaces the
 stock admin update handler with revision-fenced writes, so an owner edit cannot
-restore an old delivery state over an accepted send. A failed mail attempt retains
-the enquiry and can be retried. A recorded successful send is never automatically
-repeated. If the Worker ends after provider acceptance but before recording it,
+restore an old delivery state over an accepted send.
+
+Both web forms confirm receipt once the inbox has saved the enquiry, even if
+notification fails. Check Forms for failed
+notifications and the Worker logs for the submission ID and provider error code
+when available. Resubmitting with the same key retries a failed notification.
+A recorded successful send is never automatically repeated. If the Worker ends after provider acceptance but before recording it,
 the enquiry stays `Sending`; inspect delivery logs before manually handling it.
 Provider errors can themselves be ambiguous, so exactly-once email is not
 guaranteed. Mail acceptance followed by an acknowledgement-write failure returns
