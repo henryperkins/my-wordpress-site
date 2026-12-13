@@ -1,0 +1,43 @@
+// One line bridges adjacent links. Page and section semantics always come from the
+// real links, which also supply the static underline without JS or in high contrast.
+export function followNavigation(nav: HTMLElement) {
+	const motion = matchMedia("(prefers-reduced-motion: no-preference) and (forced-colors: none)");
+	const links = [...nav.querySelectorAll<HTMLElement>(":scope > a, :scope > [data-navgroup] > button")];
+	let hovered: HTMLElement | undefined;
+	const position = () => {
+		if (!motion.matches || !nav.offsetWidth) {
+			hovered = undefined;
+			delete nav.dataset.ink;
+			return;
+		}
+		const selected = hovered ?? links.find((link) => link.matches(":focus-visible"))
+			?? links.find((link) => link.matches("[aria-current], .is-current"));
+		if (selected) {
+			const box = selected.getBoundingClientRect();
+			const edge = box.left - nav.getBoundingClientRect().left + 14;
+			const width = box.width - (selected.matches("button") ? 46 : 28);
+			nav.style.setProperty("--ink-x", edge + "px");
+			nav.style.setProperty("--ink-scale", String(Math.max(width, 1) / 64));
+		}
+		const starting = !nav.dataset.ink || nav.dataset.ink === "off";
+		nav.dataset.ink = selected ? (starting ? "start" : "on") : "off";
+	};
+	for (const link of links) {
+		link.addEventListener("pointerenter", (event) => {
+			if (event.pointerType === "touch") return;
+			hovered = link;
+			position();
+		});
+	}
+	const release = () => {
+		hovered = undefined;
+		position();
+	};
+	nav.addEventListener("pointerleave", release);
+	nav.addEventListener("focusin", release);
+	nav.addEventListener("focusout", () => requestAnimationFrame(position));
+	motion.addEventListener("change", position);
+	new ResizeObserver(position).observe(nav);
+	position();
+	return position;
+}

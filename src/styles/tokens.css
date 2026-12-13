@@ -329,5 +329,6 @@ code,kbd,pre,samp{font-family:var(--font-mono)}
 [data-theme]{background-color:var(--surface-canvas);color:var(--text-body)}
 ::selection{background:var(--lake-mist);color:var(--lake-navy)}
 :focus-visible{outline:2px solid var(--focus-ring-color);outline-offset:2px}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:1ms!important;transition-duration:0s!important}}
+/* Dropping the property list also cancels transitions already in progress. */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:1ms!important;transition:none!important}}
 }

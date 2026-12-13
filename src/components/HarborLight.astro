@@ -1,20 +1,31 @@
 ---
 // Companion to the daytime lake print. The founder's name and role are present as text.
+interface Props { index: number }
+const disc = `harbor-disc-${Astro.props.index}`;
 ---
 <svg viewBox="0 0 400 400" fill="none" aria-hidden="true" focusable="false" class="harbor-light">
+	<defs>
+		<clipPath id={disc}><circle cx="200" cy="200" r="166" /></clipPath>
+	</defs>
 	<circle cx="200" cy="200" r="186" stroke="var(--current-teal)" stroke-width="5" stroke-dasharray="1 6.304" />
 	<circle cx="200" cy="200" r="176" stroke="var(--current-teal)" />
 	<circle cx="200" cy="200" r="166" fill="var(--lake-navy)" />
 	<!-- A moon and a light across the harbor -->
 	<circle cx="133" cy="119" r="34" fill="var(--harbor-gold)" />
-	<path d="M254 149L41 199a159 159 0 0 1 8-54z" fill="var(--teal-200)" />
-	<path d="M254 149L41 199a159 159 0 0 0 5 44z" fill="var(--foam-aqua)" />
-	<path d="M255 149l86-29 14 37z" fill="var(--foam-aqua)" />
-	<path d="M118 173h81m-117 8h40m-58 42h96m125-84h50" stroke="var(--foam-white)" stroke-width="1.5" />
+	<g clip-path={`url(#${disc})`}>
+		<g class="harbor-sweep">
+			<g class="harbor-beam">
+				<path d="M254 149L-20 212v-68z" fill="var(--teal-200)" />
+				<path d="M254 149L-20 212v59z" fill="var(--foam-aqua)" />
+				<path d="M255 149l154-52v65z" fill="var(--foam-aqua)" />
+				<path d="M118 173h81m-117 8h40m-58 42h96m125-84h50" stroke="var(--foam-white)" stroke-width="1.5" />
+			</g>
+		</g>
+	</g>
 	<path d="M157 63v12m-6-6h12m120 16v14m-7-7h14m-82 13v6m-3-3h6m-99 92v9m-4-5h8M73 126v9m-4-5h8" stroke="var(--foam-white)" stroke-width="2" />
 	<!-- The lantern room, iron railing and two keepers' buildings -->
 	<path d="M254 101v22m-24 13 24-18 24 18z" fill="var(--teal-400)" stroke="var(--foam-white)" stroke-width="2"/>
-	<path d="M238 136h32v23h-32z" fill="var(--harbor-gold)"/>
+	<path class="harbor-lamp" d="M238 136h32v23h-32z" fill="var(--harbor-gold)"/>
 	<path d="M248 136v23m12-23v23" stroke="var(--lake-navy)" stroke-width="2" />
 	<path d="M225 164h58l-9 14h-40zM234 178h40l8 95h-56z" fill="var(--foam-white)" />
 	<path d="M256 178h18l8 95h-26z" fill="var(--foam-aqua)" />
@@ -27,10 +38,33 @@
 	<path d="M58 285h284a166 166 0 0 1-284 0" fill="var(--current-teal)" />
 	<path d="M76 310c68 22 160-29 245 3a166 166 0 0 1-245-3" fill="var(--deep-water)" />
 	<path d="M24 285h352m-277 12h78m42 0h73m-165 16h54m35 9h50m-80 18h37" stroke="var(--foam-white)" stroke-width="2"/>
-	<path d="M232 302h38m-30 7h17m-9 22h11" stroke="var(--harbor-gold)" stroke-width="3"/>
+	<path class="harbor-glint" d="M232 302h38m-30 7h17m-9 22h11" stroke="var(--harbor-gold)" stroke-width="3"/>
 </svg>
+<script>
+	if ("IntersectionObserver" in window && matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+		const arrival = new IntersectionObserver((entries) => {
+			for (const entry of entries) {
+				if (entry.intersectionRatio < .4) continue;
+				entry.target.setAttribute("data-lit", "");
+				arrival.unobserve(entry.target);
+			}
+		}, { threshold: .4 });
+		for (const light of document.querySelectorAll(".harbor-light")) arrival.observe(light);
+	}
+</script>
 <style>
 	.harbor-light { width: min(100%, 360px); justify-self: center; }
+	@media (prefers-reduced-motion: no-preference) {
+		.harbor-sweep, .harbor-beam { transform-origin: 254px 149px; }
+		.harbor-beam { transition: transform var(--dur-tide) var(--ease-current); }
+		.harbor-light[data-lit] .harbor-sweep { animation: beam-sweep 2.1s var(--ease-current); }
+		.harbor-light[data-lit] .harbor-lamp { animation: beam-light 2.1s var(--ease-current); }
+		.harbor-light[data-lit] .harbor-glint { animation: harbor-reflection 2.1s var(--ease-current); }
+		@media (hover: hover) { .harbor-light:hover .harbor-beam { transform: rotate(12deg); } }
+	}
+	@keyframes beam-sweep { 46% { transform: rotate(21deg); } }
+	@keyframes beam-light { 45% { fill: #fff2bc; } }
+	@keyframes harbor-reflection { 45% { transform: translateX(-20px); stroke: #fff2bc; } }
 	@media (max-width: 900px) {
 		.harbor-light { width: min(55vw, 232px); }
 	}

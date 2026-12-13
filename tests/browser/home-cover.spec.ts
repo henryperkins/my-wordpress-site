@@ -26,6 +26,8 @@ test("illustrated starting points remain direct links without scripts", async ({
 	try {
 		const page = await context.newPage();
 		await page.goto(`${baseURL}/`);
+		await expect(page.locator(".lake-print")).toBeVisible();
+		await expect(page.locator(".lake-switch")).toBeHidden();
 		const choices = page.locator(".lfw-paths--prints");
 		await expect(choices.getByRole("link")).toHaveCount(4);
 		await expect(choices.locator(".route-print[aria-hidden=true]")).toHaveCount(4);

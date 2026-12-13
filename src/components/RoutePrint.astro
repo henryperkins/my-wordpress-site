@@ -11,15 +11,15 @@ const { icon } = Astro.props;
 		{icon === "layout-template" && (
 			<g>
 				<circle cx="94" cy="35" r="19" fill="var(--harbor-gold)" stroke="none" />
-				<path d="M13 47h80v59H13z" fill="var(--lake-navy)" />
-				<path d="M20 39h80v59H20z" fill="var(--foam-aqua)" />
+				<path class="window-back" d="M13 47h80v59H13z" fill="var(--lake-navy)" />
+				<path class="window-middle" d="M20 39h80v59H20z" fill="var(--foam-aqua)" />
 				<path d="M27 31h80v59H27z" fill="var(--foam-white)" />
 				<path d="M27 31h80v12H27z" fill="var(--current-teal)" />
 				<path d="M33 37h14" stroke="var(--foam-white)" stroke-width="3" stroke-dasharray="3 2" />
 			</g>
 		)}
 		{icon === "settings" && (
-			<g>
+			<g class="orbit">
 				<circle cx="64" cy="64" r="44" fill="var(--current-teal)" />
 				<path d="M24 48l80 32M48 104l32-80" stroke="var(--foam-white)" stroke-width="9" />
 				<circle cx="64" cy="64" r="29" fill="var(--foam-white)" />
@@ -29,8 +29,8 @@ const { icon } = Astro.props;
 		)}
 		{icon === "code-xml" && (
 			<g>
-				<path d="M13 82l51-26 51 26-51 26z" fill="var(--lake-navy)" />
-				<path d="M13 66l51-26 51 26-51 26z" fill="var(--foam-aqua)" />
+				<path class="stack-base" d="M13 82l51-26 51 26-51 26z" fill="var(--lake-navy)" />
+				<path class="stack-middle" d="M13 66l51-26 51 26-51 26z" fill="var(--foam-aqua)" />
 				<path d="M13 50l51-26 51 26-51 26z" fill="var(--foam-white)" />
 				<path d="M95 35V11m-12 12h24" stroke-dasharray="3 2" />
 				<circle cx="95" cy="23" r="6" fill="var(--harbor-gold)" />
@@ -41,7 +41,7 @@ const { icon } = Astro.props;
 				<circle cx="86" cy="39" r="22" fill="var(--harbor-gold)" stroke="none" />
 				<path d="M18 92h24V76h22V60h22V44h22v61H18z" fill="var(--current-teal)" />
 				<path d="M42 77v28m22-45v45m22-61v61" />
-				<path d="M23 67l38-38m-17 0h17v17" stroke-width="4" />
+				<path class="growth-arrow" d="M23 67l38-38m-17 0h17v17" stroke-width="4" />
 			</g>
 		)}
 	</svg>
@@ -60,7 +60,19 @@ const { icon } = Astro.props;
 	.route-print :global([data-icon="code-xml"]) { transform: translateY(-42%); }
 	.route-print :global([data-icon="chart-column"]) { transform: translate(45%, 57%); color: var(--foam-white); }
 	@media (prefers-reduced-motion: no-preference) {
-		.route-print { transition: transform var(--dur-base) var(--ease-current); }
-		:global(.lfw-path--go:is(:hover, :focus-within)) .route-print { transform: translateY(-4px); }
+		/* The link stays put while each print responds in its own way. */
+		.route-print, .route-print :is(.window-back, .window-middle, .orbit, .stack-base, .stack-middle, .growth-arrow) {
+			transition: transform var(--dur-slow) var(--ease-current);
+		}
+		.orbit { transform-origin: 64px 64px; }
+		:global(.lfw-path--go:is(:hover, :focus-within)) .route-print {
+			transform: translateY(-4px);
+			.window-back { transform: translate(-6px, 7px); }
+			.window-middle { transform: translate(-3px, 3.5px); }
+			.orbit { transform: rotate(42deg); }
+			.stack-base { transform: translateY(12px); }
+			.stack-middle { transform: translateY(6px); }
+			.growth-arrow { transform: translate(8px, -8px); }
+		}
 	}
 </style>

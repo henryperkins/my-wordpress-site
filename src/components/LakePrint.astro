@@ -1,5 +1,6 @@
 ---
 import Photo from "./Photo.astro";
+import "../styles/lake-scene.css";
 
 // A cut-paper view from Lake Michigan. The water is the existing responsive lake photo.
 // SVG paint servers use an instance prefix so a second block can share the page.
@@ -10,74 +11,118 @@ const paint = (key: string) => `url(#${prefix}-${key})`;
 const arc = (r: number) => `M${300-r},300a${r},${r} 0 1,1 ${2*r},0a${r},${r} 0 1,1 -${2*r},0`;
 ---
 
-<div class="lake-print" aria-hidden="true">
-	<div class="water"><Photo photo="ripple" decorative priority={index === 0} layout="lakePrint" /></div>
-	<svg viewBox="0 0 600 600" fill="none" focusable="false">
-		<defs>
-			<clipPath id={prefix+"-disc"}><circle cx="300" cy="300" r="248" /></clipPath>
-			<pattern id={prefix+"-windows"} width="7" height="10" patternUnits="userSpaceOnUse">
-				<path d="M1 1v6" stroke="var(--foam-white)" stroke-width="2" opacity=".6" />
-			</pattern>
-			<pattern id={prefix+"-lines"} width="5" height="6" patternUnits="userSpaceOnUse">
-				<path d="M0 1h5" stroke="var(--foam-white)" stroke-width="1.4" />
-			</pattern>
-			<pattern id={prefix+"-dots"} width="4" height="4" patternUnits="userSpaceOnUse">
-				<circle cx="1" cy="1" r=".95" fill="var(--lake-navy)" />
-			</pattern>
-		</defs>
-		<!-- Chart perimeter, with a north mark and bearings. -->
-		<g stroke="var(--current-teal)">
-			<path d={arc(263)} stroke-width=".8" />
-			<path d={arc(273)} stroke-dasharray="1 6.148" stroke-width="5" opacity=".72" />
-			{Array.from({ length: 24 }, (_, i) => <path d="M300 37V24" transform={`rotate(${i*15} 300 300)`} />)}
-		</g>
-		<path d="M300 6l8 22-8-4-8 4z" fill="var(--lake-navy)" />
-		<g clip-path={paint("disc")}>
-			<path d="M52 52h496v309H52z" fill="var(--teal-100)" />
-			<path d="M52 52h496v309H52z" fill={paint("dots")} opacity=".16" />
-			<circle cx="395" cy="212" r="109" fill="var(--harbor-gold)" />
-			<path d="M40 193h109q22 0 22-12t-22-12H40m198 66h131q16 0 16-6t-16-6H280m159-57h132v-21h-92q-40 0-40 21" fill="var(--foam-white)" />
-			<path d="M54 203h149m160 41h98m22-69h66" stroke="var(--foam-white)" stroke-width="3" />
-			<!-- Far shore and the stepped towers of the Loop -->
-			<path fill="var(--foam-aqua)" d="M51 268h37v-32h31v47h26v-30h40v-25h36v44h43v-77h29v71h22v-16h18v47h49v-23h22v39h29v-25h38v36h23v-13h28v20h29v32H51z" />
-			<path fill="var(--current-teal)" d="M54 320h28v-41h25v-70h8v-9h16v9h6v108h16v45H54zm198 42V241h45v99h9v-53h20v75zm123 0v-47h28v-18h22v65z" />
-			<path fill={paint("lines")} d="M111 214h17v110h-17zm145 33h31v83h-31zm151 54h12v50h-12z" />
-			<g fill="var(--lake-navy)">
-				<path d="M144 362V227h17v-67h19v-42h39v42h14v100h16v102z"/>
-				<path d="M188 119V65m22 54V65" stroke="var(--lake-navy)" stroke-width="4"/>
-				<path d="M188 79V60m22 19V60" stroke="var(--lake-navy)" stroke-width="1.5"/>
-				<path d="M320 362l10-180h33l10 180z"/>
-				<path d="M334 182v-45m25 45v-45" stroke="var(--lake-navy)" stroke-width="2.5" />
+<div class="lake-scene" data-lake-scene data-arriving>
+	<div class="lake-print" aria-hidden="true" id={prefix}>
+		<div class="water"><Photo photo="ripple" decorative priority={index === 0} layout="lakePrint" /></div>
+		<svg viewBox="0 0 600 600" fill="none" focusable="false">
+			<defs>
+				<linearGradient id={prefix+"-night"} x1="0" y1="0" x2="0" y2="1">
+					<stop stop-color="#051e35" />
+					<stop offset=".58" stop-color="#164962" />
+					<stop offset="1" stop-color="#4e9da8" />
+				</linearGradient>
+				<clipPath id={prefix+"-disc"}><circle cx="300" cy="300" r="248" /></clipPath>
+				<pattern id={prefix+"-windows"} width="7" height="10" patternUnits="userSpaceOnUse">
+					<path d="M1 1v6" stroke="var(--foam-white)" stroke-width="2" opacity=".6" />
+				</pattern>
+				<pattern id={prefix+"-lines"} width="5" height="6" patternUnits="userSpaceOnUse">
+					<path d="M0 1h5" stroke="var(--foam-white)" stroke-width="1.4" />
+				</pattern>
+				<pattern id={prefix+"-dots"} width="4" height="4" patternUnits="userSpaceOnUse">
+					<circle cx="1" cy="1" r=".95" fill="var(--lake-navy)" />
+				</pattern>
+			</defs>
+			<!-- Chart perimeter, with a north mark and bearings. -->
+			<g class="lake-bearings" stroke="var(--current-teal)">
+				<path d={arc(263)} stroke-width=".8" />
+				<path d={arc(273)} stroke-dasharray="1 6.148" stroke-width="5" opacity=".72" />
+				{Array.from({ length: 24 }, (_, i) => <path d="M300 37V24" transform={`rotate(${i*15} 300 300)`} />)}
 			</g>
-			<path d="M145 228h14v104h-14zm20-64h12v162h-12zm18-42h18v202h-18zm39 44h9v153h-9z" fill={paint("windows")} />
-			<path d="M203 118h16v222h-16z" fill="var(--navy-700)" />
-			<g stroke="var(--foam-aqua)" stroke-width="2">
-				<path d="M332 190l29 35-33 40 38 40-43 43m38-158-31 35 34 40-38 40 43 43M330 225h32m-34 40h36m-38 40h40" />
+			<path class="lake-needle" d="M300 6l8 22-8-4-8 4z" fill="var(--lake-navy)" />
+			<g clip-path={paint("disc")}>
+				<path d="M52 52h496v309H52z" fill="var(--teal-100)" />
+				<path d="M52 52h496v309H52z" fill={paint("dots")} opacity=".16" />
+				<path class="lake-night" d="M52 52h496v309H52z" fill={paint("night")} />
+				<g class="lake-stars" fill="var(--foam-white)">
+					{[[105,188],[144,151],[165,124],[217,101],[239,145],[284,85],[287,122],[322,144],[359,116],[370,82],[401,96],[467,131],[509,222],[417,224],[298,202],[276,184],[128,209]].map(([x,y]) =>
+						<circle cx={x} cy={y} r="1.6" />
+					)}
+					<path d="M245 92v16m-8-8h16m61 22v10m-5-5h10m51 54v14m-7-7h14m113 28v10m-5-5h10" stroke="var(--foam-white)" stroke-width="2" />
+				</g>
+				<circle class="lake-sun" cx="395" cy="212" r="109" fill="var(--harbor-gold)" />
+				<g class="lake-moon">
+					<circle cx="431" cy="164" r="73" stroke="var(--foam-aqua)" stroke-dasharray="2 5" opacity=".7" />
+					<path d="M432 106a58 58 0 1 0 53 82 52 52 0 0 1-53-82z" fill="#ffe5a0" />
+				</g>
+				<g class="lake-clouds">
+					<path d="M40 193h109q22 0 22-12t-22-12H40m198 66h131q16 0 16-6t-16-6H280m159-57h132v-21h-92q-40 0-40 21" fill="var(--foam-white)" />
+					<path d="M54 203h149m160 41h98m22-69h66" stroke="var(--foam-white)" stroke-width="3" />
+				</g>
+				<!-- Far shore and the stepped towers of the Loop -->
+				<path class="lake-far" fill="var(--foam-aqua)" d="M51 268h37v-32h31v47h26v-30h40v-25h36v44h43v-77h29v71h22v-16h18v47h49v-23h22v39h29v-25h38v36h23v-13h28v20h29v32H51z" />
+				<path class="lake-middle" fill="var(--current-teal)" d="M54 320h28v-41h25v-70h8v-9h16v9h6v108h16v45H54zm198 42V241h45v99h9v-53h20v75zm123 0v-47h28v-18h22v65z" />
+				<path class="lake-facade" fill={paint("lines")} d="M111 214h17v110h-17zm145 33h31v83h-31zm151 54h12v50h-12z" />
+				<g fill="var(--lake-navy)">
+					<path d="M144 362V227h17v-67h19v-42h39v42h14v100h16v102z"/>
+					<path class="lake-mast" d="M188 119V65m22 54V65" stroke="var(--lake-navy)" stroke-width="4"/>
+					<path class="lake-mast" d="M188 79V60m22 19V60" stroke="var(--lake-navy)" stroke-width="1.5"/>
+					<path d="M320 362l10-180h33l10 180z"/>
+					<path class="lake-mast" d="M334 182v-45m25 45v-45" stroke="var(--lake-navy)" stroke-width="2.5" />
+				</g>
+				<path class="lake-facade" d="M145 228h14v104h-14zm20-64h12v162h-12zm18-42h18v202h-18zm39 44h9v153h-9z" fill={paint("windows")} />
+				<path d="M203 118h16v222h-16z" fill="var(--navy-700)" />
+				<g stroke="var(--foam-aqua)" stroke-width="2">
+					<path d="M332 190l29 35-33 40 38 40-43 43m38-158-31 35 34 40-38 40 43 43M330 225h32m-34 40h36m-38 40h40" />
+				</g>
+				<path class="lake-pier" fill="var(--deep-water)" d="M61 366v-51h21v-22h36v42h21v-59h47v64h22v-61h29v44h44v-40h32v55h49v-17h26v19h44v-15h30v24h60v-9h31v26z" />
+				<path class="lake-facade" fill={paint("windows")} d="M88 298h23v50H88zm55-17h38v64h-38zm71 4h16v57h-16zm71 4h22v54h-22z" />
+				<!-- Each circuit follows the actual window bays of the skyline. -->
+				<g stroke="#ffda81" stroke-width="2.35" stroke-dasharray="6 14">
+					<path class="lake-windows" d="M148 231v38M155 251v20M169 171v98M176 181v48M183 131v110M190 151v118M197 131v108M225 171v100" />
+					<path class="lake-windows" d="M92 301v42M99 321v26M106 311v28M148 291v46M155 281v60M169 301v40M176 291v43M218 291v43M225 301v38M288 311v30M295 291v48M302 301v36" />
+					<path class="lake-windows" stroke-dasharray="none" stroke-width="1.8" d="M111 223h17M111 235h17M111 241h17M111 259h17M111 277h17M256 253h31M256 271h31M256 289h23M407 307h12M407 319h12" />
+				</g>
+				<path d="M52 351h496v18H52z" fill="var(--lake-navy)" />
+				<!-- The photograph shows through successive screen-printed bands. -->
+				<path d="M45 365h510v194H45z" fill="var(--current-teal)" opacity=".52" />
+				<path d="M38 386q115-19 260 20t266-6v158H38z" fill="var(--deep-water)" opacity=".55"/>
+				<path d="M49 445q93 36 277-3t228-16v137H49z" fill="var(--lake-navy)" opacity=".68"/>
+				<path class="lake-night" d="M45 369h510v194H45z" fill="#041d35" fill-opacity=".6" />
+				<g class="lake-reflection" stroke="#ffda81" stroke-linecap="round">
+					<path d="M396 376h66m-43 7h53m-74 6h49m-40 14h57m-62 6h31m-29 30h76m-48 8h28m-46 8h49m-42 11h24m-42 9h27m-9 8h12" stroke-width="3" />
+				</g>
+				<g class="lake-ripples" stroke="var(--foam-white)" stroke-linecap="round">
+					<path d="M50 369h500m-446 8h77m37 0h30m107 0h168m-399 12h34m-27 8h69m58-13h43m-71 24h68m-140 12h25m239 21h64m-46 11h33m-276 29h98m-76 11h60" stroke-width="2" />
+					{[0,1,2,3,4].map(i => <path d="M81 455Q197 540 365 478t169-16" transform={`translate(0 ${i*10})`} opacity=".65" />)}
+				</g>
+				<!-- A sloop cutting across the foreground -->
+				<g class="lake-voyage"><g class="lake-sloop">
+					<path class="lake-sail" fill="var(--foam-white)" d="M395 409h-82q62-52 82-151zm6-115 46 115h-46z" />
+					<path fill="var(--lake-navy)" d="M397 254h3v165h-3zM303 415h155l-19 16H323z" />
+					<path fill="var(--harbor-gold)" d="M397 254v16l-33-8z" />
+					<path class="lake-wake" d="M292 432h155m-129 8h74" stroke="var(--foam-white)" stroke-width="3"/>
+				</g></g>
 			</g>
-			<path fill="var(--deep-water)" d="M61 366v-51h21v-22h36v42h21v-59h47v64h22v-61h29v44h44v-40h32v55h49v-17h26v19h44v-15h30v24h60v-9h31v26z" />
-			<path fill={paint("windows")} d="M88 298h23v50H88zm55-17h38v64h-38zm71 4h16v57h-16zm71 4h22v54h-22z" />
-			<path d="M52 351h496v18H52z" fill="var(--lake-navy)" />
-			<!-- The photograph shows through successive screen-printed bands. -->
-			<path d="M45 365h510v194H45z" fill="var(--current-teal)" opacity=".52" />
-			<path d="M38 386q115-19 260 20t266-6v158H38z" fill="var(--deep-water)" opacity=".55"/>
-			<path d="M49 445q93 36 277-3t228-16v137H49z" fill="var(--lake-navy)" opacity=".68"/>
-			<g stroke="var(--foam-white)" stroke-linecap="round">
-				<path d="M50 369h500m-446 8h77m37 0h30m107 0h168m-399 12h34m-27 8h69m58-13h43m-71 24h68m-140 12h25m239 21h64m-46 11h33m-276 29h98m-76 11h60" stroke-width="2" />
-				{[0,1,2,3,4].map(i => <path d="M81 455Q197 540 365 478t169-16" transform={`translate(0 ${i*10})`} opacity=".65" />)}
-			</g>
-			<!-- A sloop cutting across the foreground -->
-			<path fill="var(--foam-white)" d="M395 409h-82q62-52 82-151zm6-115 46 115h-46z" />
-			<path fill="var(--lake-navy)" d="M397 254h3v165h-3zM303 415h155l-19 16H323z" />
-			<path fill="var(--harbor-gold)" d="M397 254v16l-33-8z" />
-			<path d="M292 432h155m-129 8h74" stroke="var(--foam-white)" stroke-width="3"/>
-		</g>
-		<path d={arc(248)} stroke="var(--lake-navy)" stroke-width="1.3"/>
-		<path d="M247 138q12-3 21 7 4-12 18-14m-14-23q9 0 15 8 7-10 17-8m-5 51q10-4 19 3 3-10 15-13" stroke="var(--lake-navy)" stroke-width="3" stroke-linecap="round"/>
-		<path d="M18 368h80m411 0h73" stroke="var(--lake-navy)" stroke-width="2"/>
-		<circle cx="45.9" cy="368" r="5" fill="var(--lake-navy)" />
-		<circle cx="554.1" cy="368" r="5" fill="var(--lake-navy)" />
-	</svg>
+			<path d={arc(248)} stroke="var(--lake-navy)" stroke-width="1.3"/>
+			<path class="lake-gulls" d="M247 138q12-3 21 7 4-12 18-14m-14-23q9 0 15 8 7-10 17-8m-5 51q10-4 19 3 3-10 15-13" stroke="var(--lake-navy)" stroke-width="3" stroke-linecap="round"/>
+			<path d="M18 368h80m411 0h73" stroke="var(--lake-navy)" stroke-width="2"/>
+			<circle cx="45.9" cy="368" r="5" fill="var(--lake-navy)" />
+			<circle cx="554.1" cy="368" r="5" fill="var(--lake-navy)" />
+		</svg>
+	</div>
+	<button type="button" class="lake-switch" aria-label="Show night view of Chicago" aria-controls={prefix} hidden>
+		<span class="lake-switch__badge" aria-hidden="true">
+			<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+				<g class="lake-switch__moon"><path d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z" /><path d="M17 3v6m-3-3h6"/></g>
+				<g class="lake-switch__sun"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v2m0 17v2M1.5 12h2m17 0h2M4.5 4.5 6 6m12 12 1.5 1.5m-15 0L6 18M18 6l1.5-1.5"/></g>
+			</svg>
+			<span class="lake-switch__label">Night view</span>
+		</span>
+	</button>
 </div>
+<script>
+	import "../scripts/lake-scene";
+</script>
 <style>
 	.lake-print {
 		position: relative;

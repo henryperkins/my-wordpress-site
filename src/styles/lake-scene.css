@@ -1,0 +1,111 @@
+/* A switch within the compass print. The surrounding page never changes theme. */
+.lake-scene { position: relative; container-type: inline-size; }
+.lake-switch {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: flex-end;
+	justify-content: flex-end;
+	width: 100%;
+	height: 100%;
+	background: none;
+	border: 0;
+	padding: 0;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+}
+.lake-switch[hidden] { display: none; }
+.lake-switch__badge {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	min-height: 44px;
+	padding-inline: 14px;
+	background: var(--foam-white);
+	border: 1px solid #9cbfc3;
+	border-radius: 24px;
+	color: var(--deep-water);
+	font: 700 14px/1.2 var(--font-display);
+}
+.lake-switch__label { width: 5.5em; text-align: center; }
+.lake-switch:focus-visible { outline: none; box-shadow: none; }
+.lake-switch:focus-visible .lake-switch__badge { outline: 2px solid transparent; box-shadow: var(--ring-focus); }
+.lake-switch:where(:hover, :focus-visible) .lake-switch__badge { border-color: var(--deep-water); background: #eaf4f3; }
+.lake-switch__sun, [data-night] .lake-switch__moon { opacity: 0; }
+[data-night] .lake-switch__sun { opacity: 1; }
+[data-night] .lake-switch__badge { background: var(--lake-navy); border-color: var(--lake-navy); color: var(--foam-white); }
+[data-night] .lake-switch__badge svg { color: #ffda81; }
+@container (max-width: 455px) {
+	.lake-switch__label { display: none; }
+	.lake-switch__badge { width: 44px; padding-inline: 0; }
+}
+@container (max-width: 236px) {
+	.lake-switch__badge { margin: 0 -6px -4px 0; }
+}
+
+/* Both prints are complete without movement. Only the illustration crosses
+   from day to night, including the light reflected in the original water. */
+.lake-night, .lake-moon, .lake-windows, .lake-stars, .lake-reflection { opacity: 0; }
+[data-night] :is(.lake-night, .lake-moon, .lake-windows, .lake-stars) { opacity: 1; }
+[data-night] :is(.lake-sun, .lake-gulls) { opacity: 0; }
+[data-night] .lake-clouds { opacity: .14; }
+[data-night] .lake-mast { stroke: #518492; }
+[data-night] .lake-facade { opacity: .45; }
+[data-night] .lake-far { fill: #3d8495; }
+[data-night] .lake-middle { fill: #166177; }
+[data-night] .lake-pier { fill: #0a3948; }
+[data-night] .lake-sail { fill: #c9e5ea; }
+[data-night] .lake-ripples { opacity: .45; }
+[data-night] .lake-reflection { opacity: .9; }
+
+@media (prefers-reduced-motion: no-preference) {
+	.lake-switch__badge {
+		transition: border-color var(--dur-base) var(--ease-current), transform var(--dur-fast) var(--ease-current);
+	}
+	.lake-switch:active .lake-switch__badge { transform: scale(.96); }
+	.lake-switch__badge svg { transition: transform var(--dur-slow) var(--ease-current); }
+	[data-night] .lake-switch__badge svg { transform: rotate(90deg); }
+	.lake-switch__sun, .lake-switch__moon { transition: opacity var(--dur-base) var(--ease-current); }
+
+	.lake-bearings, .lake-needle { transform-origin: 300px 300px; }
+	.lake-needle { transform: rotate(var(--bearing, 0deg)); transition: transform var(--dur-slow) var(--ease-current); }
+	.js [data-arriving] .lake-bearings { animation: align-chart 1.15s var(--ease-current); }
+	.js [data-arriving] .lake-voyage { animation: sail-in 2.4s var(--ease-current); transform-origin: 385px 429px; }
+	.js [data-arriving] .lake-wake { animation: trace-wake 1.8s var(--ease-current); }
+	.lake-night { transition: opacity var(--dur-tide) var(--ease-current); }
+	[data-night] .lake-night { transition-delay: 100ms; }
+	.lake-sun, .lake-moon, .lake-gulls, .lake-reflection, .lake-clouds, .lake-sloop {
+		transition: transform var(--dur-tide) var(--ease-current), opacity var(--dur-slow) var(--ease-current);
+	}
+	.lake-sun { transform-origin: 395px 212px; }
+	.lake-scene:not([data-night]) .lake-sun { transition-delay: 0ms, 100ms; }
+	[data-night] .lake-sun { transform: translate(10px, 118px) scale(.32); }
+	.lake-moon { transform: translate(-20px, 104px); }
+	[data-night] .lake-moon { transform: none; transition-delay: 100ms; }
+	.lake-clouds { transform: translateX(var(--wind, 0px)); }
+	[data-night] .lake-clouds { transform: translate(calc(var(--wind, 0px) + 30px), 12px); }
+	[data-night] .lake-gulls { transform: translate(36px, -28px); }
+	.lake-sloop { transform-origin: 385px 429px; transform: translateX(var(--drift, 0px)); }
+	[data-night] .lake-sloop { transform: translate(calc(var(--drift, 0px) + 41px), -2px) rotate(2deg); }
+	.lake-reflection { transform: translateX(-28px); }
+	[data-night] .lake-reflection { transform: none; transition-delay: 180ms; }
+	.lake-far, .lake-middle, .lake-pier, .lake-sail { transition: fill var(--dur-tide) var(--ease-current); }
+	.lake-mast { transition: stroke var(--dur-tide) var(--ease-current); }
+	.lake-stars, .lake-windows, .lake-ripples, .lake-facade { transition: opacity var(--dur-slow) var(--ease-current); }
+	[data-night] .lake-stars { transition-delay: 160ms; }
+	[data-night] .lake-windows:first-child { transition-delay: 200ms; }
+	[data-night] .lake-windows:nth-child(2) { transition-delay: 300ms; }
+	[data-night] .lake-windows:nth-child(3) { transition-delay: 400ms; }
+}
+@keyframes align-chart { from { transform: rotate(-18deg); } }
+@keyframes sail-in {
+	from { transform: translate(-92px, 3px) rotate(-2deg); }
+	45% { transform: translate(-24px, -3px) rotate(1deg); }
+	to { transform: none; }
+}
+@keyframes trace-wake {
+	from { stroke-dasharray: 6 22; }
+	to { stroke-dasharray: 155 0; }
+}
+@media print { .lake-switch { display: none; } }

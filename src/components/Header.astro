@@ -101,8 +101,11 @@ if (cta && ctaAttrs && isCurrent(cta.url, Astro.url)) {
 		<button type="button" class="lf-iconbtn lf-iconbtn--outline lfw-menu" aria-expanded="false" aria-controls="lfw-mobile-nav" aria-label="Open menu" data-menu-toggle>
 			<span class="lfw-menu__open">Menu</span>
 			<span class="lfw-menu__close">Close</span>
-			<Icon name="menu" size={17} class="lfw-menu__open" />
-			<Icon name="x" size={17} class="lfw-menu__close" />
+			<svg class="lfw-menu__mark" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+				<path d="M2 4h14" />
+				<path d="M2 9h14" />
+				<path d="M2 14h14" />
+			</svg>
 		</button>
 	</div>
 	<nav class="lfw-mobile" id="lfw-mobile-nav" aria-label="Menu" hidden data-mobile-nav>
@@ -179,6 +182,68 @@ if (cta && ctaAttrs && isCurrent(cta.url, Astro.url)) {
 </script>
 
 <style>
+	.lfw-menu__mark { flex: none; overflow: visible; }
+	.lfw-menu__mark path { transform-origin: 9px 9px; }
+	.lfw-menu[aria-expanded="true"] .lfw-menu__mark path:first-child { transform: rotate(45deg) translateY(5px); }
+	.lfw-menu[aria-expanded="true"] .lfw-menu__mark path:nth-child(2) { transform: scaleX(0); opacity: 0; }
+	.lfw-menu[aria-expanded="true"] .lfw-menu__mark path:last-child { transform: rotate(-45deg) translateY(-5px); }
+	@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+		/* Keep the CMS links stationary. Scale a single strip to the width of each label. */
+		.lfw-nav[data-ink] { position: relative; }
+		.lfw-nav[data-ink] > a[aria-current]::after, .lfw-nav[data-ink] .lfw-nav__btn.is-current::after { display: none; }
+		.lfw-nav[data-ink]::before {
+			content: "";
+			position: absolute;
+			left: 0;
+			bottom: 2px;
+			width: 64px;
+			height: 2px;
+			background: #087c80;
+			border-radius: 2px;
+			pointer-events: none;
+			transform-origin: left center;
+			transform: translateX(var(--ink-x, 0px)) scaleX(var(--ink-scale, 0));
+			opacity: 0;
+			transition: opacity var(--dur-fast) var(--ease-current), transform var(--dur-base) var(--ease-current);
+		}
+		.lfw-nav[data-ink="start"]::before { transition-property: opacity; }
+		.lfw-nav[data-ink]:not([data-ink="off"])::before { opacity: 1; }
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.lfw-menu__mark path {
+			transition: transform var(--dur-base) var(--ease-current), opacity var(--dur-fast) var(--ease-current);
+		}
+		/* The fold starts at the toggle. Discrete display transitions allow an exit
+		   while hidden + inert take the links out of keyboard navigation immediately. */
+		:global(.js) .lfw-mobile {
+			transform-origin: calc(100% - 52px) top;
+			transition: opacity var(--dur-base) var(--ease-current), transform var(--dur-base) var(--ease-current);
+			transition-behavior: allow-discrete;
+		}
+		:global(.js) .lfw-mobile[hidden] {
+			pointer-events: none;
+			opacity: 0;
+			transform: translateY(-8px) scale(.975, .94);
+			transition: opacity var(--dur-fast) var(--ease-current), transform var(--dur-fast) var(--ease-current), display var(--dur-fast) allow-discrete;
+		}
+		@starting-style {
+			:global(.js) .lfw-mobile:not([hidden]) { opacity: 0; transform: translateY(-8px) scale(.975, .94); }
+		}
+		:global(.js) .lfw-mobile:not([hidden]) > a,
+		:global(.js) .lfw-mobile:not([hidden]) > div {
+			animation: menu-line var(--dur-base) var(--ease-current) var(--line-delay, 0ms) backwards;
+		}
+		:global(.js) .lfw-mobile > :nth-child(2) { --line-delay: 24ms; }
+		:global(.js) .lfw-mobile > :nth-child(3) { --line-delay: 48ms; }
+		:global(.js) .lfw-mobile > :nth-child(4) { --line-delay: 72ms; }
+		:global(.js) .lfw-mobile > :nth-child(n+5) { --line-delay: 96ms; }
+		.lfw-mobile__consult :global(.lf-icon) { transition: transform var(--dur-base) var(--ease-current); }
+		.lfw-mobile__consult:is(:hover, :focus-visible) :global(.lf-icon) { transform: translateX(4px); }
+	}
+	@keyframes menu-line {
+		from { opacity: 0; transform: translateY(-7px); }
+		to { opacity: 1; transform: none; }
+	}
 	:global(.lfw-alex-trigger) {
 		flex: none;
 		min-height: 44px;

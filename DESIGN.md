@@ -639,6 +639,7 @@ Components are engineered and plainly labelled. Every control looks built rather
 - **Links:**
   - Manrope 600 at 15px, 40px tall, with 14px sides and 8px corners, and a teal wash on hover.
   - The current page shows Deep Water text over a 2px Current Teal bar, sitting 2px above the bottom and inset 14px.
+  - With motion enabled, the bar follows the pointer or keyboard focus in 220ms. It returns to the current link on exit. Hover never changes the active page or section. Forced colours and reduced motion keep the static underline.
   - A matching section link such as Growth (*/services#growth*) or About (*/#about*) takes the underline and `aria-current="location"`. Following a link to an unlisted section, such as the SEO tab, restores the page marker. Without JavaScript the server can only mark the page.
 - **Groups:**
   - A button with a chevron that turns 180° when open.
@@ -646,6 +647,7 @@ Components are engineered and plainly labelled. Every control looks built rather
   - The current item takes a Teal 50 fill and Deep Water text.
 - **Mobile, at 1080px or whenever the menu would overflow:**
   - An outline button pairs “Menu” with a three-line icon and “Close” with an X. Both desktop actions move into the panel.
+  - The strokes fold into an X over 220ms. The panel opens from the top right and its rows appear 24ms apart, with a maximum delay of 96ms. It immediately stops taking focus or taps on dismissal and fades away over 140ms. The labels always change immediately.
   - The panel sits 8px below the bar over the page. It has 12px corners and a maximum width of 390px. On short screens it fills the width directly under the bar and scrolls with the page.
   - Rows are at least 48px tall with 18px Manrope 700 labels. Labels drop to 16px at widths up to 355px. Screens up to 408px tall use 44px targets.
   - The current page is Deep Water, underlined by a 2px Current Teal line 6px below the text.
@@ -732,8 +734,10 @@ The front page pairs a daytime view of the Chicago skyline with an evening view 
 
 - **Cover.** On `/`, a leading wave hero using the bundled `ripple` photo renders `LakePrint.astro`. The lake is a crop of that responsive image. SVG supplies the shoreline, sailboat and chart markings. A fine paper texture spans the cover. The headline uses the display face at 1.06 leading with Teal 600 emphasis. The following section starts 64px below the cover, or 40px on stacked screens.
 - **Reading order.** Copy and both actions come first in the document. At 900px and below the drawing stacks above the copy, unless the screen is at most 740px tall, when it follows the offer. A different photo or an uploaded image restores the wave layout described below.
-- **Starting points.** The home `services` columns pair each service glyph with a small illustration. A new glyph gets the plain dotted disc. All four links remain direct and keyboard accessible. The art lifts slightly on hover or focus unless the visitor prefers reduced motion.
-- **Founder.** The light, photo-free home `about` block uses `HarborLight.astro` alongside the founder's introduction. At 900px and below the smaller illustration follows the text. Other light splits retain the curl.
+- **Day and night.** The boat sails in once over 2.4 seconds. A mouse or pen turns the compass needle and shifts the boat and clouds. Tapping the print or pressing Enter or Space on its button changes the light over Chicago. The skyline lights up over 820ms and returns to day in 640ms. The choice is local to this illustration. Without JavaScript, the day print stands alone.
+- **Starting points.** The home `services` columns pair each service glyph with a small illustration. A new glyph gets the plain dotted disc. All four links remain direct and keyboard accessible. Hover or focus separates the windows, turns the orbit, spreads the stack or raises the growth arrow. The links stay put.
+- **Founder.** The light, photo-free home `about` block uses `HarborLight.astro` alongside the founder's introduction. Its lamp sweeps once when 40% of the print enters view. At 900px and below the smaller illustration follows the text. Other light splits retain the curl.
+- **Reduced motion.** Keep the full day and night drawings, switch labels, menu states and focus indicators. Changes are immediate. Omit the pointer effects, entrance, sweep and stagger.
 
 ### Wave Hero
 The hero block's "wave" layout, for the home page: the copy beside a photo that runs to the page's right edge behind a wave. The rounded photo panel stays the default.

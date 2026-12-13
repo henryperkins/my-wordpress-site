@@ -1,3 +1,5 @@
+import { followNavigation } from "./nav-ink";
+
 // Responsive CMS navigation, section links and focus return when search closes.
 const header = document.querySelector<HTMLElement>("[data-header]");
 const inner = header?.querySelector<HTMLElement>(".lfw-header__in");
@@ -6,6 +8,8 @@ const panel = header?.querySelector<HTMLElement>("[data-mobile-nav]");
 const groups = [...(header?.querySelectorAll<HTMLElement>("[data-navgroup]") ?? [])];
 
 if (header && inner) {
+	const primary = header.querySelector<HTMLElement>(".lfw-nav");
+	const positionInk = primary ? followNavigation(primary) : undefined;
 	// The server marks the current page. A matching section takes its place in each
 	// layout until the visitor navigates to another part of the page.
 	const path = (url: Location | HTMLAnchorElement) => url.pathname.replace(/\/+$/, "") || "/";
@@ -30,6 +34,7 @@ if (header && inner) {
 				const current = section ? button.closest("[data-navgroup]")?.contains(section) : pageButtons.includes(button);
 				button.classList.toggle("is-current", !!current);
 			}
+			positionInk?.();
 		};
 		syncCurrent();
 		window.addEventListener("hashchange", syncCurrent);
@@ -42,6 +47,8 @@ if (header && inner) {
 		if (!toggle || !panel) return;
 		toggle.setAttribute("aria-expanded", String(open));
 		toggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+		// A closing panel can still be painted briefly during a discrete display transition.
+		panel.inert = !open;
 		panel.hidden = !open;
 		if (open) panel.scrollTop = 0;
 	};

@@ -16,7 +16,7 @@ import { cta, eyebrowItems, lines, pairs, paragraphs } from "../../lib/text";
 // the photo renders exactly as before.
 type Props = BlockComponentProps<Extract<PageContentBlock, { _type: "lf_split" }>>;
 
-const { value, blockKey } = Astro.props;
+const { value, blockKey, index } = Astro.props;
 const night = !!value.night;
 const flip = !!value.photo_first;
 const body = paragraphs(value.body);
@@ -136,7 +136,7 @@ const details = eyebrowItems(value.person_detail);
 						{/* The coral button's partner is a text link with an arrow, on light and night alike */}
 						<Ctas primary={cta(value.primary_cta_label, value.primary_cta_url)} secondary={cta(value.secondary_cta_label, value.secondary_cta_url)} size="lg" secondaryVariant="go" class="lfw-plainsplit__actions" />
 					</div>
-					{harbor && <HarborLight />}
+					{harbor && <HarborLight index={index} />}
 					{
 						card && (
 							<figure class="lfw-plainsplit__card">

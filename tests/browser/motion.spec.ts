@@ -1,0 +1,162 @@
+import { expect, test, type Locator } from "@playwright/test";
+
+const atRest = (area: Locator) => expect.poll(() =>
+	area.evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a.playState === "running").length),
+).toBe(0);
+
+test("the Chicago print handles pointer, keyboard and interrupted changes without moving the actions", async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 948 });
+	await page.goto("/");
+	const scene = page.locator("[data-lake-scene]");
+	const button = scene.getByRole("button");
+	const book = page.locator(".lfw-cover").getByRole("link", { name: "Book a consultation" });
+	await expect(button).toHaveAccessibleName("Show night view of Chicago");
+	await scene.evaluate(async () => { await document.fonts.ready; });
+	const before = await book.boundingBox();
+	const target = await button.boundingBox();
+	if (!target) throw new Error("Missing day/night control");
+	await page.mouse.move(target.x + target.width * .85, target.y + target.height / 2);
+	await expect.poll(() => scene.locator(".lake-needle").evaluate((el) =>
+		parseFloat(getComputedStyle(el).getPropertyValue("--bearing")))).toBeCloseTo(90, 0);
+	await button.click();
+	await expect(button).toHaveAccessibleName("Show day view of Chicago");
+	await button.press("Enter");
+	await button.press("Space");
+	await atRest(scene);
+	await expect(scene.locator(".lake-moon")).toHaveCSS("opacity", "1");
+	await expect(scene.locator(".lake-sun")).toHaveCSS("opacity", "0");
+	await expect(scene.locator(".lake-windows").last()).toHaveCSS("opacity", "1");
+	expect(await book.boundingBox()).toEqual(before);
+	expect(await button.boundingBox()).toEqual(target);
+	await button.press("Enter");
+	await atRest(scene);
+	await expect(button).toHaveAccessibleName("Show night view of Chicago");
+	await expect(scene.locator(".lake-sun")).toHaveCSS("opacity", "1");
+	await expect(scene.locator(".lake-stars")).toHaveCSS("opacity", "0");
+	await expect(page).toHaveURL(/\/$/);
+});
+
+test("the desktop line tracks pointer and keyboard without changing the section", async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto("/services#growth");
+	const nav = page.locator(".lfw-nav");
+	const current = nav.locator("a[aria-current]");
+	const hosting = nav.getByRole("link", { name: "Hosting" });
+	const lineAt = async (link: Locator) => {
+		await expect.poll(() => link.evaluate((el) => {
+			const bar = el.closest("nav")!;
+			const line = getComputedStyle(bar, "::before");
+			const position = new DOMMatrixReadOnly(line.transform);
+			const box = el.getBoundingClientRect();
+			const x = bar.getBoundingClientRect().left + position.m41;
+			return line.opacity === "1" && Math.abs(x + position.a * parseFloat(line.width) / 2 - box.left - box.width / 2) < 1;
+		})).toBe(true);
+	};
+	await expect(current).toHaveText("Growth");
+	await lineAt(current);
+	await hosting.hover();
+	await lineAt(hosting);
+	await page.mouse.move(2, 2);
+	await lineAt(current);
+	await current.focus();
+	await page.keyboard.press("Shift+Tab");
+	await expect(hosting).toBeFocused();
+	await lineAt(hosting);
+	await expect(current).toHaveText("Growth");
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	await expect(nav).not.toHaveAttribute("data-ink");
+	await expect.poll(() => current.evaluate((el) => getComputedStyle(el, "::after").height)).toBe("2px");
+});
+
+test("reversing the menu during dismissal keeps focus and links usable", async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto("/");
+	const toggle = page.locator("[data-menu-toggle]");
+	const menu = page.locator("[data-mobile-nav]");
+	await toggle.click();
+	await expect(menu).toBeVisible();
+	// Reverse within one frame. A pending exit must never hide a newly opened menu.
+	const inert = await toggle.evaluate((el) => {
+		const panel = document.querySelector<HTMLElement>("[data-mobile-nav]")!;
+		el.click();
+		const closing = panel.inert;
+		el.click();
+		return [closing, panel.inert];
+	});
+	expect(inert).toEqual([true, false]);
+	await atRest(menu);
+	await expect(toggle).toHaveAccessibleName("Close menu");
+	await toggle.focus();
+	await page.keyboard.press("Tab");
+	await expect(menu.getByRole("link").first()).toBeFocused();
+	await page.keyboard.press("Escape");
+	await expect(toggle).toBeFocused();
+	await expect(menu).toBeHidden();
+	await toggle.press("Enter");
+	await menu.getByRole("link", { name: "Growth" }).click();
+	await expect(page).toHaveURL(/\/services#growth$/);
+});
+
+test("each service drawing responds to keyboard focus and the lighthouse sweeps only once", async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.goto("/");
+	const cards = page.locator(".lfw-paths--prints .lfw-path--go");
+	const light = page.locator(".harbor-light");
+	await expect(light).not.toHaveAttribute("data-lit");
+	for (const [index, layer] of [".window-back", ".orbit", ".stack-base", ".growth-arrow"].entries()) {
+		const card = cards.nth(index);
+		await card.getByRole("link").focus();
+		await expect(card.locator(layer)).not.toHaveCSS("transform", "none");
+	}
+	await light.scrollIntoViewIfNeeded();
+	await expect(light).toHaveAttribute("data-lit", "");
+	await atRest(light);
+	await page.locator(".lake-scene").scrollIntoViewIfNeeded();
+	await light.scrollIntoViewIfNeeded();
+	await expect(light).toHaveAttribute("data-lit", "");
+	expect(await light.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+});
+
+test("reduced motion preserves immediate states without movement or stagger", async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto("/");
+	const scene = page.locator(".lake-scene");
+	const button = scene.getByRole("button");
+	await button.click();
+	await expect(button).toHaveAccessibleName("Show day view of Chicago");
+	await expect(scene.locator(".lake-moon")).toHaveCSS("opacity", "1");
+	await expect(scene.locator(".lake-sloop")).toHaveCSS("transform", "none");
+	await expect(scene.locator(".lake-needle")).toHaveCSS("transform", "none");
+	expect(await scene.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+	await page.getByRole("button", { name: "Open menu" }).click();
+	const menu = page.locator("[data-mobile-nav]");
+	await expect(menu.getByRole("link").last()).toBeVisible();
+	expect(await menu.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+	await page.keyboard.press("Escape");
+	await expect(menu).toBeHidden();
+	await expect(button).toHaveAccessibleName("Show day view of Chicago");
+});
+
+test("enabling reduced motion mid-sunset immediately settles the selected view", async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: "no-preference" });
+	await page.goto("/");
+	const scene = page.locator(".lake-scene");
+	await expect(scene.getByRole("button")).toBeVisible();
+	// Hold the transition partway through so even a busy browser tests the change in flight.
+	const moving = await scene.evaluate((el) => {
+		el.querySelector("button")!.click();
+		const moon = el.querySelector(".lake-moon")!;
+		const transition = moon.getAnimations().find((a) => a instanceof CSSTransition && a.transitionProperty === "transform");
+		if (!transition) return false;
+		transition.pause();
+		transition.currentTime = 300;
+		return getComputedStyle(moon).transform !== "none";
+	});
+	expect(moving).toBe(true);
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	await expect(scene.locator(".lake-moon")).toHaveCSS("transform", "none");
+	await expect(scene.locator(".lake-moon")).toHaveCSS("opacity", "1");
+	await expect(scene.getByRole("button")).toHaveAccessibleName("Show day view of Chicago");
+	expect(await scene.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+});
