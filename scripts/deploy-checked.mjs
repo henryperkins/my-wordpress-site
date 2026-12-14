@@ -15,18 +15,38 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const wranglerBin = path.join(root, "node_modules", "wrangler", "bin", "wrangler.js");
 
-const page = ["<main", "</main>", "<h1", "</html>"];
-
 // One route per template: home blocks, the blog index, full-text search,
 // the legal layout, the 404 page and the RSS feed.
 const checks = [
-	{ path: "/", status: 200, contains: page },
-	{ path: "/blog", status: 200, contains: page },
-	{ path: "/search?q=hosting", status: 200, contains: page },
-	{ path: "/privacy", status: 200, contains: page },
-	{ path: "/deploy-check-missing-page", status: 404, contains: ["<main", "</main>", "</html>"] },
-	{ path: "/rss.xml", status: 200, contains: ["<rss", "</rss>"] },
+	{ path: "/", status: 200 },
+	{ path: "/blog", status: 200 },
+	{ path: "/search?q=hosting", status: 200 },
+	{ path: "/privacy", status: 200 },
+	{ path: "/deploy-check-missing-page", status: 404 },
+	{ path: "/rss.xml", status: 200, feed: true },
 ];
+
+// These are checks for Lakefront's server-rendered templates. A successful
+// status, an empty shell or tags inside a script cannot establish readiness.
+function bodyProblem(body, feed) {
+	if (feed) {
+		const channel = body.match(/<rss\b[^>]*>\s*<channel>([\s\S]*?)<\/channel>\s*<\/rss>\s*$/i)?.[1];
+		if (!channel || !/<title>[^<]*\S<\/title>/i.test(channel) || !/<link>https?:\/\/[^<]+<\/link>/i.test(channel)) {
+			return "incomplete RSS channel";
+		}
+		return;
+	}
+	const html = body.replace(/<!--[\s\S]*?-->|<(script|style|template)\b[^>]*>[\s\S]*?<\/\1>/gi, "");
+	if (/\b(?:review_failure|review-foot|review-quiet|review-choice)\b|\/review-media\//.test(html)) {
+		return "private review markup";
+	}
+	const main = html.match(/<header\b[^>]*\bdata-header\b[^>]*>[\s\S]*?<\/header>[\s\S]*?<main\b[^>]*>([\s\S]*?)<\/main>/i);
+	if (!main || !/<\/main>[\s\S]*?<footer\b[^>]*>[\s\S]*?<\/footer>[\s\S]*?<\/body>\s*<\/html>/i.test(html)) {
+		return "incomplete page structure";
+	}
+	const heading = main[1].match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1];
+	if (!heading?.replace(/<[^>]*>|&nbsp;/gi, "").trim()) return "missing main heading";
+}
 
 const attempts = 8;
 const retryDelayMs = 5_000;
@@ -45,9 +65,10 @@ async function checkRoute(base, check, token) {
 			const response = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(30_000) });
 			const body = await response.text();
 			if (response.status === check.status) {
-				const missing = check.contains.filter((marker) => !body.includes(marker));
-				if (missing.length === 0) return `${check.path} ${response.status}, ${body.length} bytes`;
-				throw new CheckFailed(`${check.path}: ${response.status} with ${body.length} bytes, missing ${missing.join(" ")}`);
+				const problem = bodyProblem(body, check.feed);
+				const summary = `${check.path} ${response.status}, ${Buffer.byteLength(body)} bytes`;
+				if (problem) throw new CheckFailed(`${summary}, ${problem}`);
+				return summary;
 			}
 			last = `status ${response.status}`;
 		} catch (error) {
@@ -94,9 +115,12 @@ function wrangler(args, { capture = false } = {}) {
 
 async function main() {
 	const args = process.argv.slice(2);
-	if (args[0] === "--check") {
+	// A typo in a check command must never fall through to a live upload.
+	if (args.length) {
 		const base = args[1];
-		if (!base) throw new Error("Usage: node scripts/deploy-checked.mjs --check <url>");
+		if (args.length !== 2 || args[0] !== "--check" || !base) {
+			throw new Error("Usage: node scripts/deploy-checked.mjs --check <url>");
+		}
 		console.log(`Checking ${base}`);
 		const failures = await checkSite(base, Date.now().toString(36));
 		if (failures.length > 0) process.exit(1);
