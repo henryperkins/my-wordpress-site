@@ -25,7 +25,7 @@ lakefrontdigital.io is the marketing site for Lakefront Digital (Lakefront Digit
   - That conversation is a free first consultation or a project enquiry.
   - Both arrive by email, and the founder answers.
 - **Success means enquiries that become long-term hosting and management clients.** Builds, migrations and growth work matter most as the way into that relationship.
-- **The blog** is for plain-English guides to SEO and content for small businesses. No article is published yet.
+- **The blog** is for plain-English guides to SEO and content for small businesses. The published site has two articles as of 14 December 2026. A listing in the main menu still requires an editorial decision.
 
 ## Positioning
 
@@ -60,7 +60,7 @@ lakefrontdigital.io is the marketing site for Lakefront Digital (Lakefront Digit
     - The band's sentence says Alex is Lakefront Digital's AI assistant. Keep that disclosure wherever the wording changes.
     - The agent asks about the project and, when a visitor gives them, notes a name, business email, phone number, company, project type and budget range (its configuration on 2026-11-23).
     - **Open:** the agent's spoken greeting calls Alex "your consultation assistant" and its prompt calls Lakefront "a web design studio". Neither says it's an AI, and neither is edited in this repo.
-    - **Open:** how a conversation reaches the founder isn't written down.
+    - [Alex intake and scheduling](docs/alex-intake.md) describes the confirmation, inbox, notification and booking paths.
 - **Main menu:** Services · Hosting · Growth · About (owner-approved 2026-11-05, from the home concept). Growth goes to `/services#growth`, the growth services section of /services (the live menu on 2026-11-23; it went to `/services#seo` when the menu was approved). About goes to the home page's accountability section (`/#about`) until an /about page exists.
 - **The consultation form** asks for name, work email, an optional phone number and notes.
 - **The project form** asks for:
@@ -69,7 +69,7 @@ lakefrontdigital.io is the marketing site for Lakefront Digital (Lakefront Digit
   - needs
   - whether the site is on WordPress (Yes, No, Not sure, No site yet)
   - notes
-- **Only name and email are required.** Enquiries are emailed to hello@lakefrontdigital.io, and replies go out by email.
+- **Only name and email are required.** Forms saves enquiries in the EmDash inbox and sends notifications to henry@lakefrontdigital.io. Replies go out by email.
 - **Support is not a live customer workflow yet.** Zendesk is part of the intended hosting offer, but no support destination is available.
 - **Content is edited in EmDash.**
   - The founder works in the admin at `/_emdash/admin`.
@@ -79,11 +79,10 @@ lakefrontdigital.io is the marketing site for Lakefront Digital (Lakefront Digit
   - `/search` is the full-text fallback, and it works without JavaScript. The footer links to it, and so does the 404 page.
   - Blocks aren't indexed, so each page's summary and keywords carry its search terms.
 - **Menus link only to pages that exist,** by the owner's choice.
-  - Three destinations are waiting on content:
+  - The following destinations are waiting on content.
     - /seo: its copy is in the design kit.
     - /work: needs a first case study.
-    - The blog: needs a first full article.
-  - When one of these goes live, its menu links go live with it: SEO under Services, Work, and Blog.
+  - The owner manages links in EmDash. Preserve the four primary destinations until the owner approves a menu change.
 
 ## Capabilities and Constraints
 
@@ -132,7 +131,7 @@ lakefrontdigital.io is the marketing site for Lakefront Digital (Lakefront Digit
 
 - **Name:** Lakefront Digital, legally Lakefront Digital LLC.
   - Site: lakefrontdigital.io.
-  - Contact: hello@lakefrontdigital.io and (773) 231-8020.
+  - Contact through henry@lakefrontdigital.io and (773) 231-8020.
   - Home base: Chicago, Illinois.
 - **Tagline:** "Chicago · Serving small businesses across the US". The owner chose it on 2026-11-05 (it replaced "Empower Your Business Online"), and it's set in Site Settings. It's the footer's line under the logo, and articles' help cards and the RSS feed use it too.
 - **Voice:**
@@ -153,14 +152,14 @@ lakefrontdigital.io is the marketing site for Lakefront Digital (Lakefront Digit
 
 - **Live copy** for Home, Services, Hosting, Contact, Website Consultation, Terms and Conditions, and the Privacy Policy.
   - It lives in the CMS.
-  - `seed/seed.json` mirrors it for new installs.
+  - `seed/seed.json` supplies examples for new installs. Use the published revisions for verification, especially the privacy policy, SEO fields and articles.
 - **The hosting stack and specs** published on /hosting.
   - They include a stated 99.9% uptime target. That's a target, not a measured record.
 - **Client sites** that can be named and linked, with permission. None has been gathered yet, and /work needs the first case study.
 - **Two finished white papers:** "Optimizing Your Website for Increased Conversions" and "Leveraging Digital Marketing for Business Growth".
   - The files aren't in the repo or the media library yet.
   - Keep resource cards off the consultation page until the actual files are available.
-- **Four SEO guide outlines** in `seed/seed.json`. They're drafts, too thin to publish, and wait for full articles.
+- **Four SEO guide outlines** in `seed/seed.json` start as drafts. EmDash publishes “On-page optimization” and “SEO and content strategy for small businesses” on the existing site.
 - **SEO page copy** in the design kit (`ui_kits/website/SeoScreen.jsx`), outside this repo.
 - **Assets:** 13 bundled photos in `public/images/`, and the brand files in `public/brand/`.
 - **The founder, Henry Perkins, is named in the home page's accountability section**, "One person, accountable for your site" (owner-approved 2026-10-11, reworded in the 2026-11-05 home concept: Henry is the point of contact for planning, delivery and ongoing care). The section has no photo. Add a portrait only when the owner supplies a real one; never a stand-in.

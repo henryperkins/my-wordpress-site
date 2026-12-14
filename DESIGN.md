@@ -630,18 +630,18 @@ Components are engineered and plainly labelled. Every control looks built rather
 
 ### Navigation
 
-> The navigation and illustrated cover below describe the approved reference. See the
-> [fidelity review](scripts/private-review/fidelity.md) for the pending motion, keyboard
-> and compact-screen changes on the review branch.
+> The owner approved the wave-and-sun identity, compact artwork, keyboard behaviour,
+> motion and footer treatment on 14 December 2026. The [earlier comparison](scripts/private-review/fidelity.md)
+> records the previous proposals. Release and live theme changes require separate approval.
 - **Header:**
   - A sticky 76px bar with a lightly textured paper background and a fine teal rule along the bottom.
-  - The order runs: the 40px horizontal logo, the links, the coral header button, then the assistant's button.
-  - The assistant's button ("Talk with Alex") is the coral button's outline partner: a small outline button with a 16px phone icon, 44px tall. It jumps to the assistant band above the footer and asks for the assistant to load (see Assistant Band).
+  - A 40px wave and sun sits 9px from the 23.5px wordmark. The links follow the logo, then the coral consultation button and the assistant's button.
+  - The 44px “Talk with Alex” button has a pale teal fill, a fine outline and a 16px phone icon. It jumps to the assistant band above the footer and asks for the assistant to load (see Assistant Band).
   - There's no search button (owner's choice, 2026-11-05): Cmd/Ctrl+K opens search from anywhere, and the footer links to /search.
   - Signed-in editors also get an admin icon before the coral button.
   - The logo takes the bar's free space, so whatever follows it keeps to the right edge: the links and the button, the admin icon, or the menu button.
 - **Links:**
-  - Manrope 600 at 15px, 40px tall, with 14px sides and 8px corners, and a teal wash on hover.
+  - The four primary links use Manrope 700 at 15px and 22px decorative illustrations. Each link has 14px side padding and 8px corners with a teal wash on hover. At 1081–1199px the illustrations shrink to 18px with 10px side padding. Longer menus can collapse earlier.
   - The current page shows Deep Water text over a 2px Current Teal bar, sitting 2px above the bottom and inset 14px.
   - With motion enabled, the bar follows the pointer or keyboard focus in 220ms. It returns to the current link on exit. Hover never changes the active page or section. Forced colours and reduced motion keep the static underline.
   - A matching section link such as Growth (*/services#growth*) or About (*/#about*) takes the underline and `aria-current="location"`. Following a link to an unlisted section, such as the SEO tab, restores the page marker. Without JavaScript the server can only mark the page.
@@ -650,11 +650,12 @@ Components are engineered and plainly labelled. Every control looks built rather
   - The dropdown is a White panel at least 220px wide, with 14px corners, a Lake Mist border and the lg shadow. It rises 8px as it enters.
   - The current item takes a Teal 50 fill and Deep Water text.
 - **Mobile, at 1080px or whenever the menu would overflow:**
-  - An outline button pairs “Menu” with a three-line icon and “Close” with an X. Both desktop actions move into the panel.
-  - The strokes fold into an X over 220ms. The panel opens from the top right and its rows appear 24ms apart, with a maximum delay of 96ms. It immediately stops taking focus or taps on dismissal and fades away over 140ms. The labels always change immediately.
+  - The labelled button is 94 × 44px at the standard text size. “Menu” shows a gold sun over the horizon. “Close” shows a white X on navy. Both desktop actions move into the panel.
+  - The sun sets and the strokes fold into an X over 220ms. The panel and links enter together from the top right in 220ms. Links immediately stop taking focus or taps on dismissal, and the panel fades away over 140ms. Labels and colours switch immediately.
+  - On high-density WebKit screens with rounded panels the menu reuses a lossless rendering of the same shadow and border. The 2× and 3× edge assets have transparent centres. Link labels, current state and actions remain HTML.
   - The panel sits 8px below the bar over the page. It has 12px corners and a maximum width of 390px. On short screens it fills the width directly under the bar and scrolls with the page.
   - Rows are at least 48px tall with 18px Manrope 700 labels. Labels drop to 16px at widths up to 355px. Screens up to 408px tall use 44px targets.
-  - The current page is Deep Water, underlined by a 2px Current Teal line 6px below the text.
+  - Illustrated links pair the current label with a 2px underline and a pale teal row. At enlarged text sizes the AI disclosure can wrap under Alex's label.
   - Child links indent 16px behind a 2px Lake Mist rule.
   - Below a fine divider, the consultation link has a right arrow. On its destination page it uses a fragment link, preserving query parameters and entered enquiry details.
   - “Talk with Alex” follows with “AI assistant” as its visible and accessible description. Without JavaScript the assistant stays hidden.
@@ -683,7 +684,7 @@ Components are engineered and plainly labelled. Every control looks built rather
     - Legal and contact links are body small in Ink 500 with a hidden underline 3px below. On hover they turn Deep Water and the underline shows.
     - "Back to top" goes to #top, the page root. It scrolls smoothly, or jumps under reduced motion.
   - **States:** colours change over 140ms on the water curve, and nothing moves. Keyboard focus shows the focus ring with 4px corners, drawn over a transparent outline.
-  - **Touch:** on touch screens, and at 1080px and below, each footer link grows to a 44px target with its type unchanged. Wrapped rows then sit 44px apart.
+  - **Touch:** on touch screens, and at 1080px and below, each footer link grows to a 44px target with its type unchanged. Wrapped rows then sit 44px apart. At 430px the complete footer fits the 382px frame. The divider sits about 4px above the October reference.
   - **Forced colours:** links take the system link colour and show their underline. The dot takes the text colour.
   - **Content:** menus and Site Settings supply every link and line; "Back to top" is the only fixed label. Print hides the footer.
 
@@ -737,8 +738,8 @@ The system's signature wayfinding: short uppercase labels above headlines.
 The front page pairs a daytime view of the Chicago skyline with an evening view of the harbor light. Both are decorative. Titles, service links and contact actions remain visible as text. The art uses Lake Navy and the teal scale, with Harbor Gold for sunlight. Coral retains its role on primary actions.
 
 - **Cover.** On `/`, a leading wave hero using the bundled `ripple` photo renders `LakePrint.astro`. The lake is a crop of that responsive image. SVG supplies the shoreline, sailboat and chart markings. A fine paper texture spans the cover. The headline uses the display face at 1.06 leading with Teal 600 emphasis. The following section starts 64px below the cover, or 40px on stacked screens.
-- **Reading order.** Copy and both actions come first in the document. At 900px and below the drawing stacks above the copy, unless the screen is at most 740px tall, when it follows the offer. A different photo or an uploaded image restores the wave layout described below.
-- **Day and night.** The boat sails in once over 2.4 seconds. A mouse or pen turns the compass needle and shifts the boat and clouds. Tapping the print or pressing Enter or Space on its button changes the light over Chicago. The skyline lights up over 820ms and returns to day in 640ms. The choice is local to this illustration. Without JavaScript, the day print stands alone.
+- **Reading order.** Copy and both actions come first in the document. At 900px and below the drawing stacks above the copy, unless the screen is at most 740px tall, when it follows the offer. The artwork scales down on short phones and tablets to keep both buttons visible. At 390 × 844px it retains the original 31svh width. A different photo or an uploaded image restores the wave layout described below.
+- **Day and night.** At 901px and wider the boat enters once over 640ms, the wake over 480ms and the compass ring over 360ms. Stacked artwork starts at rest. A mouse or pen turns the compass needle and shifts the boat and clouds. Tapping the print or pressing Enter or Space on its button changes the light over Chicago. The skyline lights up over 820ms and returns to day in 640ms. The choice is local to this illustration. Without JavaScript, the day print stands alone.
 - **Starting points.** The home `services` columns pair each service glyph with a small illustration. A new glyph gets the plain dotted disc. All four links remain direct and keyboard accessible. Hover or focus separates the windows, turns the orbit, spreads the stack or raises the growth arrow. The links stay put.
 - **Founder.** The light, photo-free home `about` block uses `HarborLight.astro` alongside the founder's introduction. Its lamp sweeps once when 40% of the print enters view. At 900px and below the smaller illustration follows the text. Other light splits retain the curl.
 - **Reduced motion.** Keep the full day and night drawings, switch labels, menu states and focus indicators. Changes are immediate. Omit the pointer effects, entrance, sweep and stagger.
@@ -926,8 +927,8 @@ The starting-points form of a card grid (its "columns" layout), such as the home
   - A 2px stroke with round caps and joins, drawn in the current text colour.
   - 20px by default: 16px on small buttons, 18px on standard buttons, and 22–24px inside tiles.
 - **Wave drawings** (`src/waves/`): the hero photo's edge (vertical, or horizontal once stacked), the accountability band's curl and the closing band's lines. They were drawn for the home concept and stand in until a designer redraws one canonical wave from the logo crest. They're inlined without their provenance metadata, hidden from assistive technology, and never sit behind text.
-- **The logo:** a horizontal lockup of crest, rule and wordmark.
-  - 40px in the header and 44px in the footer.
+- **The logo** uses a horizontal wave and sun with a larger wordmark in the light header. The footer keeps the illustrated crest, vertical rule and wordmark.
+  - The mark is 40px in the header and 44px in the footer.
   - The reversed files are for navy grounds. There, the crest sits on a white disc, because its foam and sky are transparent.
 - **The share card** (`public/brand/share-card.jpg`, 1200 × 630): the reversed lockup and the "Chicago · Websites · Hosting · Growth" eyebrow over the Loop at night, under the CTA band's navy protection. Pages without their own SEO image share it. An image set in Site Settings → SEO replaces it, as an uploaded logo replaces the brand files.
 

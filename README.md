@@ -58,7 +58,15 @@ The [native plugin](plugins/emdash-studio/README.md) is linked locally. The [Lak
 
 ## Database migrations in production
 
-The production Worker checks for pending migrations at startup. Set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the shell, build the site, and run `pnpm exec emdash migrate --status --wrangler-config wrangler.jsonc` to inspect the production D1 target. Follow the [upgrade work order](.emdash/UPGRADE.md) for backup, migration and deployment. After migrating, `pnpm exec wrangler deploy` publishes the existing build. Local development applies migrations automatically.
+The production Worker checks for pending migrations at startup. Set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the shell, build the site, and run `pnpm exec emdash migrate --status --wrangler-config wrangler.jsonc` to inspect the production D1 target. Follow the [upgrade work order](.emdash/UPGRADE.md) for backups and authorized migrations. Local development applies migrations automatically.
+
+### Checked release
+
+Pushing or merging to `main` starts Workers Builds. Obtain approval for the exact tested revision, any live settings changes and the recovery plan before promotion. Use one checked workflow. An automatic release already runs the deploy command.
+
+The Cloudflare release runs `astro build` and [the checked deployment script](scripts/deploy-checked.mjs). It uploads without traffic, checks six complete responses on the version preview URL, switches traffic and finally applies triggers. An error after the switch can leave the new version serving. Check the actual Worker version, traffic, custom domains, routes and cron after every attempt. A Worker rollback leaves CMS content, D1, R2 and theme choices in place.
+
+The read-only command `node scripts/deploy-checked.mjs --check http://127.0.0.1:4337` checks an already running local preview. Running the script without arguments can promote production. The static private-review package simulates deliveries and must stay separate from the CMS build.
 
 Cloudflare branch previews share the sample D1 database `my-wordpress-site-preview`, the R2 bucket `my-wordpress-site-preview-media`, and a dedicated `SESSION` KV namespace. The bindings are configured under `previews` in `wrangler.jsonc`. After building an upgraded branch, inspect the preview target with `pnpm exec emdash migrate --status --d1 my-wordpress-site-preview`. Follow the [upgrade work order](.emdash/UPGRADE.md) for backups before applying pending migrations with `pnpm exec emdash migrate --d1 my-wordpress-site-preview`. Verify with `pnpm exec emdash migrate --check --d1 my-wordpress-site-preview` before testing.
 
@@ -116,6 +124,8 @@ pnpm test:browser:seeded
 ```
 
 The command installs from the local pnpm store, starts Astro on a temporary loopback port, and sets up a separate EmDash database. It publishes two sample articles (`on-page-optimization` and `seo-content-strategy`) only in that copy. The tests intercept ordinary sends and exercise local form validation, spam handling and admin edits. The temporary site is removed after the run.
+
+For a compiled CMS preview, use a disposable database with the two articles published. Model Studio tests depend on the development login helper. On the compiled site verify that this helper is denied and run the public suite with `PLAYWRIGHT_BASE_URL=http://127.0.0.1:4337 pnpm test:browser --grep-invert 'model-studio.spec.ts' --timeout=90000`. Run browser tests only against an isolated instance because some tests write synthetic enquiries.
 
 For focused tests against an existing development database, run `pnpm dev --port 4332` and `pnpm test:browser` with a test file or grep filter. The admin tests require the development sign-in helper. To check a production build locally, run `pnpm preview --port 4333` and `node scripts/deploy-checked.mjs --check http://127.0.0.1:4333` against a prepared local database.
 
