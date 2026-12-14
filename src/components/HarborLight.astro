@@ -41,15 +41,23 @@ const disc = `harbor-disc-${Astro.props.index}`;
 	<path class="harbor-glint" d="M232 302h38m-30 7h17m-9 22h11" stroke="var(--harbor-gold)" stroke-width="3"/>
 </svg>
 <script>
-	if ("IntersectionObserver" in window && matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+	const motion = matchMedia("(prefers-reduced-motion: no-preference)");
+	if ("IntersectionObserver" in window && motion.matches) {
+		const lights = document.querySelectorAll(".harbor-light");
 		const arrival = new IntersectionObserver((entries) => {
 			for (const entry of entries) {
-				if (entry.intersectionRatio < .4) continue;
+				if (!motion.matches || entry.intersectionRatio < .4) continue;
 				entry.target.setAttribute("data-lit", "");
 				arrival.unobserve(entry.target);
 			}
 		}, { threshold: .4 });
-		for (const light of document.querySelectorAll(".harbor-light")) arrival.observe(light);
+		for (const light of lights) arrival.observe(light);
+		// A change to Reduce Motion cancels the sweep for this visit. Restoring
+		// the preference later must not replay it.
+		motion.addEventListener("change", () => {
+			arrival.disconnect();
+			for (const light of lights) light.removeAttribute("data-lit");
+		}, { once: true });
 	}
 </script>
 <style>

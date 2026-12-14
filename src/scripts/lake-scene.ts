@@ -17,8 +17,11 @@ for (const scene of document.querySelectorAll<HTMLElement>("[data-lake-scene]"))
 	button.hidden = false;
 
 	const motion = matchMedia("(prefers-reduced-motion: no-preference)");
-	// Start in CSS on the first paint. Loading this module cannot rewind the boat.
-	if (!motion.matches) delete scene.dataset.arriving;
+	const wide = matchMedia("(min-width: 901px)");
+	// Only the initial wide layout gets an entrance. Resizing a stacked print
+	// back to desktop must not rewind the boat.
+	if (!motion.matches || !wide.matches) delete scene.dataset.arriving;
+	else wide.addEventListener("change", () => { delete scene.dataset.arriving; }, { once: true });
 	// Follow the shortest arc through north. Only a mouse or pen changes the
 	// bearing. A finger can always pan the page or tap to switch views.
 	let bearing = 0;

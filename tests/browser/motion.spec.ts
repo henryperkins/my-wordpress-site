@@ -208,3 +208,23 @@ test("enabling reduced motion mid-sunset immediately settles the selected view",
 	await expect(scene.getByRole("button")).toHaveAccessibleName("Show day view of Chicago");
 	expect(await scene.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
 });
+
+test("returning to a wide screen or re-enabling motion cannot restart a finished entrance", async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 940 });
+	await page.goto("/");
+	const scene = page.locator(".lake-scene");
+	await atRest(scene);
+	await page.setViewportSize({ width: 900, height: 940 });
+	await expect(scene.locator(".lake-voyage")).toHaveCSS("animation-name", "none");
+	await page.setViewportSize({ width: 901, height: 940 });
+	expect(await scene.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
+
+	const tower = page.locator(".harbor-light");
+	await tower.scrollIntoViewIfNeeded();
+	await expect(tower).toHaveAttribute("data-lit", "");
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	await expect.poll(() => tower.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
+	await page.emulateMedia({ reducedMotion: "no-preference" });
+	await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+	expect(await tower.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
+});
