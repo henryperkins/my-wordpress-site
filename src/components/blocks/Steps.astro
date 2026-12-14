@@ -24,6 +24,13 @@ const title = splitHeadline(value.headline, value.highlight);
 const keepTogether = keepsTogether(title.highlight, 9.2);
 const action = cta(value.cta_label, value.cta_url);
 const StepTitle = value.list_title ? "h4" : "h3";
+
+// Keep a short final clause together, and do the same for prepositional
+// phrases on phones. Only group words, never insert line breaks into CMS copy.
+function stepDescription(text: string) {
+	const match = /\b(?:(and|or)|for|to|with|in|on)(?:\s+\S+){1,3}$/i.exec(text);
+	return { body: text.slice(0, match?.index), ending: match?.[0], clause: Boolean(match?.[1]) };
+}
 ---
 
 {
@@ -44,15 +51,20 @@ const StepTitle = value.list_title ? "h4" : "h3";
 						<div class="lfw-stepsplit__list">
 							{value.list_title && <h3 class="lfw-stepsplit__h">{value.list_title}</h3>}
 							<ol class="lfw-stepsplit__steps" role="list">
-								{steps.map((step, i) => (
-									<li class="lfw-stepsplit__step">
-										<span class="lfw-stepsplit__n" aria-hidden="true">{pad2(i + 1)}</span>
-										<div class="lfw-stepsplit__body">
-											<StepTitle class="lfw-stepsplit__title">{step.title}</StepTitle>
-											{step.text && <p class="lfw-stepsplit__text">{step.text}</p>}
-										</div>
-									</li>
-								))}
+								{steps.map((step, i) => {
+									const { body, ending, clause } = stepDescription(step.text ?? "");
+									return (
+										<li class="lfw-stepsplit__step">
+											<span class="lfw-stepsplit__n" aria-hidden="true">{pad2(i + 1)}</span>
+											<div class="lfw-stepsplit__body">
+												<StepTitle class="lfw-stepsplit__title">{step.title}</StepTitle>
+												{step.text && (
+													<p class="lfw-stepsplit__text">{body}{ending && <span class={clause ? "lfw-stepsplit__clause" : "lfw-stepsplit__phrase"}>{ending}</span>}</p>
+												)}
+											</div>
+										</li>
+									);
+								})}
 							</ol>
 						</div>
 					)}

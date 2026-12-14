@@ -349,14 +349,63 @@ h4,
 .lfw-paths--prints .lfw-path__icon { background: none; }
 .lfw-paths--prints .lfw-path__copy { padding-top: 0; }
 .lfw-paths--prints .lfw-path:focus-within .lfw-path__title { color: var(--text-link); }
-/* Retain fractional glyph advances so the consultation heading keeps its
-   two lines at 430px on engines that otherwise round each character. */
-.lfw-stepsplit__copy > .lfw-h2 { text-rendering: geometricPrecision; }
+/* Use fractional glyph advances throughout the October sections. Rounding
+   individual characters widens the buttons and breaks the 430px heading. */
+.lfw-plainsplit--night,
+.lfw-stepsplit,
+.lfw-closing,
+.lfw-footer {
+  text-rendering: geometricPrecision;
+}
+
+.lfw-closing__text { text-wrap: balance; }
+
+/* Match the handoff's line lengths in the two-column layout. */
+@media (min-width: 961px) {
+  .lfw-plainsplit--night .lfw-lead { max-width: 27em; text-wrap: wrap; }
+  .lfw-stepsplit__copy > .lfw-lead { max-width: 23em; text-wrap: wrap; }
+}
+
+/* A short ending moves as a unit, but can still wrap inside a narrow
+   column at larger text sizes. Don't let pretty wrapping move it twice. */
+.lfw-stepsplit__text:has(.lfw-stepsplit__clause) { text-wrap: wrap; }
+.lfw-stepsplit__clause,
+.lfw-stepsplit__phrase { max-inline-size: 100%; }
+.lfw-stepsplit__clause { display: inline-block; }
+
 @media (max-width: 600px) {
   .lfw-paths--prints .lfw-path {
     --path-ic: clamp(var(--space-16), 21vw, var(--space-24));
     column-gap: var(--space-3);
   }
+
+  .lfw-stepsplit__copy > .lfw-lead { text-wrap: balance; }
+  .lfw-stepsplit__text:has(.lfw-stepsplit__phrase) { text-wrap: wrap; }
+  .lfw-stepsplit__phrase { display: inline-block; }
+}
+
+/* The 44px links already provide much of the space between rows in the
+   phone footer. Put spare padding at the outside of the two groups. The
+   first line and the return link can then use the space by the rule and
+   page edge. Keep each hit area in flow even if the menu or type grows. */
+@media (max-width: 600px) {
+  .lfw-footer__in { padding-bottom: calc(var(--space-3) / 2); }
+  .lfw-footer__top {
+    row-gap: var(--space-5);
+    padding-bottom: var(--space-4);
+  }
+  .lfw-footer__base {
+    padding-top: 0;
+    row-gap: 0;
+  }
+  .lfw-footer__group { align-items: baseline; }
+  .lfw-footer__group:first-child > * { padding-block: var(--space-1) 0; }
+  .lfw-footer__group:first-child > :first-of-type { padding-block-start: var(--space-5); }
+  .lfw-footer__group:last-child > a { padding-block: 0 var(--space-2); }
+  .lfw-footer__group:last-child > .lfw-footer__totop { padding-bottom: var(--space-6); }
+}
+@media (max-width: 374px) {
+  .lfw-footer__nav ul { column-gap: var(--space-5); }
 }
 
 @media (min-width: 901px) {

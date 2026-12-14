@@ -25,7 +25,34 @@ extent of any section that exceeds its reference frame.
 | Entrance | A stacked print starts still. Above 900px the boat takes 640ms, the wake 480ms and the compass ring 360ms. The day and night interaction remains available. | Reduce initial painting on phones. The shorter timing is a proposal. |
 | Menu | Keep the 220ms panel opening and immediate removal from focus on dismissal. All links move with the panel. | Remove five separate row animations. Assess the opening on a real phone before accepting the change. |
 | Shorter displays | At 741px and above, limit illustration size where the second action would fall below the screen. Preserve the short-screen copy-first layout. | Verify the smaller print at 360 × 741 and the unchanged print size at 390 × 844. |
-| October sections | Keep the published consultation note, contact address, Search link and 44px touch targets. Text rendering and line breaks still vary by engine. | These content choices require reconciliation with the owner. The phone footer is taller than the handoff. Keep the links reachable and the differences visible in review. |
+| October sections | Use the handoff's line lengths and balance the closing copy. At 430px the full footer now fits the 382px frame with separate 44px targets. | Review the divider and link positions, browser text rendering and published content differences below. |
+
+## Typography and phone spacing under review
+
+Use **Site fonts** on the isolated CMS copy. Check that the loaded faces
+are Manrope for headings and buttons and Source Sans 3 for paragraphs.
+Keep the CMS choice editable. In WebKit at 360 × 741, both buttons fit
+with Site fonts. The second ends at 715px, compared with 758px with
+System sans on the same local build.
+
+At 430px, compare the original 2× frames at their natural section heights.
+The hosting, consultation, closing and footer frames are respectively
+1060, 832, 512 and 382 CSS pixels high. Capture the full section as well
+when its height differs. In WebKit hosting measures 1060.58px and rounds
+to 1061px. Keep that row visible in the evidence. Fractional glyph widths
+and native font rasterization can differ across browsers.
+
+The footer now uses space within link targets instead of a second gap
+between wrapped rows. Its height follows the links, type and available
+width. At 430px its rule sits about 4px higher than in October. The extra
+room keeps the targets separate. Check the full link list at 320px and
+with enlarged text. The published contact address, Search link and
+additional consultation sentence remain in place pending owner review.
+These content differences can be reconciled independently of the layout.
+
+Keep the illustrated first view at 390 × 844 with 20px side gutters, two
+52px buttons and 12px between them. Compare the header and menu with
+their own approved frames. None of these checks grants visual approval.
 
 ## CMS and assets
 

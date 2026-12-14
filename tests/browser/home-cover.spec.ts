@@ -50,6 +50,40 @@ test("the October consultation heading retains its two lines at 430px", async ({
 	expect(lines).toBeCloseTo(2, 1);
 });
 
+test("the phone handoff keeps the closing lines and the full footer in their frames", async ({ page }) => {
+	await page.setViewportSize({ width: 430, height: 512 });
+	await page.goto("/");
+	await page.evaluate(() => document.fonts.ready);
+	const closing = page.locator(".lfw-closing");
+	await expect(closing.locator("h2")).toHaveCSS("font-family", /Manrope/);
+	await expect(closing.locator(".lfw-closing__text")).toHaveCSS("font-family", /Source Sans 3/);
+	const lines = await closing.locator(".lfw-closing__text").evaluate((p) => {
+		const text = p.firstChild!;
+		const rows = new Map<number, string[]>();
+		const range = document.createRange();
+		for (const word of text.textContent!.matchAll(/\S+/g)) {
+			range.setStart(text, word.index);
+			range.setEnd(text, word.index + word[0].length);
+			const y = Math.round(range.getBoundingClientRect().top);
+			if (!rows.has(y)) rows.set(y, []);
+			rows.get(y)!.push(word[0]);
+		}
+		return [...rows.values()].map((row) => row.at(-1));
+	});
+	expect(lines).toEqual(["through,", "what", "email."]);
+	expect(Math.round((await closing.boundingBox())!.height)).toBe(512);
+	await page.setViewportSize({ width: 430, height: 382 });
+	const footer = page.locator("footer.lfw-footer");
+	expect(Math.round((await footer.boundingBox())!.height)).toBe(382);
+	const links = await footer.getByRole("link").evaluateAll((items) => items.map((a) => a.getBoundingClientRect().toJSON()));
+	for (const [index, a] of links.entries()) {
+		expect(Math.min(a.width, a.height)).toBeGreaterThanOrEqual(44);
+		for (const b of links.slice(index + 1)) {
+			expect(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top).toBe(true);
+		}
+	}
+});
+
 test("illustrated starting points remain direct links without scripts", async ({ browser, baseURL }) => {
 	const context = await browser.newContext({ javaScriptEnabled: false, reducedMotion: "reduce", viewport: { width: 320, height: 720 } });
 	try {
