@@ -2,8 +2,10 @@ import { expect, test, type Locator } from "@playwright/test";
 
 async function expectSuitableSource(image: Locator) {
 	await image.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
-	await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0)).toBe(true);
 	const metrics = await image.evaluate(async (element: HTMLImageElement) => {
+		// Local Workers can spend several seconds encoding a cold AVIF. Wait
+		// for the requested image itself, bounded by the enclosing test.
+		await element.decode();
 		const { width, height } = element.getBoundingClientRect();
 		const originalWidth = Number(element.getAttribute("width"));
 		const originalHeight = Number(element.getAttribute("height"));
@@ -17,11 +19,13 @@ async function expectSuitableSource(image: Locator) {
 		selected.src = element.currentSrc;
 		await selected.decode();
 		return {
+			loaded: element.complete && element.naturalWidth > 0,
 			width, height, required,
 			selected: selected.naturalWidth,
 			budget: candidates.find((candidate) => candidate >= required - 1) ?? originalWidth,
 		};
 	});
+	expect(metrics.loaded).toBe(true);
 	expect(metrics.width).toBeGreaterThan(0);
 	// Browser selection can trade a little density for bandwidth or choose the
 	// next candidate. Bound that discretion without assuming an exact UA choice.
