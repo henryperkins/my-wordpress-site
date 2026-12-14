@@ -14,8 +14,11 @@ export function followNavigation(nav: HTMLElement) {
 		const selected = hovered ?? links.find((link) => link.matches("[aria-current], .is-current"));
 		if (selected) {
 			const box = selected.getBoundingClientRect();
-			const edge = box.left - nav.getBoundingClientRect().left + 14;
-			const width = box.width - (selected.matches("button") ? 46 : 28);
+			// The compact desktop layout uses narrower insets. Match both the
+			// illustration and the label, keeping the group chevron outside the bar.
+			const inset = parseFloat(getComputedStyle(selected).paddingLeft);
+			const edge = box.left - nav.getBoundingClientRect().left + inset;
+			const width = box.width - inset - (selected.matches("button") ? 32 : inset);
 			nav.style.setProperty("--ink-x", edge + "px");
 			nav.style.setProperty("--ink-scale", String(Math.max(width, 1) / 64));
 		}

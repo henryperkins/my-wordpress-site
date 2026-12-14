@@ -1,0 +1,116 @@
+/* Header study. Reuse the cover inks and keep the links and hit areas stationary. */
+.lfw-header .lfw-nav-print {
+	display: block;
+	flex: none;
+	pointer-events: none;
+}
+.lfw-header .lfw-nav > a, .lfw-header .lfw-nav__btn {
+	gap: 7px;
+	font-weight: 700;
+}
+.lfw-header .lfw-nav .lfw-nav-print {
+	order: -1;
+	width: 22px;
+	height: 22px;
+}
+.lfw-header .lfw-alex-trigger {
+	border-radius: var(--radius-md);
+	color: var(--deep-water);
+	background-color: var(--teal-50);
+	border-color: var(--teal-200);
+}
+.lfw-header .lfw-alex-trigger:hover { background-color: var(--teal-100); }
+
+/* Preserve the same four links just above the mobile breakpoint. The existing
+   overflow check still handles longer menus, editor controls and text zoom. */
+@media (min-width: 1081px) and (max-width: 1199px) {
+	.lfw-header .lfw-header__in { gap: var(--space-4); }
+	.lfw-header .lfw-nav { gap: 0; }
+	.lfw-header .lfw-nav > a {
+		--nav-inset: 10px;
+		gap: 6px;
+		padding-inline: var(--nav-inset);
+	}
+	.lfw-header .lfw-nav > a[aria-current]::after { inset-inline: var(--nav-inset); }
+	.lfw-header .lfw-nav .lfw-nav-print { width: 18px; height: 18px; }
+}
+
+/* Lay the two labels in the same cell. Reserving the wider text keeps the X
+   over the menu symbol even when a different font loads. */
+.lfw-header .lfw-menu:active { transform: none; }
+.lfw-header .lfw-menu__face {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	gap: 6px;
+	width: 100%;
+	background-color: var(--teal-50);
+	border-color: var(--teal-200);
+	padding-inline: 9px;
+	/* Switch the fill with the new label so the text never fades into its background.
+	   The border and the strokes of the menu icon still animate. */
+	transition: background-color var(--dur-fast) step-start, border-color var(--dur-fast) var(--ease-current);
+}
+.lfw-header .lfw-menu__face > span {
+	display: block;
+	grid-area: 1 / 1;
+	text-align: center;
+}
+.lfw-header .lfw-menu[aria-expanded="false"] .lfw-menu__close,
+.lfw-header .lfw-menu[aria-expanded="true"] .lfw-menu__open { visibility: hidden; }
+.lfw-header .lfw-menu[aria-expanded="true"] .lfw-menu__face {
+	background-color: var(--lake-navy);
+	border-color: var(--lake-navy);
+	color: var(--foam-white);
+}
+.lfw-header .lfw-menu[aria-expanded="false"]:hover .lfw-menu__face { border-color: var(--teal-600); }
+
+.lfw-header .lfw-mobile {
+	--nav-size: 28px;
+	--nav-gutter: var(--space-3);
+	--nav-bleed: var(--space-3);
+	background: var(--foam-white);
+}
+.lfw-header .lfw-mobile > a,
+.lfw-header .lfw-mobile__actions > a {
+	justify-content: flex-start;
+	gap: var(--nav-gutter);
+	/* Give the coloured row and the pointer target the same edges. */
+	margin-inline: calc(-1 * var(--nav-bleed));
+	padding-inline: var(--nav-bleed);
+	border-radius: var(--radius-md);
+}
+.lfw-header .lfw-mobile .lfw-nav-print {
+	width: var(--nav-size);
+	height: var(--nav-size);
+	box-sizing: border-box;
+}
+.lfw-header .lfw-mobile__actions .lfw-nav-print { padding: 2px; }
+.lfw-header .lfw-mobile__actions > a > :last-child { margin-left: auto; }
+.lfw-header .lfw-mobile > a[aria-current],
+.lfw-header .lfw-mobile__actions a[aria-current] {
+	color: var(--deep-water);
+	background-color: var(--teal-50);
+	text-decoration: none;
+}
+.lfw-header .lfw-mobile > a[aria-current] span,
+.lfw-header .lfw-mobile__actions a[aria-current] span {
+	text-decoration: underline 2px var(--teal-600);
+	text-underline-offset: 5px;
+}
+@media (hover: hover) {
+	.lfw-header .lfw-mobile > a:hover,
+	.lfw-header .lfw-mobile__actions a:hover { background-color: var(--teal-50); }
+}
+@media (max-width: 355px) {
+	.lfw-header .lfw-mobile {
+		--nav-size: var(--space-6);
+		--nav-bleed: var(--space-2);
+		--nav-gutter: 10px;
+	}
+}
+@media (forced-colors: active) {
+	.lfw-header .lfw-nav-print, .lfw-header .lfw-menu__sun { display: none; }
+	.lfw-header .lfw-menu__mark { stroke: ButtonText; }
+	.lfw-header .lfw-menu .lfw-menu__face { border-color: ButtonText; }
+	.lfw-header .lfw-mobile a[aria-current] span { text-decoration-color: Highlight; }
+}

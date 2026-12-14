@@ -1,20 +1,24 @@
 ---
 import type { SiteLogo } from "../lib/types";
 
-// Horizontal logo: crest + rule + wordmark (the design system's Logo component), vector files in public/brand.
+// The compact wave is for the light header. The default lockup keeps the full crest and rule.
 // "reversed" uses the navy-ground artwork. A logo uploaded in Site Settings replaces it.
 // Forced colours (Windows high contrast) repaint the page in the system palette but leave images alone, so each image
 // switches to the artwork drawn for that palette's background: reversed on a dark one, navy ink on a light one.
 interface Props {
 	height?: number;
 	tone?: "color" | "reversed";
+	mark?: "crest" | "wave";
 	logo?: SiteLogo | null;
 	alt?: string;
 	loading?: "eager" | "lazy";
 }
 
 const { height = 44, tone = "color", logo, alt = "Lakefront Digital", loading = "eager" } = Astro.props;
-const wordHeight = Math.round(height * 0.5);
+const wave = Astro.props.mark === "wave" && tone === "color";
+// At 40px the wave leaves room for a 23.5px wordmark and a 9px gap in the original space.
+const wordHeight = wave ? height * (23.5 / 40) : Math.round(height * 0.5);
+const gap = wave ? height * (9 / 40) : Math.round(height * 0.3);
 const suffix = tone === "reversed" ? "-reversed" : "";
 const crest = `/brand/lakefront-crest${suffix}`;
 const useCrestWebp = height === 40 || height === 44;
@@ -28,19 +32,40 @@ const forced =
 	logo ? (
 		<img src={logo.url} alt={logo.alt || alt} width={logo.width} height={logo.height} class="lfw-sitelogo" style={`height:${height}px`} loading={loading} />
 	) : (
-		<span class:list={["lf-logo", "lf-logo--horizontal", tone === "reversed" && "lf-logo--reversed"]} style={`gap:${Math.round(height * 0.3)}px`}>
-			<picture>
-				<source media={forced.media} srcset={`/brand/lakefront-crest${forced.suffix}.svg`} />
-				{useCrestWebp && (
-					<source type="image/webp" media="not all and (forced-colors: active)" srcset={`${crest}-${height}.webp 1x, ${crest}-${height}-2x.webp 2x`} />
-				)}
-				<img src={`${crest}.svg`} alt="" width={Math.round((805 / 797) * height)} height={height} style={`height:${height}px;aspect-ratio:805/797`} loading={loading} />
-			</picture>
-			<span class="lf-logo__rule" aria-hidden="true" style={`height:${Math.round(height * 0.72)}px`} />
+		<span class:list={["lf-logo", "lf-logo--horizontal", tone === "reversed" && "lf-logo--reversed"]} style={`gap:${gap}px`}>
+			{wave ? (
+				<svg class="lf-logo__wave" viewBox="0 0 40 40" width={height} height={height} aria-hidden="true" focusable="false">
+					<path fill="var(--lake-navy)" d="M.5 15.55A20 20 0 0 1 31.47 3.62C21.5 -.48 7.15 4.59 .5 15.55Z"/>
+					<path fill="var(--current-teal)" d="M0 20C2.85 10.98 10.47 5.02 18.38 5.05C22.85 5.06 26.12 7.14 27.25 10.63C19.82 7.82 11.7 11.25 11.7 18.7C11.7 28 23.48 31.35 36 32A20 20 0 0 1 32.98 35.22C12.4 37 2.2 30.9 0 20Z"/>
+					<path fill="var(--lake-navy)" d="M0 20C3.6 12.08 10.46 8.25 14.79 8.11C1.8 14.05 4.97 32.8 33.69 34.58A20 20 0 0 1 0 20Z"/>
+					<path fill="var(--harbor-gold)" d="M21.5 22a8 8 0 0 1 16 0Z"/>
+					<path fill="var(--current-teal)" d="M15.3 24H39.596A20 20 0 0 1 37.32 30C25.76 29.32 18.93 27.65 15.3 24Z"/>
+				</svg>
+			) : (
+				<>
+					<picture>
+						<source media={forced.media} srcset={`/brand/lakefront-crest${forced.suffix}.svg`} />
+						{useCrestWebp && (
+							<source type="image/webp" media="not all and (forced-colors: active)" srcset={`${crest}-${height}.webp 1x, ${crest}-${height}-2x.webp 2x`} />
+						)}
+						<img src={`${crest}.svg`} alt="" width={Math.round((805 / 797) * height)} height={height} style={`height:${height}px;aspect-ratio:805/797`} loading={loading} />
+					</picture>
+					<span class="lf-logo__rule" aria-hidden="true" style={`height:${Math.round(height * 0.72)}px`} />
+				</>
+			)}
 			<picture>
 				<source media={forced.media} srcset={`/brand/lakefront-wordmark${forced.suffix}.svg`} />
-				<img class="lf-logo__word" src={`/brand/lakefront-wordmark${suffix}.svg`} alt={alt} width={Math.round((1049 / 221) * wordHeight)} height={wordHeight} style={`height:${wordHeight}px`} loading={loading} />
+				<img class="lf-logo__word" src={`/brand/lakefront-wordmark${suffix}.svg`} alt={alt} width={Math.round((1049 / 221) * wordHeight)} height={Math.round(wordHeight)} style={`height:${wordHeight}px;aspect-ratio:1049/221`} loading={loading} />
 			</picture>
 		</span>
 	)
 }
+<style>
+	.lf-logo__wave { display: block; flex: none; }
+	@media (forced-colors: active) and (prefers-color-scheme: dark) {
+		.lf-logo__wave {
+			--lake-navy: var(--foam-white);
+			--current-teal: var(--foam-aqua);
+		}
+	}
+</style>

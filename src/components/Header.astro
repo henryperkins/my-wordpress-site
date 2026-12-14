@@ -2,6 +2,8 @@
 import Button from "./Button.astro";
 import Icon from "./Icon.astro";
 import Logo from "./Logo.astro";
+import NavigationPrint from "./NavigationPrint.astro";
+import "../styles/header-wave.css";
 import { isCurrent, isCurrentPage, linkAttrs } from "../lib/menus";
 import type { MenuItem, SiteLogo } from "../lib/types";
 
@@ -52,7 +54,7 @@ if (cta && ctaAttrs && isCurrent(cta.url, Astro.url)) {
 <header class:list={["lfw-header", items.length === 0 && "lfw-header--nonav"]} data-header>
 	<div class="lfw-container lfw-header__in">
 		<a href="/" class="lfw-logo-link" aria-label={`${siteTitle}, home`}>
-			<Logo height={40} logo={logo} alt={siteTitle} />
+			<Logo mark="wave" height={40} logo={logo} alt={siteTitle} />
 		</a>
 		{
 			items.length > 0 && (
@@ -62,6 +64,7 @@ if (cta && ctaAttrs && isCurrent(cta.url, Astro.url)) {
 							<div class="lfw-navgroup" data-navgroup>
 								<button type="button" class:list={["lfw-nav__btn", groupCurrent(item) && "is-current"]} aria-expanded="false" aria-controls={`lfw-subnav-${i}`}>
 									{item.label}
+									<NavigationPrint href={item.url} />
 									<Icon name="chevron-down" size={16} />
 								</button>
 								<div class="lfw-subnav" id={`lfw-subnav-${i}`} hidden>
@@ -75,6 +78,7 @@ if (cta && ctaAttrs && isCurrent(cta.url, Astro.url)) {
 						) : (
 							<a {...linkAttrs(item)} aria-current={current(item.url)}>
 								{item.label}
+								<NavigationPrint href={item.url} />
 							</a>
 						),
 					)}
@@ -102,10 +106,11 @@ if (cta && ctaAttrs && isCurrent(cta.url, Astro.url)) {
 			<span class="lfw-menu__face">
 				<span class="lfw-menu__open">Menu</span>
 				<span class="lfw-menu__close">Close</span>
-				<svg class="lfw-menu__mark" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-					<path d="M4 5h16" />
-					<path d="M4 12h16" />
-					<path d="M4 19h16" />
+				<svg class="lfw-menu__mark" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
+					<path class="lfw-menu__sun" d="M10 6a5 5 0 0 1 10 0Z" fill="var(--harbor-gold)" stroke="none" />
+					<path d="M2 9h20" />
+					<path d="M2 14.5h20" />
+					<path d="M2 20h20" />
 				</svg>
 			</span>
 		</button>
@@ -115,7 +120,8 @@ if (cta && ctaAttrs && isCurrent(cta.url, Astro.url)) {
 			items.map((item) => (
 				<>
 					<a {...linkAttrs(item)} aria-current={current(item.url)}>
-						{item.label}
+						<NavigationPrint href={item.url} />
+						<span>{item.label}</span>
 					</a>
 					{subItems(item).length > 0 && (
 						<div class="lfw-mobile__sub">
@@ -133,12 +139,14 @@ if (cta && ctaAttrs && isCurrent(cta.url, Astro.url)) {
 			{
 				cta && (
 					<a {...ctaAttrs} class="lfw-mobile__consult" aria-current={current(cta.url)}>
-						{cta.label}
+						<NavigationPrint action="calendar" />
+						<span>{cta.label}</span>
 						<Icon name="arrow-right" size={19} />
 					</a>
 				)
 			}
 			<a href="#talk-with-alex" data-alex-trigger aria-labelledby="lfw-menu-alex" aria-describedby="lfw-menu-alex-kind">
+				<NavigationPrint action="phone" />
 				<span id="lfw-menu-alex">Talk with Alex</span>
 				<span id="lfw-menu-alex-kind" class="lfw-mobile__hint">AI assistant</span>
 			</a>
@@ -187,14 +195,14 @@ if (cta && ctaAttrs && isCurrent(cta.url, Astro.url)) {
 	.lfw-menu__mark { flex: none; overflow: visible; }
 	.lfw-menu__mark path {
 		transform-origin: 12px 12px;
-		/* Keep the original 2/24 stroke and round caps as each line stretches. */
 		vector-effect: non-scaling-stroke;
-		stroke-width: calc(17px * 2 / 24);
+		stroke-width: 1.8px;
 	}
-	/* Fold the 16-unit Menu strokes into the 12 × 12 Lucide X. */
-	.lfw-menu[aria-expanded="true"] .lfw-menu__mark path:first-child { transform: rotate(45deg) translateY(7px) scaleX(1.06066); }
-	.lfw-menu[aria-expanded="true"] .lfw-menu__mark path:nth-child(2) { transform: scaleX(0); opacity: 0; }
-	.lfw-menu[aria-expanded="true"] .lfw-menu__mark path:last-child { transform: rotate(-45deg) translateY(-7px) scaleX(1.06066); }
+	/* The sun sets below the horizon as the outer two strokes close into an X. */
+	.lfw-menu[aria-expanded="true"] .lfw-menu__sun { transform: translateY(6px); opacity: 0; }
+	.lfw-menu[aria-expanded="true"] .lfw-menu__mark path:nth-child(2) { transform: rotate(45deg) translateY(3px); }
+	.lfw-menu[aria-expanded="true"] .lfw-menu__mark path:nth-child(3) { transform: scaleX(0); opacity: 0; }
+	.lfw-menu[aria-expanded="true"] .lfw-menu__mark path:last-child { transform: rotate(-45deg) translateY(-8px); }
 	@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
 		/* Keep the CMS links stationary. Scale a single strip to the width of each label. */
 		.lfw-nav[data-ink] { position: relative; }
