@@ -467,18 +467,22 @@ function bookingFixture() {
 		agent_id: alexAgentId, eventTypeId: consultationEvent };
 	const state = {
 		reads: 0, writes: 0, slot: start as string | undefined, timeout: false, replyCode: 200,
+		redirects: [] as (RequestRedirect | undefined)[], redirectAt: "" as "" | "slots" | "booking",
 		data: { status: "accepted", eventTypeId: consultationEvent, attendees: [attendee], start, end: "2027-01-12T16:30:00.000Z" },
 	};
 	const send = async (url: string | URL | Request, init?: RequestInit) => {
+		state.redirects.push(init?.redirect);
 		if (init?.method !== "POST") {
 			state.reads++;
 			assert.match(String(url), /^https:\/\/api\.cal\.com\/v2\/slots\?/);
 			assert.equal(JSON.stringify(init).includes(secret), false);
+			if (state.redirectAt === "slots") return Response.redirect("https://example.invalid/slots", 302);
 			return Response.json({ status: "success", data: state.slot ? { date: [{ start: state.slot }] } : {} });
 		}
 		state.writes++;
 		assert.equal(String(url), "https://api.cal.com/v2/bookings");
 		assert.deepEqual(Object.keys(JSON.parse(String(init.body))).sort(), ["attendee", "eventTypeId", "start"]);
+		if (state.redirectAt === "booking") return Response.redirect("https://example.invalid/booking", 307);
 		if (state.timeout) throw new Error("timeout");
 		return Response.json({ status: "success", data: state.data }, { status: state.replyCode });
 	};
@@ -512,6 +516,18 @@ test("a single accepted appointment is safe across concurrent retries and new se
 	assert.equal((await invoke({ conversation_id: "conv_synthetic_second" })).status, "previous_attempt");
 	assert.equal(state.writes, 1);
 	assert.equal(JSON.stringify([...ledger.rows]).includes("example.invalid"), false);
+});
+
+test("the Worker returns calendar redirects for review without forwarding attendee data or retrying", async () => {
+	for (const step of ["slots", "booking"] as const) {
+		const { state, invoke } = bookingFixture();
+		state.redirectAt = step;
+		assert.equal((await invoke()).status, "unconfirmed");
+		assert.equal((await invoke()).status, "unconfirmed");
+		assert.deepEqual(state.redirects, step === "slots" ? ["manual"] : ["manual", "manual"]);
+		assert.equal(state.reads, 1);
+		assert.equal(state.writes, step === "slots" ? 0 : 1);
+	}
 });
 
 test("provider uncertainty, pending decisions and mismatches never confirm or repeat a booking", async () => {

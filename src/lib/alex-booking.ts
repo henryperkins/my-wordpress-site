@@ -57,8 +57,10 @@ async function book(s: Selection, send: typeof fetch): Promise<Outcome> {
 		eventTypeId: String(consultationEvent), timeZone: s.timeZone,
 		start: new Date(start - 60_000).toISOString(), end: new Date(start + duration).toISOString(),
 	});
+	// Our Workers compatibility date rejects redirect: "error". Manual mode
+	// exposes 3xx to the !ok checks and keeps attendee data at the original host.
 	const slots = await send("https://api.cal.com/v2/slots?" + query, {
-		headers: { "cal-api-version": "2024-09-04" }, redirect: "error", signal: AbortSignal.timeout(4500),
+		headers: { "cal-api-version": "2024-09-04" }, redirect: "manual", signal: AbortSignal.timeout(4500),
 	});
 	if (!slots.ok) return "unconfirmed";
 	const available: unknown = await slots.json();
@@ -68,7 +70,7 @@ async function book(s: Selection, send: typeof fetch): Promise<Outcome> {
 	if (!options.flat().some(o => object(o) && typeof o.start === "string" && Date.parse(o.start) === start)) return "conflict";
 	const response = await send("https://api.cal.com/v2/bookings", {
 		method: "POST", headers: { "cal-api-version": "2026-02-25", "Content-Type": "application/json" },
-		redirect: "error", signal: AbortSignal.timeout(10500),
+		redirect: "manual", signal: AbortSignal.timeout(10500),
 		body: JSON.stringify({ eventTypeId: consultationEvent, start: s.start,
 			attendee: { name: s.name, email: s.email, timeZone: s.timeZone } }),
 	});
