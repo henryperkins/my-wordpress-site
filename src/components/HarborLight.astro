@@ -41,14 +41,18 @@ const disc = `harbor-disc-${Astro.props.index}`;
 	<path class="harbor-glint" d="M232 302h38m-30 7h17m-9 22h11" stroke="var(--harbor-gold)" stroke-width="3"/>
 </svg>
 <script>
+	import { retireAfterAnimation } from "../scripts/one-shot";
+
 	const motion = matchMedia("(prefers-reduced-motion: no-preference)");
 	if ("IntersectionObserver" in window && motion.matches) {
 		const lights = document.querySelectorAll(".harbor-light");
 		const arrival = new IntersectionObserver((entries) => {
 			for (const entry of entries) {
 				if (!motion.matches || entry.intersectionRatio < .4) continue;
-				entry.target.setAttribute("data-lit", "");
 				arrival.unobserve(entry.target);
+				entry.target.setAttribute("data-lit", "");
+				entry.target.setAttribute("data-sweeping", "");
+				retireAfterAnimation(entry.target, ".harbor-sweep", "data-sweeping");
 			}
 		}, { threshold: .4 });
 		for (const light of lights) arrival.observe(light);
@@ -56,7 +60,7 @@ const disc = `harbor-disc-${Astro.props.index}`;
 		// the preference later must not replay it.
 		motion.addEventListener("change", () => {
 			arrival.disconnect();
-			for (const light of lights) light.removeAttribute("data-lit");
+			for (const light of lights) light.removeAttribute("data-sweeping");
 		}, { once: true });
 	}
 </script>
@@ -65,9 +69,9 @@ const disc = `harbor-disc-${Astro.props.index}`;
 	@media (prefers-reduced-motion: no-preference) {
 		.harbor-sweep, .harbor-beam { transform-origin: 254px 149px; }
 		.harbor-beam { transition: transform var(--dur-tide) var(--ease-current); }
-		.harbor-light[data-lit] .harbor-sweep { animation: beam-sweep 2.1s var(--ease-current); }
-		.harbor-light[data-lit] .harbor-lamp { animation: beam-light 2.1s var(--ease-current); }
-		.harbor-light[data-lit] .harbor-glint { animation: harbor-reflection 2.1s var(--ease-current); }
+		.harbor-light[data-sweeping] .harbor-sweep { animation: beam-sweep 2.1s var(--ease-current); }
+		.harbor-light[data-sweeping] .harbor-lamp { animation: beam-light 2.1s var(--ease-current); }
+		.harbor-light[data-sweeping] .harbor-glint { animation: harbor-reflection 2.1s var(--ease-current); }
 		@media (hover: hover) { .harbor-light:hover .harbor-beam { transform: rotate(12deg); } }
 	}
 	@keyframes beam-sweep { 46% { transform: rotate(21deg); } }

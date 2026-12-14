@@ -37,24 +37,38 @@ test("the Chicago print handles pointer, keyboard and interrupted changes withou
 });
 
 test("only the side-by-side print has an entrance, and all three parts finish within one tide", async ({ page }) => {
+	await page.addInitScript(() => {
+		document.addEventListener("animationstart", (event) => {
+			const el = event.target;
+			if (!(el instanceof SVGElement) || !el.matches(".lake-bearings, .lake-voyage, .lake-wake")) return;
+			el.dataset.started = event.animationName;
+			el.dataset.duration = getComputedStyle(el).animationDuration;
+		});
+	});
 	await page.emulateMedia({ reducedMotion: "no-preference" });
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto("/");
 	const print = page.locator("[data-lake-scene]");
-	// Computed names survive animationend, so this also checks a slow page load.
+	// Observe the actual starts, including on a slow page where the one-shot
+	// CSS has already been retired by the time navigation completes.
+	const started = () => print.evaluate((el) => [".lake-bearings", ".lake-voyage", ".lake-wake"].map((selector) => {
+		const { started, duration } = el.querySelector<SVGElement>(selector)!.dataset;
+		return started && [started, duration];
+	}));
 	const entrance = () => print.evaluate((el) => [".lake-bearings", ".lake-voyage", ".lake-wake"].map((selector) => {
 		const style = getComputedStyle(el.querySelector(selector)!);
 		return [style.animationName, style.animationDuration];
 	}));
 	const still = [["none", "0s"], ["none", "0s"], ["none", "0s"]];
 	expect(await entrance()).toEqual(still);
+	expect((await started()).filter(Boolean)).toHaveLength(0);
 	await print.getByRole("button").click();
 	await expect(print).toHaveAttribute("data-night", "");
 	await page.setViewportSize({ width: 900, height: 900 });
 	expect(await entrance()).toEqual(still);
 	await page.setViewportSize({ width: 901, height: 900 });
 	await page.reload();
-	expect(await entrance()).toEqual([["align-chart", "0.36s"], ["sail-in", "0.64s"], ["trace-wake", "0.48s"]]);
+	await expect.poll(started).toEqual([["align-chart", "0.36s"], ["sail-in", "0.64s"], ["trace-wake", "0.48s"]]);
 	await page.emulateMedia({ reducedMotion: "reduce" });
 	// The global reduced-motion fallback sets durations to 1ms even without an animation.
 	expect((await entrance()).map(([name]) => name)).toEqual(["none", "none", "none"]);
@@ -159,6 +173,7 @@ test("each service drawing responds to keyboard focus and the lighthouse sweeps 
 	await light.scrollIntoViewIfNeeded();
 	await expect(light).toHaveAttribute("data-lit", "");
 	await atRest(light);
+	await expect(light).not.toHaveAttribute("data-sweeping");
 	await page.locator(".lake-scene").scrollIntoViewIfNeeded();
 	await light.scrollIntoViewIfNeeded();
 	await expect(light).toHaveAttribute("data-lit", "");
@@ -214,6 +229,7 @@ test("returning to a wide screen or re-enabling motion cannot restart a finished
 	await page.goto("/");
 	const scene = page.locator(".lake-scene");
 	await atRest(scene);
+	await expect(scene).not.toHaveAttribute("data-arriving");
 	await page.setViewportSize({ width: 900, height: 940 });
 	await expect(scene.locator(".lake-voyage")).toHaveCSS("animation-name", "none");
 	await page.setViewportSize({ width: 901, height: 940 });
@@ -226,5 +242,28 @@ test("returning to a wide screen or re-enabling motion cannot restart a finished
 	await expect.poll(() => tower.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
 	await page.emulateMedia({ reducedMotion: "no-preference" });
 	await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+	expect(await tower.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
+	await expect(tower).not.toHaveAttribute("data-sweeping");
+});
+
+test("a cancelled lighthouse sweep retires even before a preference change reaches its listener", async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: "no-preference" });
+	await page.goto("/");
+	// Hold the first frame so the test always interrupts the sweep, even on a busy runner.
+	await page.addStyleTag({ content: ".harbor-light * { animation-play-state: paused !important }" });
+	const tower = page.locator(".harbor-light");
+	await tower.scrollIntoViewIfNeeded();
+	await expect(tower).toHaveAttribute("data-lit", "");
+	const sweep = await tower.evaluate(el => {
+		const active = el.getAnimations({ subtree: true }).filter(a => a instanceof CSSAnimation);
+		for (const animation of active) animation.cancel();
+		return active.length;
+	});
+	expect(sweep).toBe(3);
+	await expect(tower).not.toHaveAttribute("data-sweeping");
+	// A style recalculation after cancellation must not revive the animation.
+	await expect(tower.locator(".harbor-sweep")).toHaveCSS("animation-name", "none");
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	await page.emulateMedia({ reducedMotion: "no-preference" });
 	expect(await tower.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
 });
