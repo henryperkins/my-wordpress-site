@@ -18,22 +18,25 @@ const wranglerBin = path.join(root, "node_modules", "wrangler", "bin", "wrangler
 // One route per template: home blocks, the blog index, full-text search,
 // the legal layout, the 404 page and the RSS feed.
 const checks = [
-	{ path: "/", status: 200 },
-	{ path: "/blog", status: 200 },
-	{ path: "/search?q=hosting", status: 200 },
-	{ path: "/privacy", status: 200 },
-	{ path: "/deploy-check-missing-page", status: 404 },
+	{ path: "/", status: 200, marker: "lfw-blocks" },
+	{ path: "/blog", status: 200, marker: "lfw-featured" },
+	{ path: "/search?q=hosting", status: 200, marker: "lfw-result" },
+	{ path: "/privacy", status: 200, marker: "lfw-legal__body" },
+	{ path: "/deploy-check-missing-page", status: 404, marker: "lfw-404" },
 	{ path: "/rss.xml", status: 200, feed: true },
 ];
 
 // These are checks for Lakefront's server-rendered templates. A successful
 // status, an empty shell or tags inside a script cannot establish readiness.
-function bodyProblem(body, feed) {
+function bodyProblem(body, { feed, marker }) {
 	if (feed) {
 		const channel = body.match(/<rss\b[^>]*>\s*<channel>([\s\S]*?)<\/channel>\s*<\/rss>\s*$/i)?.[1];
-		if (!channel || !/<title>[^<]*\S<\/title>/i.test(channel) || !/<link>https?:\/\/[^<]+<\/link>/i.test(channel)) {
+		const hasArticle = /<item>\s*<title>[^<]*\S<\/title>\s*<link>https?:\/\/[^<]+<\/link>[\s\S]*?<\/item>/i;
+		const metadata = channel?.split("<item>", 1)[0];
+		if (!metadata || !/<title>[^<]*\S<\/title>/i.test(metadata) || !/<link>https?:\/\/[^<]+<\/link>/i.test(metadata)) {
 			return "incomplete RSS channel";
 		}
+		if (!hasArticle.test(channel)) return "no published RSS article";
 		return;
 	}
 	const html = body.replace(/<!--[\s\S]*?-->|<(script|style|template)\b[^>]*>[\s\S]*?<\/\1>/gi, "");
@@ -44,8 +47,16 @@ function bodyProblem(body, feed) {
 	if (!main || !/<\/main>[\s\S]*?<footer\b[^>]*>[\s\S]*?<\/footer>[\s\S]*?<\/body>\s*<\/html>/i.test(html)) {
 		return "incomplete page structure";
 	}
-	const heading = main[1].match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1];
-	if (!heading?.replace(/<[^>]*>|&nbsp;/gi, "").trim()) return "missing main heading";
+	const text = value => value.replace(/<[^>]*>|&nbsp;/gi, "").trim();
+	const heading = main[1].match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i);
+	if (!heading || !text(heading[1])) return "missing main heading";
+	if (!text(main[1].replace(heading[0], ""))) return "empty page after heading";
+	// The production blog and the hosting query both have published results.
+	// Fail closed if a fallback page or an empty index replaces the right body.
+	for (const [, classes] of main[1].matchAll(/\sclass="([^"]+)"/g)) {
+		if (classes.split(/\s+/).includes(marker)) return;
+	}
+	return `missing ${marker} in main`;
 }
 
 const attempts = 8;
@@ -65,7 +76,7 @@ async function checkRoute(base, check, token) {
 			const response = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(30_000) });
 			const body = await response.text();
 			if (response.status === check.status) {
-				const problem = bodyProblem(body, check.feed);
+				const problem = bodyProblem(body, check);
 				const summary = `${check.path} ${response.status}, ${Buffer.byteLength(body)} bytes`;
 				if (problem) throw new CheckFailed(`${summary}, ${problem}`);
 				return summary;

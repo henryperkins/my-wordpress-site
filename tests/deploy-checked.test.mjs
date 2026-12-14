@@ -7,7 +7,16 @@ import { fileURLToPath } from "node:url";
 
 const script = fileURLToPath(new URL("../scripts/deploy-checked.mjs", import.meta.url));
 const page = "<html><body><header data-header>Lakefront</header><main><h1>Lake <span>Michigan</span></h1><p>Welcome</p></main><footer>Contact</footer></body></html>";
-const feed = '<rss version="2.0"><channel><title>Lakefront</title><link>https://example.org/blog</link></channel></rss>';
+const item = '<item><title>Published</title><link>https://example.org/blog/example</link></item>';
+const feed = `<rss version="2.0"><channel><title>Lakefront</title><link>https://example.org/blog</link>${item}</channel></rss>`;
+const templates = {
+	"/": "lfw-blocks",
+	"/blog": "lfw-featured",
+	"/search": "lfw-result",
+	"/privacy": "lfw-legal__body",
+	"/deploy-check-missing-page": "lfw-404",
+};
+const fixture = path => page.replace("<p>", `<p class="${templates[path]}">`);
 
 // Run only the read-only check against an ephemeral loopback fixture.
 async function check(responses) {
@@ -19,7 +28,7 @@ async function check(responses) {
 		response.writeHead(url.pathname === "/deploy-check-missing-page" ? 404 : 200, {
 			"Content-Type": rss ? "application/rss+xml" : "text/html",
 		});
-		response.end(responses[url.pathname] ?? (rss ? feed : page));
+		response.end(responses[url.pathname] ?? (rss ? feed : fixture(url.pathname)));
 	});
 	server.listen(0, "127.0.0.1");
 	await once(server, "listening");
@@ -45,12 +54,25 @@ test("checked deployment reads all six bodies and preserves the search query", a
 
 test("matching status and tag fragments do not qualify a blank, partial or simulated site", async () => {
 	const { code, errors } = await check({
-		"/": page.replace("Lake <span>Michigan</span>", "  "),
-		"/blog": page.replace("<footer>Contact</footer>", ""),
-		"/search": page.replace("<main>", '<main><label><input name="review_failure">Test a failed submission</label>'),
-		"/privacy": page.replace("<h1>Lake <span>Michigan</span></h1>", "<!-- <h1>Placeholder</h1> -->"),
+		"/": fixture("/").replace("Lake <span>Michigan</span>", "  "),
+		"/blog": fixture("/blog").replace("<footer>Contact</footer>", ""),
+		"/search": fixture("/search").replace("<main>", '<main><label><input name="review_failure">Test a failed submission</label>'),
+		"/privacy": fixture("/privacy").replace("<h1>Lake <span>Michigan</span></h1>", "<!-- <h1>Placeholder</h1> -->"),
 		"/deploy-check-missing-page": page.replace(/<main>.*<\/main>/, "<main></main>"),
 		"/rss.xml": "<rss></rss>",
+	});
+	assert.equal(code, 1);
+	assert.equal(errors.match(/FAIL /g)?.length, 6, errors);
+});
+
+test("a wrong template, an empty main section and an empty feed cannot replace published content", async () => {
+	const { code, errors } = await check({
+		"/": fixture("/").replace("Welcome", "<style>p {color: black}</style>"),
+		"/blog": fixture("/"),
+		"/search": fixture("/search").replace("lfw-result", "lfw-results__bar"),
+		"/privacy": fixture("/").replace("<footer>", '<footer><div class="lfw-legal__body"></div>'),
+		"/deploy-check-missing-page": fixture("/blog"),
+		"/rss.xml": feed.replace(item, ""),
 	});
 	assert.equal(code, 1);
 	assert.equal(errors.match(/FAIL /g)?.length, 6, errors);
