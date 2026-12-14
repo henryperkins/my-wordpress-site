@@ -1,4 +1,4 @@
-/* Header study. Reuse the cover inks and keep the links and hit areas stationary. */
+/* Use the cover palette and keep the links and hit areas stationary. */
 .lfw-header .lfw-nav-print {
 	display: block;
 	flex: none;
@@ -86,6 +86,23 @@
 }
 .lfw-header .lfw-mobile__actions .lfw-nav-print { padding: 2px; }
 .lfw-header .lfw-mobile__actions > a > :last-child { margin-left: auto; }
+/* At large text sizes keep the consultation label intact and let the
+   disclosure follow Alex's name on a separate line. */
+.lfw-header .lfw-mobile__actions { container: menu-actions / inline-size; }
+@container menu-actions (width < 12em) {
+	.lfw-header .lfw-mobile__actions > a {
+		gap: var(--space-1);
+		padding-block: var(--space-2);
+	}
+	.lfw-header .lfw-mobile__actions > [data-alex-trigger] {
+		display: grid;
+		grid-template-columns: var(--nav-size) minmax(0, 1fr);
+	}
+	.lfw-header .lfw-mobile__actions [data-alex-trigger] .lfw-mobile__hint {
+		grid-column: 2;
+		margin-left: 0;
+	}
+}
 .lfw-header .lfw-mobile > a[aria-current],
 .lfw-header .lfw-mobile__actions a[aria-current] {
 	color: var(--deep-water);

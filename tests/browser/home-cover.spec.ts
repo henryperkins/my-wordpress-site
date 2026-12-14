@@ -31,13 +31,18 @@ test("the Chicago print leaves both actions visible just above the short-screen 
 	await page.evaluate(() => document.fonts.ready);
 	const hero = page.locator(".lfw-cover");
 	const project = hero.getByRole("link", { name: "Start a project" });
-	for (const width of [320, 350, 360, 375, 390, 601, 768]) {
+	for (const width of [320, 350, 360, 375, 390, 601, 768, 801, 820, 900]) {
 		await page.setViewportSize({ width, height: 741 });
 		await expect(project, String(width)).toBeInViewport({ ratio: 1 });
 	}
+	await page.setViewportSize({ width: 900, height: 740 });
+	const art = hero.locator(".lfw-cover__art");
+	expect((await art.boundingBox())!.y).toBeGreaterThan((await project.boundingBox())!.y);
 	// Preserve the approved scale on taller screens.
+	await page.setViewportSize({ width: 820, height: 1180 });
+	expect((await art.boundingBox())!.width).toBe(360);
 	await page.setViewportSize({ width: 390, height: 844 });
-	expect((await hero.locator(".lfw-cover__art").boundingBox())?.width).toBeCloseTo(844 * 0.31, 0);
+	expect((await art.boundingBox())?.width).toBeCloseTo(844 * 0.31, 0);
 });
 
 test("the October consultation heading retains its two lines at 430px", async ({ page }) => {

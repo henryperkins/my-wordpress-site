@@ -53,6 +53,42 @@ test("narrow navigation retains usable touch links without JavaScript", async ({
 	}
 });
 
+test("at double text size the article help card and its consultation link fit the screen", async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 720 });
+	await page.goto("/blog/on-page-optimization");
+	await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+	await page.evaluate(() => document.fonts.ready);
+	const help = page.getByRole("complementary", { name: "Get help" });
+	const action = help.getByRole("link", { name: "Book a consultation" });
+	await expect(action).toBeVisible();
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+	const button = await action.boundingBox();
+	const card = await help.boundingBox();
+	expect(button!.x + button!.width).toBeLessThanOrEqual(card!.x + card!.width);
+	expect(await action.evaluate((a) => a.scrollWidth <= a.clientWidth)).toBe(true);
+});
+
+test("enlarged menu labels keep the consultation wording and AI disclosure readable", async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 700 });
+	await page.goto("/");
+	await page.locator("[data-menu-toggle]").click();
+	const panel = page.locator("[data-mobile-nav]");
+	await panel.evaluate(async (nav) => {
+		await document.fonts.ready;
+		const rows = [nav, ...nav.querySelectorAll<HTMLElement>("a, span, div")];
+		const sizes = rows.map((el) => parseFloat(getComputedStyle(el).fontSize));
+		rows.forEach((el, i) => { el.style.fontSize = sizes[i] * 2 + "px"; });
+	});
+	const label = panel.locator(".lfw-mobile__consult > span:not(.lf-icon)").first();
+	expect(await label.evaluate((el) => {
+		const range = document.createRange();
+		range.selectNodeContents(el);
+		return range.getClientRects().length;
+	})).toBeLessThanOrEqual(2);
+	await expect(panel.getByRole("link", { name: "Talk with Alex" })).toHaveAccessibleDescription("AI assistant");
+	expect(await panel.evaluate((nav) => nav.scrollWidth <= nav.clientWidth)).toBe(true);
+});
+
 test("consultation summary, legal date and footer reflow with enlarged text", async ({ page }) => {
 	await page.setViewportSize({ width: 320, height: 844 });
 	for (const path of ["/consultation", "/privacy"]) {
