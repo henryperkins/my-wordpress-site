@@ -364,6 +364,68 @@ h4,
 
 .lfw-closing__text { text-wrap: balance; }
 
+/* Align the October headings and leads by their cap height. Reserve the
+   rest of the line above and below the capitals. Round the trailing space
+   up at layout precision (1/64 CSS px in Blink and WebKit), so repeated
+   blocks don't lose fractional leading before the lighthouse and footer. */
+@supports (text-box: trim-both cap alphabetic) and (padding: round(up, 1px, 1px)) {
+  :is(.lfw-plainsplit--night, .lfw-stepsplit, .lfw-closing) :is(.lfw-h2, .lfw-lead, .lfw-closing__text) {
+    --half-leading: calc((1lh - 1cap) / 2);
+    --layout-unit: calc(1px / 64);
+    text-box: trim-both cap alphabetic;
+    padding-block: round(nearest, var(--half-leading) + var(--cap-offset, 0px), var(--layout-unit))
+                   round(up, var(--half-leading) - var(--cap-offset, 0px), var(--layout-unit));
+  }
+  @media (min-width: 601px) {
+    :is(.lfw-plainsplit--night, .lfw-stepsplit, .lfw-closing) .lfw-h2 { --cap-offset: .02em; }
+    .lfw-stepsplit .lfw-lead { text-box: normal; padding-block: 0; }
+  }
+  @media (max-width: 600px) {
+    :is(.lfw-plainsplit--night, .lfw-stepsplit) .lfw-h2 { text-box: normal; padding-block: 0; }
+    :is(.lfw-plainsplit--night, .lfw-stepsplit) .lfw-lead { --cap-offset: -.02em; }
+    .lfw-closing .lfw-h2 { --cap-offset: .035em; }
+    .lfw-closing__text { --cap-offset: -.025em; }
+  }
+}
+
+/* Align the text within the existing rows, preserving the button edges,
+   footer divider, link targets and focus outlines. */
+.lfw-plainsplit--night :is(
+  .lfw-plainsplit__checks li > span:last-child, .lfw-plainsplit__card dt,
+  .lfw-plainsplit__card dd, .lfw-plainsplit__title, .lf-btn__label, .lfw-go__label
+) {
+  position: relative;
+  inset-block-start: var(--hosting-label-offset, 1px);
+}
+.lfw-stepsplit__text {
+  position: relative;
+  inset-block-start: .04em;
+}
+
+@media (min-width: 601px) {
+  .lfw-footer__place, .lfw-footer__copy {
+    position: relative;
+    inset-block-start: 1px;
+  }
+  .lfw-footer__link { padding-block: 7px 5px; }
+}
+@media (max-width: 600px) {
+  .lfw-plainsplit--night { --hosting-label-offset: min(.035em, 1px); }
+  .lfw-stepsplit .lfw-h2 {
+    position: relative;
+    inset-block-start: .5px;
+  }
+  .lfw-stepsplit :is(.lfw-stepsplit__title, .lfw-stepsplit__h, .lf-btn__label, .lfw-ctas__note, .lfw-stepsplit__text) {
+    position: relative;
+    inset-block-start: 1px;
+  }
+  .lfw-closing .lf-btn__label {
+    position: relative;
+    inset-block-start: min(.045em, 1px);
+  }
+  .lfw-footer__nav a { padding-block: var(--space-1) var(--space-2); }
+}
+
 /* Match the handoff's line lengths in the two-column layout. */
 @media (min-width: 961px) {
   .lfw-plainsplit--night .lfw-lead { max-width: 27em; text-wrap: wrap; }
