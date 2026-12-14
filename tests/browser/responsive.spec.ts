@@ -41,7 +41,7 @@ test("narrow navigation retains usable touch links without JavaScript", async ({
 	try {
 		const page = await context.newPage();
 		await page.goto(`${baseURL}/`);
-		await page.evaluate(() => document.fonts.ready);
+		await expect.poll(() => page.evaluate(() => document.fonts.status)).toBe("loaded");
 		await expect(page.getByRole("navigation", { name: "Menu", exact: true })).toBeVisible();
 		await expectTouchNavigation(page);
 		const privacy = page.locator('.lfw-footer__base a[href="/privacy"]');

@@ -73,7 +73,9 @@ for (const javaScriptEnabled of [true, false]) {
 		try {
 			const page = await context.newPage();
 			await page.goto(`${baseURL}/`);
-			await page.evaluate(() => document.fonts.ready);
+			// With page scripts disabled Firefox can report the loaded status
+			// but never resolve document.fonts.ready in the page context.
+			await expect.poll(() => page.evaluate(() => document.fonts.status)).toBe("loaded");
 			const footer = page.locator(".lfw-footer__brand");
 			expect(await footer.evaluate((element) => element.getBoundingClientRect().top)).toBeGreaterThan(3 * 844);
 			await footer.evaluate((element) => element.scrollIntoView({ behavior: "instant" }));
