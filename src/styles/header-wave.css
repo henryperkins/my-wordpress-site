@@ -125,6 +125,24 @@
 		--nav-gutter: 10px;
 	}
 }
+/* High-density WebKit spends the first tap blurring the two panel shadows.
+   Use the same border and shadow rendered once on a transparent 256px square,
+   with a 64px outset and 123px corner slices. Only the edges stretch. The
+   regular border stays as a fallback while the image loads. Short landscape
+   menus have square top corners and keep their original shadow. */
+@supports (-webkit-backdrop-filter: blur(0)) {
+	@media (min-resolution: 2dppx) and (min-height: 481px) and (forced-colors: none) {
+		.js .lfw-header .lfw-mobile:has(> a:nth-of-type(2)) {
+			box-shadow: none;
+			border-image: url("/images/menu-shadow-2x.webp") 246 / 123px / 64px stretch;
+			background-clip: padding-box;
+			@media (min-resolution: 2.5dppx) {
+				border-image-source: url("/images/menu-shadow-3x.webp");
+				border-image-slice: 369;
+			}
+		}
+	}
+}
 @media (forced-colors: active) {
 	.lfw-header .lfw-nav-print, .lfw-header .lfw-menu__sun { display: none; }
 	.lfw-header .lfw-menu__mark { stroke: ButtonText; }

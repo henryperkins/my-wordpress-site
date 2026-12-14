@@ -58,6 +58,20 @@ if (header && inner) {
 	};
 	const menuShown = () => !!toggle && getComputedStyle(toggle).display !== "none";
 
+	// A display:none panel doesn't request its border until the first tap.
+	// Let CSS choose the density and wait until the page's own images load.
+	const prepareMenu = () => {
+		if (!panel || !menuShown() || isOpen()) return;
+		const edge = getComputedStyle(panel).borderImageSource.match(/^url\("([^"]+)"\)$/)?.[1];
+		if (edge) {
+			const image = new Image();
+			image.fetchPriority = "low";
+			image.src = edge;
+		}
+	};
+	if (document.readyState === "complete") prepareMenu();
+	else window.addEventListener("load", prepareMenu, { once: true });
+
 	// Menu groups: the button toggles its panel; a click elsewhere, Escape or tabbing out closes it.
 	const parts = (group: HTMLElement) => ({
 		button: group.querySelector<HTMLButtonElement>(".lfw-nav__btn"),

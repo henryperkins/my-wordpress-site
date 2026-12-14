@@ -107,6 +107,54 @@ test("the landscape menu keeps the last action reachable and closes on focus lea
 	await expect(page.locator("[data-menu-toggle]")).toHaveAttribute("aria-expanded", "false");
 });
 
+test("the high-density WebKit menu loads its edge without moving or shrinking links", async ({ browser, browserName, baseURL }) => {
+	for (const deviceScaleFactor of [2, 3]) {
+		const context = await browser.newContext({
+			viewport: { width: 390, height: 844 }, hasTouch: true, deviceScaleFactor, reducedMotion: "reduce",
+		});
+		try {
+			const page = await context.newPage();
+			const edges: string[] = [];
+			page.on("response", (response) => {
+				if (response.ok() && response.url().includes("/images/menu-shadow-")) edges.push(response.url());
+			});
+			await page.goto(`${baseURL}/services#growth`);
+			await page.evaluate(() => document.fonts.ready);
+			if (browserName === "webkit") {
+				await expect.poll(() => edges).toEqual([new URL(`/images/menu-shadow-${deviceScaleFactor}x.webp`, baseURL).href]);
+			}
+			const toggle = page.locator("[data-menu-toggle]");
+			const before = await toggle.boundingBox();
+			await toggle.tap();
+			const panel = page.locator("[data-mobile-nav]");
+			await expect(panel).toBeVisible();
+			expect(await toggle.boundingBox()).toEqual(before);
+			await expect(panel.getByRole("link", { name: "Growth" })).toHaveAttribute("aria-current", "location");
+			expect((await panel.boundingBox())!.height).toBeGreaterThanOrEqual(6 * 48);
+			if (browserName === "webkit") {
+				await expect(panel).toHaveCSS("box-shadow", "none");
+				const size = await panel.evaluate(async (el) => {
+					const url = getComputedStyle(el).borderImageSource.match(/^url\("([^"]+)"\)$/)?.[1];
+					if (!url) return 0;
+					const image = new Image();
+					image.src = url;
+					await image.decode();
+					return image.naturalWidth;
+				});
+				expect(size).toBe(256 * deviceScaleFactor);
+			} else {
+				await expect(panel).toHaveCSS("border-image-source", "none");
+			}
+			await page.setViewportSize({ width: 568, height: 320 });
+			await expect(panel).toHaveCSS("border-image-source", "none");
+			await page.keyboard.press("Escape");
+			await expect(toggle).toBeFocused();
+		} finally {
+			await context.close();
+		}
+	}
+});
+
 test("menu links to part of a page are never marked as the current page", async ({ page }) => {
 	await page.setViewportSize({ width: 1440, height: 900 });
 	for (const path of ["/", "/services", "/consultation"]) {
