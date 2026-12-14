@@ -440,7 +440,11 @@ test.describe("without JavaScript", () => {
 		await page.route("**/api/enquiry", (route) => route.fulfill({ status: 200, contentType: "text/plain", body: "Request captured" }));
 		await page.goto("/consultation");
 		const form = page.locator("[data-enquiry] form");
-		await expect(form).toHaveJSProperty("noValidate", false);
+		// noValidate reflects this boolean attribute. Firefox cannot reliably
+		// read a main-world JS property with page scripts disabled.
+		await expect(form).not.toHaveAttribute("novalidate");
+		await form.locator('button[type="submit"]').press("Enter");
+		await expect(form.locator('[name="name"]')).toBeFocused();
 		await fillConsultation(form);
 		const [request] = await Promise.all([
 			page.waitForRequest("**/api/enquiry"),
@@ -475,7 +479,7 @@ test.describe("without JavaScript", () => {
 			// Load the endpoint's return destination directly; no mail is sent.
 			await page.goto(`/consultation?enquiry=${status}#enquiry`);
 			const form = page.locator("[data-enquiry] form");
-			await expect(form).toHaveJSProperty("noValidate", false);
+			await expect(form).not.toHaveAttribute("novalidate");
 			const message = status === "failed" ? messages.failed : "Check your name, email and phone number, then send the form again.";
 			const alert = form.getByRole("alert");
 			await expect(alert).toBeVisible();
