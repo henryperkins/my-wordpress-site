@@ -457,7 +457,7 @@ The page is a single 1200px column, padded clamp(20px, 4vw, 40px) at the sides. 
 - A sticky 76px bar.
 - Anything scrolled to below the pinned bar stops clear of it: a focused control 8px under it, the enquiry form 16px, legal and article headings 24px, and a tab panel 72px. The bar's own controls carry no offset, so focusing one never scrolls the page.
 - A section an editor has anchored follows the same rule, whichever block it is. A light section stops 16px under the bar. A block that pads inside its own box (a night band, an intro or a hero) stops flush against it, so its own padding gives the space.
-- On short screens (480px tall or less, such as a landscape phone or 400% zoom) the header scrolls with the page instead of pinning, because a pinned bar would cover a fifth to a third of the view.
+- On screens up to 480px tall the header normally scrolls with the page. From 136px to 480px tall, the open menu keeps the bar visible and lets its links scroll. Escape keeps the focused Menu button in view. Once keyboard focus leaves the button, the header scrolls with the page again.
 - At 1080px, or whenever its menu would overflow, the links collapse into a menu button, and the coral header button and the assistant's button leave the bar.
 - The collapsed bar keeps the full logo and a labelled Menu button. Booking and the assistant sit together below a divider in the menu.
 - Without JavaScript the menu panel is always open, so the header scrolls with the page instead of pinning it.
