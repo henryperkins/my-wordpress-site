@@ -61,7 +61,7 @@ test("only the side-by-side print has an entrance, and all three parts finish wi
 	expect(await print.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
 });
 
-test("the desktop line follows the pointer and preserves the current section during keyboard navigation", async ({ page }) => {
+test("the desktop line follows pointer and keyboard focus without changing the current section", async ({ page }) => {
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.goto("/services#growth");
 	const nav = page.locator(".lfw-nav");
@@ -89,11 +89,27 @@ test("the desktop line follows the pointer and preserves the current section dur
 	await expect(hosting).toHaveCSS("outline-style", "solid");
 	await expect(hosting).toHaveCSS("outline-width", "2px");
 	await atRest(nav);
-	await lineAt(current);
+	await lineAt(hosting);
 	await expect(current).toHaveText("Growth");
+	await expect(current).toHaveAttribute("aria-current", "location");
+	await nav.getByRole("link", { name: "About" }).hover();
+	await lineAt(nav.getByRole("link", { name: "About" }));
+	await page.mouse.move(2, 2);
+	await lineAt(hosting);
+	await page.keyboard.press("Shift+Tab");
+	await lineAt(nav.getByRole("link", { name: "Services" }));
+	await page.keyboard.press("Shift+Tab");
+	await expect(page.locator("[data-header] .lfw-logo-link")).toBeFocused();
+	await lineAt(current);
+	await page.keyboard.press("Tab");
+	await page.keyboard.press("Tab");
+	await lineAt(hosting);
 	await page.emulateMedia({ reducedMotion: "reduce" });
 	await expect(nav).not.toHaveAttribute("data-ink");
+	await expect(hosting).toBeFocused();
 	await expect.poll(() => current.evaluate((el) => getComputedStyle(el, "::after").height)).toBe("2px");
+	await page.emulateMedia({ reducedMotion: "no-preference" });
+	await lineAt(hosting);
 });
 
 test("reversing the menu during dismissal keeps focus and links usable", async ({ page }) => {

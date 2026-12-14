@@ -10,8 +10,9 @@ export function followNavigation(nav: HTMLElement) {
 			delete nav.dataset.ink;
 			return;
 		}
-		// Keyboard focus has its own ring. Keep the section marker visible as focus moves.
-		const selected = hovered ?? links.find((link) => link.matches("[aria-current], .is-current"));
+		// Moving the line never changes the current page or section for assistive technology.
+		const selected = hovered ?? links.find((link) => link.matches(":focus-visible"))
+			?? links.find((link) => link.matches("[aria-current], .is-current"));
 		if (selected) {
 			const box = selected.getBoundingClientRect();
 			// The compact desktop layout uses narrower insets. Match both the
@@ -38,6 +39,8 @@ export function followNavigation(nav: HTMLElement) {
 	};
 	nav.addEventListener("pointerleave", release);
 	nav.addEventListener("focusin", release);
+	// Wait for the browser to finish moving focus before restoring the current link.
+	nav.addEventListener("focusout", () => requestAnimationFrame(position));
 	motion.addEventListener("change", position);
 	new ResizeObserver(position).observe(nav);
 	position();
