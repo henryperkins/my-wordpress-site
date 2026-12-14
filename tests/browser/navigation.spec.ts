@@ -128,6 +128,56 @@ test("the landscape menu keeps the last action reachable and closes on focus lea
 	await expect(page.locator("[data-menu-toggle]")).toHaveAttribute("aria-expanded", "false");
 });
 
+test("the open menu and return focus stay visible on rotation from a deep section", async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	await page.setViewportSize({ width: 320, height: 568 });
+	await page.goto("/services#growth");
+	const toggle = page.locator("[data-menu-toggle]");
+	const menu = page.locator("[data-mobile-nav]");
+	await expect(page.locator("#growth")).toBeInViewport();
+	await toggle.press("Enter");
+	await expect(menu).toBeVisible();
+	await page.setViewportSize({ width: 568, height: 320 });
+	await expect(menu).toBeInViewport();
+	await expect(toggle).toBeInViewport({ ratio: 1 });
+	const links = menu.getByRole("link");
+	await expect(links.last()).toHaveAccessibleName("Talk with Alex");
+	for (const link of await links.all()) {
+		await page.keyboard.press("Tab");
+		await expect(link).toBeFocused();
+		await expect(link).toBeInViewport({ ratio: 1 });
+	}
+	await page.keyboard.press("Escape");
+	await expect(menu).toBeHidden();
+	await expect(toggle).toBeFocused();
+	await expect(toggle).toBeInViewport({ ratio: 1 });
+	expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(320);
+
+	await page.setViewportSize({ width: 320, height: 568 });
+	await toggle.press("Enter");
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await expect(toggle).toHaveAttribute("aria-expanded", "false");
+	await expect(page.locator('.lfw-nav [aria-current="location"]')).toBeFocused();
+});
+
+test("scrolling the short menu leaves its toggle and keyboard return in view", async ({ page }) => {
+	await page.setViewportSize({ width: 568, height: 320 });
+	await page.goto("/");
+	const toggle = page.locator("[data-menu-toggle]");
+	const panel = page.locator("[data-mobile-nav]");
+	await toggle.press("Enter");
+	await expect(panel).toBeVisible();
+	await panel.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+	await expect(panel.getByRole("link", { name: "Talk with Alex" })).toBeInViewport({ ratio: 1 });
+	await page.keyboard.press("Escape");
+	await expect(toggle).toBeFocused();
+	await expect(toggle).toBeInViewport({ ratio: 1 });
+	await expect(panel).toBeHidden();
+	await expect(page.locator("[data-header]")).toHaveCSS("position", "sticky");
+	await page.keyboard.press("Tab");
+	await expect(page.locator("[data-header]")).toHaveCSS("position", "relative");
+});
+
 test("the high-density WebKit menu loads its edge without moving or shrinking links", async ({ browser, browserName, baseURL }) => {
 	for (const deviceScaleFactor of [2, 3]) {
 		const context = await browser.newContext({

@@ -150,7 +150,13 @@ if (header && inner) {
 		header.removeAttribute("data-collapsed");
 		if (mobile.matches) return;
 		if (inner.scrollWidth > inner.clientWidth + 1) header.setAttribute("data-collapsed", "");
-		if (isOpen() && !menuShown()) setOpen(false);
+		if (isOpen() && !menuShown()) {
+			// Rotation can replace both the panel and its toggle with the full bar.
+			setOpen(false);
+			const current = primary?.querySelector<HTMLElement>(":scope > a[aria-current], .lfw-nav__btn.is-current");
+			const first = primary?.querySelector<HTMLElement>(":scope > a, .lfw-nav__btn");
+			(current ?? first ?? inner.querySelector<HTMLElement>(".lfw-logo-link"))?.focus({ preventScroll: true });
+		}
 	};
 
 	// The first ResizeObserver callback follows layout. CSS already collapses small screens.

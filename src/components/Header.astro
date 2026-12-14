@@ -115,7 +115,8 @@ if (cta && ctaAttrs && isCurrent(cta.url, Astro.url)) {
 			</span>
 		</button>
 	</div>
-	<nav class="lfw-mobile" id="lfw-mobile-nav" aria-label="Menu" hidden data-mobile-nav>
+	{/* The links handle keyboard scrolling. Keep Firefox from adding the scroll box as a separate stop. */}
+	<nav class="lfw-mobile" id="lfw-mobile-nav" aria-label="Menu" tabindex="-1" hidden data-mobile-nav>
 		{
 			items.map((item) => (
 				<>

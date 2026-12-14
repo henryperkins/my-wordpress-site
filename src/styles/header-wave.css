@@ -125,6 +125,22 @@
 		--nav-gutter: 10px;
 	}
 }
+/* Keep an open menu in view when rotating from a scrolled page. In short
+   landscape the header normally scrolls away. Pin it only while navigating,
+   including the return focus after Escape. Below one row plus the bar, let
+   the whole document scroll. */
+@media (min-height: 136px) and (max-height: 480px) {
+	.js .lfw-header:has(.lfw-menu[aria-expanded="true"], .lfw-menu:focus-visible) {
+		position: sticky;
+	}
+	.js .lfw-header .lfw-mobile {
+		max-height: calc(100vh - var(--header-h));
+		max-height: calc(100dvh - var(--header-h));
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		scroll-padding-block: 4px;
+	}
+}
 /* High-density WebKit spends the first tap blurring the two panel shadows.
    Use the same border and shadow rendered once on a transparent 256px square,
    with a 64px outset and 123px corner slices. Only the edges stretch. The
