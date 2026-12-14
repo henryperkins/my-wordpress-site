@@ -756,8 +756,6 @@ html:not(.js) .lfw-subnav::before{content:"";position:absolute;left:0;right:0;bo
 .lfw-plainsplit__copy{display:flex;flex-direction:column;align-items:flex-start;gap:24px;min-width:0}
 .lfw-plainsplit__copy>.lfw-lead{max-width:34em}
 .lfw-plainsplit__copy>.lfw-p{max-width:65ch}
-/* On night-water the eyebrow's leading rule turns Foam Aqua with its text */
-.lfw-plainsplit--night .lf-eyebrow__rule{background:var(--text-eyebrow)}
 /* Checklist: two columns that read down each column (--rows, set inline, is half the items rounded up); one on phones */
 .lfw-plainsplit__checks{align-self:stretch;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(var(--rows,3),auto);grid-auto-flow:column;gap:14px 32px;margin:4px 0 0;padding:0;list-style:none}
 .lfw-plainsplit__checks li{display:flex;align-items:flex-start;gap:12px;min-width:0;font:var(--type-body);line-height:1.45;color:var(--text-body)}

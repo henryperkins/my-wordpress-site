@@ -45,6 +45,13 @@ test("the Chicago print leaves both actions visible just above the short-screen 
 	expect((await art.boundingBox())?.width).toBeCloseTo(844 * 0.31, 0);
 });
 
+test("the October hosting rule retains the brand teal beside its lighter night label", async ({ page }) => {
+	await page.goto("/");
+	const eyebrow = page.locator("#hosting .lf-eyebrow");
+	await expect(eyebrow.locator(".lf-eyebrow__rule")).toHaveCSS("background-color", "rgb(39, 136, 145)");
+	await expect(eyebrow).toHaveCSS("color", "rgb(115, 175, 188)");
+});
+
 test("the October consultation heading retains its two lines at 430px", async ({ page }) => {
 	await page.setViewportSize({ width: 430, height: 832 });
 	await page.goto("/");
@@ -55,7 +62,7 @@ test("the October consultation heading retains its two lines at 430px", async ({
 	expect(lines).toBeCloseTo(2, 1);
 });
 
-test("the phone handoff keeps the closing lines and the full footer in their frames", async ({ page }) => {
+test("the phone handoff keeps the closing lines and the full footer in their frames", async ({ page, browserName }) => {
 	await page.setViewportSize({ width: 430, height: 512 });
 	await page.goto("/");
 	await page.evaluate(() => document.fonts.ready);
@@ -76,7 +83,11 @@ test("the phone handoff keeps the closing lines and the full footer in their fra
 		return [...rows.values()].map((row) => row.at(-1));
 	});
 	expect(lines).toEqual(["through,", "what", "email."]);
-	expect(Math.round((await closing.boundingBox())!.height)).toBe(512);
+	// Firefox preserves 2 × 32.4px and 3 × 27.9px exactly. The October
+	// engines quantize the line boxes first and round the section to 512px.
+	const height = (await closing.boundingBox())!.height;
+	if (browserName === "firefox") expect(height).toBeCloseTo(512.5, 2);
+	else expect(Math.round(height)).toBe(512);
 	await page.setViewportSize({ width: 430, height: 382 });
 	const footer = page.locator("footer.lfw-footer");
 	expect(Math.round((await footer.boundingBox())!.height)).toBe(382);
