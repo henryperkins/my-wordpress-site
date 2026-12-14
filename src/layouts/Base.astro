@@ -77,7 +77,19 @@ const cta = itemsOf(menus.header_cta)[0];
 	<head>
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<script is:inline>document.documentElement.classList.add("js");</script>
+		<script is:inline>
+			document.documentElement.classList.add("js");
+			// Land directly on an incoming fragment. WebKit can otherwise move
+			// the next link between a pointer press and release as fonts settle.
+			if (location.hash) {
+				document.documentElement.dataset.initialFragment = "";
+				window.addEventListener("pageshow", () => {
+					requestAnimationFrame(() => requestAnimationFrame(() => {
+						delete document.documentElement.dataset.initialFragment;
+					}));
+				}, { once: true });
+			}
+		</script>
 		<Font cssVariable="--font-display" preload />
 		<Font cssVariable="--font-body" preload={[{ style: "normal" }]} />
 		<link rel="icon" href={settings?.favicon?.url || "/favicon.png"} />

@@ -318,7 +318,7 @@
 /* Element defaults */
 *,*::before,*::after{box-sizing:border-box}
 img{max-width:100%;height:auto}
-@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+@media (prefers-reduced-motion:no-preference){html:not([data-initial-fragment]){scroll-behavior:smooth}}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{margin:0;font:var(--type-body);color:var(--text-body);background:var(--surface-canvas);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
 h1,h2,h3,h4,h5,h6{font-family:var(--font-display);color:var(--text-strong);letter-spacing:var(--ls-heading);text-wrap:balance}

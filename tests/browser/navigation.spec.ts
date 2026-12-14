@@ -56,6 +56,27 @@ test("the section marker follows direct links, service tabs and history in both 
 	await expect(page.locator("header nav [aria-current]")).toHaveCount(0);
 });
 
+test("a fresh fragment lands without a moving target before later smooth navigation", async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.emulateMedia({ reducedMotion: "no-preference" });
+	await page.addInitScript(() => {
+		document.addEventListener("DOMContentLoaded", () => {
+			document.documentElement.dataset.testInitialScroll = getComputedStyle(document.documentElement).scrollBehavior;
+		}, { once: true });
+	});
+	await page.goto("/services#growth");
+	const root = page.locator("html");
+	await expect(root).toHaveAttribute("data-test-initial-scroll", "auto");
+	await expect(page.locator("#growth")).toBeInViewport();
+	await expect(root).toHaveCSS("scroll-behavior", "smooth");
+	await page.locator("#growth").getByRole("link", { name: "Explore SEO" }).click();
+	await expect(page).toHaveURL(/\/services#seo$/);
+	await expect(page.locator("#seo")).toBeInViewport();
+	await page.goBack();
+	await expect(page).toHaveURL(/\/services#growth$/);
+	await expect(page.locator("#growth")).toBeInViewport();
+});
+
 test("the labelled menu floats over the page and returns focus on Escape", async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: "reduce" });
 	await page.setViewportSize({ width: 390, height: 844 });
