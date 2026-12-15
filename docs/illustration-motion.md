@@ -25,7 +25,7 @@ On the way to the services grid, watch each drawing come together. The text link
 
 The IDs follow the service glyph across a reorder. The original website glyph is recognized too. Without scripts, fragments target the cards. A missing title, missing destination, unfamiliar glyph, duplicate or change in count keeps the ordinary grid. The expanded views read the existing links and text and reuse the same drawing. Only the opener buttons are added on startup. The four large views are built on demand.
 
-Desktop sheets can overlap if every sheet fits below the header, the viewport is at least 1081 by 700 CSS pixels and the primary pointer is fine and supports hover. Cards unpin when their text needs more room or keyboard focus moves through the controls. Phones use solid color and normal flow. The header, direct actions, hosting and consultation remain available throughout.
+Desktop sheets can overlap if every sheet fits below the header, the viewport is at least 1081 by 700 CSS pixels and the primary pointer is fine and supports hover. Cards unpin when their text needs more room or keyboard focus moves through the controls. Phones use solid color and normal flow. On short upright screens, the illustration and intervening space contract to keep the primary service action visible at 320 × 568. Text and buttons retain their size. Longer CMS copy can extend the page normally. The header, direct actions, hosting and consultation remain available throughout.
 
 The dial has its own SVG so its ticks can rotate without repainting the illustration and chart. On stacked WebKit layouts the sky, clouds, city and foreground occupy separate SVG surfaces. They reuse the original paths, retain the horizon marks above the compass and leave the wide entrance alone.
 

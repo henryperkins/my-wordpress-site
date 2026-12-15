@@ -252,3 +252,20 @@ test("a cold cover link lands on the right drawing and its dial follows native s
 	await expect(page.locator("#cover-wordpress .cover-open")).toBeFocused();
 	await expect(page.locator("#cover-wordpress")).toBeInViewport();
 });
+
+test("each short-phone cover keeps its main service action in view at default text size", async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 568 });
+	await home(page);
+	const drawings = page.locator(".cover-open");
+	for (const [index, id] of ids.entries()) {
+		await drawings.nth(index).press("Enter");
+		const cover = page.locator('[data-cover="' + id + '"]');
+		await expect(cover.locator("h2")).toBeFocused();
+		const action = cover.locator(".lf-btn");
+		await expect(action).toBeInViewport({ ratio: 1 });
+		// Use the layout height. Firefox can return 51.99997 for a 52px box.
+		expect(await action.evaluate(el => (el as HTMLElement).offsetHeight)).toBeGreaterThanOrEqual(52);
+		await page.keyboard.press("Escape");
+		await expect(drawings.nth(index)).toBeFocused();
+	}
+});
