@@ -269,3 +269,30 @@ test("each short-phone cover keeps its main service action in view at default te
 		await expect(drawings.nth(index)).toBeFocused();
 	}
 });
+
+test("a later module finishing cannot move focus off a directly linked cover", async ({ page }) => {
+	// Resolve the covers module first. A delayed sibling keeps the native
+	// fragment step pending even when an animation frame has already run.
+	let release!: () => void;
+	const held = new Promise<void>(resolve => { release = resolve; });
+	let delayed = false;
+	await page.route("**/_astro/HarborLight.*.js", async route => {
+		delayed = true;
+		await held;
+		await route.fallback();
+	});
+	try {
+		await page.goto("/#cover-growth", { waitUntil: "commit" });
+		await expect(page.locator(".cover-open")).toHaveCount(4);
+		await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+	} finally {
+		release();
+	}
+	await page.waitForLoadState();
+	expect(delayed).toBe(true);
+	const pageFour = page.locator('[data-cover="cover-growth"]');
+	await expect(pageFour.locator("h2")).toBeFocused();
+	await expect(pageFour.locator(".lf-btn")).toBeInViewport();
+	await page.keyboard.press("Escape");
+	await expect(page.locator("#cover-growth .cover-open")).toBeFocused();
+});

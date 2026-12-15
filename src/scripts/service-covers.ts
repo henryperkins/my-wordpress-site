@@ -195,5 +195,11 @@ export function enableCovers(pattern: HTMLTemplateElement) {
 	}
 	addEventListener("popstate", navigate);
 	addEventListener("hashchange", navigate);
-	if (location.hash) navigate();
+	// A deferred sibling can leave the first fragment navigation pending.
+	// Chromium clears earlier focus when it resolves the fallback card.
+	// Wait for the DOM, then let the normal navigation frame focus the title.
+	if (location.hash) {
+		if (document.readyState === "complete") navigate();
+		else document.addEventListener("DOMContentLoaded", navigate, { once: true });
+	}
 }
