@@ -146,12 +146,27 @@ if (header && inner) {
 	});
 
 	const mobile = matchMedia("(max-width: 1080px)");
+	// Measure the actual CMS labels. A fixed-width bar can stay the same size
+	// while text zoom or a change in letter spacing makes its links too wide.
+	const controls = [...inner.children].filter((item) => item !== toggle);
 	const measure = () => {
-		header.removeAttribute("data-collapsed");
-		if (mobile.matches) return;
-		if (inner.scrollWidth > inner.clientWidth + 1) header.setAttribute("data-collapsed", "");
-		if (isOpen() && !menuShown()) {
-			// Rotation can replace both the panel and its toggle with the full bar.
+		const active = document.activeElement;
+		const onBar = active instanceof HTMLElement && inner.contains(active) &&
+			!!active.closest(".lfw-nav, .lfw-header__cta, .lfw-alex-trigger");
+		let collapse = false;
+		if (!mobile.matches) {
+			const style = getComputedStyle(inner);
+			const available = inner.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+			const links = controls.filter((item) => item.getClientRects().length > 0);
+			const width = links.reduce((sum, item) => sum + item.getBoundingClientRect().width, 0);
+			collapse = width + (links.length - 1) * parseFloat(style.columnGap) > available + 1;
+		}
+		const changed = header.hasAttribute("data-collapsed") !== collapse;
+		header.toggleAttribute("data-collapsed", collapse);
+		if (changed) positionInk?.();
+		if (menuShown()) {
+			if (onBar) toggle?.focus({ preventScroll: true });
+		} else if (isOpen() || active === toggle) {
 			setOpen(false);
 			const current = primary?.querySelector<HTMLElement>(":scope > a[aria-current], .lfw-nav__btn.is-current");
 			const first = primary?.querySelector<HTMLElement>(":scope > a, .lfw-nav__btn");
@@ -159,8 +174,9 @@ if (header && inner) {
 		}
 	};
 
-	// The first ResizeObserver callback follows layout. CSS already collapses small screens.
-	new ResizeObserver(measure).observe(inner);
+	const sizes = new ResizeObserver(measure);
+	sizes.observe(inner);
+	for (const control of controls) sizes.observe(control, { box: "border-box" });
 	document.fonts.addEventListener("loadingdone", measure);
 	mobile.addEventListener("change", measure);
 }
@@ -189,7 +205,7 @@ if (searchModal) {
 		}
 	};
 	document.addEventListener("keydown", firstShortcut, true);
-	const shown = (el: HTMLElement) => el.isConnected && el.getClientRects().length > 0;
+	const shown = (el: HTMLElement) => el.isConnected && el.getClientRects().length > 0 && getComputedStyle(el).visibility === "visible";
 	let opener: HTMLElement | null = null;
 	searchModal.addEventListener("open", () => {
 		const active = document.activeElement;

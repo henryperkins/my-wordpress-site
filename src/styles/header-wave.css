@@ -165,3 +165,25 @@
 	.lfw-header .lfw-menu .lfw-menu__face { border-color: ButtonText; }
 	.lfw-header .lfw-mobile a[aria-current] span { text-decoration-color: Highlight; }
 }
+
+/* With scripts off, enlarged desktop links must fit without the menu toggle. */
+@media (width > 1080px) {
+	html:not(.js) .lfw { container: static-page / inline-size; }
+	@container static-page (width < 60em) {
+		.lfw-header { position: relative; }
+		.lfw-header .lfw-header__in {
+			height: auto;
+			min-height: var(--header-h);
+			flex-wrap: wrap;
+			row-gap: var(--space-3);
+			padding-block: var(--space-3);
+		}
+		.lfw-header .lfw-nav {
+			max-width: 100%;
+			justify-content: center;
+			flex-wrap: wrap;
+		}
+		.lfw-header .lfw-header__cta { margin-left: auto; }
+		main, footer { --header-cover: 0px; }
+	}
+}

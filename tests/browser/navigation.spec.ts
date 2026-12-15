@@ -14,6 +14,37 @@ test("a long CMS menu collapses above the mobile breakpoint", async ({ page }) =
 	expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
 });
 
+test("text changes switch between navigation layouts and keep focus without a window resize", async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 840 });
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	await page.goto("/services#growth");
+	await page.evaluate(() => document.fonts.ready);
+	const current = page.locator('.lfw-nav [aria-current="location"]');
+	const toggle = page.locator("[data-menu-toggle]");
+	const menu = page.locator("[data-mobile-nav]");
+	await expect(current).toHaveText("Growth");
+	for (const rule of [".lfw-nav > a { font-size: 35px }", "html { font-size: 200% }"]) {
+		await current.focus();
+		const larger = await page.addStyleTag({ content: rule });
+		await expect(toggle).toBeVisible();
+		await expect(toggle).toBeFocused();
+		await expect(current).toBeHidden();
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1280);
+		await toggle.press("Enter");
+		const growth = menu.getByRole("link", { name: "Growth" });
+		await expect(growth).toHaveAttribute("aria-current", "location");
+		await growth.focus();
+		await page.keyboard.press("Escape");
+		await expect(toggle).toBeFocused();
+		await toggle.press("Enter");
+		await growth.focus();
+		await larger.evaluate((el) => el.remove());
+		await expect(toggle).toBeHidden();
+		await expect(menu).toBeHidden();
+		await expect(current).toBeFocused();
+	}
+});
+
 test("mobile header leaves the primary action to the page", async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto("/");

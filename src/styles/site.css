@@ -359,7 +359,7 @@ a.lf-card{color:inherit;text-decoration:none}
 .lfw-mobile[hidden]{display:none!important}
 /* Float over the page without moving the reading position. Without JS, keep the links in normal flow. */
 .js .lfw-mobile{--menu-edge:max(clamp(12px,3.8vw,32px),(100% - var(--container-max))/2 + var(--container-pad));position:absolute;top:calc(100% + 8px);right:var(--menu-edge);width:min(390px,100% - 2 * var(--menu-edge));box-sizing:border-box;border:1px solid #adcbca;border-radius:12px;box-shadow:0 12px 34px #062d4019,0 2px 4px #062d400a}
-.lfw-mobile a{display:flex;flex:none;align-items:center;justify-content:space-between;gap:4px;min-width:0;min-height:48px;overflow-wrap:anywhere;font:700 18px/1.25 var(--font-display);color:var(--text-strong);text-decoration:none}
+.lfw-mobile a{display:flex;flex:none;align-items:center;justify-content:space-between;gap:4px;min-width:0;min-height:max(48px,1.5em);overflow-wrap:anywhere;font:700 18px/1.25 var(--font-display);color:var(--text-strong);text-decoration:none}
 .lfw-mobile a:hover{color:var(--deep-water)}
 .lfw-mobile a[aria-current]{color:var(--deep-water);text-decoration:underline 2px var(--current-teal);text-underline-offset:6px}
 .lfw-mobile__actions{display:flex;flex:none;flex-direction:column;margin-top:5px;padding-top:5px;border-top:1px solid #a9c8c7}
@@ -367,7 +367,8 @@ a.lf-card{color:inherit;text-decoration:none}
 .lfw-mobile .lfw-mobile__consult{color:#005f62}
 .lfw-mobile__hint{flex:none;color:#3d606b;font:500 16px/1.2 var(--font-body)}
 @media (max-width:355px){.lfw-mobile{padding-inline:16px}.lfw-mobile a{font-size:16px}.lfw-mobile__hint{font-size:14px}}
-.lfw-header[data-collapsed] .lfw-nav,.lfw-header[data-collapsed] .lfw-header__cta{display:none!important}
+/* Keep desktop controls measurable when larger text needs the menu. Visibility removes them from focus and the accessibility tree. */
+@media (width > 1080px){.lfw-header[data-collapsed] :is(.lfw-nav,.lfw-header__cta,.lfw-alex-trigger){position:fixed;top:0;right:0;width:max-content;visibility:hidden;pointer-events:none}}
 .lfw-header[data-collapsed] .lfw-menu{display:inline-flex!important}
 @media (min-width:1081px){.lfw-header:not([data-collapsed]) .lfw-mobile{display:none!important}}
 @media (max-width:1080px){html:not(.js) .lfw-mobile[hidden]{display:flex!important}html:not(.js) .lfw-menu{display:none!important}}
@@ -382,7 +383,7 @@ a.lf-card{color:inherit;text-decoration:none}
 @media (max-height:480px){.lfw-header{position:relative}:root{--header-cover:0px}.lfw-aside{position:static}}
 /* A landscape phone can show all six links at 375px high. On shorter screens the whole page scrolls. */
 @media (max-height:480px){.js .lfw-mobile{top:100%;right:0;width:100%;padding-block:4px;border-radius:0 0 12px 12px}}
-@media (max-height:408px){.lfw-mobile a{min-height:44px}.lfw-mobile__actions{margin-top:3px;padding-top:3px}}
+@media (max-height:408px){.lfw-mobile a{min-height:max(44px,1.5em)}.lfw-mobile__actions{margin-top:3px;padding-top:3px}}
 /* While the header is pinned, a long menu scrolls inside its panel instead of running off the bottom of the screen */
 @media (min-height:481px){.js .lfw-mobile{max-height:calc(100vh - var(--header-h) - 22px);max-height:calc(100dvh - var(--header-h) - 22px);overflow-y:auto;overscroll-behavior:contain}}
 

@@ -5,7 +5,7 @@ export function followNavigation(nav: HTMLElement) {
 	const links = [...nav.querySelectorAll<HTMLElement>(":scope > a, :scope > [data-navgroup] > button")];
 	let hovered: HTMLElement | undefined;
 	const position = () => {
-		if (!motion.matches || !nav.offsetWidth) {
+		if (!motion.matches || !nav.offsetWidth || nav.closest("[data-collapsed]")) {
 			hovered = undefined;
 			delete nav.dataset.ink;
 			return;

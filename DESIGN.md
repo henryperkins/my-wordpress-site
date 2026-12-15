@@ -459,6 +459,8 @@ The page is a single 1200px column, padded clamp(20px, 4vw, 40px) at the sides. 
 - A section an editor has anchored follows the same rule, whichever block it is. A light section stops 16px under the bar. A block that pads inside its own box (a night band, an intro or a hero) stops flush against it, so its own padding gives the space.
 - On screens up to 480px tall the header normally scrolls with the page. From 136px to 480px tall, the open menu keeps the bar visible and lets its links scroll. Escape keeps the focused Menu button in view. Once keyboard focus leaves the button, the header scrolls with the page again.
 - At 1080px, or whenever its menu would overflow, the links collapse into a menu button, and the coral header button and the assistant's button leave the bar.
+- When text size or spacing changes, the header checks the actual width of each control. If the current control moves into the menu, focus goes to the toggle. When the full bar returns, keyboard focus from the open menu returns to the current section or first link. Without JavaScript, enlarged desktop links and actions can take a second row and the header scrolls with the page.
+- Enquiry fields stack when their form is narrower than 26em. The timeline, contact choices, article help and action labels use smaller insets where large text needs more room. On phones up to 375px wide, the legal contact card gives the published address extra space.
 - The collapsed bar keeps the full logo and a labelled Menu button. Booking and the assistant sit together below a divider in the menu.
 - Without JavaScript the menu panel is always open, so the header scrolls with the page instead of pinning it.
 

@@ -76,8 +76,50 @@ search-modal-snippet {
   flex-wrap: wrap;
 }
 
-/* Reclaim the space around native fields when the visitor's text size leaves very few characters per line. */
-@media (max-width: 16em) {
+/* Leave room for a ten-em label on narrow screens. The usual padding
+   stays in place whenever it fits beside the text. */
+.lfw-contact .lf-card__body {
+  padding-inline: clamp(var(--space-2), 50vw - 5em, var(--space-8));
+}
+.lfw-help {
+  padding-inline: clamp(var(--space-3), 50vw - 5em, 28px);
+}
+.lfw-help > .lf-btn {
+  padding-inline: clamp(var(--space-2), 50vw - 5em, var(--space-5));
+}
+.lfw-hero__ctas .lf-btn--lg,
+.lfw-form__foot .lf-btn--lg {
+  padding-inline: clamp(var(--space-2), 50vw - 5em, 26px);
+}
+/* Each choice reserves 64px for borders, padding, the icon and its gap. */
+.lfw-choices {
+  --choice-min: max(168px, 6em + 64px);
+}
+.lfw-choices--2,
+.lfw-choices--4 {
+  --choice-min: max(120px, 3em + 64px);
+}
+
+@media (max-width: 375px) {
+  .lfw-legal__help .lf-card__body {
+    padding-inline: var(--space-4);
+  }
+  .lfw-legal__help .lf-btn {
+    padding-inline: var(--space-2);
+  }
+}
+
+/* The browser preference, page text scaling and letter spacing can leave
+   a narrow input inside a wide page. Measure the column and each field. */
+.lfw-contact { container: enquiry / inline-size; }
+.lfw-form { container: enquiry-form / inline-size; }
+.lfw-form .lf-field { container: field / inline-size; }
+
+@container enquiry-form (width < 26em) {
+  .lfw-form__row { grid-template-columns: 1fr; }
+}
+
+@container enquiry (width < 11em) {
   .lfw-contact > .lf-card {
     margin-inline: calc(var(--space-1) - var(--container-pad));
   }
@@ -86,12 +128,26 @@ search-modal-snippet {
     padding-inline: var(--space-2);
   }
 
+  .lfw-form input.lf-input:not(.lf-input--with-icon) {
+    padding-inline: var(--space-2);
+  }
+}
+
+@container field (width < 14em) {
   .lfw-form select.lf-input {
     padding-inline: 6px var(--space-6);
   }
 
   .lfw-form .lf-control__chev {
     right: var(--space-1);
+  }
+
+  .lfw-form .lf-input--with-icon {
+    padding-inline: var(--space-8) 6px;
+  }
+
+  .lfw-form .lf-control__icon {
+    left: var(--space-2);
   }
 }
 

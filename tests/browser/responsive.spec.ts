@@ -53,6 +53,26 @@ test("narrow navigation retains usable touch links without JavaScript", async ({
 	}
 });
 
+test("enlarged desktop links remain visible with scripts disabled", async ({ browser, baseURL }) => {
+	const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1081, height: 840 } });
+	try {
+		const page = await context.newPage();
+		await page.goto(`${baseURL}/contact`);
+		await expect.poll(() => page.evaluate(() => document.fonts.status)).toBe("loaded");
+		await page.evaluate(() => {
+			const text = [...document.querySelectorAll<HTMLElement>(".lfw, header, header a, header .lf-btn__label")];
+			const sizes = text.map((el) => parseFloat(getComputedStyle(el).fontSize));
+			text.forEach((el, i) => { el.style.fontSize = sizes[i] * 2 + "px"; });
+		});
+		const header = page.getByRole("banner");
+		await expect(header.getByRole("link", { name: "Book a consultation" })).toBeInViewport({ ratio: 1 });
+		await expect(header.getByRole("link", { name: "Growth" })).toBeInViewport({ ratio: 1 });
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1081);
+	} finally {
+		await context.close();
+	}
+});
+
 test("at double text size the article help card and its consultation link fit the screen", async ({ page }) => {
 	await page.setViewportSize({ width: 320, height: 720 });
 	await page.goto("/blog/on-page-optimization");
@@ -66,6 +86,59 @@ test("at double text size the article help card and its consultation link fit th
 	const card = await help.boundingBox();
 	expect(button!.x + button!.width).toBeLessThanOrEqual(card!.x + card!.width);
 	expect(await action.evaluate((a) => a.scrollWidth <= a.clientWidth)).toBe(true);
+});
+
+test("the published actions and contact choices wrap at word boundaries with doubled text", async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 820 });
+	for (const [path, selector] of [
+		["/", ".lfw-cover .lf-btn__label"],
+		["/blog/on-page-optimization", ".lfw-help .lf-btn__label"],
+		["/consultation", ".lfw-form__foot .lf-btn__label"],
+		["/contact", ".lf-choice__label, .lf-choice__desc"],
+	]) {
+		await page.goto(path);
+		await page.addStyleTag({ content: "html { font-size: 200% !important }" });
+		await page.evaluate(() => document.fonts.ready);
+		const labels = page.locator(selector);
+		await expect(labels.first()).toBeVisible();
+		const split = await labels.evaluateAll((elements) => {
+			const range = document.createRange();
+			const words: string[] = [];
+			for (const el of elements) {
+				const text = el.firstChild!;
+				for (const word of text.textContent!.matchAll(/[a-z]+/gi)) {
+					range.setStart(text, word.index);
+					range.setEnd(text, word.index + word[0].length);
+					if (range.getClientRects().length > 1) words.push(word[0]);
+				}
+			}
+			return words;
+		});
+		expect(split, path).toEqual([]);
+	}
+});
+
+test("the closed timeline fits at narrow widths and with user text spacing", async ({ page }) => {
+	await page.goto("/contact");
+	for (const [width, css] of [
+		[320, "html { font-size: 200% !important }"],
+		[961, "body, body * { letter-spacing: .12em !important; word-spacing: .16em !important; line-height: 1.5 !important }"],
+	] as const) {
+		await page.setViewportSize({ width, height: 820 });
+		const override = await page.addStyleTag({ content: css });
+		await page.evaluate(() => document.fonts.ready);
+		const fits = await page.locator('select[name="timeline"]').evaluate((select: HTMLSelectElement) => {
+			const style = getComputedStyle(select);
+			const space = select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+			const canvas = document.createElement("canvas").getContext("2d")!;
+			canvas.font = style.font;
+			canvas.letterSpacing = style.letterSpacing;
+			canvas.wordSpacing = style.wordSpacing;
+			return Array.from(select.options).every((item) => canvas.measureText(item.text).width <= space);
+		});
+		expect(fits, String(width)).toBe(true);
+		await override.evaluate((el) => el.remove());
+	}
 });
 
 test("enlarged menu labels keep the consultation wording and AI disclosure readable", async ({ page }) => {
