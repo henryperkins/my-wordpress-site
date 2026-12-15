@@ -1,5 +1,36 @@
 import { expect, test } from "@playwright/test";
 
+test("the cover keeps a stable sky and window texture on repeat paints", async ({ browser, browserName, baseURL }) => {
+	const context = await browser.newContext({
+		viewport: { width: 390, height: 844 }, hasTouch: true, deviceScaleFactor: 2, reducedMotion: "reduce",
+	});
+	try {
+		const page = await context.newPage();
+		await page.goto(`${baseURL}/`);
+		await page.evaluate(() => document.fonts.ready);
+		const print = page.locator(".lake-print");
+		await print.locator("img").evaluate((image: HTMLImageElement) => image.decode());
+		const visible = browserName === "webkit" ? ".lake-sheet" : ".lake-tiles";
+		const hidden = browserName === "webkit" ? ".lake-tiles" : ".lake-sheet";
+		await expect(print.locator(visible + ":visible")).toHaveCount(4);
+		await expect(print.locator(hidden + ":visible")).toHaveCount(0);
+		const scene = page.locator(".lake-scene");
+		const toggle = scene.getByRole("button");
+		for (const next of ["night", "day"]) {
+			await expect(toggle).toHaveAccessibleName(`Show ${next} view of Chicago`);
+			const frame = await print.screenshot({ scale: "device" });
+			for (let i = 0; i < 3; i++) {
+				const repeat = await print.screenshot({ scale: "device" });
+				expect(repeat.equals(frame), `Repeat ${i + 1} before switching to ${next}`).toBe(true);
+			}
+			await toggle.tap();
+		}
+		await expect(toggle).toHaveAccessibleName("Show night view of Chicago");
+	} finally {
+		await context.close();
+	}
+});
+
 test("the illustrated cover keeps both direct enquiry links on a phone", async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto("/");

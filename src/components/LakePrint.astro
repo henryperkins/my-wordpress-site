@@ -9,6 +9,23 @@ const { index } = Astro.props;
 const prefix = `shore-${index}`;
 const paint = (key: string) => `url(#${prefix}-${key})`;
 const arc = (r: number) => `M${300-r},300a${r},${r} 0 1,1 ${2*r},0a${r},${r} 0 1,1 -${2*r},0`;
+
+// WebKit can sample tiny repeating tiles differently between paints. Keep
+// the original dot grid in one SVG image, and clip the window strokes to
+// the same outlines used for the patterned fills in other browsers.
+const skyDots = "data:image/svg+xml," + encodeURIComponent(
+	'<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600">' +
+	'<defs><pattern id="p" width="4" height="4" patternUnits="userSpaceOnUse">' +
+	'<circle cx="1" cy="1" r=".95" fill="#082a3a"/></pattern></defs>' +
+	'<path d="M52 52h496v309H52z" fill="url(#p)"/></svg>'
+);
+const facades = {
+	stripes: "M111 214h17v110h-17zm145 33h31v83h-31zm151 54h12v50h-12z",
+	tower: "M145 228h14v104h-14zm20-64h12v162h-12zm18-42h18v202h-18zm39 44h9v153h-9z",
+	pier: "M88 298h23v50H88zm55-17h38v64h-38zm71 4h16v57h-16zm71 4h22v54h-22z",
+};
+const stripes = Array.from({ length: 25 }, (_, i) => `M110 ${211 + i * 6}h314`).join("");
+const windows = Array.from({ length: 33 }, (_, i) => `M${85 + i * 7} 121v231`).join("");
 ---
 
 <div class="lake-scene" data-lake-scene data-arriving>
@@ -31,6 +48,10 @@ const arc = (r: number) => `M${300-r},300a${r},${r} 0 1,1 ${2*r},0a${r},${r} 0 1
 				<pattern id={prefix+"-dots"} width="4" height="4" patternUnits="userSpaceOnUse">
 					<circle cx="1" cy="1" r=".95" fill="var(--lake-navy)" />
 				</pattern>
+				{Object.entries(facades).map(([name, d]) =>
+					<clipPath id={prefix+"-"+name}><path d={d} /></clipPath>
+				)}
+				<path id={prefix+"-columns"} d={windows} stroke="var(--foam-white)" stroke-width="2" stroke-opacity=".6" stroke-dasharray="6 4" />
 			</defs>
 			<!-- Chart perimeter, with a north mark and bearings. -->
 			<g class="lake-bearings" stroke="var(--current-teal)">
@@ -41,7 +62,8 @@ const arc = (r: number) => `M${300-r},300a${r},${r} 0 1,1 ${2*r},0a${r},${r} 0 1
 			<path class="lake-needle" d="M300 6l8 22-8-4-8 4z" fill="var(--lake-navy)" />
 			<g clip-path={paint("disc")}>
 				<path d="M52 52h496v309H52z" fill="var(--teal-100)" />
-				<path d="M52 52h496v309H52z" fill={paint("dots")} opacity=".16" />
+				<path class="lake-tiles" d="M52 52h496v309H52z" fill={paint("dots")} opacity=".16" />
+				<image class="lake-sheet" display="none" width="600" height="600" href={skyDots} opacity=".16" />
 				<path class="lake-night" d="M52 52h496v309H52z" fill={paint("night")} />
 				<g class="lake-stars" fill="var(--foam-white)">
 					{[[105,188],[144,151],[165,124],[217,101],[239,145],[284,85],[287,122],[322,144],[359,116],[370,82],[401,96],[467,131],[509,222],[417,224],[298,202],[276,184],[128,209]].map(([x,y]) =>
@@ -61,7 +83,8 @@ const arc = (r: number) => `M${300-r},300a${r},${r} 0 1,1 ${2*r},0a${r},${r} 0 1
 				<!-- Far shore and the stepped towers of the Loop -->
 				<path class="lake-far" fill="var(--foam-aqua)" d="M51 268h37v-32h31v47h26v-30h40v-25h36v44h43v-77h29v71h22v-16h18v47h49v-23h22v39h29v-25h38v36h23v-13h28v20h29v32H51z" />
 				<path class="lake-middle" fill="var(--current-teal)" d="M54 320h28v-41h25v-70h8v-9h16v9h6v108h16v45H54zm198 42V241h45v99h9v-53h20v75zm123 0v-47h28v-18h22v65z" />
-				<path class="lake-facade" fill={paint("lines")} d="M111 214h17v110h-17zm145 33h31v83h-31zm151 54h12v50h-12z" />
+				<path class="lake-facade lake-tiles" fill={paint("lines")} d={facades.stripes} />
+				<path class="lake-facade lake-sheet" display="none" clip-path={paint("stripes")} d={stripes} stroke="var(--foam-white)" stroke-width="1.4" />
 				<g fill="var(--lake-navy)">
 					<path d="M144 362V227h17v-67h19v-42h39v42h14v100h16v102z"/>
 					<path class="lake-mast" d="M188 119V65m22 54V65" stroke="var(--lake-navy)" stroke-width="4"/>
@@ -69,13 +92,15 @@ const arc = (r: number) => `M${300-r},300a${r},${r} 0 1,1 ${2*r},0a${r},${r} 0 1
 					<path d="M320 362l10-180h33l10 180z"/>
 					<path class="lake-mast" d="M334 182v-45m25 45v-45" stroke="var(--lake-navy)" stroke-width="2.5" />
 				</g>
-				<path class="lake-facade" d="M145 228h14v104h-14zm20-64h12v162h-12zm18-42h18v202h-18zm39 44h9v153h-9z" fill={paint("windows")} />
+				<path class="lake-facade lake-tiles" d={facades.tower} fill={paint("windows")} />
+				<use class="lake-facade lake-sheet" display="none" href={`#${prefix}-columns`} clip-path={paint("tower")} />
 				<path d="M203 118h16v222h-16z" fill="var(--navy-700)" />
 				<g stroke="var(--foam-aqua)" stroke-width="2">
 					<path d="M332 190l29 35-33 40 38 40-43 43m38-158-31 35 34 40-38 40 43 43M330 225h32m-34 40h36m-38 40h40" />
 				</g>
 				<path class="lake-pier" fill="var(--deep-water)" d="M61 366v-51h21v-22h36v42h21v-59h47v64h22v-61h29v44h44v-40h32v55h49v-17h26v19h44v-15h30v24h60v-9h31v26z" />
-				<path class="lake-facade" fill={paint("windows")} d="M88 298h23v50H88zm55-17h38v64h-38zm71 4h16v57h-16zm71 4h22v54h-22z" />
+				<path class="lake-facade lake-tiles" fill={paint("windows")} d={facades.pier} />
+				<use class="lake-facade lake-sheet" display="none" href={`#${prefix}-columns`} clip-path={paint("pier")} />
 				<!-- Each circuit follows the actual window bays of the skyline. -->
 				<g stroke="#ffda81" stroke-width="2.35" stroke-dasharray="6 14">
 					<path class="lake-windows" d="M148 231v38M155 251v20M169 171v98M176 181v48M183 131v110M190 151v118M197 131v108M225 171v100" />
@@ -130,6 +155,12 @@ const arc = (r: number) => `M${300-r},300a${r},${r} 0 1,1 ${2*r},0a${r},${r} 0 1
 		aspect-ratio: 1;
 	}
 	.lake-print svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+	@supports (-webkit-backdrop-filter: blur(0)) {
+		.lake-tiles { display: none; }
+		.lake-sheet { display: inline; }
+		/* Composite the moving SVG independently of the photo and page. */
+		.lake-print > svg { transform: translateZ(0); }
+	}
 	/* Crop only the water, leaving the sky and chart markings to the SVG. */
 	.water {
 		position: absolute;
