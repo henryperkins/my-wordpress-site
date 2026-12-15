@@ -384,6 +384,7 @@ test("within one call Alex updates only untouched values and clears invalid acti
 });
 
 test("project review reveals later corrections, respects edits and sends once only on submit", async ({ page, context }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
 	await page.emulateMedia({ reducedMotion: "reduce" });
 	const writes: string[] = [];
 	await context.route(/\/api\/(?:enquiry|alex\/(?:enquiry|booking))$/, (route) => {
@@ -408,6 +409,9 @@ test("project review reveals later corrections, respects edits and sends once on
 	await expect(form.locator("[name=name]")).toHaveValue("");
 	await link.press("Enter");
 	await expect(form.locator("[name=name]")).toBeFocused();
+	await expect(form.locator("[name=name]")).toBeInViewport({ ratio: 1 });
+	const heading = await page.locator("#enquiry .lfw-sechead").boundingBox();
+	expect(heading!.y).toBeGreaterThanOrEqual((await page.getByRole("banner").boundingBox())!.height);
 	await expect(website).toBeVisible();
 	await expect(website).toHaveValue("example.org");
 	await expect(timeline).toHaveValue("Just exploring");

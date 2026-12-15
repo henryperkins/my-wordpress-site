@@ -70,7 +70,10 @@ function prefill(form: HTMLFormElement, fields: AlexFields, call: symbol) {
 	const name = form.querySelector<HTMLInputElement>("input[name=name]");
 	const focusName = () => {
 		name?.focus({ preventScroll: true });
-		name?.scrollIntoView({ block: "center", behavior: "instant" });
+		// Use the same header clearance as a direct link. On short screens
+		// scroll only as much further as needed to reveal the focused field.
+		form.closest("[data-enquiry]")?.scrollIntoView({ block: "start", behavior: "instant" });
+		name?.scrollIntoView({ block: "nearest", behavior: "instant" });
 	};
 	focusName();
 	// In a new tab a slow sibling script can leave #enquiry navigation pending.
