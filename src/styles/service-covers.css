@@ -2,6 +2,7 @@
    a second action, with its own tab stop and a persistent zoom mark. */
 .lfw-paths--prints .lfw-path[id] { scroll-margin-top: calc(var(--header-cover) + 16px); }
 .lfw-path__icon:has(.cover-open) { position: relative; z-index: 1; }
+.lfw-path__icon:has(.cover-open) .route-print { pointer-events: none; }
 .cover-open, .service-cover button {
 	border: 0;
 	background: none;
@@ -76,7 +77,9 @@
 .cover-head { border-bottom: 1px solid var(--line); }
 .cover-foot { border-top: 1px solid var(--line); }
 .cover-index { font-size: .8125rem; text-transform: uppercase; letter-spacing: .12em; color: var(--detail); }
-.cover-index::before { content: ""; width: 34px; height: 2px; background: currentColor; }
+/* Keep small type clear even on the darkest flecks of the gold paper. */
+.service-cover[data-cover="cover-growth"] .cover-index { color: var(--ink); }
+.cover-index::before { content: ""; width: 34px; height: 2px; background: var(--detail); }
 .cover-index span { font-variant-numeric: tabular-nums; letter-spacing: .075em; }
 .cover-return { min-height: 44px; gap: 9px; }
 .cover-return:is(:hover,:focus-visible) { text-decoration: underline; text-underline-offset: .25em; }

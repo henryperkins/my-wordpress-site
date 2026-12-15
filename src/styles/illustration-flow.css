@@ -8,7 +8,8 @@
 			rotate: calc(-3deg * sin(var(--sail) * .5turn));
 		}
 		.lake-wake {
-			transform-origin: 447px 432px;
+			/* The hull travels left. Let the wake trail to the right. */
+			transform-origin: 292px 432px;
 			scale: calc(1 + .48 * var(--sail)) 1;
 		}
 		.lake-clouds { translate: calc(56px * var(--sail)) calc(-6px * var(--sail)); }
