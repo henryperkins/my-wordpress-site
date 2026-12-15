@@ -1,5 +1,5 @@
 ---
-import Icon from "./Icon.astro";
+import FieldError from "./FieldError.astro";
 
 // Field shell from the design system (Input / Select): label, control, inline error.
 interface Props {
@@ -21,12 +21,5 @@ const { id, label, optional = false, error, message = "" } = Astro.props;
 		{optional && <span class="lf-field__optional">Optional</span>}
 	</label>
 	<slot />
-	{
-		error && (
-			<p class="lf-field__error" id={`${id}-error`} data-error-for={error} hidden={!message}>
-				<Icon name="circle-alert" size={16} />
-				<span data-error-text>{message}</span>
-			</p>
-		)
-	}
+	{error && <FieldError id={id} name={error} message={message} />}
 </div>

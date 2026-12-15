@@ -99,6 +99,7 @@ test("the published actions and contact choices wrap at word boundaries with dou
 		await page.goto(path);
 		await page.addStyleTag({ content: "html { font-size: 200% !important }" });
 		await page.evaluate(() => document.fonts.ready);
+		if (path === "/contact") await page.locator("#enquiry summary").press("Enter");
 		const labels = page.locator(selector);
 		await expect(labels.first()).toBeVisible();
 		const split = await labels.evaluateAll((elements) => {
@@ -120,6 +121,7 @@ test("the published actions and contact choices wrap at word boundaries with dou
 
 test("the closed timeline fits at narrow widths and with user text spacing", async ({ page }) => {
 	await page.goto("/contact");
+	await page.locator("#enquiry summary").press("Enter");
 	for (const [width, css] of [
 		[320, "html { font-size: 200% !important }"],
 		[961, "body, body * { letter-spacing: .12em !important; word-spacing: .16em !important; line-height: 1.5 !important }"],

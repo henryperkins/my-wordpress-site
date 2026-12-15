@@ -1,0 +1,16 @@
+---
+import Icon from "./Icon.astro";
+
+interface Props {
+	id: string;
+	name: string;
+	message?: string;
+}
+
+const { id, name, message = "" } = Astro.props;
+---
+
+<p class="lf-field__error" id={`${id}-error`} data-error-for={name} hidden={!message}>
+	<Icon name="circle-alert" size={16} />
+	<span data-error-text>{message}</span>
+</p>

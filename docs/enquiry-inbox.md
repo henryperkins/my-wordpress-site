@@ -10,6 +10,7 @@ reactivation.
 ## Public submission path
 
 The CMS-owned `lf_enquiry` blocks keep their existing fields, choices and copy.
+See [enquiry copy for existing pages](enquiry-copy.md) for the proposed page edits and service link defaults.
 They post to `POST /api/enquiry`, which:
 
 1. Normalizes and validates the visible fields, including on a spam-check hit.

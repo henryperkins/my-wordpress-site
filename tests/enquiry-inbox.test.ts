@@ -5,7 +5,7 @@ import { handleAlexEnquiry } from "../src/lib/alex-enquiry.ts";
 import { alexAgentId } from "../src/lib/elevenlabs.ts";
 import type { FormDefinition } from "@emdash-cms/plugin-forms";
 import type { ConditionalWriteResult, StorageCollection, VersionedValue } from "emdash";
-import type { Enquiry } from "../src/lib/enquiry-data.ts";
+import { parseEnquiry, type Enquiry } from "../src/lib/enquiry-data.ts";
 import { ENQUIRY_FORM_IDS, initialEnquiryForms } from "../src/lib/enquiry-forms.ts";
 import { deliverEnquiry, enquirySubmissionId, updateEnquiryTriage, type EnquiryInbox, type StoredEnquiry } from "../src/lib/enquiry-inbox.ts";
 
@@ -83,6 +83,24 @@ test("accepted enquiries are saved before email and finish as new inbox records 
 	assert.equal(record.starred, false);
 	assert.ok(Number.isFinite(Date.parse(record.createdAt)));
 	assert.equal(state.forms.rows.get(ENQUIRY_FORM_IDS.project)!.value.submissionCount, 1);
+});
+
+test("short web requests reach the two configured Forms IDs without optional answers", async () => {
+	const state = fixture();
+	for (const [page, id] of [["/contact", "lakefront-project-enquiry"], ["/consultation", "lakefront-website-consultation"]]) {
+		const form = new FormData();
+		form.set("name", "Jordan Reyes");
+		form.set("email", "jordan@example.com");
+		const { enquiry: short, errors } = parseEnquiry(form, page);
+		assert.deepEqual(errors, {});
+		assert.ok(short);
+		const saved = await deliverEnquiry(short, token, state.inbox);
+		const record = state.submissions.rows.get(saved)!.value;
+		assert.equal(record.formId, id);
+		assert.deepEqual(record.data.needs, []);
+		assert.equal(record.data.notes, "");
+		assert.equal(record.deliveryState, "sent");
+	}
 });
 
 test("provider failure confirms the saved web enquiry and flags the notification for review", async () => {
@@ -404,6 +422,15 @@ test("Alex saves the verified address in the consultation inbox and ignores call
 	assert.equal(saved.value.formId, ENQUIRY_FORM_IDS.consultation);
 	assert.equal(saved.value.deliveryState, "sent");
 	assert.equal(JSON.stringify(saved).includes(alex.conversation_id), false);
+});
+
+test("an approved brief for an existing booking preserves the marker in the consultation inbox", async () => {
+	const state = fixture();
+	const notes = "Already booked via Cal.com. Discuss an online store.";
+	assert.equal(await submit(state.inbox, { notes }), "submitted");
+	const [saved] = state.submissions.rows.values();
+	assert.equal(saved.value.formId, "lakefront-website-consultation");
+	assert.equal(saved.value.data.notes, notes);
 });
 
 test("Alex saves a project or a personal reply in the project inbox with optional fields", async () => {

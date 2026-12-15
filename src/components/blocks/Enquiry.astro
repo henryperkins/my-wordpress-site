@@ -7,6 +7,7 @@ import Button from "../Button.astro";
 import Eyebrow from "../Eyebrow.astro";
 import Field from "../Field.astro";
 import Icon from "../Icon.astro";
+import FieldError from "../FieldError.astro";
 import Photo from "../Photo.astro";
 import SectionHead from "../SectionHead.astro";
 import { cells, fillTemplate, href, lines, slugify } from "../../lib/text";
@@ -17,7 +18,7 @@ import { readEnquiryDraft, ENQUIRY_DRAFT_COOKIE, ENQUIRY_TOKEN, type EnquiryDraf
 // Works without JavaScript (the endpoint redirects back with ?enquiry=sent); scripts/enquiry.ts adds inline validation.
 type Props = BlockComponentProps<Extract<PageContentBlock, { _type: "lf_enquiry" }>>;
 
-const { value, blockKey, index } = Astro.props;
+const { value, blockKey } = Astro.props;
 
 const anchor = value.anchor_id || "enquiry";
 const uid = `enq-${slugify(blockKey || anchor)}`;
@@ -48,17 +49,26 @@ const alert =
 				? "Check your name, email and phone number, then send the form again."
 				: "Add your name and an email we can reply to, then send the form again."
 			: "";
-// /contact?service=seo#enquiry ticks the matching need.
-const preset = (Astro.url.searchParams.get("service") ?? "").toLowerCase();
-
+// Only CMS choices can supply a preset or its display text. Older v1 rows have three cells.
+const service = Astro.url.searchParams.get("service")?.toLowerCase();
 const needs = lines(value.needs)
 	.map((line) => {
-		const [key = "", label = "", description = ""] = cells(line);
-		return { key: slugify(key || label), label: label || key, description };
+		const [key = "", label = "", description = "", context] = cells(line);
+		return { key: slugify(key || label), label: label || key, description, context };
 	})
-	.filter((need) => need.label);
+	.filter((need, i, all) => need.label && all.findIndex((item) => item.label === need.label) === i);
+const preset = needs.find((need) => need.key === service);
+// A cleared draft is intentional. The original link only becomes the default again on reset.
+const selected = needs.filter((need) => saved ? saved.needs.includes(need.label) : need === preset);
+const context = preset?.context ?? (preset?.key === "wordpress" ? "A new website or store" : "");
 const platforms = lines(value.platform_options);
 const timelines = lines(value.timeline_options);
+const hasDetails = showWebsite || timelines.length > 0 || needs.length > 0 || platforms.length > 0;
+const showDetails = saved && (saved.website || saved.timeline || saved.needs.length || saved.platform || Object.keys(errors).length);
+const validation = (name: string) => ({
+	"aria-invalid": errors[name] ? "true" as const : undefined,
+	"aria-describedby": `${uid}-${name}-error`,
+});
 const columns = (n: number) => (n === 4 ? "lfw-choices--4" : n === 2 ? "lfw-choices--2" : undefined);
 const successTitle = value.success_title || "Thanks, {name}. We're on it.";
 const successText = value.success_text || "We will review your request and reply to {email}.";
@@ -70,15 +80,18 @@ const emailHref = contactMenu?.items.map((item) => href(item.url)).find((url) =>
 
 <section class="lfw-section" id={anchor} data-enquiry>
 	<div class="lfw-container">
-		<SectionHead eyebrow={value.eyebrow} headline={value.headline} lead={value.lead} />
-		<div class:list={["lfw-contact", !value.aside && "lfw-contact--solo"]}>
+		<div class="lfw-contact">
+			<div class="lfw-contact__intro">
+				<SectionHead eyebrow={value.eyebrow} headline={value.headline} lead={value.lead} />
+				{value.footnote && <p>{value.footnote}</p>}
+			</div>
 			<div class="lf-card lf-card--pad-lg">
 				<div class="lf-card__body">
 					<div class="lfw-done" tabindex="-1" hidden={!sent} data-enquiry-done>
 						<span class="lfw-tile lfw-tile--ok"><Icon name="circle-check" size={24} /></span>
 						<h2 class="lfw-h3" data-template={successTitle}>{fillTemplate(successTitle)}</h2>
 						<p class="lfw-p" data-template={successText}>{fillTemplate(successText)}</p>
-						<Button href={`${page}#${anchor}`} variant="ghost" data-enquiry-again>Send another request</Button>
+						<Button href={`${page}${preset ? `?service=${preset.key}` : ""}#${anchor}`} variant="ghost" data-enquiry-again>Send another request</Button>
 					</div>
 
 					<form class="lfw-form" method="post" action="/api/enquiry" hidden={sent}>
@@ -95,42 +108,58 @@ const emailHref = contactMenu?.items.map((item) => href(item.url)).find((url) =>
 							<span><span data-enquiry-alert-text>{alert}</span>{emailHref && <span data-enquiry-email hidden={status !== "failed"}> <a href={emailHref}>Email us directly</a>.</span>}</span>
 						</p>
 
-						<div class="lfw-form__row">
-							<Field id={`${uid}-name`} label="Your name" error="name" message={errors.name}>
-								<div class="lf-control">
-									<input class="lf-input" id={`${uid}-name`} name="name" type="text" autocomplete="name" placeholder="Jordan Reyes" maxlength="120" required value={saved?.name ?? ""} aria-invalid={errors.name ? "true" : undefined} aria-describedby={`${uid}-name-error`} />
+						{needs.length > 0 && (
+							<div class="lfw-selection" data-enquiry-selection hidden={!selected.length}>
+								<div aria-live="polite">
+									<div data-enquiry-initial>Initial selection (edit in project details below)</div>
+									<span data-enquiry-context={context}>{preset && selected.includes(preset) && context}</span>
+									<strong data-enquiry-labels>{selected.map((need) => need.label).join(", ")}</strong>
 								</div>
-							</Field>
-							<Field id={`${uid}-email`} label="Work email" error="email" message={errors.email}>
-								<div class="lf-control">
-									<input class="lf-input" id={`${uid}-email`} name="email" type="email" autocomplete="email" placeholder="you@company.com" maxlength="200" required value={saved?.email ?? ""} aria-invalid={errors.email ? "true" : undefined} aria-describedby={`${uid}-email-error`} />
-								</div>
-							</Field>
-						</div>
+								<Button variant="link" data-enquiry-edit aria-label="Change selected services" aria-controls={`${uid}-details`} hidden>Change</Button>
+							</div>
+						)}
 
-						{
-							(showPhone || showWebsite || timelines.length > 0) && (
-								<div class="lfw-form__row">
-									{showPhone && (
-										<Field id={`${uid}-phone`} label="Phone" optional error="phone" message={errors.phone}>
-											<div class="lf-control">
-												<Icon name="phone" size={18} class="lf-control__icon" />
-												<input class="lf-input lf-input--with-icon" id={`${uid}-phone`} name="phone" type="tel" autocomplete="tel" placeholder="(312) 555-0142" maxlength="40" value={saved?.phone ?? ""} aria-invalid={errors.phone ? "true" : undefined} aria-describedby={`${uid}-phone-error`} />
-											</div>
-										</Field>
-									)}
+						<Field id={`${uid}-name`} label="Your name" error="name" message={errors.name}>
+							<div class="lf-control">
+								<input class="lf-input" id={`${uid}-name`} name="name" type="text" autocomplete="name" placeholder="Jordan Reyes" maxlength="120" required value={saved?.name ?? ""} {...validation("name")} />
+							</div>
+						</Field>
+						<Field id={`${uid}-email`} label="Email address" error="email" message={errors.email}>
+							<div class="lf-control">
+								<input class="lf-input" id={`${uid}-email`} name="email" type="email" autocomplete="email" placeholder="you@example.com" maxlength="200" required value={saved?.email ?? ""} {...validation("email")} />
+							</div>
+						</Field>
+						{showPhone && (
+							<Field id={`${uid}-phone`} label="Phone" optional error="phone" message={errors.phone}>
+								<div class="lf-control">
+									<Icon name="phone" size={18} class="lf-control__icon" />
+									<input class="lf-input lf-input--with-icon" id={`${uid}-phone`} name="phone" type="tel" autocomplete="tel" placeholder="(312) 555-0142" maxlength="40" value={saved?.phone ?? ""} {...validation("phone")} />
+								</div>
+							</Field>
+						)}
+						<Field id={`${uid}-notes`} label={value.notes_label || "Project notes"} optional error="notes" message={errors.notes}>
+							<textarea class="lf-input" id={`${uid}-notes`} name="notes" rows="3" {...validation("notes")} maxlength="5000" placeholder={value.notes_placeholder || undefined}>{saved?.notes ?? ""}</textarea>
+						</Field>
+
+						{hasDetails && (
+							<details id={`${uid}-details`} class="lfw-details" open={Boolean(showDetails)}>
+								<summary>
+									<span>Add project details (optional)</span>
+									<Icon name="chevron-down" size={18} />
+								</summary>
+								<div class="lfw-details__fields">
 									{showWebsite && (
-										<Field id={`${uid}-website`} label="Current website" optional>
+										<Field id={`${uid}-website`} label="Current website" optional error="website" message={errors.website}>
 											<div class="lf-control">
 												<Icon name="globe" size={18} class="lf-control__icon" />
-												<input class="lf-input lf-input--with-icon" id={`${uid}-website`} name="website" type="text" inputmode="url" autocomplete="url" placeholder="yourbusiness.com" maxlength="200" value={saved?.website ?? ""} />
+												<input class="lf-input lf-input--with-icon" id={`${uid}-website`} name="website" {...validation("website")} type="text" inputmode="url" autocomplete="url" placeholder="yourbusiness.com" maxlength="200" value={saved?.website ?? ""} />
 											</div>
 										</Field>
 									)}
 									{timelines.length > 0 && (
-										<Field id={`${uid}-timeline`} label="Timeline" optional>
+										<Field id={`${uid}-timeline`} label="Timeline" optional error="timeline" message={errors.timeline}>
 											<div class="lf-control">
-												<select class:list={["lf-input", !saved?.timeline && "is-placeholder"]} id={`${uid}-timeline`} name="timeline">
+												<select class:list={["lf-input", !saved?.timeline && "is-placeholder"]} id={`${uid}-timeline`} name="timeline" {...validation("timeline")}>
 													<option value="">Choose a timeline</option>
 													{timelines.map((option) => (
 														<option value={option} selected={saved?.timeline === option}>{option}</option>
@@ -140,55 +169,50 @@ const emailHref = contactMenu?.items.map((item) => href(item.url)).find((url) =>
 											</div>
 										</Field>
 									)}
+									{
+										needs.length > 0 && (
+											<fieldset class="lfw-fieldset">
+												<legend>{value.needs_label || "What do you need?"} <span class="lf-field__optional">Optional</span></legend>
+												<div class="lfw-choices">
+													{needs.map((need) => (
+														<label class="lf-choice lf-choice--card">
+															<input type="checkbox" name="needs" {...validation("needs")} value={need.label} checked={selected.includes(need)} data-enquiry-preset={need === preset ? "true" : undefined} />
+															<span class="lf-choice__box" aria-hidden="true" />
+															<span class="lf-choice__text">
+																<span class="lf-choice__label">{need.label}</span>
+																{need.description && <span class="lf-choice__desc">{need.description.replace(/\s+·\s+/g, "\u00a0· ").replace(/(\p{L})-(?=\p{L})/gu, "$1\u2011")}</span>}
+															</span>
+														</label>
+													))}
+												</div>
+												<FieldError id={`${uid}-needs`} name="needs" message={errors.needs} />
+											</fieldset>
+										)
+									}
+									{
+										platforms.length > 0 && (
+											<fieldset class="lfw-fieldset">
+												<legend>{value.platform_label || "Platform"} <span class="lf-field__optional">Optional</span></legend>
+												<div class:list={["lfw-choices", columns(platforms.length)]}>
+													{platforms.map((option) => (
+														<label class="lf-choice lf-choice--radio lf-choice--card">
+															<input type="radio" name="platform" {...validation("platform")} value={option} checked={saved?.platform === option} />
+															<span class="lf-choice__box" aria-hidden="true" />
+															<span class="lf-choice__text">
+																<span class="lf-choice__label">{option}</span>
+															</span>
+														</label>
+													))}
+												</div>
+												<FieldError id={`${uid}-platform`} name="platform" message={errors.platform} />
+											</fieldset>
+										)
+									}
 								</div>
-							)
-						}
-
-						{
-							needs.length > 0 && (
-								<fieldset class="lfw-fieldset">
-									<legend>{value.needs_label || "What do you need?"} <span class="lf-field__optional">Optional</span></legend>
-									<div class="lfw-choices">
-										{needs.map((need) => (
-											<label class="lf-choice lf-choice--card">
-												<input type="checkbox" name="needs" value={need.label} checked={saved ? saved.needs.includes(need.label) : need.key === preset} data-enquiry-preset={need.key === preset ? "true" : undefined} />
-												<span class="lf-choice__box" aria-hidden="true" />
-												<span class="lf-choice__text">
-													<span class="lf-choice__label">{need.label}</span>
-													{need.description && <span class="lf-choice__desc">{need.description.replace(/\s+·\s+/g, "\u00a0· ").replace(/(\p{L})-(?=\p{L})/gu, "$1\u2011")}</span>}
-												</span>
-											</label>
-										))}
-									</div>
-								</fieldset>
-							)
-						}
-
-						{
-							platforms.length > 0 && (
-								<fieldset class="lfw-fieldset">
-									<legend>{value.platform_label || "Platform"} <span class="lf-field__optional">Optional</span></legend>
-									<div class:list={["lfw-choices", columns(platforms.length)]}>
-										{platforms.map((option) => (
-											<label class="lf-choice lf-choice--radio lf-choice--card">
-												<input type="radio" name="platform" value={option} checked={saved?.platform === option} />
-												<span class="lf-choice__box" aria-hidden="true" />
-												<span class="lf-choice__text">
-													<span class="lf-choice__label">{option}</span>
-												</span>
-											</label>
-										))}
-									</div>
-								</fieldset>
-							)
-						}
-
-						<Field id={`${uid}-notes`} label={value.notes_label || "Project notes"} optional>
-							<textarea class="lf-input" id={`${uid}-notes`} name="notes" rows="4" maxlength="5000" placeholder={value.notes_placeholder || undefined}>{saved?.notes ?? ""}</textarea>
-						</Field>
+							</details>
+						)}
 
 						<div class="lfw-form__foot">
-							{value.footnote && <span>{value.footnote}</span>}
 							<Button type="submit" size="lg" iconRight="send">{value.submit_label || "Send request"}</Button>
 						</div>
 						<span class="lfw-vh" role="status" data-enquiry-progress></span>
@@ -199,9 +223,6 @@ const emailHref = contactMenu?.items.map((item) => href(item.url)).find((url) =>
 			{
 				value.aside && (
 					<aside class="lfw-aside" aria-label={value.aside_eyebrow || "Other ways to start"}>
-						<div class="lfw-aside__img">
-							<Photo image={value.image} photo={value.photo} fallback="dock" decorative={!value.image} layout="aside" priorityOnDesktop={index === 0} />
-						</div>
 						{value.aside_eyebrow && <Eyebrow rule="leading">{value.aside_eyebrow}</Eyebrow>}
 						{asideItems.length > 0 && (
 							<ul class="lfw-contact-list">
@@ -219,6 +240,9 @@ const emailHref = contactMenu?.items.map((item) => href(item.url)).find((url) =>
 								})}
 							</ul>
 						)}
+						<div class="lfw-aside__img">
+							<Photo image={value.image} photo={value.photo} fallback="dock" decorative={!value.image} layout="aside" />
+						</div>
 					</aside>
 				)
 			}

@@ -175,6 +175,9 @@ test("illustrated starting points remain direct links without scripts", async ({
 		await page.keyboard.press("Enter");
 		await expect(page).toHaveURL(/\/contact\?service=hosting#enquiry$/);
 		await expect(page.locator('#enquiry input[data-enquiry-preset="true"]')).toBeChecked();
+		await expect(page.locator("#enquiry details")).not.toHaveAttribute("open");
+		await expect(page.locator("[data-enquiry-selection]")).toContainText("Initial selection");
+		await expect(page.locator("[data-enquiry-labels]")).toHaveText("Hosting");
 	} finally {
 		await context.close();
 	}
@@ -192,7 +195,16 @@ test("every illustrated starting point leads to the promised service", async ({ 
 		await expect(page).toHaveURL(new RegExp("/contact\\?service=" + service + "#enquiry$"));
 		await expect(page.locator('#enquiry input[name="needs"]:checked')).toHaveCount(1);
 		await expect(page.locator('#enquiry input[name="needs"]:checked')).toHaveValue(expected);
+		await expect(page.locator("#enquiry details")).not.toHaveAttribute("open");
+		await expect(page.locator("[data-enquiry-labels]")).toHaveText(expected);
+		await expect(page.locator("[data-enquiry-labels]")).toBeInViewport();
+		if (service === "wordpress") {
+			await expect(page.locator("[data-enquiry-selection]")).toContainText("A new website or store");
+		} else {
+			await expect(page.locator("[data-enquiry-context]")).toBeEmpty();
+		}
 		if (name === "Talk about your app") {
+			await page.locator("#enquiry summary").press("Enter");
 			await page.locator('#enquiry label').filter({ hasText: /^No$/ }).click();
 			await expect(page.locator('#enquiry input[name="platform"]:checked')).toHaveValue("No");
 			await expect(page.locator('#enquiry textarea[name="notes"]')).toBeEditable();

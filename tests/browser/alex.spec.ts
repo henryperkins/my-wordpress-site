@@ -256,6 +256,19 @@ async function callAlexTool(page: Page, name: string, args: Record<string, strin
 	}, { name, args });
 }
 
+// Reuse the same tool configuration for corrections within a single conversation.
+function sameCall(page: Page) {
+	return (name: string, args: Record<string, string>) =>
+		page.locator("elevenlabs-convai").evaluate((widget, { name, args }) => {
+			const state = widget as HTMLElement & { mockCall?: { clientTools: Record<string, (args: Record<string, string>) => string> } };
+			if (!state.mockCall) {
+				state.mockCall = { clientTools: {} };
+				widget.dispatchEvent(new CustomEvent("elevenlabs-convai:call", { detail: { config: state.mockCall } }));
+			}
+			return state.mockCall.clientTools[name](args);
+		}, { name, args });
+}
+
 test("Alex shows only approved links and leaves the call tab and form alone", async ({ page }) => {
 	await page.setViewportSize({ width: 320, height: 760 });
 	await watchVendor(page);
@@ -303,7 +316,19 @@ test("a consultation stays on the page and existing typing wins over voice data"
 test("a visitor can review a prefilled project in another tab without sending or exposing contact data", async ({ page, context }) => {
 	await page.setViewportSize({ width: 390, height: 820 });
 	const requests: string[] = [];
-	await context.route("**/api/enquiry", (route) => { requests.push(route.request().url()); return route.abort(); });
+	await context.route(/\/api\/(?:enquiry|alex\/(?:enquiry|booking))$/, (route) => { requests.push(route.request().url()); return route.abort(); });
+	// Hold a later deferred script until review has started. Chromium can
+	// otherwise resolve the incoming fragment before the test sees the race.
+	const deferred = Promise.withResolvers<void>();
+	await context.route("**/contact", async (route) => {
+		const response = await route.fetch();
+		const body = (await response.text()).replace("</body>", '<script defer src="/late-script.js"></script></body>');
+		await route.fulfill({ response, body });
+	});
+	await context.route("**/late-script.js", async (route) => {
+		await deferred.promise;
+		await route.fulfill({ contentType: "text/javascript", body: "" });
+	});
 	await page.goto("/hosting");
 	expect(await callAlexTool(page, "show_enquiry_form", {
 		intent: "follow_up", name: "Robin", email: "robin@example.com", phone: "3125550142",
@@ -314,9 +339,19 @@ test("a visitor can review a prefilled project in another tab without sending or
 	const popup = page.waitForEvent("popup");
 	await link.click();
 	const form = await popup;
+	try {
+		await expect(form.locator("[data-alex-review]")).toBeVisible();
+	} finally {
+		deferred.resolve();
+	}
+	await form.waitForLoadState("domcontentloaded");
 	await expect(form).toHaveURL(/\/contact#enquiry$/);
 	await expect(form.locator("[data-enquiry] input[name=email]")).toHaveValue("robin@example.com");
 	await expect(form.locator("[data-enquiry] input[name=website]")).toHaveValue("example.com");
+	await expect(form.locator("[data-enquiry] input[name=website]")).toBeVisible();
+	await expect(form.locator("[data-enquiry] input[name=name]")).toBeFocused();
+	await expect(form.locator("[data-alex-review]")).toContainText("Nothing has been submitted");
+	await expect(form.locator("[data-enquiry] textarea")).toHaveValue(/^Personal follow-up requested.\nPreferred reply by phone./);
 	await expect(form.locator("[data-enquiry] textarea")).toHaveValue(/Phone: 3125550142\nTimeline: Early spring\nMove a site/);
 	expect(await form.evaluate(() => !window.opener)).toBe(true);
 	await expect(page).toHaveURL(/\/hosting$/);
@@ -325,15 +360,7 @@ test("a visitor can review a prefilled project in another tab without sending or
 
 test("within one call Alex updates only untouched values and clears invalid actions", async ({ page }) => {
 	await page.goto("/consultation");
-	const invoke = (name: string, args: Record<string, string>) =>
-		page.locator("elevenlabs-convai").evaluate((widget, { name, args }) => {
-			const state = widget as HTMLElement & { mockCall?: { clientTools: Record<string, (args: Record<string, string>) => string> } };
-			if (!state.mockCall) {
-				state.mockCall = { clientTools: {} };
-				widget.dispatchEvent(new CustomEvent("elevenlabs-convai:call", { detail: { config: state.mockCall } }));
-			}
-			return state.mockCall.clientTools[name](args);
-		}, { name, args });
+	const invoke = sameCall(page);
 	const link = page.locator("[data-alex-action] a");
 	const name = page.locator("[data-enquiry] input[name=name]");
 	const email = page.locator("[data-enquiry] input[name=email]");
@@ -354,4 +381,103 @@ test("within one call Alex updates only untouched values and clears invalid acti
 	await invoke("show_service_page", { page: "growth" });
 	expect(await invoke("show_enquiry_form", { intent: "unknown" })).toBe("unavailable");
 	await expect(link).toHaveCount(0);
+});
+
+test("project review reveals later corrections, respects edits and sends once only on submit", async ({ page, context }) => {
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	const writes: string[] = [];
+	await context.route(/\/api\/(?:enquiry|alex\/(?:enquiry|booking))$/, (route) => {
+		writes.push(new URL(route.request().url()).pathname);
+		return route.fulfill({ json: { ok: true } });
+	});
+	await page.goto("/contact?service=wordpress#enquiry");
+	const invoke = sameCall(page);
+	const link = page.locator("[data-alex-action] a");
+	const form = page.locator("[data-enquiry] form");
+	const website = form.locator("[name=website]");
+	const timeline = form.locator("[name=timeline]");
+	const notes = form.locator("textarea");
+	const brief = {
+		intent: "project", name: "Robin Lee", email: "robin@example.com", website: "example.org",
+		timeline: "Just exploring", phone: "3125550142", preference: "email", notes: "Online store",
+	};
+	expect(await invoke("show_enquiry_form", brief)).toBe("link_shown");
+	await expect(link).toHaveAttribute("href", "#enquiry");
+	await expect(website).toBeHidden();
+	await expect(website).toHaveValue("");
+	await expect(form.locator("[name=name]")).toHaveValue("");
+	await link.press("Enter");
+	await expect(form.locator("[name=name]")).toBeFocused();
+	await expect(website).toBeVisible();
+	await expect(website).toHaveValue("example.org");
+	await expect(timeline).toHaveValue("Just exploring");
+	await expect(notes).toHaveValue("Preferred reply by email.\nPhone: 3125550142\nOnline store");
+	await expect(form.locator("[data-alex-review]")).toBeInViewport();
+	await form.locator("summary").press("Enter");
+	await invoke("show_enquiry_form", { ...brief, timeline: "Early spring" });
+	await link.press("Enter");
+	await expect(timeline).toBeVisible();
+	await expect(timeline).toHaveValue("");
+	await expect(notes).toHaveValue(/Timeline: Early spring\nOnline store/);
+	await form.locator("summary").press("Enter");
+	await invoke("show_enquiry_form", { ...brief, website: "example.com", timeline: "In 1–3 months" });
+	await expect(website).toBeHidden();
+	await link.press("Enter");
+	await expect(website).toBeVisible();
+	await expect(website).toHaveValue("example.com");
+	await expect(timeline).toHaveValue("In 1–3 months");
+	await expect(notes).toHaveValue("Preferred reply by email.\nPhone: 3125550142\nOnline store");
+	await website.fill("");
+	await timeline.selectOption("As soon as possible");
+	await notes.fill("Visitor’s brief");
+	await form.locator("summary").press("Space");
+	await invoke("show_enquiry_form", brief);
+	await link.press("Enter");
+	await expect(form.locator("[data-alex-review]")).toContainText("Check your contact details");
+	await expect(website).toBeVisible();
+	await expect(website).toHaveValue("");
+	await expect(timeline).toHaveValue("As soon as possible");
+	await expect(notes).toHaveValue("Visitor’s brief");
+	await expect(page).toHaveURL(/\/contact\?service=wordpress#enquiry$/);
+	expect(writes).toEqual([]);
+	const sent = page.waitForRequest("**/api/enquiry");
+	await form.locator("[type=submit]").press("Enter");
+	const request = await sent;
+	expect(request.method()).toBe("POST");
+	const data = await new Response(new Uint8Array(request.postDataBuffer()!), {
+		headers: { "Content-Type": request.headers()["content-type"] },
+	}).formData();
+	expect(data.get("page")).toBe("/contact");
+	expect(data.get("email")).toBe(brief.email);
+	expect(data.get("website")).toBe("");
+	expect(data.get("notes")).toBe("Visitor’s brief");
+	expect(data.getAll("needs")).toEqual(["WordPress Design"]);
+	await page.locator("[data-enquiry-again]").click();
+	await expect(form.locator("[data-alex-review]")).toHaveCount(0);
+	await expect(form.locator("details")).not.toHaveAttribute("open");
+	await expect(notes).toHaveValue("");
+	await expect(timeline).toHaveValue("");
+	expect(writes).toEqual(["/api/enquiry"]);
+});
+
+test("reviewing a restored project preserves its website, notes and cleared fields", async ({ page }) => {
+	const response = await page.request.post("/api/enquiry", {
+		form: { page: "/contact", anchor: "enquiry", website: "existing.example", notes: "Saved brief", name: "Typed" },
+		maxRedirects: 0,
+	});
+	expect(response.status()).toBe(303);
+	await page.goto(response.headers().location);
+	const form = page.locator("[data-enquiry] form");
+	await form.locator("[name=name]").fill("");
+	await form.locator("summary").press("Enter");
+	await callAlexTool(page, "show_enquiry_form", {
+		intent: "follow_up", website: "other.example", notes: "New brief", name: "Alex value", email: "robin@example.com",
+	});
+	await page.locator("[data-alex-action] a").press("Enter");
+	await expect(form.locator("[name=website]")).toBeVisible();
+	await expect(form.locator("[name=website]")).toHaveValue("existing.example");
+	await expect(form.locator("[name=notes]")).toHaveValue("Saved brief");
+	await expect(form.locator("[name=name]")).toHaveValue("");
+	await expect(form.locator("[name=email]")).toHaveValue("robin@example.com");
+	await expect(form.locator("[data-alex-review]")).toContainText("couldn’t be updated");
 });

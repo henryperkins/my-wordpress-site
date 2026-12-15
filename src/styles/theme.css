@@ -112,11 +112,35 @@ search-modal-snippet {
 /* The browser preference, page text scaling and letter spacing can leave
    a narrow input inside a wide page. Measure the column and each field. */
 .lfw-contact { container: enquiry / inline-size; }
-.lfw-form { container: enquiry-form / inline-size; }
+.lfw-contact .lf-eyebrow__text { margin-right: 0; }
 .lfw-form .lf-field { container: field / inline-size; }
+.lfw-form .lf-field__label { line-height: 1.35; }
 
-@container enquiry-form (width < 26em) {
-  .lfw-form__row { grid-template-columns: 1fr; }
+@container enquiry (width < 26em) {
+  .lfw-contact .lf-card__body {
+    padding: var(--space-4);
+  }
+}
+
+@container enquiry (width < 18em) {
+  .lfw-selection:not([hidden]) {
+    padding-inline: var(--space-2);
+    column-gap: var(--space-2);
+  }
+}
+
+/* Keep “consultation” together when enlarged text leaves very few words per line. */
+@container enquiry (width < 12em) {
+  .lfw-contact .lfw-h2 { font-size: max(var(--fs-h4), 15cqi); }
+  .lfw-contact .lf-eyebrow { font-size: var(--fs-micro); letter-spacing: .12em; }
+}
+
+@container field (width >= 14em) {
+  .lfw-form .lf-field__label {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    text-wrap: balance;
+  }
 }
 
 @container enquiry (width < 11em) {

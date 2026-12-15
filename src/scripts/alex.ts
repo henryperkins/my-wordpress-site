@@ -10,19 +10,34 @@ const pages = {
 const ready = "lakefront:enquiry-ready";
 const formSelector = "[data-enquiry] form:not([hidden])";
 
+// A visitor clearing a field is an edit, even before the first review. Keep
+// provenance in memory and forget it when starting another request.
+const edits = new WeakMap<object, { call: symbol; value: string } | null>();
+for (const form of document.querySelectorAll<HTMLFormElement>("[data-enquiry] form")) {
+	form.addEventListener("input", (event) => {
+		if (event.isTrusted && event.target) edits.set(event.target, null);
+	});
+	form.addEventListener("reset", () => {
+		for (const field of form.elements) edits.delete(field);
+	});
+}
+
 // Only signal readiness. No contact data travels in a message, URL, storage or server request.
 if (document.querySelector(formSelector)) window.opener?.postMessage(ready, location.origin);
 
-// Keep provenance in memory, scoped to one call. Even a visitor clearing a
-// field is an edit. Do not overwrite it on a later voice correction.
-type PrefillState = WeakMap<object, string | null>;
-function prefill(form: HTMLFormElement, fields: AlexFields, inserted: PrefillState) {
+function prefill(form: HTMLFormElement, fields: AlexFields, call: symbol) {
 	let preserved = false;
-	const fill = (key: string, value?: string) => {
+	const fill = (key: string, value?: string, clearPrevious = false) => {
 		const field = form.elements.namedItem(key) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null;
-		if (!field || typeof value !== "string" || !value || field.value === value) return;
-		const previous = inserted.get(field);
-		if (previous === null || (previous === undefined ? !!field.value : previous !== field.value)
+		if (!field || typeof value !== "string") return;
+		const previous = edits.get(field);
+		if (!value && !(clearPrevious && previous?.call === call)) return;
+		// The field may belong to the other tab. Reveal matches and conflicts too,
+		// even if the visitor collapsed the section after a previous review.
+		const details = field.closest("details");
+		if (details) details.open = true;
+		if (field.value === value) return;
+		if (previous === null || (previous === undefined ? !!field.value : previous.call !== call || previous.value !== field.value)
 			|| ("maxLength" in field && field.maxLength >= 0 && value.length > field.maxLength)) {
 			preserved = true;
 			return;
@@ -30,19 +45,18 @@ function prefill(form: HTMLFormElement, fields: AlexFields, inserted: PrefillSta
 		field.value = value;
 		const event = field.localName === "select" ? "change" : "input";
 		field.dispatchEvent(new Event(event, { bubbles: true }));
-		if (!inserted.has(field)) {
-			field.addEventListener(event, (e: Event) => {
-				if (e.isTrusted) inserted.set(field, null);
-			}, { once: false });
-		}
-		inserted.set(field, value);
+		edits.set(field, { call, value });
 	};
 	for (const key of ["name", "email", "phone", "website"] as const) fill(key, fields[key]);
 	const timeline = form.elements.namedItem("timeline") as HTMLSelectElement | null;
-	if (timeline && fields.timeline && [...timeline.options].some((o) => o.value === fields.timeline)) {
-		fill("timeline", fields.timeline);
+	if (timeline && fields.timeline) {
+		// A correction can move a date from the select into notes or back again.
+		const matches = [...timeline.options].some((o) => o.value === fields.timeline);
+		fill("timeline", matches ? fields.timeline : "", true);
 	}
-	fill("notes", alexNotes(fields, timeline?.value === fields.timeline));
+	const notes = form.querySelector<HTMLTextAreaElement>("[name=notes]");
+	const onlyTimeline = notes && /^Timeline: [^\n]+$/.test(notes.value);
+	fill("notes", alexNotes(fields, timeline?.value === fields.timeline), Boolean(fields.timeline && onlyTimeline));
 	let status = form.querySelector<HTMLElement>("[data-alex-review]");
 	if (!status) {
 		status = form.ownerDocument.createElement("p");
@@ -54,19 +68,32 @@ function prefill(form: HTMLFormElement, fields: AlexFields, inserted: PrefillSta
 		? "Some details were already filled in or couldn’t be updated. Check your contact details and notes before sending."
 		: "Review your details before sending. Nothing has been submitted yet.";
 	const name = form.querySelector<HTMLInputElement>("input[name=name]");
-	name?.focus({ preventScroll: true });
-	name?.scrollIntoView({ block: "center", behavior: "instant" });
+	const focusName = () => {
+		name?.focus({ preventScroll: true });
+		name?.scrollIntoView({ block: "center", behavior: "instant" });
+	};
+	focusName();
+	// In a new tab a slow sibling script can leave #enquiry navigation pending.
+	// Restore focus if the browser cleared it, without interrupting a visitor edit.
+	const doc = form.ownerDocument;
+	if (doc.readyState !== "complete") {
+		doc.addEventListener("DOMContentLoaded", () => {
+			doc.defaultView?.requestAnimationFrame(() => {
+				if (doc.activeElement === doc.body && !form.hidden) focusName();
+			});
+		}, { once: true });
+	}
 }
 
 // Opening another page in the call tab would disconnect Alex. Wait for a real click and
 // only write to the matching same-origin form, preserving typed or restored values.
-function review(link: HTMLAnchorElement, fields: AlexFields, local: HTMLFormElement | null, inserted: PrefillState, signal: AbortSignal) {
+function review(link: HTMLAnchorElement, fields: AlexFields, local: HTMLFormElement | null, call: symbol, signal: AbortSignal) {
 	link.addEventListener("click", (event) => {
 		if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
 		if (local) {
 			event.preventDefault();
 			history.replaceState(history.state, "", link.href);
-			prefill(local, fields, inserted);
+			prefill(local, fields, call);
 			return;
 		}
 		const tab = window.open(link.href, "_blank");
@@ -81,7 +108,7 @@ function review(link: HTMLAnchorElement, fields: AlexFields, local: HTMLFormElem
 			if (tab.closed || tab.location.pathname !== link.pathname) return;
 			tab.opener = null;
 			const form = tab.document.querySelector<HTMLFormElement>(formSelector);
-			if (form) prefill(form, fields, inserted);
+			if (form) prefill(form, fields, call);
 		}, { signal: listener.signal });
 	}, { once: true });
 }
@@ -116,7 +143,7 @@ export function registerAlexTools(widget: HTMLElement, output: HTMLElement) {
 		const config = (event as WidgetCall).detail?.config;
 		if (!config) return;
 		reset();
-		const inserted: PrefillState = new WeakMap();
+		const call = Symbol();
 		config.clientTools = {
 			...config.clientTools,
 			show_service_page({ page }) {
@@ -135,7 +162,7 @@ export function registerAlexTools(widget: HTMLElement, output: HTMLElement) {
 				const label = consultation ? "Review consultation request"
 					: args.intent === "follow_up" ? "Review follow-up request" : "Review project enquiry";
 				const link = showLink(local ? "#enquiry" : path + "#enquiry", label, !!local);
-				review(link, { ...args, intent: args.intent }, local, inserted, pending.signal);
+				review(link, { ...args, intent: args.intent }, local, call, pending.signal);
 				return "link_shown";
 			},
 		};

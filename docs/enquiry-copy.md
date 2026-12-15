@@ -1,0 +1,42 @@
+# Enquiry copy for existing EmDash pages
+
+These are proposed edits for the **Enquiry form** block on each page. The sample content in [the seed](../seed/seed.json) includes them for new installs. Existing pages keep their saved copy when the renderer changes. No migration or inbox change is needed.
+
+## Contact
+
+On the `contact` page, find the version 1 `lf_enquiry` block with anchor `enquiry`. The seed calls it `contact-form`.
+
+| Field | Proposed value |
+| --- | --- |
+| Lead (`lead`) | We’ll review your project and Henry will reply by email. |
+| Notes label (`notes_label`) | What would you like your website or app to do? |
+| Notes placeholder (`notes_placeholder`) | For example, let customers order online. |
+
+Keep the **Start a project** eyebrow, **Tell us about your project** headline and **Send request** button. Keep the existing `footnote` of “Only your name and email are required.” It now appears once below the lead. An omitted `show_website` still offers the current website field inside the disclosure.
+
+The **Needs** field accepts an optional fourth cell for the short description shown with a service link. The sample WordPress row reads
+
+```text
+wordpress | WordPress Design | Design · E-commerce · Maintenance | A new website or store
+```
+
+If the first three cells already contain different wording, preserve them and append only the fourth. A three-cell `wordpress` row uses “A new website or store” as the default link context. A trailing empty fourth cell suppresses that line. Other keys show just their configured label unless a fourth cell is supplied. Keep `hosting` neutral because both the site move and app links use it. Only the second cell is submitted.
+
+Keep the **Book a consultation** item pointing to `/consultation#enquiry` and the other contact items. They appear below the form, followed by the existing image. The **Show the aside** setting still controls this section.
+
+## Website Consultation
+
+On the `consultation` page, use its `lf_enquiry` block (`consultation-form` in the seed). Leave the service summary and preparation tips alone.
+
+| Field | Proposed value |
+| --- | --- |
+| Lead (`lead`) | We’ll reply by email to arrange a time. This request doesn’t reserve a slot. |
+| Notes placeholder (`notes_placeholder`) | For example, reaching more local customers. |
+
+Keep **What would you like to cover?**, **Request consultation**, the same required-fields footnote, `show_phone: true` and `show_website: false`. Leave needs, platform and timeline empty. The request has its own confirmation and [Website Consultation inbox](enquiry-inbox.md).
+
+## Fallbacks and review
+
+The renderer respects saved wording on both pages. An empty lead, footnote or placeholder stays absent. A missing notes label falls back to “Project notes”. On older installations the footnote field may still be labelled **Note beside the button**.
+
+Preview both pages and the WordPress and hosting links at phone and desktop widths before publishing any editorial change. To undo an editorial change, restore the previous page revision in EmDash. Reverting the code leaves page revisions and saved enquiries intact.

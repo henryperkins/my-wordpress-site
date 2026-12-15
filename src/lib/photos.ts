@@ -89,7 +89,7 @@ const LAYOUTS = {
 	split: [{ media: "(max-width: 600px)", width: CONTAINER_WIDTH, height: "200px" }, stacked(960, 260), { width: column(0.5, 64), height: "500px" }],
 	service: [stacked(900, 280), { width: column(1 / 2.05, 56), height: "520px" }],
 	product: [stacked(900, 240), { width: column(0.5, 56), height: "600px" }],
-	aside: [stacked(960, 280), { width: column(1 / 2.4, 48), height: "280px" }],
+	aside: [{ width: `min(${CONTAINER_WIDTH}, 720px)`, height: "180px" }],
 	featured: [
 		{ media: "(max-width: 973.913043px)", width: CONTAINER_WIDTH, height: `calc(${CONTAINER_WIDTH} * 0.75)` },
 		{ width: FEATURED_COLUMN, height: `calc(${FEATURED_COLUMN} * 0.75)` },

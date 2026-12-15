@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Request } from "@playwright/test";
 import { ENQUIRY_HONEYPOT } from "../../src/lib/enquiry-data";
 
 test.use({ viewport: { width: 390, height: 844 } });
@@ -34,6 +34,144 @@ async function openEnquiry(page: Page, path: string) {
 	await expect(form).toHaveJSProperty("noValidate", true);
 	return form;
 }
+
+// Decode the wire body, including repeated multipart keys, rather than
+// inferring the submission from the state of the visible controls.
+async function postedFields(request: Request) {
+	expect(request.method()).toBe("POST");
+	return new Response(new Uint8Array(request.postDataBuffer()!), {
+		headers: { "Content-Type": request.headers()["content-type"] },
+	}).formData();
+}
+
+async function fillReply(form: Locator) {
+	await form.getByLabel("Your name", { exact: true }).fill("Jordan Reyes");
+	await form.getByLabel("Email address", { exact: true }).fill("jordan@example.com");
+}
+
+for (const [query, expected] of [
+	["", []], ["?service=wordpress", ["WordPress Design"]], ["?service=hosting", ["Hosting"]],
+	["?service=seo", ["SEO"]], ["?service=unknown-service", []],
+] as const) {
+	test(`short project form ${query || "without a preset"} sends only the selected CMS labels`, async ({ page }) => {
+		await page.setViewportSize({ width: 1363, height: 936 });
+		await page.emulateMedia({ reducedMotion: "reduce" });
+		await page.route("**/api/enquiry", (route) => route.fulfill({ json: { ok: true } }));
+		const form = await openEnquiry(page, "/contact" + query + "#enquiry");
+		await expect(form).toHaveCount(1);
+		await page.evaluate(() => document.fonts.ready);
+		const heading = page.locator("#enquiry .lfw-sechead");
+		expect((await heading.boundingBox())!.y).toBeGreaterThanOrEqual((await page.getByRole("banner").boundingBox())!.height);
+		await expect(heading).toContainText(/reply by email/i);
+		await expect(page.getByText("Only your name and email are required.", { exact: true })).toHaveCount(1);
+		await expect(page.locator("#enquiry")).not.toContainText("unknown-service");
+		await expect(form.locator("[data-enquiry-labels]")).toHaveText(expected.join(", "));
+		await expect(form.locator("[data-enquiry-selection]")).toBeVisible({ visible: expected.length > 0 });
+		await expect(form.locator("details")).not.toHaveAttribute("open");
+		await expect(form.locator('[name="website"]')).toBeHidden();
+		const submit = form.getByRole("button", { name: "Send request" });
+		await expect(submit).toBeInViewport({ ratio: 1 });
+		const aside = page.locator("#enquiry aside");
+		expect((await aside.boundingBox())!.y).toBeGreaterThan((await form.boundingBox())!.y + (await form.boundingBox())!.height);
+		await expect(aside.getByRole("link", { name: "Book a consultation" })).toHaveAttribute("href", "/consultation#enquiry");
+		await fillReply(form);
+		const notes = form.getByLabel(/What would you like your website or app to do.*Optional/);
+		const summary = form.locator("summary");
+		await expect(summary).toHaveText("Add project details (optional)");
+		for (const field of [notes, summary, submit]) {
+			await page.keyboard.press("Tab");
+			await expect(field).toBeFocused();
+		}
+		const sent = page.waitForRequest("**/api/enquiry");
+		await page.keyboard.press("Enter");
+		const data = await postedFields(await sent);
+		expect(data.getAll("needs")).toEqual(expected);
+		expect(data.get("subject")).toBe("Project enquiry");
+		expect(data.get("page")).toBe("/contact");
+		expect(data.get("anchor")).toBe("enquiry");
+		expect(data.get("enquiry_token")).toMatch(UUID);
+		for (const key of ["notes", "website", "timeline", ENQUIRY_HONEYPOT]) expect(data.get(key)).toBe("");
+		for (const key of ["phone", "platform"]) expect(data.has(key)).toBe(false);
+		await expect(page.locator("[data-enquiry-done]")).toBeFocused();
+	});
+}
+
+test("consultation requests an email reply with optional topic and phone only", async ({ page }) => {
+	const form = await openEnquiry(page, "/consultation#enquiry");
+	await expect(page.locator("#enquiry .lfw-lead")).toContainText(/reply by email to arrange a time/);
+	await expect(form.locator("details, [name=website], [name=needs], [name=timeline], [name=platform]")).toHaveCount(0);
+	await expect(form.getByLabel(/Phone.*Optional/)).toBeVisible();
+	await expect(form.getByLabel(/What would you like to cover.*Optional/)).toBeVisible();
+	await expect(form.getByRole("button", { name: "Request consultation" })).toBeVisible();
+});
+
+test("editing a preset preserves a collapsed brief across validation, failure and retry, then resets", async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	const sends: Request[] = [];
+	await page.route("**/api/enquiry", (route) => {
+		sends.push(route.request());
+		if (sends.length === 1) return route.fulfill({ status: 422, json: { errors: { website: "Check the website." } } });
+		if (sends.length === 2) return route.fulfill({ status: 502, json: { ok: false } });
+		return route.fulfill({ json: { ok: true } });
+	});
+	const form = await openEnquiry(page, "/contact?service=wordpress#enquiry");
+	await fillReply(form);
+	await form.locator("textarea").fill("Online orders");
+	const details = form.locator("details");
+	const summary = details.locator("summary");
+	const submit = form.getByRole("button", { name: "Send request" });
+	const selected = form.locator("[data-enquiry-selection]");
+	await selected.getByRole("button", { name: "Change" }).press("Enter");
+	const preset = details.locator("[data-enquiry-preset]");
+	await expect(preset).toBeFocused();
+	await page.keyboard.press("Space");
+	await expect(selected).toBeHidden();
+	const website = details.getByLabel(/Current website/);
+	await website.fill("example.org");
+	await details.getByLabel(/Timeline/).selectOption("Just exploring");
+	await summary.press("Enter");
+	await submit.press("Enter");
+	await expect(details).toHaveAttribute("open");
+	await expect(website).toBeFocused();
+	await expectFieldError(form, website, "Check the website.");
+	expect((await postedFields(sends[0])).getAll("needs")).toEqual([]);
+
+	await website.fill("example.com");
+	for (const label of ["SEO", "Hosting", "No site yet"]) await details.locator("label").filter({ hasText: label }).click();
+	await expect(selected.locator("strong")).toHaveText("SEO, Hosting");
+	await expect(selected).not.toContainText("A new website or store");
+	await summary.press("Space");
+	await expect(website).toBeHidden();
+	await submit.press("Enter");
+	await expect(form.getByRole("alert")).toContainText(messages.failed);
+	await expect(form.locator("textarea")).toHaveValue("Online orders");
+	await submit.press("Enter");
+	const done = page.locator("[data-enquiry-done]");
+	await expect(done).toBeFocused();
+	expect(sends).toHaveLength(3);
+	const token = (await postedFields(sends[0])).get("enquiry_token");
+	expect(token).toMatch(UUID);
+	for (const request of sends.slice(1)) {
+		const data = await postedFields(request);
+		expect(data.getAll("needs")).toEqual(["SEO", "Hosting"]);
+		expect(data.get("platform")).toBe("No site yet");
+		expect(data.get("timeline")).toBe("Just exploring");
+		expect(data.get("website")).toBe("example.com");
+		expect(data.get("notes")).toBe("Online orders");
+		expect(data.get("enquiry_token")).toBe(token);
+	}
+	await done.getByRole("link", { name: "Send another request" }).click();
+	await expect(form.locator("[name=name]")).toBeFocused();
+	await expect(details).not.toHaveAttribute("open");
+	await expect(preset).toBeChecked();
+	await expect(details.locator("input:checked")).toHaveCount(1);
+	await expect(selected.locator("strong")).toHaveText("WordPress Design");
+	await expect(selected).toContainText("A new website or store");
+	await expect(form.locator("[name=enquiry_token]")).not.toHaveValue(String(token));
+	await expect(form.locator("[aria-invalid=true]")).toHaveCount(0);
+	for (const name of ["name", "email", "website", "timeline", "notes"]) await expect(form.locator(`[name=${name}]`)).toHaveValue("");
+	await expect(done).not.toContainText("jordan@example.com");
+});
 
 async function clickSubmit(submit: Locator) {
 	// WebKit's automatic pointer scrolling can return before CSS smooth scrolling ends.
@@ -76,14 +214,14 @@ async function expectFieldError(form: Locator, input: Locator, message: string) 
 
 async function fillConsultation(form: Locator) {
 	await form.getByLabel("Your name", { exact: true }).fill("Jordan Reyes");
-	await form.getByLabel("Work email", { exact: true }).fill("jordan@example.com");
+	await form.getByLabel("Email address", { exact: true }).fill("jordan@example.com");
 	await form.getByLabel("Phone", { exact: false }).fill("(312) 555-0142");
 	await form.locator('textarea[name="notes"]').fill("Please help with an existing website.");
 }
 
 async function expectConsultationValues(form: Locator) {
 	await expect(form.getByLabel("Your name", { exact: true })).toHaveValue("Jordan Reyes");
-	await expect(form.getByLabel("Work email", { exact: true })).toHaveValue("jordan@example.com");
+	await expect(form.getByLabel("Email address", { exact: true })).toHaveValue("jordan@example.com");
 	await expect(form.getByLabel("Phone", { exact: false })).toHaveValue("(312) 555-0142");
 	await expect(form.locator('textarea[name="notes"]')).toHaveValue("Please help with an existing website.");
 }
@@ -98,7 +236,7 @@ for (const [path, width] of [["/contact", 390], ["/contact", 1440], ["/consultat
 		});
 		const form = await openEnquiry(page, path);
 		const name = form.getByLabel("Your name", { exact: true });
-		const email = form.getByLabel("Work email", { exact: true });
+		const email = form.getByLabel("Email address", { exact: true });
 		const submit = form.locator('button[type="submit"]');
 
 		await clickSubmit(submit);
@@ -143,6 +281,7 @@ test("enquiry actions and timeline options fit at 320px with doubled browser tex
 		expect(await submit.evaluate(el => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
 
 		if (path === "/contact") {
+			await form.locator("summary").click();
 			const { available, longest } = await form.getByLabel("Timeline", { exact: false }).evaluate((select: HTMLSelectElement) => {
 				const style = getComputedStyle(select);
 				const canvas = document.createElement("canvas").getContext("2d")!;
@@ -161,6 +300,7 @@ test("tabbing in either direction brings the focused contact choice fully into v
 	await page.setViewportSize({ width: 1280, height: 620 });
 	await page.emulateMedia({ reducedMotion: "reduce" });
 	const form = await openEnquiry(page, "/contact");
+	await form.locator("summary").press("Enter");
 	const card = form.locator(".lf-choice--card").first();
 	const header = page.getByRole("banner");
 	for (const reverse of [false, true]) {
@@ -176,6 +316,30 @@ test("tabbing in either direction brings the focused contact choice fully into v
 			return box.y >= headerBottom && box.y + box.height <= 620;
 		}).toBe(true);
 	}
+});
+
+test("project details reflow with doubled text and keep keyboard focus in both directions", async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 844 });
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	const form = await openEnquiry(page, "/contact?service=wordpress#enquiry");
+	await page.addStyleTag({ content: "html { font-size: 200% !important }" });
+	await page.evaluate(() => document.fonts.ready);
+	const summary = form.locator("summary");
+	const website = form.locator("[name=website]");
+	const timeline = form.locator("[name=timeline]");
+	await summary.press("Enter");
+	for (const [key, target] of [["Tab", website], ["Tab", timeline], ["Shift+Tab", website], ["Shift+Tab", summary]] as const) {
+		await page.keyboard.press(key);
+		await expect(target).toBeFocused();
+		await expect(target).toBeInViewport({ ratio: 1 });
+	}
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+	for (const item of [summary, form.locator("[data-enquiry-selection]"), form.locator("[type=submit]")]) {
+		expect(await item.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+	}
+	await summary.press("Space");
+	await page.keyboard.press("Tab");
+	await expect(form.locator("[type=submit]")).toBeFocused();
 });
 
 test("an invalid optional phone is explained and can be cleared before retrying", async ({ page }) => {
@@ -210,7 +374,7 @@ test("server field errors preserve details and describe the fields", async ({ pa
 	await expectConsultationValues(form);
 	await expect(form.getByLabel("Your name", { exact: true })).toBeFocused();
 	await expectFieldError(form, form.getByLabel("Your name", { exact: true }), messages.name);
-	await expectFieldError(form, form.getByLabel("Work email", { exact: true }), messages.email);
+	await expectFieldError(form, form.getByLabel("Email address", { exact: true }), messages.email);
 	await expectFieldError(form, form.getByLabel("Phone", { exact: false }), messages.phone);
 	await expect(form.locator('button[type="submit"]')).toBeEnabled();
 });
@@ -227,7 +391,7 @@ for (const path of ["/contact", "/consultation"]) {
 		});
 		const form = await openEnquiry(page, path);
 		await form.getByLabel("Your name", { exact: true }).fill("Jordan Reyes");
-		await form.getByLabel("Work email", { exact: true }).fill("jordan@example.com");
+		await form.getByLabel("Email address", { exact: true }).fill("jordan@example.com");
 		const submit = form.locator('button[type="submit"]');
 		const progress = form.getByRole("status");
 		await expect(progress).toBeEmpty();
@@ -324,8 +488,9 @@ for (const failure of ["server", "offline", "non-json"] as const) {
 test("a contact delivery error is focused and revealed above the long form", async ({ page }) => {
 	await page.route("**/api/enquiry", (route) => route.fulfill({ status: 502, json: { ok: false, message: messages.failed } }));
 	const form = await openEnquiry(page, "/contact");
+	await form.locator("summary").press("Enter");
 	await form.getByLabel("Your name", { exact: true }).fill("Jordan Reyes");
-	await form.getByLabel("Work email", { exact: true }).fill("jordan@example.com");
+	await form.getByLabel("Email address", { exact: true }).fill("jordan@example.com");
 	await clickSubmit(form.locator('button[type="submit"]'));
 	const alert = form.getByRole("alert");
 	await expect(alert).toBeFocused();
@@ -355,12 +520,82 @@ test("a recovered draft starts a blank request after an enhanced success", async
 	await expect(form.locator('[aria-invalid="true"]')).toHaveCount(0);
 });
 
+test("a cleared draft overrides a link until a new request, which restores only that link", async ({ page }) => {
+	const token = crypto.randomUUID();
+	const response = await page.request.post("/api/enquiry", {
+		form: { page: "/contact", anchor: "enquiry", enquiry_token: token, email: "jordan@example.com", website: "example.com" },
+		maxRedirects: 0,
+	});
+	expect(response.status()).toBe(303);
+	const url = new URL(response.headers().location);
+	expect(url.search).toBe("?enquiry=invalid");
+	url.searchParams.set("service", "wordpress");
+	const form = await openEnquiry(page, url.href);
+	await expect(form.locator("[name=website]")).toBeVisible();
+	await expect(form.locator("[name=website]")).toHaveValue("example.com");
+	await expect(form.locator("[name=needs]:checked")).toHaveCount(0);
+	await expect(form.locator("[data-enquiry-selection]")).toBeHidden();
+	await form.locator("[name=name]").fill("Jordan");
+	await page.route("**/api/enquiry", (route) => route.fulfill({ json: { ok: true } }));
+	const sent = page.waitForRequest("**/api/enquiry");
+	await form.locator("[type=submit]").press("Enter");
+	const data = await postedFields(await sent);
+	expect(data.get("enquiry_token")).toBe(token);
+	expect(data.getAll("needs")).toEqual([]);
+	await page.locator("[data-enquiry-again]").click();
+	await expect(page).toHaveURL(/\/contact\?service=wordpress#enquiry$/);
+	await expect(form.locator("details")).not.toHaveAttribute("open");
+	await expect(form.locator("[name=needs]:checked")).toHaveValue("WordPress Design");
+	await expect(form.locator("[data-enquiry-labels]")).toHaveText("WordPress Design");
+	await expect(form.locator("[name=website]")).toHaveValue("");
+	await expect(form.locator("[name=email]")).toHaveValue("");
+	await expect(form.locator("[name=enquiry_token]")).not.toHaveValue(token);
+});
+
 test.describe("without JavaScript", () => {
 	test.use({ javaScriptEnabled: false });
+
+	test("an ordinary project POST sends the checked labels after closing, with or without edits", async ({ page }) => {
+		await page.route("**/api/enquiry", (route) => route.fulfill({ contentType: "text/plain", body: "Captured" }));
+		for (const expected of [["WordPress Design"], [], ["SEO", "Hosting"]]) {
+			await page.goto("/contact?service=wordpress#enquiry");
+			const form = page.locator("[data-enquiry] form");
+			await fillReply(form);
+			await expect(form.locator("details")).not.toHaveAttribute("open");
+			await expect(form.locator("[data-enquiry-edit]")).toBeHidden();
+			await expect(form.locator("[data-enquiry-selection]")).toContainText("Initial selection");
+			if (expected[0] !== "WordPress Design") {
+				await form.locator("summary").press("Enter");
+				for (const label of ["WordPress Design", ...expected]) await form.locator("label").filter({ hasText: label }).click();
+				await form.locator("summary").press("Enter");
+			}
+			const sent = page.waitForRequest("**/api/enquiry");
+			await form.locator("[type=submit]").press("Enter");
+			const request = await sent;
+			expect(request.headers().accept).not.toContain("application/json");
+			const data = await postedFields(request);
+			expect(data.getAll("needs")).toEqual(expected);
+			expect(data.get("page")).toBe("/contact");
+			expect(data.get("notes")).toBe("");
+			await expect(page.getByText("Captured")).toBeVisible();
+		}
+	});
+
+	test("a missing project draft leaves a usable blank retry with its original token", async ({ page }) => {
+		const token = crypto.randomUUID();
+		await page.goto(`/contact?enquiry=failed&enquiry_token=${token}#enquiry`);
+		const form = page.locator("[data-enquiry] form");
+		await expect(form.locator("details")).not.toHaveAttribute("open");
+		await expect(form.locator("[name=enquiry_token]")).toHaveValue(token);
+		await expect(form.getByRole("link", { name: "Email us directly" })).toBeVisible();
+		await expect(form.locator("[name=needs]:checked")).toHaveCount(0);
+		await expect(form.locator("[name=name]")).toHaveValue("");
+	});
 
 	test("the contact draft restores website, timeline, repeated needs and platform choices", async ({ page }) => {
 		await page.goto("/contact");
 		const form = page.locator("[data-enquiry] form");
+		await form.locator("summary").press("Enter");
 		const timeline = await form.locator('[name="timeline"] option').nth(1).getAttribute("value");
 		const platform = await form.locator('[name="platform"]').first().getAttribute("value");
 		const needs = await form.locator('[name="needs"]').evaluateAll((inputs) => inputs.slice(0, 2).map((input) => (input as HTMLInputElement).value));
@@ -372,6 +607,10 @@ test.describe("without JavaScript", () => {
 		const draftCookie = response.headersArray().find(({ name, value }) => name.toLowerCase() === "set-cookie" && value.startsWith("lf_enquiry_draft="));
 		expect(draftCookie?.value).toMatch(/;\s*SameSite=Lax\b/i);
 		await page.goto(response.headers().location);
+		await expect(page).toHaveURL(/\/contact\?enquiry=invalid#enquiry$/);
+		await expect(form.locator("[data-enquiry-labels]")).toHaveText(needs.join(", "));
+		await expect(form.locator("details")).toHaveAttribute("open");
+		await expect(form.locator('[name="website"]')).toBeVisible();
 		await expect(form.locator('[name="website"]')).toHaveValue("example.com");
 		await expect(form.locator('[name="timeline"]')).toHaveValue(timeline!);
 		expect(await form.locator('[name="needs"]:checked').evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value))).toEqual(needs);
@@ -393,7 +632,7 @@ test.describe("without JavaScript", () => {
 		expect((await response).status()).toBe(303);
 		await expect(page).toHaveURL(/\/consultation\?enquiry=invalid#enquiry$/);
 		await expect(form.getByLabel("Your name", { exact: true })).toHaveValue("Jordan Reyes");
-		await expect(form.getByLabel("Work email", { exact: true })).toHaveValue("jordan@example.com");
+		await expect(form.getByLabel("Email address", { exact: true })).toHaveValue("jordan@example.com");
 		await expect(form.getByLabel("Phone", { exact: false })).toHaveValue("123");
 		await expect(form.locator('[name="notes"]')).toHaveValue(notes);
 		await expectFieldError(form, form.getByLabel("Phone", { exact: false }), messages.phone);

@@ -18,6 +18,8 @@ const fill = (template: string, name: string, email: string) =>
 // Validation and confirmation change the layout. Settle the new target immediately so
 // the next tap cannot miss a link or field still moving under a smooth scroll.
 function focusAndReveal(target: HTMLElement) {
+	const details = target.closest("details");
+	if (details) details.open = true;
 	target.focus({ preventScroll: true });
 	target.scrollIntoView({ block: "center", behavior: "instant" });
 }
@@ -36,24 +38,51 @@ for (const root of document.querySelectorAll<HTMLElement>("[data-enquiry]")) {
 	if (enquiryToken && !enquiryToken.value) enquiryToken.value = crypto.randomUUID();
 	form.noValidate = true;
 
+	// Only the real checkboxes contribute needs to either kind of POST.
+	const details = form.querySelector("details");
+	const selection = form.querySelector<HTMLElement>("[data-enquiry-selection]");
+	const labels = selection?.querySelector<HTMLElement>("[data-enquiry-labels]");
+	const context = selection?.querySelector<HTMLElement>("[data-enquiry-context]");
+	const edit = selection?.querySelector<HTMLButtonElement>("[data-enquiry-edit]");
+	const checkedNeeds = () => [...form.querySelectorAll<HTMLInputElement>('input[name="needs"]:checked')];
+	const syncSelection = () => {
+		if (!selection || !labels || !context) return;
+		const checked = checkedNeeds();
+		selection.hidden = !checked.length;
+		labels.textContent = checked.map((input) => input.value).join(", ");
+		context.textContent = checked.some((input) => input.hasAttribute("data-enquiry-preset"))
+			? context.dataset.enquiryContext ?? "" : "";
+	};
+	if (edit) {
+		selection?.querySelector("[data-enquiry-initial]")?.remove();
+		edit.hidden = false;
+		edit.addEventListener("click", () => {
+			const [first] = checkedNeeds();
+			if (first) focusAndReveal(first);
+		});
+		syncSelection();
+		window.addEventListener("pageshow", syncSelection);
+	}
+
 	const setError = (name: string, message: string): HTMLElement | null => {
-		const input = form.elements.namedItem(name);
+		const inputs = form.querySelectorAll<HTMLElement>(`[name="${name}"]`);
 		const error = root.querySelector<HTMLElement>(`[data-error-for="${name}"]`);
-		if (input instanceof HTMLElement) {
+		for (const input of inputs) {
 			if (message) input.setAttribute("aria-invalid", "true");
 			else input.removeAttribute("aria-invalid");
 		}
+		if (message && details?.contains(inputs[0])) details.open = true;
 		if (error) {
 			error.hidden = !message;
 			const text = error.querySelector<HTMLElement>("[data-error-text]");
 			if (text) text.textContent = message;
 		}
-		return input instanceof HTMLElement ? input : null;
+		return inputs[0] ?? null;
 	};
 
 	const applyErrors = (errors: Record<string, string>) => {
 		let first: HTMLElement | null = null;
-		for (const name of ["name", "email", "phone"]) {
+		for (const name of ["name", "email", "phone", "notes", "website", "timeline", "needs", "platform"]) {
 			const input = setError(name, errors[name] ?? "");
 			if (errors[name] && !first) first = input;
 		}
@@ -88,6 +117,7 @@ for (const root of document.querySelectorAll<HTMLElement>("[data-enquiry]")) {
 	});
 	form.addEventListener("change", (event) => {
 		if (event.target instanceof HTMLSelectElement) event.target.classList.toggle("is-placeholder", !event.target.value);
+		if (event.target instanceof HTMLInputElement && event.target.name === "needs") syncSelection();
 	});
 
 	form.addEventListener("submit", async (event) => {
@@ -129,9 +159,13 @@ for (const root of document.querySelectorAll<HTMLElement>("[data-enquiry]")) {
 		}
 	});
 
-	done.querySelector<HTMLElement>("[data-enquiry-again]")?.addEventListener("click", (event) => {
+	const again = done.querySelector<HTMLAnchorElement>("[data-enquiry-again]");
+	again?.addEventListener("click", (event) => {
 		event.preventDefault();
 		form.reset();
+		form.querySelector("[data-alex-review]")?.remove();
+		if (details) details.open = false;
+		for (const el of done.querySelectorAll<HTMLElement>("[data-template]")) el.textContent = fill(el.dataset.template ?? "", "", "");
 		// A recovered server draft is also the browser's reset default. Start a
 		// fresh request explicitly so those previous details cannot return here.
 		for (const name of ["name", "email", "phone", "website", "notes"]) {
@@ -141,6 +175,7 @@ for (const root of document.querySelectorAll<HTMLElement>("[data-enquiry]")) {
 		for (const choice of form.querySelectorAll<HTMLInputElement>('input[type="checkbox"], input[type="radio"]')) {
 			choice.checked = choice.defaultChecked = choice.hasAttribute("data-enquiry-preset");
 		}
+		syncSelection();
 		for (const select of form.querySelectorAll("select")) {
 			for (const option of select.options) option.defaultSelected = option.value === "";
 			select.value = "";
@@ -151,7 +186,7 @@ for (const root of document.querySelectorAll<HTMLElement>("[data-enquiry]")) {
 		for (const select of form.querySelectorAll("select")) select.classList.toggle("is-placeholder", !select.value);
 		done.hidden = true;
 		form.hidden = false;
-		if (location.search.includes("enquiry=")) history.replaceState(null, "", `${location.pathname}${location.hash}`);
+		if (new URLSearchParams(location.search).has("enquiry")) history.replaceState(null, "", again.href);
 		const first = form.querySelector<HTMLInputElement>('input:not([type="hidden"]):not([tabindex="-1"])');
 		if (first) focusAndReveal(first);
 	});
