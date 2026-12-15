@@ -1,0 +1,82 @@
+{
+	"alex": {
+		"contact": {
+			"contact-form": {
+				"eyebrow": "Project enquiry",
+				"headline": "Tell us what you need",
+				"lead": "A sentence is enough to get started. Henry will review your message and reply by email.",
+				"notes_label": "What would you like help with?",
+				"notes_placeholder": "For example, someone built my site and I need help maintaining it."
+			}
+		}
+	},
+	"home": {
+		"home": {
+			"home-hero": {
+				"lead": "Send Henry a message.",
+				"note": "Alex, our AI assistant, can help you draft it.",
+				"primary_cta_label": "Tell us what you need",
+				"primary_cta_url": "/contact#enquiry",
+				"secondary_cta_label": "Request a free consultation with Henry",
+				"secondary_cta_url": "/consultation#enquiry"
+			},
+			"home-cta": {
+				"text": "Tell Henry what’s on your mind, even if you’re still figuring it out. You can also request a free first consultation.",
+				"cta_label": "Tell us what you need",
+				"cta_url": "/contact#enquiry",
+				"secondary_cta_label": "Request a consultation",
+				"secondary_cta_url": "/consultation#enquiry"
+			}
+		}
+	},
+	"context": {
+		"home": {
+			"home-hosting": { "secondary_cta_label": "Ask about moving your site" },
+			"home-about": {
+				"secondary_cta_label": "Request a conversation with Henry",
+				"secondary_cta_url": "/consultation#enquiry"
+			}
+		},
+		"services": {
+			"services-tabs": {
+				"services": {
+					"performance": { "primary_cta_label": "Write about site speed", "secondary_cta_label": "Talk through the problem", "secondary_cta_url": "#talk-with-alex" },
+					"social": { "primary_cta_label": "Ask about social integration" },
+					"analytics": { "primary_cta_label": "Ask about your analytics" },
+					"wordpress": { "primary_cta_label": "Tell us about your new site" },
+					"seo": { "primary_cta_label": "Ask about search visibility" },
+					"content": { "primary_cta_label": "Discuss your content" }
+				}
+			}
+		},
+		"hosting": {
+			"hosting-offer": { "cta_label": "Ask about moving your site" }
+		}
+	},
+	"availability": {
+		"consultation": {
+			"consultation-form": {
+				"lead": "Henry will email you to arrange a time. Sending this form doesn’t reserve a slot.",
+				"submit_label": "Request a time by email"
+			}
+		}
+	},
+	"problems": {
+		"home": {
+			"home-services": {
+				"headline": "Does any of this sound familiar?",
+				"cards": {
+					"layout-template": { "title": "I have an idea. What might it cost?", "text": "Tell us what you want your website or store to do. A rough idea is enough.", "link_label": "Tell us about your idea" },
+					"settings": { "title": "Someone built my site. Who can maintain it?", "text": "We can take over updates, backups and day-to-day care for an existing WordPress site.", "link_label": "Explore ongoing care", "link_url": "/hosting#management" },
+					"code-xml": { "title": "Who can look after my app?", "text": "We can deploy and run apps and sites built on other platforms." },
+					"chart-column": { "title": "My website isn’t bringing in customers.", "text": "Start with what’s getting in the way, from search visibility to the words on your site.", "link_label": "Talk through my options", "link_url": "#talk-with-alex" }
+				}
+			},
+			"home-hosting": {
+				"headline": "What am I paying for with hosting?",
+				"lead": "You should know who handles updates, backups and monitoring. Here’s what’s included when we look after your WordPress site.",
+				"secondary_cta_label": "Discuss my hosting"
+			}
+		}
+	}
+}

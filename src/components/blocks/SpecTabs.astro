@@ -1,6 +1,8 @@
 ---
 import type { BlockComponentProps } from "emdash/ui";
 import type { PageContentBlock } from "../../../emdash-env";
+import EnquiryInvite from "../EnquiryInvite.astro";
+import { journey } from "../../lib/enquiry-journey";
 import Icon from "../Icon.astro";
 import SectionHead from "../SectionHead.astro";
 import Tag from "../Tag.astro";
@@ -85,6 +87,7 @@ const tabbed = groups.length > 1;
 							</div>
 						);
 					})}
+					{journey("context") && group.id === "e-commerce" && <EnquiryInvite kind="store" />}
 				</div>
 			))
 		}

@@ -1,4 +1,6 @@
 ---
+import AlexTrigger from "./AlexTrigger.astro";
+import { serviceKey } from "../lib/enquiry-journey";
 import Button from "./Button.astro";
 import GoLink from "./GoLink.astro";
 import type { Cta } from "../lib/text";
@@ -6,6 +8,7 @@ import type { Cta } from "../lib/text";
 interface Props {
 	primary?: Cta;
 	secondary?: Cta;
+	service?: string;
 	size?: "md" | "lg";
 	/** "go" sets the secondary action as a text link with an arrow (GoLink) instead of a button. */
 	secondaryVariant?: "outline" | "ghost" | "secondary" | "go";
@@ -15,7 +18,7 @@ interface Props {
 	class?: string;
 }
 
-const { primary, secondary, size = "md", secondaryVariant = "outline", note, class: className } = Astro.props;
+const { primary, secondary, service, size = "md", secondaryVariant = "outline", note, class: className } = Astro.props;
 ---
 
 {
@@ -27,7 +30,9 @@ const { primary, secondary, size = "md", secondaryVariant = "outline", note, cla
 				</Button>
 			)}
 			{secondary &&
-				(secondaryVariant === "go" ? (
+				(secondary.url === "#talk-with-alex" ? (
+					<AlexTrigger service={serviceKey(service)} size={size}>{secondary.label}</AlexTrigger>
+				) : secondaryVariant === "go" ? (
 					<GoLink href={secondary.url}>{secondary.label}</GoLink>
 				) : (
 					<Button href={secondary.url} size={size} variant={secondaryVariant}>

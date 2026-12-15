@@ -587,3 +587,17 @@ h4,
     gap: var(--space-3);
   }
 }
+
+/* The short homepage invitation keeps the human option in the same group. */
+.lfw-hero--wave .lfw-journey { row-gap: var(--space-2); }
+.lfw-journey__meet { width: 100%; }
+.lfw-journey__meet .lfw-go { min-block-size: 44px; font-size: var(--fs-body-sm); }
+.lfw-journey__meet .lfw-go__label { text-wrap: balance; }
+html:not(.js) .lfw-voice-lead { display: none; }
+@media (max-width: 480px) {
+  .lfw-journey__meet { text-align: center; }
+  .lfw-journey__meet .lfw-go { justify-content: center; }
+}
+@media print {
+  [data-alex-trigger], .lfw-voice-lead { display: none !important; }
+}

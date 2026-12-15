@@ -1,4 +1,5 @@
 ---
+import { projectHref, type Service } from "../lib/enquiry-journey";
 import Icon from "./Icon.astro";
 
 // A text action with a trailing arrow: the link colour, underlined in its own colour, darkening on hover while the
@@ -7,13 +8,15 @@ import Icon from "./Icon.astro";
 interface Props {
 	href: string;
 	stretch?: boolean;
+	alexService?: Service;
 	class?: string;
 }
 
-const { href, stretch = false, class: className } = Astro.props;
+const { href, alexService, stretch = false, class: className } = Astro.props;
 ---
 
-<a href={href} class:list={["lfw-go", stretch && "lfw-go--stretch", className]}>
+<a href={href} data-alex-trigger={alexService ? "" : undefined} data-service={alexService} class:list={["lfw-go", stretch && "lfw-go--stretch", className]}>
 	<span class="lfw-go__label"><slot /></span>
 	<Icon name="arrow-right" size={18} class="lfw-go__arrow" />
 </a>
+{alexService && <noscript><a class="lfw-go lfw-go--stretch" href={projectHref(alexService)}>Write about your goals</a></noscript>}

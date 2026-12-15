@@ -16,6 +16,10 @@
     "test": "node --test tests/*.test.ts tests/*.test.mjs",
     "test:browser": "playwright test",
     "test:browser:seeded": "node scripts/test-browser-seeded.mjs",
+    "dev:journey": "node scripts/test-browser-seeded.mjs --serve --journey",
+    "journey:report": "node scripts/measurement/period.mjs",
+    "journey:content": "node scripts/journey/content.mjs",
+    "test:journey": "node scripts/test-browser-seeded.mjs --journey problems --measurement journey.spec.ts",
     "test:measurement": "node scripts/test-browser-seeded.mjs --measurement measurement.spec.ts",
     "elevenlabs:widget": "node scripts/elevenlabs-widget.mjs"
   },
@@ -24,6 +28,7 @@
     "@astrojs/react": "^6.0.6",
     "@cloudflare/ai-search-snippet": "0.0.42",
     "@cloudflare/kumo": "2.19.0",
+    "@elevenlabs/client": "1.42.0",
     "@emdash-cms/auth": "1.7.1",
     "@emdash-cms/cloudflare": "^1.7.1",
     "@emdash-cms/plugin-forms": "0.2.16",

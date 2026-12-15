@@ -7,6 +7,7 @@ import Eyebrow from "../../components/Eyebrow.astro";
 import Icon from "../../components/Icon.astro";
 import Photo from "../../components/Photo.astro";
 import PostCard from "../../components/PostCard.astro";
+import { articleService, journey, projectHref } from "../../lib/enquiry-journey";
 import { linkAttrs } from "../../lib/menus";
 import { photoFor, postPhotoKey } from "../../lib/photos";
 import { BLOG_PATH, categoryPath, initials, readingTime } from "../../lib/posts";
@@ -46,6 +47,8 @@ const shares = (entry: (typeof others)[number]) => (relatedTerms.get(entry.data.
 const related = [...others.filter(shares), ...others.filter((entry) => !shares(entry))].slice(0, 3);
 
 const cta = ctaResult.data?.items?.[0];
+const topic = journey("context") ? articleService(categories.map(term => term.slug)) : undefined;
+const articleHref = journey("context") ? projectHref(topic) : undefined;
 const siteTitle = settings?.title || "Lakefront Digital";
 const image = post.data.featured_image;
 const photo = postPhotoKey(post.data.slug, post.data.photo);
@@ -122,12 +125,13 @@ else await cachePage(Astro);
 					<PortableText value={post.data.content ?? []} />
 				</div>
 				{
-					cta && (
-						<aside class="lfw-help" aria-label="Get help">
+					(cta || articleHref) && (
+						<aside class="lfw-help" data-article-service={topic} aria-label="Get help">
 							<span class="lfw-tile lfw-tile--card"><Icon name={primary?.slug === "seo" ? "search" : "message-square"} size={22} /></span>
 							<h2 class="lfw-h4">Need a hand with {primary ? primary.label : "your website"}?</h2>
 							{settings?.tagline && <p class="lfw-card-text">{settings.tagline}</p>}
-							<Button {...linkAttrs(cta)} iconRight="arrow-right">{cta.label}</Button>
+							{articleHref ? <Button href={articleHref} iconRight="arrow-right">Get help with this</Button>
+								: cta && <Button {...linkAttrs(cta)} iconRight="arrow-right">{cta.label}</Button>}
 						</aside>
 					)
 				}

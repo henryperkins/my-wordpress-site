@@ -12,6 +12,18 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const dir = await mkdtemp(join(tmpdir(), "lakefront-browser-"));
 const args = process.argv.slice(2);
+const serve = args[0] === "--serve";
+if (serve) args.shift();
+const candidate = args[0] === "--journey";
+if (candidate) args.shift();
+const phase = candidate ? args.shift() ?? "problems" : undefined;
+if (candidate) {
+	process.env.PUBLIC_LAKEFRONT_FUNNEL = phase;
+	if (phase === "problems") process.env.PUBLIC_LAKEFRONT_MOBILE_PAGES ??= "extended";
+}
+// Only the browser tests select this synthetic ID. The fixture intercepts the
+// WebSocket before it leaves the browser. Interactive previews omit text by default.
+if (candidate && !serve) process.env.PUBLIC_LAKEFRONT_TEXT_AGENT_ID = "agent_localtexttest0000000000000001";
 const measurement = args[0] === "--measurement";
 if (measurement) {
 	args.shift();
@@ -26,7 +38,8 @@ try {
 		await cp(join(root, name), join(dir, name), { recursive: true });
 	}
 	const seedPath = join(dir, "seed/seed.json");
-	const seed = JSON.parse(await readFile(seedPath, "utf8"));
+	const baseline = JSON.parse(await readFile(seedPath, "utf8"));
+	const seed = candidate ? (await import("./journey/content.mjs")).prepareJourney(baseline, phase).data : baseline;
 	for (const post of seed.content.posts) {
 		if (["seo-content-strategy", "on-page-optimization"].includes(post.slug)) post.status = "published";
 	}
@@ -48,11 +61,19 @@ try {
 		const { checkLocalCounters } = await import("./measurement/check-local.mjs");
 		await checkLocalCounters(dir, origin);
 	}
-	const child = spawn(process.execPath, [fileURLToPath(import.meta.resolve("@playwright/test/cli")), "test", ...args], {
-		cwd: root, stdio: "inherit", env: { ...process.env, PLAYWRIGHT_BASE_URL: origin },
-	});
-	const [code] = await once(child, "exit");
-	process.exitCode = code ?? 1;
+	if (serve) {
+		console.log(`Local review (${phase ?? "baseline"}) at ${origin}/`);
+		await new Promise(resolve => {
+			process.once("SIGTERM", resolve);
+			process.once("SIGINT", resolve);
+		});
+	} else {
+		const child = spawn(process.execPath, [fileURLToPath(import.meta.resolve("@playwright/test/cli")), "test", ...args], {
+			cwd: root, stdio: "inherit", env: { ...process.env, PLAYWRIGHT_BASE_URL: origin },
+		});
+		const [code] = await once(child, "exit");
+		process.exitCode = code ?? 1;
+	}
 } catch (error) {
 	console.error(error);
 	process.exitCode = 1;

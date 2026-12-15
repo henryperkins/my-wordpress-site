@@ -1,7 +1,14 @@
 ---
+import AlexText from "./AlexText.astro";
+import { textAgentId } from "../lib/enquiry-journey";
+import Eyebrow from "./Eyebrow.astro";
+import { journey } from "../lib/enquiry-journey";
 import Button from "./Button.astro";
 import { alexAgentId } from "../lib/elevenlabs";
 
+const guided = journey("alex");
+const textAgent = guided ? textAgentId(import.meta.env.PUBLIC_LAKEFRONT_TEXT_AGENT_ID, alexAgentId) : undefined;
+const schedule = journey("availability") && Astro.url.pathname.replace(/\/$/, "") === "/consultation";
 const onEnquiryPage = ["/contact", "/consultation"].includes(Astro.url.pathname.replace(/\/$/, ""));
 const formHref = onEnquiryPage ? "#enquiry" : "/contact#enquiry";
 
@@ -11,23 +18,49 @@ const formHref = onEnquiryPage ? "#enquiry" : "/contact#enquiry";
 // moves when the widget takes the button's place. The assistant needs JavaScript; without it the band is not shown.
 ---
 
-<section id="talk-with-alex" class="lfw-alex" aria-labelledby="lfw-alex-title" tabindex="-1">
+<section id="talk-with-alex" class="lfw-alex" aria-labelledby="lfw-alex-title" tabindex="-1" data-guided={guided ? "" : undefined}>
 	<div class="lfw-container lfw-alex__in">
-		<div>
-			<h2 id="lfw-alex-title" class="lfw-card-title">Talk with Alex</h2>
-			<p class="lfw-p">Alex is Lakefront Digital’s AI assistant. <span id="lfw-alex-notice">ElevenLabs records and transcribes this call. You can <a href={formHref}>use the enquiry form</a> instead.</span></p>
-			<p class="lfw-p">For a free 30-minute video consultation with Henry, Alex can share your name, email and chosen time with Cal.com after you confirm. The <a href="/consultation#enquiry">consultation form</a> lets you arrange a time by email. <a href="/privacy">Privacy policy</a></p>
+		{guided && (
+			<div class="lfw-alex__guide">
+				<Eyebrow rule="leading">Talk with Alex</Eyebrow>
+				<h2 id="lfw-alex-title" class="lfw-h2">{schedule ? "Find a time with Henry" : "Not sure what to write?"}</h2>
+				{schedule ? (
+					<p class="lfw-p">Tell Alex your time zone and a day that works for you. Ask about a free 30-minute video consultation with Henry. You’ll hear the available times before choosing one.</p>
+				) : (
+					<p class="lfw-p">Tell Alex what’s happening with your website. Ask for a draft, then open the review link to check and edit your enquiry before sending it to Henry.</p>
+				)}
+				<p class="lfw-alex__example">“<span data-alex-question={!schedule ? "" : undefined}>{schedule ? "When is Henry next available?" : "Do I need a new website or changes to this one?"}</span>”</p>
+				<details class="lfw-alex__questions">
+					<summary>More questions you can ask Alex</summary>
+					<ul>
+						{!schedule && <li data-alex-takeover>Can you take over a website someone else built?</li>}
+						{schedule && <li>Can Henry arrange a time with me by email?</li>}
+						{!schedule && <li>Can I keep my domain when I move my hosting?</li>}
+						{!schedule && <li>What happens during a site move?</li>}
+						<li>How does the free consultation work?</li>
+					</ul>
+				</details>
+			</div>
+		)}
+		<div class="lfw-alex__info">
+			{!guided && <h2 id="lfw-alex-title" class="lfw-card-title">Talk with Alex</h2>}
+			<p class="lfw-p" id={guided ? "lfw-alex-notice" : undefined}>Alex is Lakefront Digital’s AI assistant. <span id={guided ? undefined : "lfw-alex-notice"}>ElevenLabs records and transcribes this call. You can <a href={formHref}>use the enquiry form</a> instead.</span></p>
+			{guided ? <p class="lfw-p">For bookings, Alex shares your name, email and chosen time with Cal.com after you confirm. <a href={schedule ? "#enquiry" : "/consultation#enquiry"}>Arrange a time by email</a> or read our <a href="/privacy">privacy policy</a>.</p>
+				: <p class="lfw-p">For a free 30-minute video consultation with Henry, Alex can share your name, email and chosen time with Cal.com after you confirm. The <a href="/consultation#enquiry">consultation form</a> lets you arrange a time by email. <a href="/privacy">Privacy policy</a></p>}
 			<p role="status" class="lfw-alex-status lfw-vh" data-alex-status></p>
 			<div class="lfw-p lfw-alex-action" data-alex-action aria-live="polite"></div>
 		</div>
 		<div class="lfw-alex__slot">
 			<Button variant="outline" iconLeft="phone" class="lfw-alex__start" data-alex-start aria-describedby="lfw-alex-notice">Talk with Alex</Button>
-			<elevenlabs-convai agent-id={alexAgentId} avatar-image-url="/favicon.png" variant="compact"></elevenlabs-convai>
+			<elevenlabs-convai agent-id={alexAgentId} avatar-image-url="/favicon.png" variant="compact" start-call-text={guided ? "Start voice call" : undefined}></elevenlabs-convai>
 		</div>
+		{textAgent && <AlexText agent={textAgent} />}
 	</div>
 </section>
 
 <script>
+	import { installChat } from "../scripts/alex-chat";
+	import { alexContext } from "../scripts/alex-context";
 	import { registerAlexTools } from "../scripts/alex";
 
 	const section = document.querySelector<HTMLElement>("#talk-with-alex");
@@ -38,7 +71,27 @@ const formHref = onEnquiryPage ? "#enquiry" : "/contact#enquiry";
 
 	if (section && widget && status && start && notice) {
 		const action = section.querySelector<HTMLElement>("[data-alex-action]");
-		if (action) registerAlexTools(widget, action);
+		const context = section.hasAttribute("data-guided") ? alexContext(section) : undefined;
+		const closeVoice = action && registerAlexTools(widget, action, context?.current);
+		const chat = section.querySelector<HTMLElement>("[data-text-agent]");
+		if (import.meta.env.PUBLIC_LAKEFRONT_TEXT_AGENT_ID && context && chat && closeVoice) {
+			installChat(section, chat, context.current, closeVoice);
+		}
+		// Some embedded widget versions install their own disconnect callback.
+		// Track the return of the idle control as well as SDK lifecycle events.
+		const active = (on: boolean) => section.toggleAttribute("data-alex-active", on);
+		let sawCallControls = false;
+		widget.addEventListener("elevenlabs-convai:call", event => {
+			const config = (event as CustomEvent).detail?.config;
+			if (!config) return;
+			sawCallControls = false;
+			active(true);
+			const original = config.onDisconnect;
+			config.onDisconnect = (detail: unknown) => {
+				active(false);
+				original?.(detail);
+			};
+		});
 		const label = start.querySelector<HTMLElement>(".lf-btn__label");
 		const idleLabel = label?.textContent ?? "";
 		let state: "idle" | "loading" | "ready" = "idle";
@@ -56,7 +109,7 @@ const formHref = onEnquiryPage ? "#enquiry" : "/contact#enquiry";
 		};
 
 		const load = () => {
-			if (state !== "idle") return;
+			if (state !== "idle" || section.hasAttribute("data-text-active")) return;
 			state = "loading";
 			busy(true);
 			say("Loading Alex…");
@@ -156,6 +209,11 @@ const formHref = onEnquiryPage ? "#enquiry" : "/contact#enquiry";
 				}
 				// The widget draws itself a moment after its script runs; it takes the start button's place once it has.
 				if (state !== "ready" && root.querySelector("button")) ready(root);
+				if (context && section.hasAttribute("data-alex-active")) {
+					const idle = root.querySelector('button[title="Start voice call"]');
+					if (!idle) sawCallControls = true;
+					else if (sawCallControls) active(false);
+				}
 			};
 			const queue = () => {
 				if (queued) return;
@@ -163,13 +221,19 @@ const formHref = onEnquiryPage ? "#enquiry" : "/contact#enquiry";
 				requestAnimationFrame(sync);
 			};
 			// State changes arrive as class changes and re-renders; a fade reaches or leaves zero on its own schedule.
-			new MutationObserver(queue).observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "hidden"] });
+			new MutationObserver(queue).observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "hidden", "title"] });
 			for (const type of ["transitionrun", "transitionstart", "transitionend", "transitioncancel"]) root.addEventListener(type, queue);
 			queue();
 		});
 
 		start.addEventListener("click", load);
-		for (const trigger of document.querySelectorAll("[data-alex-trigger]")) trigger.addEventListener("click", load);
+		// The illustrated service covers create their links after the initial render.
+		document.addEventListener("click", event => {
+			const trigger = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-alex-trigger]") : null;
+			if (section.hasAttribute("data-text-active") || !trigger || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+			context?.update(trigger);
+			load();
+		});
 	}
 </script>
 
@@ -238,5 +302,54 @@ const formHref = onEnquiryPage ? "#enquiry" : "/contact#enquiry";
 		.lfw-alex, :global(.lfw-alex-trigger) {
 			display: none;
 		}
+	}
+</style>
+
+<style>
+	[data-guided] .lfw-alex__in {
+		grid-template-columns: minmax(0, 1fr) minmax(0, .9fr);
+		grid-template-rows: auto auto;
+		gap: 0 var(--space-12);
+		align-items: start;
+		padding-block: var(--space-12);
+		overflow-wrap: anywhere;
+	}
+	.lfw-alex__guide { grid-row: span 2; }
+	[data-guided][data-text-active] .lfw-alex__slot { display: none; }
+	.lfw-alex__guide h2 { margin-block: var(--space-3) var(--space-4); }
+	[data-guided] .lfw-alex__info { border-top: 1px solid var(--border-default); padding-top: var(--space-3); }
+	[data-guided] .lfw-alex__info .lfw-p { font: var(--type-body-sm); }
+	[data-guided] .lfw-alex__slot { justify-items: start; align-self: start; }
+	.lfw-alex__example {
+		margin: var(--space-4) 0 0;
+		padding-inline-start: var(--space-3);
+		border-inline-start: 2px solid var(--rule-brand);
+		color: var(--text-link);
+		font: var(--type-body);
+		font-style: italic;
+	}
+	.lfw-alex__questions { margin-top: var(--space-1); }
+	.lfw-alex__questions summary {
+		color: var(--text-link);
+		font: var(--type-label);
+		padding-block: var(--space-3);
+		cursor: pointer;
+		min-height: 44px;
+	}
+	.lfw-alex__questions ul { margin: 0; padding-inline-start: var(--space-5); font: var(--type-body-sm); }
+	.lfw-alex__questions li { margin-top: var(--space-1); }
+	[data-guided] .lfw-alex-action :global(a) {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		font-weight: var(--fw-bold);
+		padding-inline: var(--space-3);
+		background: var(--surface-card);
+		border: 1px solid var(--border-default);
+		border-radius: var(--radius-md);
+	}
+	@media (max-width: 800px) {
+		[data-guided] .lfw-alex__in { grid-template-columns: minmax(0,1fr); padding-block: var(--space-8); }
+		.lfw-alex__guide { grid-row: auto; margin-bottom: var(--space-3); }
 	}
 </style>

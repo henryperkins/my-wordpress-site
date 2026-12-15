@@ -90,7 +90,7 @@ const total = pad2(services.length);
 								<p>{service.benefits}</p>
 							</div>
 						)}
-						<Ctas primary={cta(service.primary_cta_label, service.primary_cta_url)} secondary={cta(service.secondary_cta_label, service.secondary_cta_url)} />
+						<Ctas service={service.id} primary={cta(service.primary_cta_label, service.primary_cta_url)} secondary={cta(service.secondary_cta_label, service.secondary_cta_url)} />
 					</div>
 					{service.example
 						? <ServiceExample variant={service.example} />

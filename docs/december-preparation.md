@@ -2,6 +2,8 @@
 
 December 15, 2026 · Local preparation only
 
+**Historical preparation record.** The [staged journey](enquiry-journey.md) contains the revised four lead stages, primary measure, reporting windows and remaining decisions. Its draft qualification rule covers all Lakefront services.
+
 The existing homepage, form requirements, service links, consultation booking and Alex greeting are unchanged. Data collection is off by default. This work does not configure a calendar, start a baseline, send messages, deploy a Worker, modify production data or schedule an expiry task.
 
 ## Decisions for Henry

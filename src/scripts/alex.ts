@@ -1,3 +1,4 @@
+import { projectHref, type Service } from "../lib/enquiry-journey";
 import { alexNotes, isAlexIntent, type AlexFields } from "../lib/alex-fields";
 
 const pages = {
@@ -146,7 +147,10 @@ function review(link: HTMLAnchorElement, fields: AlexFields, local: HTMLFormElem
 type Tool = (args: Record<string, unknown>) => string;
 type WidgetCall = CustomEvent<{ config: { clientTools?: Record<string, Tool>; onConnect?: (detail: unknown) => void } }>;
 
-export function registerAlexTools(widget: HTMLElement, output: HTMLElement) {
+// Voice and optional text use the same allowlisted, click-to-review handoff.
+// Each new conversation invalidates the previous tool callbacks and their drafts.
+function handoffs(output: HTMLElement, currentService?: () => Service | undefined) {
+	let session: symbol | undefined;
 	let expiry = 0;
 	let pending = new AbortController();
 	const reset = () => {
@@ -168,12 +172,46 @@ export function registerAlexTools(widget: HTMLElement, output: HTMLElement) {
 		expiry = window.setTimeout(reset, 5 * 60_000);
 		return link;
 	};
-	window.addEventListener("pagehide", reset);
-	widget.addEventListener("elevenlabs-convai:call", (event) => {
+	const close = () => { session = undefined; reset(); };
+	window.addEventListener("pagehide", close);
+	const begin = (stage: (step: ReviewStep) => void): Record<string, Tool> => {
+		reset();
+		const call = session = Symbol();
+		const service = currentService?.();
+		return {
+			show_service_page({ page }) {
+				if (session !== call) return "unavailable";
+				reset();
+				if (typeof page !== "string" || !Object.hasOwn(pages, page)) return "unavailable";
+				const [href, label] = pages[page as keyof typeof pages];
+				showLink(href, label);
+				return "link_shown";
+			},
+			show_enquiry_form(args) {
+				if (session !== call) return "unavailable";
+				reset();
+				if (!isAlexIntent(args.intent)) return "unavailable";
+				const consultation = args.intent === "consultation";
+				const path = consultation ? "/consultation" : "/contact";
+				const local = location.pathname.replace(/\/$/, "") === path ? document.querySelector<HTMLFormElement>(formSelector) : null;
+				const label = consultation ? "Review consultation request"
+					: args.intent === "follow_up" ? "Review follow-up request" : "Review project enquiry";
+				const href = args.intent === "project" ? projectHref(service) : path + "#enquiry";
+				const link = showLink(local ? "#enquiry" : href, label, !!local);
+				review(link, { ...args, intent: args.intent }, local, call, pending.signal, stage);
+				stage("review_shown");
+				return "link_shown";
+			},
+		};
+	};
+	return { begin, close };
+}
+
+export function registerAlexTools(widget: HTMLElement, output: HTMLElement, currentService?: () => Service | undefined) {
+	const voice = handoffs(output, currentService);
+	widget.addEventListener("elevenlabs-convai:call", event => {
 		const config = (event as WidgetCall).detail?.config;
 		if (!config) return;
-		reset();
-		const call = Symbol();
 		// Only a finite stage name leaves this closure. Do not pass the vendor
 		// event, connection details, action link or proposed answers to analytics.
 		const stages = new Set<string>();
@@ -190,28 +228,13 @@ export function registerAlexTools(widget: HTMLElement, output: HTMLElement) {
 				original?.call(this, detail);
 			};
 		}
-		config.clientTools = {
-			...config.clientTools,
-			show_service_page({ page }) {
-				reset();
-				if (typeof page !== "string" || !Object.hasOwn(pages, page)) return "unavailable";
-				const [href, label] = pages[page as keyof typeof pages];
-				showLink(href, label);
-				return "link_shown";
-			},
-			show_enquiry_form(args) {
-				reset();
-				if (!isAlexIntent(args.intent)) return "unavailable";
-				const consultation = args.intent === "consultation";
-				const path = consultation ? "/consultation" : "/contact";
-				const local = location.pathname.replace(/\/$/, "") === path ? document.querySelector<HTMLFormElement>(formSelector) : null;
-				const label = consultation ? "Review consultation request"
-					: args.intent === "follow_up" ? "Review follow-up request" : "Review project enquiry";
-				const link = showLink(local ? "#enquiry" : path + "#enquiry", label, !!local);
-				review(link, { ...args, intent: args.intent }, local, call, pending.signal, stage);
-				stage("review_shown");
-				return "link_shown";
-			},
-		};
+		config.clientTools = { ...config.clientTools, ...voice.begin(stage) };
 	});
+	return voice.close;
+}
+
+export function textHandoffs(output: HTMLElement, currentService?: () => Service | undefined) {
+	const chat = handoffs(output, currentService);
+	// Keep a separate source and never report a text interaction as a voice call.
+	return { begin: () => chat.begin(() => {}), close: chat.close };
 }

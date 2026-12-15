@@ -1,0 +1,68 @@
+---
+import Button from "./Button.astro";
+
+interface Props { agent: string }
+const { agent } = Astro.props;
+---
+
+<div class="lfw-text" data-text-agent={agent}>
+	<div class="lfw-text__intro">
+		<h3 class="lfw-h4">Prefer to type with Alex?</h3>
+		<p>ElevenLabs processes and stores this AI chat. No microphone is needed. You can also <a data-text-form href="/contact#enquiry">write directly to Henry</a>.</p>
+		<Button variant="outline" iconLeft="message-square" data-text-start aria-controls="alex-chat">Start text chat</Button>
+	</div>
+	<p role="status" data-text-status></p>
+	<div id="alex-chat" hidden>
+		<div class="lfw-text__log" aria-label="Chat with Alex" role="log" tabindex="0" aria-live="polite" data-text-log></div>
+		<div class="lfw-alex-action" aria-live="polite" data-text-action></div>
+		<form data-text-form-entry autocomplete="off">
+			<label class="lfw-vh" for="alex-message">Message for Alex</label>
+			<textarea id="alex-message" rows="2" class="lf-input" maxlength="2000" placeholder="Ask a question or describe your website…" required disabled></textarea>
+			<div class="lfw-text__actions">
+				<Button type="submit" iconRight="send" disabled>Send to Alex</Button>
+				<Button variant="link" data-text-end>End chat</Button>
+			</div>
+		</form>
+	</div>
+</div>
+
+<style>
+	.lfw-text {
+		grid-column: 1 / -1;
+		margin-block-start: var(--space-6);
+		padding-top: var(--space-5);
+		border-block-start: 1px solid var(--border-default);
+		font: var(--type-body-sm);
+		overflow-wrap: anywhere;
+	}
+	.lfw-text :global([hidden]) { display: none !important; }
+	.lfw-text__intro {
+		display: grid;
+		grid-template-columns: 1fr auto;
+		gap: var(--space-2) var(--space-6);
+		align-items: center;
+	}
+	.lfw-text__intro :global(.lf-btn) { grid-column: 2; grid-row: 1 / span 2; }
+	.lfw-text p { margin: 0; }
+	.lfw-text [role=status]:not(:empty), .lfw-text [data-text-action]:not(:empty) { margin-block: var(--space-3); }
+	.lfw-text__log {
+		max-block-size: min(40svh, 360px);
+		overflow: auto;
+		overscroll-behavior: contain;
+		border-radius: var(--radius-lg);
+		background: var(--surface-card);
+		padding: var(--space-4);
+		font: var(--type-body);
+		white-space: pre-wrap;
+	}
+	.lfw-text__log:empty { display: none; }
+	.lfw-text__log :global(p) { margin: 0; }
+	.lfw-text__log :global(p + p) { margin-top: var(--space-3); }
+	.lfw-text form { margin-top: var(--space-3); }
+	.lfw-text__actions { display: flex; gap: var(--space-4); flex-wrap: wrap; margin-top: var(--space-2); }
+	.lfw-text :global(.lf-btn) { min-height: 44px; }
+	@media (max-width: 720px) {
+		.lfw-text__intro { grid-template-columns: minmax(0,1fr); justify-items: start; }
+		.lfw-text__intro :global(.lf-btn) { grid-area: auto; }
+	}
+</style>

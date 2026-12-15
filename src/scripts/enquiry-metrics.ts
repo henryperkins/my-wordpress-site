@@ -119,6 +119,7 @@ function startCounting() {
 		markSeen(el, route, place); // A quick click is also proof of visibility.
 		chosen.add(el);
 		count("cta_selected", place, route, seen.get(el));
+		if (route === "alex" && el.matches("[data-alex-trigger]")) source = place;
 		if (route === "alex" && !opened) {
 			opened = true;
 			source = place;
@@ -138,6 +139,10 @@ function destination(el: Element): Route | undefined {
 }
 
 function placement(el: Element): Placement {
+	if (el.closest("[data-mobile-enquiry]")) return "mobile_bar";
+	if (el.closest('[data-invite="unsure"]')) return "unsure";
+	if (el.closest("#growth")) return "growth";
+	if (el.closest("#e-commerce")) return "ecommerce";
 	if (el.closest("[data-mobile-nav]")) return "menu";
 	if (el.closest("[data-header]")) return "header";
 	if (el.closest(".lfw-hero")) return "hero";

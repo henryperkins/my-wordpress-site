@@ -1,6 +1,10 @@
 ---
 import type { BlockComponentProps } from "emdash/ui";
 import type { PageContentBlock } from "../../../emdash-env";
+import AlexTrigger from "../AlexTrigger.astro";
+import Button from "../Button.astro";
+import GoLink from "../GoLink.astro";
+import { journey } from "../../lib/enquiry-journey";
 import Ctas from "../Ctas.astro";
 import Eyebrow from "../Eyebrow.astro";
 import LakePrint from "../LakePrint.astro";
@@ -20,6 +24,12 @@ const title = splitHeadline(value.headline, value.highlight);
 // "wave": the photo runs to the page's right edge behind a wave. Anything else, including older content without the
 // field, keeps the rounded photo panel.
 const wave = value.layout === "wave";
+const write = cta(value.primary_cta_label, value.primary_cta_url);
+const meet = cta(value.secondary_cta_label, value.secondary_cta_url);
+// The candidate uses the CMS note for the voice-specific sentence and the secondary action for Henry.
+// Unrevised pages and editor-authored destinations retain the ordinary pair.
+const guided = journey("home") && Astro.url.pathname === "/" && index === 0
+	&& write?.url === "/contact#enquiry" && meet?.url === "/consultation#enquiry";
 // The illustrated cover uses only the bundled water texture. Preserve authored photo choices.
 const cover = Astro.url.pathname === "/" && index === 0 && !value.image && value.photo === "ripple";
 // The wave layout keeps its highlighted words on one line when they fit the headline's narrowest line (about 7em, at
@@ -39,8 +49,16 @@ const lead = value.lead?.replace(/(\S)—(?=\S)/g, "$1⁠—");
 				{eyebrow.length > 1 && <Eyebrow items={eyebrow} />}
 				{eyebrow.length === 1 && <Eyebrow rule="leading">{eyebrow[0]}</Eyebrow>}
 				<Heading class="lfw-display">{title.before}{title.highlight && <span class:list={["lfw-brandword", keepTogether && "lfw-hero__keep"]}>{title.highlight}</span>}{title.after}</Heading>
-				{lead && <p class="lfw-lead">{lead}</p>}
-				<Ctas primary={cta(value.primary_cta_label, value.primary_cta_url)} secondary={cta(value.secondary_cta_label, value.secondary_cta_url)} size="lg" note={value.note} class="lfw-hero__pair" />
+				{lead && <p class="lfw-lead">{lead}{guided && value.note && <span class="lfw-voice-lead"> {value.note}</span>}</p>}
+				{guided && write && meet ? (
+					<div class="lfw-hero__ctas lfw-hero__pair lfw-journey">
+						<Button href={write.url} size="lg" iconRight="arrow-right">{write.label}</Button>
+						<AlexTrigger size="lg" />
+						<div class="lfw-journey__meet"><GoLink href={meet.url}>{meet.label}</GoLink></div>
+					</div>
+				) : (
+					<Ctas primary={write} secondary={meet} size="lg" note={value.note} class="lfw-hero__pair" />
+				)}
 				{value.goal && <p class="lfw-hero__goal">{value.goal}</p>}
 				{
 					stack.length > 0 && (

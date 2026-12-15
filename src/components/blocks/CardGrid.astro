@@ -1,6 +1,8 @@
 ---
 import type { BlockComponentProps } from "emdash/ui";
 import type { PageContentBlock } from "../../../emdash-env";
+import EnquiryInvite from "../EnquiryInvite.astro";
+import { journey } from "../../lib/enquiry-journey";
 import Badge from "../Badge.astro";
 import Eyebrow from "../Eyebrow.astro";
 import GoLink from "../GoLink.astro";
@@ -63,7 +65,7 @@ const grid = cards.length === 2 || cards.length === 4 ? "lfw-grid2" : "lfw-grid3
 									<h3 class="lfw-path__title">{card.title}</h3>
 									{card.text && <p class="lfw-path__text">{card.text}</p>}
 									{go && (
-										<GoLink href={go} stretch class="lfw-path__go">
+										<GoLink href={go} stretch class="lfw-path__go" alexService={go === "#talk-with-alex" ? "marketing" : undefined}>
 											{card.link_label}
 										</GoLink>
 									)}
@@ -72,6 +74,7 @@ const grid = cards.length === 2 || cards.length === 4 ? "lfw-grid2" : "lfw-grid3
 						);
 					})}
 				</ul>
+				{illustrated && journey("problems") && <EnquiryInvite kind="unsure" />}
 			</div>
 			{expandable && <ServiceCovers />}
 		</section>
@@ -140,6 +143,7 @@ const grid = cards.length === 2 || cards.length === 4 ? "lfw-grid2" : "lfw-grid3
 						</div>
 					)
 				}
+				{value.anchor_id === "growth" && journey("context") && <EnquiryInvite kind="growth" />}
 			</div>
 		</section>
 	)

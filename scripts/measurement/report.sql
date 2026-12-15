@@ -1,7 +1,8 @@
--- Read-only. The first result supplies counts for Outcomes and Journey.
--- Edit the two inclusive Chicago dates together before running each report.
+-- Read-only. These are action counts for Forms, Alex and Placements.
+-- Use node scripts/measurement/period.mjs to set both inclusive Chicago date ranges.
+-- Outcomes needs a separate review of genuine projects, bookings and distinct visitors.
 -- If there is no data, sums stay NULL. Verify coverage before treating a zero as measured.
-WITH period(first_day, last_day) AS (VALUES ('2027-01-04', '2027-01-10')),
+WITH period(first_day, last_day) AS (VALUES ('2027-01-04', '2027-01-17')),
 counts AS (
   SELECT * FROM lf_enquiry_daily, period WHERE day BETWEEN first_day AND last_day
 )
@@ -25,7 +26,7 @@ FROM counts;
 
 -- The second result supplies Placements. Deliberately no summed "conversions":
 -- accepted bookings and separately approved briefs can describe one project.
-WITH period(first_day, last_day) AS (VALUES ('2027-01-04', '2027-01-10'))
+WITH period(first_day, last_day) AS (VALUES ('2027-01-04', '2027-01-17'))
 SELECT page, placement, route, device,
   SUM(CASE WHEN event = 'cta_seen' THEN total ELSE 0 END) AS seen,
   SUM(CASE WHEN event = 'cta_selected' THEN total ELSE 0 END) AS selected

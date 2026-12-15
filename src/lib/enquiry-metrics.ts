@@ -4,6 +4,7 @@ export const pages = ["home", "services", "hosting", "contact", "consultation", 
 export const placements = [
 	"header", "menu", "hero", "starting_points", "new_site", "site_move", "apps", "hosting", "about", "consultation", "closing",
 	"performance", "social", "analytics", "wordpress", "seo", "content", "service", "article", "form", "assistant", "other",
+	"mobile_bar", "growth", "ecommerce", "unsure",
 ] as const;
 const routes = ["write", "meet", "alex"] as const;
 const devices = ["mobile", "tablet", "desktop"] as const;

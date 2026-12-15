@@ -89,7 +89,7 @@ test("daily increments aggregate without raw records and keep the next day separ
 	db.close();
 });
 
-test("the weekly report keeps bookings and voice saves separate, with reviewed forms included exactly once", () => {
+test("the baseline report keeps bookings and voice saves separate, with reviewed forms included exactly once", () => {
 	const db = new DatabaseSync(":memory:");
 	const sql = (file: string) => readFileSync(new URL("../scripts/measurement/" + file + ".sql", import.meta.url), "utf8");
 	db.exec(sql("schema"));
@@ -99,8 +99,8 @@ test("the weekly report keeps bookings and voice saves separate, with reviewed f
 	const insert = db.prepare("INSERT INTO lf_enquiry_daily VALUES(?, ?, ?, ?, ?, ?, ?)");
 	insert.run("2027-01-03", "form_saved", "contact", "server", "write", "unknown", 15);
 	insert.run("2027-01-04", "form_saved", "contact", "server", "write", "unknown", 4);
-	insert.run("2027-01-10", "review_saved", "contact", "server", "write", "unknown", 2);
-	insert.run("2027-01-11", "review_saved", "contact", "server", "write", "unknown", 3);
+	insert.run("2027-01-17", "review_saved", "contact", "server", "write", "unknown", 2);
+	insert.run("2027-01-18", "review_saved", "contact", "server", "write", "unknown", 3);
 	insert.run("2027-01-07", "review_saved", "consultation", "server", "meet", "unknown", 1);
 	insert.run("2027-01-07", "voice_saved", "consultation", "server", "alex", "unknown", 1);
 	insert.run("2027-01-07", "booking_confirmed", "consultation", "server", "alex", "unknown", 1);

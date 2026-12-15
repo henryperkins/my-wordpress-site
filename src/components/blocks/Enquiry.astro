@@ -4,6 +4,8 @@ import { pageMeasurement } from "../../lib/metric-runtime";
 import { getMenu } from "emdash";
 import { env } from "cloudflare:workers";
 import type { PageContentBlock } from "../../../emdash-env";
+import EnquiryInvite from "../EnquiryInvite.astro";
+import { journey, serviceKey } from "../../lib/enquiry-journey";
 import Button from "../Button.astro";
 import Eyebrow from "../Eyebrow.astro";
 import Field from "../Field.astro";
@@ -85,6 +87,8 @@ const emailHref = contactMenu?.items.map((item) => href(item.url)).find((url) =>
 			<div class="lfw-contact__intro">
 				<SectionHead eyebrow={value.eyebrow} headline={value.headline} lead={value.lead} />
 				{value.footnote && <p>{value.footnote}</p>}
+				{journey("alex") && page.replace(/\/$/, "") === "/contact" && <EnquiryInvite kind="project" service={serviceKey(preset?.key)} />}
+				{journey("availability") && page.replace(/\/$/, "") === "/consultation" && <EnquiryInvite kind="availability" />}
 			</div>
 			<div class="lf-card lf-card--pad-lg">
 				<div class="lf-card__body">
@@ -178,7 +182,7 @@ const emailHref = contactMenu?.items.map((item) => href(item.url)).find((url) =>
 												<div class="lfw-choices">
 													{needs.map((need) => (
 														<label class="lf-choice lf-choice--card">
-															<input type="checkbox" name="needs" {...validation("needs")} value={need.label} checked={selected.includes(need)} data-enquiry-preset={need === preset ? "true" : undefined} />
+															<input type="checkbox" name="needs" {...validation("needs")} value={need.label} data-service-key={serviceKey(need.key)} checked={selected.includes(need)} data-enquiry-preset={need === preset ? "true" : undefined} />
 															<span class="lf-choice__box" aria-hidden="true" />
 															<span class="lf-choice__text">
 																<span class="lf-choice__label">{need.label}</span>

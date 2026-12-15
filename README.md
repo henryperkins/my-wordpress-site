@@ -80,6 +80,10 @@ Cloudflare branch previews share the sample D1 database `my-wordpress-site-previ
 
 Locally, Wrangler simulates the binding and logs where it wrote the message. Missing email configuration logs the enquiry in development and marks the saved notification as failed in production. The form works without JavaScript. A valid submission that fills the spam-check field goes into the form’s **Archived** inbox for review, with its email notification suppressed.
 
+## Staged enquiry journey
+
+The [rollout guide](docs/enquiry-journey.md) covers the optional Alex, homepage, contextual, availability, mobile and problem-based stages. `corepack pnpm dev:journey` prepares a local sample site. `corepack pnpm test:journey` exercises both browser engines with simulated calls and a separate text-only fixture. A normal build leaves the staged experiment and new counters off. Existing CMS pages are never updated from a sample seed.
+
 ## Enquiry measurement
 
 The [December preparation guide](docs/december-preparation.md) covers opt-in daily counts, the local verification suite and the proposed Alex retention schedule. Measurement is off by default. Run `corepack pnpm test:measurement` with Node 24 to check both inboxes and browser events in a disposable site.

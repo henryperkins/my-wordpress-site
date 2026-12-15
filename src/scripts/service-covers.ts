@@ -41,6 +41,10 @@ export function enableCovers(pattern: HTMLTemplateElement) {
 			else page.querySelector("p")!.remove();
 			const action = page.querySelector("a")!;
 			action.setAttribute("href", link.getAttribute("href")!);
+			if (link.hasAttribute("data-alex-trigger")) {
+				action.dataset.alexTrigger = "";
+				action.dataset.service = link.dataset.service;
+			}
 			action.querySelector(".lf-btn__label")!.textContent = link.textContent!.trim();
 			const print = art.cloneNode(true) as HTMLElement;
 			page.querySelector(".cover-plate")!.appendChild(print);

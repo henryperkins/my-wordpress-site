@@ -5,6 +5,8 @@ import { EmDashBodyEnd, EmDashBodyStart, EmDashHead } from "emdash/ui";
 import { createPublicPageContext } from "emdash/page";
 import WebMcpSearch from "emdash/ui/webmcp-search";
 import { Font } from "astro:assets";
+import { journey } from "../lib/enquiry-journey";
+import MobileEnquiry from "../components/MobileEnquiry.astro";
 import AlexWidget from "../components/AlexWidget.astro";
 import Footer from "../components/Footer.astro";
 import Header from "../components/Header.astro";
@@ -69,6 +71,10 @@ const pageCtx = createPublicPageContext({
 
 // The header and the footer both list the primary menu; the footer takes its top-level links only. The page root
 // carries id="top" for the footer's "Back to top" link.
+const path = Astro.url.pathname.replace(/\/$/, "");
+const pilot = ["/services", "/hosting"].includes(path);
+const extended = import.meta.env.PUBLIC_LAKEFRONT_MOBILE_PAGES === "extended" && (!path || type === "article");
+const mobileActions = journey("mobile") && !Astro.locals.user && (pilot || extended);
 const primary = itemsOf(menus.primary);
 const cta = itemsOf(menus.header_cta)[0];
 ---
@@ -118,6 +124,7 @@ const cta = itemsOf(menus.header_cta)[0];
 				<slot />
 			</main>
 			<AlexWidget />
+			{mobileActions && <MobileEnquiry />}
 			<Footer siteTitle={siteTitle} logo={logo} tagline={tagline} items={primary} legal={itemsOf(menus.footer_legal)} contact={itemsOf(menus.footer_contact)} />
 		</div>
 		{/* Read-only `search_site` tool for in-browser AI agents (WebMCP); inert elsewhere. Runs the public

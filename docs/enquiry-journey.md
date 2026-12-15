@@ -1,0 +1,96 @@
+# Lakefront enquiry journey
+
+**Staged for review • 15 December 2026**. No automatic start date, published CMS revisions, live agent edits, new analytics or retention jobs. The default site still uses its current invitations. Release decisions for measurement, the site, the provider and retention remain separate.
+
+## Local review
+
+Use Node 24, Corepack and the pinned pnpm. Install the browser system libraries for Chromium and WebKit.
+
+```sh
+corepack pnpm install --frozen-lockfile
+corepack pnpm exec playwright install chromium webkit
+corepack pnpm dev:journey
+```
+
+Open the printed loopback URL. The runner prepares a disposable EmDash site from sample content, puts the two sample articles in the local blog and leaves existing databases alone. Stop it with Ctrl+C. Use synthetic form data only. The interactive preview loads the real widget when requested. Starting a voice call can reach the real agent. Use the automated checks below for simulated calls, scheduling, email and the text pilot.
+
+Use `corepack pnpm dev:journey home` to inspect an earlier phase. No argument selects `problems`, with the mobile extension on for homepage and article review. The production build has no default experiment. The [phase selector](../src/lib/enquiry-journey.ts) reads a build setting, never a query parameter or stored audience ID.
+
+| PUBLIC_LAKEFRONT_FUNNEL | What this stage adds |
+|---|---|
+| Unset or unknown | Baseline. Preserve the current CMS pages, menu and voice band. |
+| `alex` | Explain an editable draft by the short form and at Alex. Show a suggested question and the existing AI, recording, transcription and calendar disclosures. Separate loading controls from **Start voice call**. |
+| `home` | Lead with a message to Henry and offer Alex beside it. Keep the direct free consultation link, both header actions and the four illustrated starting points. Remove the clear-brief expectation in the closing band. |
+| `context` | Use different written invitations for each service and the store, hosting, article and founder routes. Offer Alex on performance and growth. |
+| `availability` | Offer a time check beside the email request. Explain the time zone, separate confirmation and the fact that email does not reserve a slot. |
+| `mobile` | Pilot the fixed actions on Services and Hosting only. |
+| `problems` | Turn the existing four illustrated routes into customer questions. Keep the app route, explain what hosting covers and offer a way to ask for help choosing. |
+
+Stages are cumulative. From the mobile stage onward, `PUBLIC_LAKEFRONT_MOBILE_PAGES=extended` also covers home and blog articles. The bar waits until the intro has passed and stays out of forms, menus, active calls or chats, search, keyboard entry, zoom and nearby contact actions. Hosting’s E-commerce panel selects WordPress. The bar respects bottom safe areas. The ordinary links and both written forms work without JavaScript. The voice and text options need JavaScript.
+
+## Prepare existing CMS pages
+
+[Candidate edits](../seed/enquiry-journey.json) use the current EmDash block versions. There is no schema change. Generate a review list for one phase, or validate a sample seed for a new local installation.
+
+```sh
+node scripts/journey/content.mjs problems > review-changes.json
+node scripts/journey/content.mjs problems --seed > /tmp/lakefront-sample.json
+corepack pnpm exec emdash seed /tmp/lakefront-sample.json --validate
+```
+
+The list includes slug, block, optional nested item, prior sample values and proposed fields. It contains sample keys. Compare the current revisions and identify each live block by type, purpose and anchor. A sample key or a default field is insufficient evidence of a live match. Stop on missing or duplicate targets. Preserve intervening edits, all unmentioned fields and the existing primary menu. On a separately authorized release, use EmDash’s content tools to prepare and preview the exact revisions, pair those changes with the matching site stage and verify cache invalidation. Never apply the sample seed to a populated site.
+
+The revised hero uses the existing lead plus the note as the AI sentence. Its primary and secondary fields carry the project and Henry links. The special layout requires both expected destinations and the home stage. Other hero blocks keep their normal renderer. Only the literal assistant fragment produces a voice launcher for service actions. No external URL or visitor-provided text determines a service preset.
+
+## Alex and the written handoff
+
+- An invitation loads the call controls. Only a visitor can start a voice session. The existing recording notice remains visible. The separate proposed pre-call wording is still **draft only**.
+- Give a visitor who declines recording a direct written path. Keep the privacy link and Cal.com explanation. Verify microphone denial and widget failure in both form contexts.
+- The call captures one allowlisted service key for a project review. Contact details and notes stay in memory. A review requires a click. Different pages use a same-origin tab to keep the call open. Existing form edits, including intentionally cleared fields, take precedence over corrections. A draft never auto-submits.
+- The [existing procedures](alex-intake.md) retain separate consent for a calendar booking and direct voice submission. An email request, slot search or pending booking does not establish a confirmed meeting. Preserve the accepted-calendar check, replay protection and notification recovery.
+
+The website can set the widget label locally. Alex’s first message cannot be overridden by the embed in the reviewed provider configuration. [The offline agent helper](../scripts/journey/agent.mjs) accepts a private local JSON file containing `version`, `first_message`, `prompt` and `widget.start_call_text` from the reviewed configuration. Run `node scripts/journey/agent.mjs /private/path/snapshot.json` privately. Its output contains the agent prompt. Keep both files out of the repository. It checks the prior instructions and prepares three changed fields only. It cannot publish. Compare the base version again before any change, keep provider tools mocked and review all procedures together. Do not use the existing styling command to publish these changes.
+
+### Optional text pilot
+
+The public website has no text agent configured. The voice agent uses a recorded-call greeting and authenticated write tools. The optional interface requires a different, approved public agent via `PUBLIC_LAKEFRONT_TEXT_AGENT_ID` and at least the Alex stage. A missing, malformed or identical ID keeps it off. An ID is public. Never pass a secret.
+
+Configure that agent separately for text only. Require the draft-only instructions and client tools in [the text pilot specification](alex-text-pilot.md). Confirm the processor notice, retention and text-only override before making this available. The SDK loads only after **Start text chat**. Voice and text controls are mutually exclusive. Ending the chat clears local messages and draft links. That action does not remove provider records.
+
+## Measurement and decisions
+
+The [December measurement implementation](december-preparation.md) stays independently disabled by default. Resolve retention, review privacy coverage, verify the eligible visitor source and obtain explicit release approval before starting a baseline. Keep the planned 4–17 January 2027 baseline and 19 January–1 February Alex window conditional. Preserve a full two-week baseline if approvals shift. Change one decision at a time. Test the routes privately with five small-business owners before comparing outcomes. The clarity target is four out of five finding each route unaided, with everyone understanding when recording and delivery happen.
+
+The proposed business metric is **qualified enquiries × 100 ÷ distinct eligible visitors in the same window**. The earlier care-only rule and opportunities per 1,000 visits are superseded proposals. Use the following draft stages for Henry’s review.
+
+| Stage | Evidence |
+|---|---|
+| Enquiry | Genuine saved request. Remove QA, spam, retries and duplicate projects. |
+| Qualified enquiry | Reachable prospect with an identifiable need for any Lakefront service. Budget, technical requirements and timeline can all be unknown. |
+| Opportunity | Qualified prospect agrees to discuss scope, ongoing management or a quotation. |
+| Customer | Prospect accepts a paid engagement. |
+
+Reconcile in EmDash and Cal.com privately. Use one project in its first enquiry window, update cumulative stages and allow equal follow-up time. A booking plus a brief can yield one enquiry and one confirmed consultation. Never sum them as two leads. Track accepted consultations separately by confirmation date. Review hosting and ongoing care outcomes at equal 30-, 60- and 90-day intervals.
+
+The [read-only SQL](../scripts/measurement/report.sql) provides daily event totals by window. Use `node scripts/measurement/period.mjs baseline` or `node scripts/measurement/period.mjs alex` to print both SELECTs. Supply two explicit YYYY-MM-DD dates to move a window. The generator makes no connection. The new placement codes are `mobile_bar`, `ecommerce`, `growth` and `unsure`.
+
+- Only count distinct eligible human visitors across each entire Chicago window after checking consent coverage and excluding staff, bots, QA and previews. [Cloudflare visits](https://developers.cloudflare.com/web-analytics/data-metrics/high-level-metrics/) and [unique IPs](https://developers.cloudflare.com/analytics/faq/about-analytics/) do not establish this. Never sum daily uniques. Keep the rate blank if the denominator is unavailable. The event table stores no person key.
+- Use comparable form starts and saves only. A server save may come from an unmeasured or earlier start. Reviewed saves already belong to the written total. The optional text pilot can produce a reviewed save. It never generates voice connection events.
+- The five December widget calls may include testing. They cannot establish a conversion rate. Do not backfill the baseline or infer lead quality from an interaction.
+
+Keep the 30-day audio and 90-day transcript targets limited to eligible new conversations. [Provider enforcement](alex-retention.review.json) is unverified. Get written confirmation and test both boundaries, exceptions and processing delays in isolation. Preserve prior conversations, clients, legal holds and unknown classifications. No expiry or retroactive change is enabled.
+
+## Verification and rollback
+
+```sh
+corepack pnpm typecheck
+corepack pnpm test
+corepack pnpm test:measurement
+corepack pnpm test:journey
+corepack pnpm test:browser:seeded
+corepack pnpm build
+```
+
+The measurement and journey runners create disposable local databases. The journey tests use a synthetic text agent and intercept the WebSocket. For compiled checks use a separate local project with its own seeded database and matching build settings. Point Wrangler at that project's absolute `.wrangler/state` directory with `--local --persist-to`. Check the six templates using `node scripts/deploy-checked.mjs --check http://127.0.0.1:PORT`. Never omit `--check` for review. Run the journey Playwright file with its matching phase and loopback base URL. Keep the public site, provider calls and real calendar out of QA.
+
+Pause on lost edits, inaccessible controls, an unexpected recording, privacy leakage, duplicate delivery or a false booking. Restore the matching approved provider version first if it changed. Revert only the affected CMS revisions and site stage. Check direct forms and header links again. Roll back measurement separately by removing its build opt-in, then verify zero collection. Preserve submitted records and stored totals. Never restore a whole database over incoming work.

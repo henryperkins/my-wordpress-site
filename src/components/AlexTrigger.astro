@@ -1,0 +1,15 @@
+---
+import Button from "./Button.astro";
+import type { Service } from "../lib/enquiry-journey";
+
+interface Props {
+	service?: Service;
+	size?: "sm" | "md" | "lg";
+	variant?: "outline" | "link";
+}
+const { service, size, variant = "outline" } = Astro.props;
+---
+
+<Button href="#talk-with-alex" variant={variant} size={size} iconLeft="phone" data-alex-trigger data-service={service} aria-describedby="lfw-alex-notice">
+	<slot>Talk with Alex</slot>
+</Button>

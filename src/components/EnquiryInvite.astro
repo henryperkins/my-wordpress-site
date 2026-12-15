@@ -1,0 +1,73 @@
+---
+import AlexTrigger from "./AlexTrigger.astro";
+import GoLink from "./GoLink.astro";
+import { projectHref, type Service } from "../lib/enquiry-journey";
+
+interface Props {
+	kind: "project" | "availability" | "growth" | "store" | "unsure";
+	service?: Service;
+}
+const { kind, service } = Astro.props;
+const voiceOnly = kind === "project" || kind === "availability" || kind === "unsure";
+---
+<div class:list={["lfw-invite", voiceOnly && "lfw-invite--voice"]} data-invite={kind}>
+	{kind === "project" && <>
+		<p><strong>Not sure what to write?</strong> Our AI assistant can help draft your enquiry. You can review and edit it before sending.</p>
+		<AlexTrigger service={service}>Talk it through with Alex</AlexTrigger>
+	</>}
+	{kind === "availability" && <>
+		<p><strong>Want to see open times?</strong> Ask our AI assistant about Henry’s calendar. You’ll confirm a time before booking.</p>
+		<AlexTrigger>Check availability with Alex</AlexTrigger>
+	</>}
+	{kind === "growth" && <>
+		<GoLink href={projectHref("marketing")}>Write about your goals</GoLink>
+		<AlexTrigger service="marketing">Help me choose where to start</AlexTrigger>
+	</>}
+	{kind === "store" && <GoLink href={projectHref("wordpress")}>Tell us about your store</GoLink>}
+	{kind === "unsure" && <>
+		<p><strong>I’m not sure what I need yet.</strong> Start with a question for our AI assistant.</p>
+		<AlexTrigger>Ask Alex</AlexTrigger>
+	</>}
+</div>
+
+<style>
+	.lfw-invite {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-3) var(--space-6);
+		margin-block-start: var(--space-6);
+	}
+	.lfw-invite p {
+		flex: 1 1 32ch;
+		margin: 0;
+		font: var(--type-body-sm);
+		color: var(--text-body);
+		text-wrap: pretty;
+	}
+	.lfw-invite strong {
+		display: block;
+		color: var(--text-strong);
+		font: var(--type-label);
+		margin-bottom: var(--space-1);
+	}
+	.lfw-invite--voice {
+		margin-block-start: var(--space-4);
+		padding: var(--space-4) var(--space-5);
+		background: var(--surface-sunken);
+		border-radius: var(--radius-lg);
+	}
+	.lfw-invite[data-invite="unsure"] { margin-top: var(--space-8); }
+	.lfw-invite[data-invite="store"] { grid-column: 1 / -1; margin: 0; }
+	.lfw-invite :global(.lf-btn), .lfw-invite :global(.lfw-go) { min-block-size: 44px; }
+	:global(html:not(.js)) .lfw-invite--voice,
+	:global(.lfw-contact:has(.lfw-form[hidden])) .lfw-invite,
+	:global(.lfw-contact:has([data-alex-review])) .lfw-invite {
+		display: none;
+	}
+	@media (max-width: 600px) {
+		.lfw-invite--voice { padding: var(--space-4); }
+		.lfw-invite--voice :global(.lf-btn) { width: 100%; }
+	}
+	@media print { .lfw-invite { display: none; } }
+</style>
