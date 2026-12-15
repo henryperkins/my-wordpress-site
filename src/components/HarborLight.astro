@@ -45,7 +45,9 @@ const disc = `harbor-disc-${Astro.props.index}`;
 
 	const motion = matchMedia("(prefers-reduced-motion: no-preference)");
 	if ("IntersectionObserver" in window && motion.matches) {
-		const lights = document.querySelectorAll(".harbor-light");
+		// Flow follows scroll in both directions. Never play a timed
+		// sweep on top of a scroll-driven one.
+		const lights = document.querySelectorAll(".harbor-light:not([data-illustrations] *)");
 		const arrival = new IntersectionObserver((entries) => {
 			for (const entry of entries) {
 				if (!motion.matches || entry.intersectionRatio < .4) continue;
