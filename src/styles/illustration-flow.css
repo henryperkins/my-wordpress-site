@@ -1,0 +1,49 @@
+/* Individual transform properties compose with the original entrance,
+   pointer bearing and night switch, which all own their own transforms. */
+@media screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+	[data-illustrations] .lake-print {
+		.lake-voyage {
+			transform-origin: 385px 429px;
+			translate: calc(-158px * var(--sail)) calc(-5px * sin(var(--sail) * 1turn));
+			rotate: calc(-3deg * sin(var(--sail) * .5turn));
+		}
+		.lake-wake {
+			transform-origin: 447px 432px;
+			scale: calc(1 + .48 * var(--sail)) 1;
+		}
+		.lake-clouds { translate: calc(56px * var(--sail)) calc(-6px * var(--sail)); }
+		.lake-gulls { translate: calc(32px * var(--sail)) calc(-21px * var(--sail)); }
+		.lake-bearings { rotate: calc(37deg * var(--sail)); }
+		.lake-needle { rotate: calc(68deg * var(--sail)); }
+	}
+	/* Move the cut paper, never the link, its focus ring or its text. */
+	.lfw-paths--prints .lfw-path:not(:focus-within) .route-print {
+		translate: 0 calc(13px * var(--assembly));
+		scale: calc(1 - .18 * var(--assembly));
+		rotate: calc(-7deg * var(--assembly));
+		.window-back { translate: calc(-11px * var(--assembly)) calc(14px * var(--assembly)); }
+		.window-middle { translate: calc(-5px * var(--assembly)) calc(7px * var(--assembly)); }
+		.orbit { rotate: calc(-102deg * var(--assembly)); }
+		[data-icon="settings"] { rotate: calc(45deg * var(--assembly)); }
+		.stack-base { translate: calc(-8px * var(--assembly)) calc(18px * var(--assembly)); }
+		.stack-middle { translate: calc(-4px * var(--assembly)) calc(7px * var(--assembly)); }
+		.growth-arrow { translate: calc(-17px * var(--assembly)) calc(17px * var(--assembly)); }
+		g:has(.growth-arrow, .window-back) > circle { translate: 0 calc(26px * var(--assembly)); }
+	}
+	[data-illustrations] .harbor-light {
+		.harbor-sweep { rotate: calc(27deg * var(--sweep)); }
+		.harbor-glint { translate: calc(-19px * var(--sweep)) 0; }
+	}
+}
+/* Leave the switch operable in high contrast, without an entrance, hover
+   lifts or a timed change of light. The static shapes still convey the view. */
+@media (forced-colors: active) {
+	[data-illustrations] :is(.lake-scene *, .harbor-light *, .route-print, .route-print *) {
+		animation: none !important;
+		transition: none !important;
+	}
+	[data-illustrations] :is(.lake-needle, .lake-clouds, .lake-sloop, .harbor-beam,
+		.route-print, .window-back, .window-middle, .orbit, .stack-base, .stack-middle, .growth-arrow) {
+		transform: none !important;
+	}
+}

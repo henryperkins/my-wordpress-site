@@ -5,6 +5,8 @@ import Badge from "../Badge.astro";
 import Eyebrow from "../Eyebrow.astro";
 import GoLink from "../GoLink.astro";
 import Icon from "../Icon.astro";
+import { covers, homeMotion } from "../../lib/home-motion";
+import ServiceCovers from "../ServiceCovers.astro";
 import RoutePrint from "../RoutePrint.astro";
 import SectionHead from "../SectionHead.astro";
 import { href } from "../../lib/text";
@@ -21,6 +23,12 @@ const rows = value.layout === "rows";
 // of cards works, and an odd last card sits alone in the left column. Badges and benefits aren't shown here.
 const columns = value.layout === "columns";
 const illustrated = Astro.url.pathname === "/" && (blockKey === "home-services" || value.anchor_id === "services");
+const glyph = (icon?: string | null) => illustrated && icon === "panels-top-left" ? "layout-template" : icon;
+// All four only makes sense for the complete set. Unknown glyphs, a
+// missing link or an extra card retain the ordinary, direct-link grid.
+const expandable = illustrated && columns && homeMotion(Astro.url.pathname) === "covers"
+	&& cards.length === covers.size && new Set(cards.map(card => glyph(card.icon))).size === covers.size
+	&& cards.every(card => covers.has(glyph(card.icon) ?? "") && card.title && card.link_label && href(card.link_url));
 // Cards follow the same rule as rows and columns: a linked card's link names only its destination (its label, or the
 // card's title when it has none) and stretches over the card, so the whole card is the target.
 const roomy = cards.length <= 2;
@@ -45,9 +53,9 @@ const grid = cards.length === 2 || cards.length === 4 ? "lfw-grid2" : "lfw-grid3
 						// The link names only its destination and stretches over the route, so the whole route is the target
 						const go = url && card.link_label ? url : undefined;
 						// Existing copies of the home starting points used a different website glyph.
-						const icon = illustrated && card.icon === "panels-top-left" ? "layout-template" : card.icon;
+						const icon = glyph(card.icon);
 						return (
-							<li class:list={["lfw-path", go && "lfw-path--go"]}>
+							<li id={expandable && icon ? covers.get(icon) : undefined} class:list={["lfw-path", go && "lfw-path--go"]}>
 								<span class="lfw-path__icon" aria-hidden="true">
 									{illustrated && icon ? <RoutePrint icon={icon} /> : <Icon name={icon} size={32} />}
 								</span>
@@ -65,6 +73,7 @@ const grid = cards.length === 2 || cards.length === 4 ? "lfw-grid2" : "lfw-grid3
 					})}
 				</ul>
 			</div>
+			{expandable && <ServiceCovers />}
 		</section>
 	) : (
 		<section class="lfw-section" id={value.anchor_id || undefined}>

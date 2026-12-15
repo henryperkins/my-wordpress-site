@@ -1,0 +1,182 @@
+/* The usual stretched link still owns the copy. Only the drawing has
+   a second action, with its own tab stop and a persistent zoom mark. */
+.lfw-paths--prints .lfw-path[id] { scroll-margin-top: calc(var(--header-cover) + 16px); }
+.lfw-path__icon:has(.cover-open) { position: relative; z-index: 1; }
+.cover-open, .service-cover button {
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+	padding: 0;
+}
+.cover-open { position: absolute; inset: 0; display: grid; justify-items: end; align-items: end; border-radius: 50%; }
+.cover-open svg {
+	box-sizing: content-box;
+	padding: 5px;
+	border-radius: 50%;
+	color: var(--deep-water);
+	background: var(--foam-white);
+	border: 1px solid var(--teal-300);
+}
+.cover-open:is(:hover, :focus-visible) svg { background: var(--deep-water); color: var(--foam-white); }
+.cover-open:focus-visible { outline: 3px solid var(--deep-water); outline-offset: 3px; }
+.lfw-section--paths:has(> .service-covers:not([hidden])) { margin-block: 0; }
+.service-covers { isolation: isolate; position: relative; }
+.service-covers[hidden], .lfw-section--paths > [hidden] { display: none; }
+.service-cover {
+	--paper: var(--teal-50);
+	--ink: var(--lake-navy);
+	--detail: var(--deep-water);
+	--emphasis: var(--teal-600);
+	--line: var(--teal-200);
+	--body: var(--ink-700);
+	--angle: -43deg;
+	position: relative;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	min-height: calc(100svh - var(--header-cover));
+	background-color: var(--paper);
+	box-sizing: border-box;
+	color: var(--ink);
+	font: 700 .9375rem/1.35 var(--font-display);
+}
+.service-cover[data-cover="cover-wordpress"] {
+	--paper: var(--seafoam-100);
+	--emphasis: var(--seafoam-700);
+	--angle: 62deg;
+}
+.service-cover[data-cover="cover-apps"] {
+	--paper: var(--lake-navy);
+	--ink: var(--foam-white);
+	--detail: var(--teal-200);
+	--emphasis: var(--foam-aqua);
+	--line: var(--navy-700);
+	--body: var(--teal-50);
+	--angle: -25deg;
+}
+.service-cover[data-cover="cover-growth"] {
+	--paper: var(--gold-100);
+	--detail: var(--gold-700);
+	--emphasis: var(--gold-700);
+	--line: color-mix(in srgb, var(--harbor-gold) 48%, var(--paper));
+	--angle: 34deg;
+}
+.cover-in { display: grid; grid-template: auto 1fr auto / minmax(0, 1fr); }
+.cover-head, .cover-foot, .cover-index, .cover-return, .cover-shortcuts, .cover-directions {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+.cover-head, .cover-foot {
+	flex-wrap: wrap;
+	justify-content: space-between;
+	padding-block: clamp(10px, 2svh, 22px);
+}
+.cover-head { border-bottom: 1px solid var(--line); }
+.cover-foot { border-top: 1px solid var(--line); }
+.cover-index { font-size: .8125rem; text-transform: uppercase; letter-spacing: .12em; color: var(--detail); }
+.cover-index::before { content: ""; width: 34px; height: 2px; background: currentColor; }
+.cover-index span { font-variant-numeric: tabular-nums; letter-spacing: .075em; }
+.cover-return { min-height: 44px; gap: 9px; }
+.cover-return:is(:hover,:focus-visible) { text-decoration: underline; text-underline-offset: .25em; }
+.cover-body {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0,1fr));
+	gap: 4%;
+	align-items: center;
+	padding-block: clamp(32px, 4.5svh, 68px);
+}
+.cover-copy { display: grid; justify-items: start; gap: clamp(22px, 3svh, 32px); overflow-wrap: anywhere; }
+.cover-copy h2 {
+	color: var(--emphasis);
+	font: 800 clamp(2.75rem, min(5vw, 8svh), 4.75rem)/1.06 var(--font-display);
+	letter-spacing: -.048em;
+	text-wrap: balance;
+	margin: 0;
+}
+.cover-copy h2::first-line { color: var(--ink); }
+.cover-copy p {
+	color: var(--body);
+	font: 400 clamp(1.1875rem, 1.6vw, 1.5rem)/1.5 var(--font-body);
+	max-width: 32ch;
+	margin: 0;
+	text-wrap: pretty;
+}
+.cover-copy .lf-btn {
+	max-width: 100%;
+	min-height: 52px;
+	height: auto;
+	white-space: normal;
+	padding-block: 12px;
+}
+.cover-plate { display: grid; grid-template: 100% / 100%; place-items: center; justify-self: center; width: min(100%, 59svh); aspect-ratio: 1; }
+.cover-plate > * { grid-area: 1/1; }
+.cover-plate > .route-print[aria-hidden] { width: 78%; pointer-events: none; }
+.service-cover[data-cover="cover-apps"] .stack-base { fill: var(--navy-950); stroke: var(--teal-300); }
+.service-cover[data-cover="cover-apps"] .cover-sky { fill: var(--navy-700); }
+.cover-plate .route-print > svg:first-child > circle { fill: transparent; stroke: none; }
+.cover-chart { width: 100%; height: 100%; display: block; color: var(--detail); }
+.cover-sky { fill: color-mix(in srgb, var(--detail) 9%, var(--paper)); }
+.cover-north { fill: var(--ink); }
+.cover-dial, .cover-orbit { transform-origin: 260px 260px; }
+.cover-orbit { rotate: var(--angle); opacity: .65; }
+.cover-dial { rotate: calc(-1.4 * var(--angle) + var(--turn, 0deg)); }
+.cover-shortcuts { flex-wrap: wrap; gap: 0 clamp(16px, 2vw, 28px); }
+.cover-shortcuts a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); }
+.cover-neighbor { font-size: .875rem; font-weight: 600; margin-inline-end: 8px; color: var(--body); overflow-wrap: anywhere; }
+.cover-directions { max-width: 100%; }
+.cover-directions button {
+	flex: none;
+	display: grid;
+	place-items: center;
+	border: 1px solid var(--detail);
+	width: 46px;
+	height: 46px;
+	border-radius: 50%;
+}
+.cover-directions .cover-next { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.cover-next .lf-icon { transform: rotate(180deg); }
+.cover-directions button:hover { background: var(--detail); color: var(--paper); }
+.service-cover :is(button, a, h2):focus-visible {
+	outline: 3px solid var(--ink);
+	outline-offset: 4px;
+	box-shadow: none;
+}
+@media (max-width: 760px) {
+	.cover-head, .cover-foot { padding-block: 10px; gap: 8px; }
+	.cover-body { grid-template-columns: minmax(0,1fr); align-content: center; gap: 24px; padding-block: 24px; }
+	.cover-plate { grid-row: 1; width: min(80vw, 34svh, 352px); }
+	.cover-copy { gap: 16px; }
+	.cover-copy h2 { font-size: clamp(2.125rem, 9.5vw, 3.125rem); }
+	.cover-copy p { font-size: 1.125rem; }
+	.cover-neighbor { display: none; }
+	.cover-index { gap: 8px; font-size: .75rem; }
+	.cover-index::before { width: 22px; }
+	.cover-directions { gap: 8px; }
+	.cover-shortcuts { font-size: .875rem; }
+}
+@media (max-width: 359px) {
+	.cover-head, .cover-foot { font-size: .875rem; }
+	.cover-open svg { width: 15px; height: 15px; padding: 4px; }
+	.cover-index::before { display: none; }
+	.cover-shortcuts { gap: 10px; }
+}
+@media (min-width: 1081px) and (min-height: 700px) and (hover: hover) and (pointer: fine)
+	and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+	/* Unpin during keyboard traversal so a tab stop can never sit
+	   beneath the next sheet. Printing, touch and tall copy stay linear. */
+	.service-covers[data-stack]:not(:has(:is(a,button):focus-visible)) .service-cover {
+		position: sticky;
+		top: var(--header-cover);
+		background-image: url("/images/paper-grain.svg");
+	}
+}
+@media (forced-colors: active) {
+	.cover-open:focus-visible, .service-cover :focus-visible { outline-color: Highlight; }
+	.cover-plate { forced-color-adjust: none; }
+}
+@media print {
+	.lfw-section--paths > .lfw-container[hidden] { display: block; }
+	.service-covers, .cover-open { display: none; }
+}

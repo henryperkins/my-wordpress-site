@@ -15,7 +15,7 @@ function waveLength(path: SVGPathElement) {
 		const scaled = points.map(point => point.matrixTransform(matrix));
 		let total = 0;
 		for (let i = 1; i < scaled.length; i++) {
-			total += Math.hypot(scaled[i].x - scaled[i-1].x, scaled[i].y - scaled[i-1].y);
+			total += Math.hypot(scaled[i].x - scaled[i - 1].x, scaled[i].y - scaled[i - 1].y);
 		}
 		return Math.ceil(total) + 2;
 	};
@@ -61,10 +61,24 @@ export function followIllustrations(home: HTMLElement) {
 				else lake.style.setProperty("--sail", ease(p).toFixed(4));
 			});
 		}
+		const deck = home.querySelector<HTMLElement>(".service-covers:not([hidden])");
+		if (deck) {
+			let start = top(deck) - inset;
+			for (const page of deck.querySelectorAll<HTMLElement>(".service-cover")) {
+				const dial = page.querySelector<SVGGElement>(".cover-dial")!;
+				const span = height - inset;
+				track(start - span, span * 2, p => {
+					dial.style.setProperty("--turn", (72 * (p - .5)).toFixed(2) + "deg");
+				});
+				start += page.offsetHeight;
+			}
+		}
 		for (const [index, icon] of prints.entries()) {
+			if (!icon.offsetHeight) continue;
 			const delay = innerWidth > 760 && index % 2 ? 36 : 0;
 			track(top(icon) - height + delay, Math.min(235, height * .34), p => {
-				icon.style.setProperty("--assembly", (1 - ease(p)).toFixed(4));
+				if (p === 1) icon.style.removeProperty("--assembly");
+				else icon.style.setProperty("--assembly", (1 - ease(p)).toFixed(4));
 			});
 		}
 		for (const light of lights) {
@@ -73,12 +87,16 @@ export function followIllustrations(home: HTMLElement) {
 			});
 		}
 		for (const { svg, lines } of waves) {
-			const start = top(svg) - height;
-			const travel = Math.min(height * .7, svg.getBoundingClientRect().height + height * .23, bottom - start);
+			const waveHeight = svg.getBoundingClientRect().height;
+			// The upper crest starts partway down the SVG. Give the end
+			// of its stroke enough time to remain in the viewport.
+			const start = top(svg) - height + Math.min(height * .12, waveHeight * .23);
+			const travel = Math.min(height * .62, waveHeight + height * .19, bottom - start);
 			for (const [i, { path, length }] of lines.entries()) {
 				const d = length();
 				track(start + travel * i * .035, travel * .7, p => {
 					path.style.strokeDasharray = p === 1 ? "" : String(d);
+					// Begin at the right edge, visible first as the band rises.
 					path.style.strokeDashoffset = p === 1 ? "" : String(-d * (1 - ease(p)));
 				});
 			}
@@ -107,6 +125,7 @@ export function followIllustrations(home: HTMLElement) {
 		} else {
 			removeEventListener("scroll", schedule);
 			lake?.style.removeProperty("--sail");
+			for (const dial of home.querySelectorAll<SVGGElement>(".cover-dial")) dial.style.removeProperty("--turn");
 			for (const icon of prints) icon.style.removeProperty("--assembly");
 			for (const light of lights) light.style.removeProperty("--sweep");
 			for (const { lines } of waves) for (const { path } of lines) {

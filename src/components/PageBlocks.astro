@@ -1,5 +1,6 @@
 ---
-import { getRequestContext, type EditProxy } from "emdash";
+import type { EditProxy } from "emdash";
+import { homeMotion } from "../lib/home-motion";
 import HomeMotion from "./HomeMotion.astro";
 import { Blocks, defineBlockComponents } from "emdash/ui";
 import type { Page, PageContentBlock } from "../../emdash-env";
@@ -25,11 +26,7 @@ interface Props {
 const { page, embedded = false } = Astro.props;
 const blocks = page.data.content ?? [];
 
-// Build-time exploration only. Do not vary a cached response by query string,
-// or replace the editable block tree under a CMS selection.
-const study = import.meta.env.PUBLIC_LAKEFRONT_MOTION;
-const motion = Astro.url.pathname === "/" && (study === "flow" || study === "covers")
-	&& !getRequestContext()?.editMode ? study : undefined;
+const motion = homeMotion(Astro.url.pathname);
 
 // One renderer per Lakefront block type (seed.json → blockTypes).
 const components = defineBlockComponents<PageContentBlock>({
