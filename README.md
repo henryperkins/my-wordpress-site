@@ -78,7 +78,7 @@ Cloudflare branch previews share the sample D1 database `my-wordpress-site-previ
 2. In `wrangler.jsonc`: the `send_email` binding `ENQUIRY_EMAIL` sets `destination_address`; `ENQUIRY_FROM` must be an address on the domain; `ENQUIRY_TO` must match the destination.
 3. `pnpm deploy`.
 
-Locally, Wrangler simulates the binding and logs where it wrote the message. Missing email configuration logs the enquiry in development and marks the saved notification as failed in production. The form works without JavaScript. A valid submission that fills the spam-check field goes into the form’s **Archived** inbox for review, with its email notification suppressed.
+Locally, Wrangler simulates the binding and logs where it wrote the message. Missing email configuration logs a warning without form data in development and marks the saved notification as failed in production. The form works without JavaScript. A valid submission that fills the spam-check field goes into the form’s **Archived** inbox for review, with its email notification suppressed.
 
 ## Staged enquiry journey
 
@@ -86,7 +86,7 @@ The [rollout guide](docs/enquiry-journey.md) covers the optional Alex, homepage,
 
 ## Enquiry measurement
 
-The [December preparation guide](docs/december-preparation.md) covers opt-in daily counts, the local verification suite and the proposed Alex retention schedule. Measurement is off by default. Run `corepack pnpm test:measurement` with Node 24 to check both inboxes and browser events in a disposable site.
+The [December preparation guide](docs/december-preparation.md) covers opt-in daily counts, the local verification suite and the proposed Alex retention schedule. Measurement is off by default. The existing hourly maintenance check skips a missing reporting table and expires daily totals outside the last 90 Chicago dates when the table exists. Direct Alex enquiries, notifications and bookings are excluded. Written forms and browser activity respect Global Privacy Control and Do Not Track. Run `corepack pnpm test:measurement` with Node 24 to check both inboxes and browser events in a disposable site.
 
 ## Enquiry inbox (Forms)
 
@@ -184,7 +184,7 @@ For focused tests against an existing development database, run `pnpm dev --port
 
 ## Before launch
 
-- Have the **Privacy Policy** reviewed. It's a draft dated September 29, 2026, written for this site: enquiries emailed via Cloudflare, Stripe and PayPal payments, client sites you host. Section 4 assumes you use Google Analytics, as the Terms mention it; the theme doesn't add it, so install it or edit that section. The retention periods in section 8 are placeholders to confirm.
+- Check the **Privacy Policy** against the site's actual providers. The sample covers Cloudflare Web Analytics and Worker logs, Google Tag Manager, ElevenLabs, Cal.com and the disabled enquiry counters. Update the EmDash policy and effective date before enabling measurement. Deploying the seed does not change an existing policy.
 - Set both legal pages' **Effective date** when you publish.
 
 ## Customising

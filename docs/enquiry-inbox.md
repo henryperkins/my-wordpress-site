@@ -64,9 +64,9 @@ stock admin update handler with revision-fenced writes, so an owner edit cannot
 restore an old delivery state over an accepted send.
 
 Both web forms confirm receipt once the inbox has saved the enquiry, even if
-notification fails. Check Forms for failed
-notifications and the Worker logs for the submission ID and provider error code
-when available. Resubmitting with the same key retries a failed notification.
+notification fails. Check the delivery state in Forms to find affected records.
+Worker diagnostics retain a provider error code when available and omit submission
+IDs, provider messages and database exceptions. Resubmitting with the same key retries a failed notification.
 A recorded successful send is never automatically repeated. If the Worker ends after provider acceptance but before recording it,
 the enquiry stays `Sending`; inspect delivery logs before manually handling it.
 Provider errors can themselves be ambiguous, so exactly-once email is not

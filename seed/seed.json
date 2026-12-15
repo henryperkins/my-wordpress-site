@@ -3188,8 +3188,8 @@
 					"template": "legal",
 					"eyebrow": "Legal",
 					"summary": "How Lakefront Digital collects, uses, and protects personal information when you use our website and services.",
-					"keywords": "privacy, personal information, cookies, Google Analytics, data retention, security, your rights",
-					"effective_date": "2026-09-29T00:00:00.000Z",
+					"keywords": "privacy, personal information, cookies, Cloudflare, Google Tag Manager, enquiry measurement, Global Privacy Control, Do Not Track, Alex, ElevenLabs, Cal.com, data retention, security, your rights",
+					"effective_date": "2026-12-15T00:00:00.000Z",
 					"body": [
 						{
 							"_type": "block",
@@ -3270,7 +3270,7 @@
 								{
 									"_type": "span",
 									"_key": "sa",
-									"text": " your name, email address, website, project details, and anything else you include when you send an enquiry or book a consultation.",
+									"text": " your name, email address, phone number, website, project details, and anything else you include when you send an enquiry or book a consultation.",
 									"marks": []
 								}
 							],
@@ -3318,7 +3318,31 @@
 								{
 									"_type": "span",
 									"_key": "sg",
-									"text": " IP address, browser and device type, pages requested, and referring pages, recorded automatically by our hosting, security, and analytics providers.",
+									"text": " IP address, browser and device type, pages requested, and referring pages, recorded automatically by our hosting and security providers.",
+									"marks": []
+								}
+							],
+							"listItem": "bullet",
+							"level": 1
+						},
+						{
+							"_type": "block",
+							"_key": "b2m",
+							"style": "normal",
+							"markDefs": [],
+							"children": [
+								{
+									"_type": "span",
+									"_key": "s2k",
+									"text": "Conversations with our AI assistant:",
+									"marks": [
+										"strong"
+									]
+								},
+								{
+									"_type": "span",
+									"_key": "s2l",
+									"text": " if you choose to talk with Alex, we collect what you say or type, including any name, email address, phone number, company, and project details you share. Calls are recorded and transcribed.",
 									"marks": []
 								}
 							],
@@ -3363,6 +3387,22 @@
 									"_type": "span",
 									"_key": "sm",
 									"text": "Reply to enquiries and prepare proposals",
+									"marks": []
+								}
+							],
+							"listItem": "bullet",
+							"level": 1
+						},
+						{
+							"_type": "block",
+							"_key": "bSchedule",
+							"style": "normal",
+							"markDefs": [],
+							"children": [
+								{
+									"_type": "span",
+									"_key": "sSchedule",
+									"text": "Arrange consultations by email or through Cal.com",
 									"marks": []
 								}
 							],
@@ -3454,7 +3494,85 @@
 								{
 									"_type": "span",
 									"_key": "sy",
-									"text": "We use Cloudflare Web Analytics to understand how visitors find and use our site. It doesn't use cookies or local storage and doesn't follow you across other sites. It counts page views and records basic details such as the page, the site that referred you, and your browser, device type, and country. Our security provider, Cloudflare, may set cookies needed to protect the site. We don't use advertising cookies.",
+									"marks": [],
+									"text": "We use Cloudflare Web Analytics to understand how visitors find and use our site. It doesn't use cookies or local storage and doesn't follow you across other sites. It counts page views and records basic details such as the page, the site that referred you, and your browser, device type, and country. Our security provider, Cloudflare, may set cookies needed to protect the site. We don't use advertising cookies."
+								}
+							]
+						},
+						{
+							"_type": "block",
+							"_key": "bGtm",
+							"style": "normal",
+							"markDefs": [],
+							"children": [
+								{
+									"_type": "span",
+									"_key": "sGtm",
+									"text": "We use Google Tag Manager to manage scripts on the site. We have no tags configured in it. Loading Tag Manager can still send a request to Google and save an entry called _gcl_ls in your browser’s local storage.",
+									"marks": []
+								}
+							]
+						},
+						{
+							"_type": "block",
+							"_key": "bDraft",
+							"style": "normal",
+							"markDefs": [],
+							"children": [
+								{
+									"_type": "span",
+									"_key": "sDraft",
+									"text": "If a form needs a correction or can’t be sent, we may use a temporary cookie to recover the draft. We keep the draft for up to 30 minutes. The cookie contains a random key and no form answers.",
+									"marks": []
+								}
+							]
+						},
+						{
+							"_type": "block",
+							"_key": "bCounts",
+							"style": "normal",
+							"markDefs": [],
+							"children": [
+								{
+									"_type": "span",
+									"_key": "sStatus",
+									"text": "Our optional enquiry counters are off.",
+									"marks": [
+										"strong"
+									]
+								},
+								{
+									"_type": "span",
+									"_key": "sCounts",
+									"text": " If we turn them on, they’ll help us see how often people use each contact option. They can count when a contact link appears or is selected, a form is started or saved, a visitor opens or connects to Alex, or a draft is reviewed. They can also count failed email alerts for saved forms.",
+									"marks": []
+								}
+							]
+						},
+						{
+							"_type": "block",
+							"_key": "bTotals",
+							"style": "normal",
+							"markDefs": [],
+							"children": [
+								{
+									"_type": "span",
+									"_key": "sTotals",
+									"text": "These counters group actions into daily totals by page, location on the page, contact option and device type. They use no cookies, local storage or visitor IDs. The totals contain no names, email addresses, form answers, recordings, transcripts or conversation IDs.",
+									"marks": []
+								}
+							]
+						},
+						{
+							"_type": "block",
+							"_key": "bExclusion",
+							"style": "normal",
+							"markDefs": [],
+							"children": [
+								{
+									"_type": "span",
+									"_key": "sExclusion",
+									"text": "We exclude enquiries and bookings sent directly through Alex because those requests don’t carry your browser’s privacy preferences. If you review a draft from Alex and send it yourself through a website form, the same privacy choices apply as for any other written enquiry.",
 									"marks": []
 								}
 							]
@@ -3497,6 +3615,94 @@
 									"_type": "span",
 									"_key": "s17",
 									"text": "With service providers that help us run our business, such as Cloudflare (hosting, security, analytics, and email delivery) and our email provider. They may use it only to provide their services to us.",
+									"marks": []
+								}
+							],
+							"listItem": "bullet",
+							"level": 1
+						},
+						{
+							"_type": "block",
+							"_key": "b2p",
+							"style": "normal",
+							"markDefs": [],
+							"children": [
+								{
+									"_type": "span",
+									"_key": "s2n",
+									"text": "With ElevenLabs, which runs our AI assistant and processes the audio and text of your conversations with it.",
+									"marks": []
+								}
+							],
+							"listItem": "bullet",
+							"level": 1
+						},
+						{
+							"_type": "block",
+							"_key": "bCal",
+							"style": "normal",
+							"markDefs": [
+								{
+									"_key": "mConsult",
+									"_type": "link",
+									"href": "/consultation#enquiry"
+								}
+							],
+							"children": [
+								{
+									"_type": "span",
+									"_key": "sCal",
+									"text": "With Cal.com to check available times for a consultation. Once you confirm a booking through Alex, we send Cal.com your name, email address, chosen time and time zone. You can also ",
+									"marks": []
+								},
+								{
+									"_type": "span",
+									"_key": "sConsult",
+									"text": "arrange a consultation by email",
+									"marks": [
+										"mConsult"
+									]
+								},
+								{
+									"_type": "span",
+									"_key": "sAlt",
+									"text": " without using Alex.",
+									"marks": []
+								}
+							],
+							"listItem": "bullet",
+							"level": 1
+						},
+						{
+							"_type": "block",
+							"_key": "bGoogle",
+							"style": "normal",
+							"markDefs": [
+								{
+									"_key": "mGoogle",
+									"_type": "link",
+									"href": "https://support.google.com/tagmanager/answer/9323295?hl=en"
+								}
+							],
+							"children": [
+								{
+									"_type": "span",
+									"_key": "sGoogle",
+									"text": "With Google when your browser requests Tag Manager. Google may collect diagnostic information and ",
+									"marks": []
+								},
+								{
+									"_type": "span",
+									"_key": "sLogs",
+									"text": "says it deletes standard Tag Manager request logs within 14 days",
+									"marks": [
+										"mGoogle"
+									]
+								},
+								{
+									"_type": "span",
+									"_key": "sPeriod",
+									"text": ".",
 									"marks": []
 								}
 							],
@@ -3593,6 +3799,34 @@
 						},
 						{
 							"_type": "block",
+							"_key": "bRetention",
+							"style": "normal",
+							"markDefs": [],
+							"children": [
+								{
+									"_type": "span",
+									"_key": "sRetention",
+									"text": "If we enable enquiry measurement, we’ll keep daily totals for up to 90 days. We automatically delete older totals from the reporting table. This limit applies only to the counters. It doesn’t change how long we keep enquiries, calendar records or calls with Alex.",
+									"marks": []
+								}
+							]
+						},
+						{
+							"_type": "block",
+							"_key": "bLogging",
+							"style": "normal",
+							"markDefs": [],
+							"children": [
+								{
+									"_type": "span",
+									"_key": "sLogging",
+									"text": "Cloudflare leaves query strings, the part of a web address after the question mark, out of new request URLs in our Worker logs. Those logs can still contain technical details such as IP addresses.",
+									"marks": []
+								}
+							]
+						},
+						{
+							"_type": "block",
 							"_key": "b1q",
 							"style": "h2",
 							"markDefs": [],
@@ -3629,6 +3863,20 @@
 									"_type": "span",
 									"_key": "s1t",
 									"text": "Your Choices and Rights",
+									"marks": []
+								}
+							]
+						},
+						{
+							"_type": "block",
+							"_key": "bSignals",
+							"style": "normal",
+							"markDefs": [],
+							"children": [
+								{
+									"_type": "span",
+									"_key": "sSignals",
+									"text": "If your browser sends a Global Privacy Control (GPC) or Do Not Track (DNT) signal, we skip the optional enquiry counts. You can still send an enquiry or book a consultation.",
 									"marks": []
 								}
 							]

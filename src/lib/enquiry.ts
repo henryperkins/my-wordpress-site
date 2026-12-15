@@ -33,7 +33,7 @@ export async function sendEnquiry(enquiry: Enquiry, origin: string): Promise<voi
 
 	if (!config.ENQUIRY_EMAIL || !config.ENQUIRY_FROM || !config.ENQUIRY_TO) {
 		if (import.meta.env.DEV) {
-			console.info(`[enquiry] Email sending is not configured, so nothing was sent:\n\n${body}`);
+			console.info("[enquiry] Email sending is not configured, so nothing was sent.");
 			return;
 		}
 		throw new Error("Enquiry email is not configured: add the ENQUIRY_EMAIL binding and ENQUIRY_FROM / ENQUIRY_TO vars.");

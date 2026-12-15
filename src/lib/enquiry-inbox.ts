@@ -97,10 +97,12 @@ export async function deliverEnquiry(
 	if (!claimed) throw new Error("The enquiry could not be claimed for delivery");
 
 	const destination = formId === ENQUIRY_FORM_IDS.consultation ? "consultation" : "contact";
-	const route = typeof token === "object" ? "alex" : destination === "consultation" ? "meet" : "write";
-	if (inserted && !suspectedSpam) {
-		const event = route === "alex" ? "voice_saved" : reviewed ? "review_saved" : "form_saved";
-		recordOutcome(count, [event, destination, "server", route, "unknown"]);
+	// A direct Alex tool call has no browser privacy signals. Only a new written
+	// submission can count, including one the visitor reviewed in their browser.
+	const route = destination === "consultation" ? "meet" : "write";
+	const measure = inserted && !suspectedSpam && typeof token === "string" ? count : undefined;
+	if (measure) {
+		recordOutcome(measure, [reviewed ? "review_saved" : "form_saved", destination, "server", route, "unknown"]);
 	}
 	if (inserted) {
 		try {
@@ -114,8 +116,8 @@ export async function deliverEnquiry(
 				if (update.applied) break;
 				if (attempt === 4) throw new Error("The enquiry counter changed concurrently");
 			}
-		} catch (error) {
-			inbox.logError?.(`Form counter update failed: ${String(error)}`);
+		} catch {
+			inbox.logError?.("Form counter update failed");
 		}
 	}
 
@@ -123,21 +125,21 @@ export async function deliverEnquiry(
 	try {
 		await inbox.send(enquiry);
 	} catch (error) {
-		if (inserted) recordOutcome(count, ["alert_failed", destination, "server", route, "unknown"]);
+		if (measure) recordOutcome(measure, ["alert_failed", destination, "server", route, "unknown"]);
 		try { await markDelivery(id, "failed", inbox); }
-		catch (updateError) { inbox.logError?.(`Failed delivery status could not be saved: ${String(updateError)}`); }
+		catch { inbox.logError?.("Failed delivery status could not be saved"); }
 		// Voice intake distinguishes an unconfirmed notification from a completed send.
 		if (typeof token === "object") throw error;
 		// Keep provider messages (which can contain contact details) out of logs.
 		const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
 		const reason = typeof code === "string" && /^E_[A-Z0-9_]{1,60}$/.test(code) ? code : "unknown";
-		inbox.logError?.(`Notification failed for saved enquiry ${id} (${reason})`);
+		inbox.logError?.(`Notification failed for saved enquiry (${reason})`);
 		return id;
 	}
 	try { await markDelivery(id, "sent", inbox); }
-	catch (error) {
+	catch {
 		// Mail was accepted. Do not invite a second send because its acknowledgement write failed.
-		inbox.logError?.(`Sent delivery status could not be saved for ${id}: ${String(error)}`);
+		inbox.logError?.("Sent delivery status could not be saved");
 	}
 	return id;
 }

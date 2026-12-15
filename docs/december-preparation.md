@@ -21,11 +21,9 @@ The existing homepage, form requirements, service links, consultation booking an
 
 The written form should be a link. Keep the notice and privacy link in view before the final call control. If recording is declined, offer the written path without collecting more details. Preserve the existing Cal.com disclosure. Booking and sending an additional brief need distinct confirmations.
 
-**Draft policy language for the proposed measurement**
+**Privacy update for the optional counters**
 
-> We count how often people choose a contact option, begin a form, connect to Alex, review a draft, send an enquiry or confirm a consultation. We group these counts by day and by broad categories such as page, placement and device type. The counters exclude contact details, form text, recordings, transcripts and conversation IDs.
-
-This paragraph describes the proposed counters only. Review separate hosting and request logs, analytics services, email, calendar and provider records. Keep the 30/90 targets out of public language until the split schedule and exceptions have been verified. Existing policy text gives unconverted enquiries an upper limit of two years. Confirm how it applies to each record class and copy before publishing a revision.
+The [sample policy](../seed/seed.json) describes measurement as disabled. The [published policy](https://lakefrontdigital.io/privacy) is managed separately in EmDash. Check the disclosures and effective date when changing collection. The 90-day limit below covers aggregate totals only. The proposed ElevenLabs schedule remains a separate decision.
 
 **Proposed business rule**
 
@@ -67,9 +65,8 @@ The browser sends fixed tuples to the same origin. Each tuple has an event, page
 | Review shown / opened / draft filled | Once per call for a valid review offer, visitor click and successful transfer of at least one field. Repeated corrections are not fresh leads. An empty or fully conflicting draft need not populate any field. |
 | Project forms / Email consults | First valid, non-spam insert in the corresponding Forms inbox. Includes reviewed forms. An email request reserves no slot. |
 | Reviewed saves | A subset of written saves marked by the browser after a draft actually populated the form. The attribution is advisory. The server must still save the form. |
-| Direct voice saves | A first authenticated and explicitly approved voice save. Replays do not count. A separately approved brief may belong to a booked appointment. |
-| Booking tried / accepted bookings | The first claimed booking attempt in a conversation and a matching accepted calendar outcome persisted to both ledger entries. Pending, ambiguous, conflicting and replayed outcomes add no confirmations. |
-| First alert failures | Initial notification attempts that failed after an inbox insert. Check current delivery state in Forms before acting. A failed alert is still a saved enquiry. |
+| Direct voice saves / Booking tried / Accepted bookings | Excluded. These columns remain NULL even in an otherwise measured period. Direct Alex requests cannot carry the visitor’s browser preferences. The inbox and booking ledger still handle delivery and retries. |
+| First alert failures | Only the initial notification failure for an eligible written form. Check current delivery state in Forms before acting. A failed alert is still a saved enquiry. |
 
 Availability lookups go directly from ElevenLabs to Cal.com. Use the filtered widget conversation count for successful slot lookups from ElevenLabs when available. Do not infer it from attempts. Use a consistent, QA-filtered visit denominator from web analytics. Keep missing measurements blank. Qualified opportunities and wins require Henry’s review. Avoid summing channels to infer unique people.
 
@@ -78,8 +75,11 @@ Availability lookups go directly from ElevenLabs to Cal.com. Use the filtered wi
 - The default build omits the measurement marker. A dedicated verification build is limited to local development. A baseline build recognizes only the exact HTTPS Lakefront production origins. Signed-in editors and preview pages are excluded.
 - For whole-site QA, use the isolated runner. For a controlled site check, send the X-Lakefront-QA header on every request or provide a test-only lf_qa cookie. The lf_qa query flag suppresses a single page and bypasses caching. It does not follow ordinary links. The implementation sets no analytics cookie or local storage key.
 - Browser events omit credentials and referrer. The collector checks Do Not Track and Global Privacy Control signals. No link labels, arbitrary URLs, search terms, form answers, personal identifiers or raw conversation IDs enter the counts. The server uses a constant form marker outside the saved fields. Automated production browsers are excluded by the client when detected.
-- Server-to-server Alex requests do not carry browser preferences. Keep tool mocking enabled for QA. Never run a production voice write to test measurement. Exclude test periods that cannot be separated. Do not interpret these controls as a way to suppress provider records or operational logs.
-- The daily table uses the existing DB binding. Concurrent increments use an atomic upsert. No new cron, binding, third-party tracker or visitor ID is required. Browser engagement counts are untrusted diagnostics. Review rate limits, retention for aggregates and logging before activation. Delivery and calendar behavior are independent of telemetry failure.
+- Direct Alex enquiries and bookings never receive a counter. The shared inbox also rejects direct saves and notification failures for measurement. Keep tool mocking enabled for QA. Never run a production voice write to test measurement.
+- Each hour the existing Worker schedule checks for `lf_enquiry_daily`. If present, it deletes dates at least 90 calendar days before today in Chicago. The active window includes today and the preceding 89 dates. Cleanup runs through a collection pause and without traffic. A missed check catches up on the next run. Investigate `[enquiry metrics] retention cleanup unavailable` if it appears in Worker logs.
+- This cleanup never creates a table or deletes Forms, calendar, conversation or notification records. A database restore can bring back old totals. Verify the cleanup on the restored database before reporting.
+- Keep `observability.redact_query_string` enabled in Wrangler and on the Worker. Check a synthetic request with a unique path and harmless query value in Workers Logs. Verify the path is visible and the query key and value are absent. This applies to new request URLs. It cannot erase earlier logs, redact arbitrary application messages or remove IP addresses from headers.
+- Concurrent increments use an atomic upsert. Browser engagement counts are untrusted diagnostics. Delivery and calendar behavior are independent of telemetry failure.
 
 ## Verification and release boundary
 
@@ -99,4 +99,4 @@ For home placements, `new_site`, `site_move` and `apps` identify the three illus
 
 The [read-only report](../scripts/measurement/report.sql) contains two result sets for Outcomes, Journey and Placements. Set both date ranges to the same inclusive Chicago days. Treat an empty period as unknown and check coverage before reporting zeros. Compare comparable periods. On small samples report counts and use task checks to assess clarity.
 
-**Rollback.** Refresh the private deployment, agent, procedure, menu and CMS revision reference immediately before any release. For a measurement-only release restore the recorded Worker version or a normal build. Verify that measurement markers disappear and the collector stops accepting counts. Leave stored totals in place for review. If a later change also modifies Alex and site callbacks, restore compatible agent and procedure versions before reverting dependent site code. Restore CMS revisions separately only when those pages changed. Never restore an entire database over new enquiries.
+**Rollback.** Refresh the private deployment, agent, procedure, menu and CMS revision reference immediately before any release. For a measurement-only release restore the recorded Worker version or a normal build. Verify that measurement markers disappear and the collector stops accepting counts. Keep the hourly expiry check in place while paused. If rolling back to code that lacks cleanup, restore the cleanup before any totals reach their expiry date. If a later change also modifies Alex and site callbacks, restore compatible agent and procedure versions before reverting dependent site code. Restore CMS revisions separately only when those pages changed. Never restore an entire database over new enquiries.

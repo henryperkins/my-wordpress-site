@@ -9,10 +9,10 @@ export function measurementMode(url: URL, mode: string | undefined, dev: boolean
 	if (mode === "verify" && dev && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) return mode;
 }
 
-export function excluded(request: Request, signedIn: boolean, webhook = false): boolean {
+export function excluded(request: Request, signedIn: boolean): boolean {
 	const h = request.headers;
 	if (signedIn || h.has("X-Lakefront-QA") || h.get("DNT") === "1" || h.get("Sec-GPC") === "1") return true;
-	if (!webhook && h.has("Authorization")) return true;
+	if (h.has("Authorization")) return true;
 	if (/(?:^|;\s*)(?:astro-session|emdash-edit-mode|lf_qa)=/.test(h.get("Cookie") ?? "")) return true;
 	const url = new URL(request.url);
 	return ["_preview", "lf_qa"].some(key => url.searchParams.has(key));
@@ -25,6 +25,20 @@ const localDay = new Intl.DateTimeFormat("en-CA", {
 export function chicagoDay(time: Date): string {
 	const parts = Object.fromEntries(localDay.formatToParts(time).map(p => [p.type, p.value]));
 	return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+// The table is optional. Keep expiring old totals after a pause, even with no new
+// traffic. Calendar arithmetic on the reporting date handles 23- and 25-hour days.
+export async function expireCounts(db: D1Database, scheduledTime: number) {
+	try {
+		const present = await db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'lf_enquiry_daily'").first();
+		if (!present) return;
+		// Today plus the preceding 89 Chicago dates.
+		await db.prepare("DELETE FROM lf_enquiry_daily WHERE day <= date(?, '-90 days')")
+			.bind(chicagoDay(new Date(scheduledTime))).run();
+	} catch {
+		console.error("[enquiry metrics] retention cleanup unavailable");
+	}
 }
 
 // The table is created separately before enablement. No raw event log or

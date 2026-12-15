@@ -11,8 +11,8 @@
 	},
 	// Keep variables set in the dashboard (e.g. EMDASH_SITE_URL) instead of deleting them on deploy
 	"keep_vars": true,
-	// Persist plugin failures so the sandbox workaround can be verified after deployment.
-	"observability": { "enabled": true, "head_sampling_rate": 1 },
+	// Keep diagnostics without query strings (searches, form recovery and preview links).
+	"observability": { "enabled": true, "head_sampling_rate": 1, "redact_query_string": true },
 	// Smart Placement was turned on in the dashboard; a deploy without this key turns it off again.
 	"placement": { "mode": "smart" },
 	"previews": {

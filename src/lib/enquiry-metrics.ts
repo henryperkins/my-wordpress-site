@@ -18,8 +18,8 @@ export type Placement = typeof placements[number];
 export type Route = typeof routes[number];
 export type BrowserAction = typeof browserActions[number];
 export type BrowserCount = [BrowserAction, PublicPage, Placement, Route, typeof devices[number]];
-export type Outcome = "form_saved" | "review_saved" | "voice_saved" | "booking_attempt" | "booking_confirmed" | "alert_failed";
-export type OutcomeCount = [Outcome, "contact" | "consultation", "server", Route, "unknown"];
+export type Outcome = "form_saved" | "review_saved" | "alert_failed";
+export type OutcomeCount = [Outcome, "contact" | "consultation", "server", "write" | "meet", "unknown"];
 export type Count = BrowserCount | OutcomeCount;
 
 export function pageGroup(pathname: string): PublicPage {

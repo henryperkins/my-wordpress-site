@@ -4,6 +4,18 @@ import { isBrowserCount, type BrowserCount } from "../../src/lib/enquiry-metrics
 const verify = process.env.PUBLIC_LAKEFRONT_METRICS === "verify";
 
 if (!verify) {
+	test("the main policy explains the disabled counters, opt-outs and separate providers", async ({ page, baseURL }) => {
+		test.skip(!baseURL || !["localhost", "127.0.0.1"].includes(new URL(baseURL).hostname));
+		await page.goto("/privacy");
+		const policy = page.locator(".lfw-legal__body");
+		for (const disclosure of ["optional enquiry counters are off", "90 days", "Global Privacy Control",
+			"Do Not Track", "directly through Alex", "Google Tag Manager", "_gcl_ls", "Cal.com",
+			"ElevenLabs", "Cloudflare Web Analytics", "query strings"]) {
+			await expect(policy).toContainText(disclosure);
+		}
+		await expect(policy.getByRole("link", { name: "arrange a consultation by email" })).toHaveAttribute("href", "/consultation#enquiry");
+	});
+
 	test("a normal build does not enable collection on a preview", async ({ page, baseURL }) => {
 		test.skip(!baseURL || !["localhost", "127.0.0.1"].includes(new URL(baseURL).hostname));
 		await page.goto("/contact");
@@ -153,7 +165,7 @@ if (verify) test.describe("anonymous enquiry measurement", () => {
 		await popup.close();
 	});
 
-	test("QA and privacy opt-outs do not send engagement or mark form saves", async ({ page }) => {
+	test("QA visits do not send engagement or mark form saves", async ({ page }) => {
 		const rows = await watch(page);
 		const qa = await page.goto("/contact?lf_qa=1");
 		expect(qa!.headers()["cache-control"]).toContain("no-store");
@@ -161,11 +173,16 @@ if (verify) test.describe("anonymous enquiry measurement", () => {
 		await page.context().addCookies([{ name: "lf_qa", value: "1", url: page.url() }]);
 		await page.goto("/contact");
 		await expect(page.locator("[name=lf_measure]")).toHaveCount(0);
-		await page.context().clearCookies();
-		await page.addInitScript(() => Object.defineProperty(navigator, "globalPrivacyControl", { value: true }));
+		expect(rows).toEqual([]);
+	});
+
+	for (const signal of ["globalPrivacyControl", "doNotTrack"]) test(`${signal} suppresses engagement and form markers`, async ({ page }) => {
+		const rows = await watch(page);
+		await page.addInitScript(key => Object.defineProperty(navigator, key, { value: key === "doNotTrack" ? "1" : true }), signal);
 		await page.goto("/consultation#enquiry");
 		await expect(page.locator("[name=lf_measure]")).toBeDisabled();
 		await page.locator("input[name=name]").fill("Test");
+		expect(await page.locator("[data-enquiry] form").evaluate((f: HTMLFormElement) => new FormData(f).has("lf_measure"))).toBe(false);
 		await page.waitForTimeout(1500);
 		expect(rows).toEqual([]);
 	});

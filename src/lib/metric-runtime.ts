@@ -9,7 +9,8 @@ export function pageMeasurement(url: URL, signedIn: boolean, cookie?: string | n
 	return measurementMode(url, import.meta.env.PUBLIC_LAKEFRONT_METRICS, import.meta.env.DEV);
 }
 
-export function outcomeCounter(request: Request, signedIn: boolean, webhook = false): CountOutcome | undefined {
-	if (!pageMeasurement(new URL(request.url), signedIn) || excluded(request, signedIn, webhook)) return;
+export function outcomeCounter(request: Request, signedIn: boolean): CountOutcome | undefined {
+	const url = new URL(request.url);
+	if (!/^\/api\/enquiry\/?$/.test(url.pathname) || !pageMeasurement(url, signedIn) || excluded(request, signedIn)) return;
 	return row => waitUntil(writeCounts(env.DB, [row]));
 }

@@ -38,12 +38,12 @@ test("QA, preview, signed-in, and privacy preferences are excluded on the server
 		["Sec-GPC", "1"], ["DNT", "1"], ["Cookie", "other=a; astro-session=example"],
 		["Cookie", "lf_qa=1"], ["Cookie", "emdash-edit-mode=true"], ["X-Lakefront-QA", "1"],
 	]) {
-		for (const webhook of [true, false]) assert.equal(excluded(request([click], { [key]: value }), false, webhook), true);
+		assert.equal(excluded(request([click], { [key]: value }), false), true);
 	}
 	for (const name of ["lf_qa", "_preview"]) assert.equal(excluded(request([click], {}, url.href+"?"+name+"=1"), false), true);
 	const auth = request([click], { Authorization: "Bearer synthetic" });
 	assert.ok(excluded(auth, false));
-	assert.ok(!excluded(auth, false, true));
+	assert.ok(excluded(request([click], { Authorization: "Bearer synthetic" }, home + "/api/alex/enquiry"), false));
 });
 
 test("only fixed same-origin browser tuples pass, never URLs, values, extra keys, or server outcomes", async () => {
@@ -89,7 +89,7 @@ test("daily increments aggregate without raw records and keep the next day separ
 	db.close();
 });
 
-test("the baseline report keeps bookings and voice saves separate, with reviewed forms included exactly once", () => {
+test("the report marks direct Alex outcomes as unmeasured and counts reviewed forms exactly once", () => {
 	const db = new DatabaseSync(":memory:");
 	const sql = (file: string) => readFileSync(new URL("../scripts/measurement/" + file + ".sql", import.meta.url), "utf8");
 	db.exec(sql("schema"));
@@ -102,16 +102,27 @@ test("the baseline report keeps bookings and voice saves separate, with reviewed
 	insert.run("2027-01-17", "review_saved", "contact", "server", "write", "unknown", 2);
 	insert.run("2027-01-18", "review_saved", "contact", "server", "write", "unknown", 3);
 	insert.run("2027-01-07", "review_saved", "consultation", "server", "meet", "unknown", 1);
-	insert.run("2027-01-07", "voice_saved", "consultation", "server", "alex", "unknown", 1);
-	insert.run("2027-01-07", "booking_confirmed", "consultation", "server", "alex", "unknown", 1);
+	insert.run("2027-01-07", "alex_opened", "consultation", "assistant", "alex", "mobile", 1);
+	for (const event of ["voice_saved", "booking_attempt", "booking_confirmed", "alert_failed"]) {
+		assert.throws(() => insert.run("2027-01-08", event, "consultation", "server", "alex", "unknown", 1), /CHECK/);
+	}
+	// A report run against the earlier table layout must still ignore direct Alex records.
+	db.exec("PRAGMA ignore_check_constraints = ON");
+	insert.run("2027-01-08", "alert_failed", "consultation", "server", "alex", "unknown", 1);
+	insert.run("2027-01-08", "voice_saved", "consultation", "server", "alex", "unknown", 1);
+	db.exec("PRAGMA ignore_check_constraints = OFF");
 	insert.run("2027-01-07", "cta_seen", "home", "hero", "write", "mobile", 17);
 	insert.run("2027-01-07", "cta_selected", "home", "hero", "write", "mobile", 3);
 	const row = summary();
 	assert.equal(row.project_forms, 6);
 	assert.equal(row.email_consults, 1);
 	assert.equal(row.reviewed_saves, 3);
-	assert.equal(row.direct_voice_saves, 1);
-	assert.equal(row.accepted_bookings, 1);
+	assert.equal(row.direct_voice_saves, null);
+	assert.equal(row.accepted_bookings, null);
+	assert.equal(row.booking_tried, null);
+	assert.equal(row.first_alert_failures, 0);
+	assert.equal(row.alex_opened, 1);
+	assert.equal(row.days_with_activity, 3);
 	assert.deepEqual(db.prepare(placements).all().map(r => Object.values(r)), [["home", "hero", "write", "mobile", 17, 3]]);
 	db.close();
 });

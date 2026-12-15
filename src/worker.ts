@@ -1,6 +1,7 @@
 import handler, { EmDashWorker, PluginBridge } from "@emdash-cms/cloudflare/worker";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { checkAlexNotifications } from "./lib/alex-monitor";
+import { expireCounts } from "./lib/metric-store";
 import { publicCacheUrl } from "./lib/public-cache-url";
 
 export { PluginBridge };
@@ -34,6 +35,7 @@ export default class LakefrontWorker extends EmDashWorker {
 		const maintenance = super.scheduled(controller);
 		if (new Date(controller.scheduledTime).getUTCMinutes() === 0 && this.env.DB) {
 			this.ctx.waitUntil(checkAlexNotifications(this.env.DB, controller.scheduledTime));
+			this.ctx.waitUntil(expireCounts(this.env.DB, controller.scheduledTime));
 		}
 		return maintenance;
 	}

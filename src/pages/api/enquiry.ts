@@ -78,8 +78,8 @@ export const POST: APIRoute = async ({ request, url, locals, cookies }) => {
 		const source = form.get("lf_measure");
 		const count = source === "form" || source === "review" ? outcomeCounter(request, !!locals.user) : undefined;
 		await deliverEnquiry(parsed.enquiry, token, await openEnquiryInbox(locals, url.origin), parsed.spam, count, source === "review");
-	} catch (error) {
-		console.error("[enquiry] send failed", error);
+	} catch {
+		console.error("[enquiry] send failed");
 		return wantsJson ? json({ ok: false, message: FAILED }, 502) : back("failed", parsed.enquiry);
 	}
 	return success();
