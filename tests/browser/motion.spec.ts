@@ -1,5 +1,9 @@
 import { expect, test, type Locator } from "@playwright/test";
 
+// Run with PUBLIC_LAKEFRONT_MOTION=current against the opt-out build to
+// exercise the original one-shot sweep separately from the public default.
+const timedSweep = process.env.PUBLIC_LAKEFRONT_MOTION === "current";
+
 const atRest = (area: Locator) => expect.poll(() =>
 	area.evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a.playState === "running").length),
 ).toBe(0);
@@ -159,7 +163,7 @@ test("reversing the menu during dismissal keeps focus and links usable", async (
 	await expect(page).toHaveURL(/\/services#growth$/);
 });
 
-test("each service drawing responds to keyboard focus and the lighthouse sweeps only once", async ({ page }) => {
+test("each service drawing responds to keyboard focus without starting a timed sweep", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.goto("/");
 	const cards = page.locator(".lfw-paths--prints .lfw-path--go");
@@ -170,6 +174,12 @@ test("each service drawing responds to keyboard focus and the lighthouse sweeps 
 		await card.getByRole("link").focus();
 		await expect(card.locator(layer)).not.toHaveCSS("transform", "none");
 	}
+	await expect(light).not.toHaveAttribute("data-lit");
+});
+
+if (timedSweep) test("the original lighthouse sweeps only once", async ({ page }) => {
+	await page.goto("/");
+	const light = page.locator(".harbor-light");
 	await light.scrollIntoViewIfNeeded();
 	await expect(light).toHaveAttribute("data-lit", "");
 	await atRest(light);
@@ -178,6 +188,32 @@ test("each service drawing responds to keyboard focus and the lighthouse sweeps 
 	await light.scrollIntoViewIfNeeded();
 	await expect(light).toHaveAttribute("data-lit", "");
 	expect(await light.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+});
+
+if (!timedSweep) test("the lighthouse beam and reflection follow scrolling in both directions", async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.goto("/");
+	const light = page.locator("[data-illustrations] .harbor-light");
+	await light.evaluate(async () => { await document.fonts.ready; });
+	const beam = light.locator(".harbor-sweep");
+	const glint = light.locator(".harbor-glint");
+	const position = async (top: number) => {
+		await light.evaluate((el, y) => {
+			scrollTo({ top: scrollY + el.getBoundingClientRect().top - y, behavior: "instant" });
+		}, top);
+	};
+	await position(500);
+	await expect(beam).toHaveCSS("rotate", /^[1-9]/);
+	await expect(glint).toHaveCSS("translate", /^-/);
+	const angle = await beam.evaluate(el => getComputedStyle(el).rotate);
+	await position(100);
+	await expect(beam).toHaveCSS("rotate", /^-/);
+	await expect(glint).toHaveCSS("translate", /^[1-9]/);
+	await position(500);
+	await expect(beam).toHaveCSS("rotate", angle);
+	await expect(light).not.toHaveAttribute("data-lit");
+	await expect(light).not.toHaveAttribute("data-sweeping");
+	expect(await light.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
 });
 
 test("reduced motion preserves immediate states without movement or stagger", async ({ page }) => {
@@ -237,16 +273,20 @@ test("returning to a wide screen or re-enabling motion cannot restart a finished
 
 	const tower = page.locator(".harbor-light");
 	await tower.scrollIntoViewIfNeeded();
-	await expect(tower).toHaveAttribute("data-lit", "");
+	const beam = tower.locator(".harbor-sweep");
+	if (timedSweep) await expect(tower).toHaveAttribute("data-lit", "");
+	else await expect(beam).not.toHaveCSS("rotate", "none");
 	await page.emulateMedia({ reducedMotion: "reduce" });
+	await expect(beam).toHaveCSS("rotate", "none");
 	await expect.poll(() => tower.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
 	await page.emulateMedia({ reducedMotion: "no-preference" });
 	await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 	expect(await tower.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
 	await expect(tower).not.toHaveAttribute("data-sweeping");
+	if (!timedSweep) await expect(beam).not.toHaveCSS("rotate", "none");
 });
 
-test("a cancelled lighthouse sweep retires even before a preference change reaches its listener", async ({ page }) => {
+if (timedSweep) test("a cancelled lighthouse sweep retires even before a preference change reaches its listener", async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: "no-preference" });
 	await page.goto("/");
 	// Hold the first frame so the test always interrupts the sweep, even on a busy runner.

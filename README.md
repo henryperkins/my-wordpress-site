@@ -12,6 +12,8 @@ The Lakefront Digital marketing site as an [EmDash](https://docs.emdashcms.com/t
 - Header and footer from CMS menus (the footer repeats the primary menu); logo, title and tagline from Site Settings (the tagline is the footer's line under the logo)
 - Vector logo (SVG) in `public/brand/`, Manrope + Source Sans 3 (Astro fonts), Lucide icons, 13 bundled photos
 
+See [Illustrated homepage](docs/illustration-motion.md) for the scroll effects, optional service covers, accessible fallbacks and local browser checks.
+
 ## Routes
 
 | Page | Route | Source |

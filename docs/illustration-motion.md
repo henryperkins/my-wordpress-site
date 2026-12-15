@@ -1,24 +1,22 @@
-# Illustrated homepage experiment
+# Illustrated homepage
 
-Scroll effects and service covers are off by default. There is no CMS migration, route change, stored preference or request parameter. A build variable selects a design for one isolated Worker.
+The public homepage follows native scrolling. Visitors can select a service drawing to see a larger version, or use the text link to go straight to the service. EmDash edit mode keeps the original editable blocks. No CMS migration, stored preference or request parameter is required.
 
-| `PUBLIC_LAKEFRONT_MOTION` | Home page |
+| `PUBLIC_LAKEFRONT_MOTION` at build time | Home page |
 | --- | --- |
-| Unset or unrecognized | The original timed lighthouse sweep and ordinary service links |
-| `flow` | Scroll the existing artwork. Keep the ordinary service grid. |
-| `covers` | Flow with a second action on each of the four service drawings |
-
-The two illustrated builds render on `/` outside EmDash edit mode. The experiment adds no comparison controls to the site. The preview bar, film controls and offline link handling belong to the separate review files.
+| Unset or `covers` | Scroll effects and optional controls on the four service drawings |
+| `flow` | Scroll effects with the original service grid |
+| `current` or an unrecognized value | The original timed lighthouse sweep and ordinary service links |
 
 ## Compact homepage spacing
 
-All three branch builds use the selected tighter spacing around the illustrated Chicago header. It removes up to 24 CSS pixels of vertical space on compact screens, with the original gaps restored as space allows. At 360 × 741 the skyline keeps its 169 px width. At 390 × 844 the original spacing already fits. Short screens with the copy above the drawing, desktop layouts and alternative CMS photos keep their earlier spacing. This works without JavaScript or motion.
+The illustrated Chicago header removes up to 24 CSS pixels of vertical space on compact screens, with the original gaps restored as space allows. At 360 × 741 the skyline keeps its 169 px width. At 390 × 844 the original spacing already fits. Short screens with the copy above the drawing, desktop layouts and alternative CMS photos keep their earlier spacing. This works without JavaScript or motion.
 
 ## What to try
 
 Scroll a little way down Chicago, switch to night and scroll back. The sailboat, its wake, clouds, gulls and compass follow distance. The switch still owns day and night. The existing wide-screen entrance and pointer response use their original transform animations. A panel hero, an uploaded photo, a different bundled photo or a later hero keeps its existing rendering.
 
-On the way to the services grid, watch each drawing come together. The text link keeps its original destination. With covers enabled, activating the drawing opens an illustrated version of that same CMS card. All four or Escape returns to the original button. The controls for previous and next replace the selected fragment in the same history entry. Back closes the sequence and Forward reopens it. Ordinary scrolling never writes to history.
+On the way to the services grid, watch each drawing come together. The text link keeps its original destination. With covers enabled, activating the drawing opens an illustrated version of that same CMS card. Choose **All four** or press Escape to return to the original button. The controls for previous and next replace the selected fragment in the same history entry. Back closes the sequence and Forward reopens it. Ordinary scrolling never writes to history.
 
 | Direct fragment | Drawing |
 | --- | --- |
@@ -33,7 +31,7 @@ Desktop sheets can overlap if every sheet fits below the header, the viewport is
 
 The dial has its own SVG so its ticks can rotate without repainting the illustration and chart. On stacked WebKit layouts the sky, clouds, city and foreground occupy separate SVG surfaces. They reuse the original paths, retain the horizon marks above the compass and leave the wide entrance alone.
 
-The harbor light and its reflection track the scroll instead of playing a second timed sweep. The nine closing strokes start at the entering edge. Each dash uses the rendered path length because the SVG stretches independently in each direction.
+The harbor light and its reflection follow scrolling in both directions. The nine closing strokes start at the entering edge. Each dash uses the rendered path length because the SVG stretches independently in each direction.
 
 ## Runtime and accessibility
 
@@ -41,7 +39,7 @@ One passive scroll listener schedules at most one outstanding animation frame. G
 
 ## Local verification
 
-Use Node 24 and the pinned pnpm. Run this only in a separate checkout with disposable local data and `remoteBindings: false`. Set the variable in that checkout's ignored `.env.local` before starting Astro or building. The full project suite creates its own temporary site with the default experience. The new suite expects a populated local build with `covers`, the site's four standard home cards, and no external integrations.
+Use Node 24 and the pinned pnpm. Run this only in a separate checkout with disposable local data and `remoteBindings: false`. Leave the build variable unset for the default experience. The seeded browser tests create a temporary site. The focused motion tests expect a compiled local build with the site's four standard home cards and no external integrations.
 
 ```sh
 corepack pnpm install --frozen-lockfile
@@ -54,6 +52,6 @@ corepack pnpm preview --host 127.0.0.1 --port 4372
 PLAYWRIGHT_BASE_URL=http://127.0.0.1:4372 corepack pnpm exec playwright test -c tests/motion/playwright.config.ts
 ```
 
-Use the setup instructions in the README only for an empty local site. Switching among the three builds does not require a reset. For a fair comparison match the typography, device scale, viewport, scroll position and lighting. The reference homepage uses System sans. Capture a phone's first menu opening in a fresh context. Run performance trials without other browser suites or builds competing for CPU.
+Use the setup instructions in the README only for an empty local site. To test the original timed sweep, set `PUBLIC_LAKEFRONT_MOTION=current` in the shell for both the build and the browser tests, then run `pnpm test:browser motion.spec.ts` against that preview. Switching builds does not require a database reset. For a fair comparison match the typography, device scale, viewport, scroll position and lighting. The reference homepage uses System sans. Capture a phone's first menu opening in a fresh context. Run performance trials without other browser suites or builds competing for CPU.
 
-Physical iPhone Safari, VoiceOver and a low-power device remain important before release. No deployment is part of these checks.
+Also check Safari on a physical iPhone, VoiceOver and a low-power device when available. The commands above run locally.

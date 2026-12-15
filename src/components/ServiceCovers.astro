@@ -3,7 +3,7 @@ import styles from "../styles/service-covers.css?inline";
 import Icon from "./Icon.astro";
 ---
 
-{/* Only emit the experiment’s CSS when this component actually renders. */}
+{/* Keep these styles off pages that do not render this component. */}
 <style is:inline set:html={styles}></style>
 
 {/* One inert pattern. The selected page supplies the art, copy and sanitized

@@ -2,7 +2,7 @@
 import styles from "../styles/illustration-flow.css?inline";
 ---
 
-{/* Only emit the experiment’s CSS when this component actually renders. */}
+{/* Keep these styles off pages that do not render this component. */}
 <style is:inline set:html={styles}></style>
 <script>
 	import { followIllustrations } from "../scripts/illustration-flow";

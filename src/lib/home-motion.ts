@@ -1,9 +1,9 @@
 import { getRequestContext } from "emdash";
 
 // Never vary a cached page by query string or replace the editable block
-// tree under a CMS selection. Missing and unknown values retain Current.
+// tree under a CMS selection. An explicit opt-out keeps the original grid.
 export function homeMotion(pathname: string) {
-	const mode = import.meta.env.PUBLIC_LAKEFRONT_MOTION;
+	const mode = import.meta.env.PUBLIC_LAKEFRONT_MOTION ?? "covers";
 	if (pathname !== "/" || (mode !== "flow" && mode !== "covers") || getRequestContext()?.editMode) return;
 	return mode;
 }
