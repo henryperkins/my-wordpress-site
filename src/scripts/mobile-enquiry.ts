@@ -37,7 +37,15 @@ export function mobileEnquiry(bar: HTMLElement) {
 			const rect = element.getBoundingClientRect();
 			return rect.height > 0 && rect.bottom > top && rect.top < bottom;
 		};
-		const section = Array.from(sections).find(visible);
+		const visibleHeight = (element: Element) => {
+			const rect = element.getBoundingClientRect();
+			return Math.max(0, Math.min(rect.bottom, bottom) - Math.max(rect.top, top));
+		};
+		// A service panel below a visible overview section is the more specific context.
+		const section = Array.from(sections).filter(visible).reduce<Element | undefined>(
+			(best, item) => !best || visibleHeight(item) > visibleHeight(best) ? item : best,
+			undefined,
+		);
 		const panel = section?.querySelector("[role=tabpanel].is-active");
 		const service = serviceKey(article?.dataset.articleService) ?? pageService(location.pathname, panel?.id, section?.id);
 		const href = projectHref(service);

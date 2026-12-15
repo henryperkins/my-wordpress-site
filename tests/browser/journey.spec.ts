@@ -146,6 +146,28 @@ if (full) test.describe("staged contact routes", () => {
 		}
 	});
 
+	test("a review link still fills the draft after its first new tab is closed", async ({ page }) => {
+		const { saves } = await fixture(page);
+		await page.goto("/services#performance");
+		await page.locator("#performance [data-alex-trigger]").click();
+		await page.getByRole("button", { name: "Start voice call" }).click();
+		expect(await offer(page)).toBe("link_shown");
+		const review = page.locator("[data-alex-action] a");
+		const first = page.waitForEvent("popup");
+		await review.click();
+		const firstTab = await first;
+		await expect(firstTab.locator("[name=notes]")).toHaveValue(brief.notes);
+		await firstTab.close();
+		const second = page.waitForEvent("popup");
+		await review.click();
+		const secondTab = await second;
+		await expect(secondTab.locator("[name=name]")).toHaveValue(brief.name);
+		await expect(secondTab.locator("[name=notes]")).toHaveValue(brief.notes);
+		await expect(secondTab.locator("[data-service-key=performance]")).toBeChecked();
+		expect(saves).toEqual([]);
+		await secondTab.close();
+	});
+
 	test("a visitor can correct or abandon an on-page draft without saving", async ({ page }) => {
 		const { saves } = await fixture(page);
 		await page.goto("/contact?service=hosting#enquiry");
@@ -211,6 +233,20 @@ if (full) test.describe("staged contact routes", () => {
 		const bar = page.locator("[data-mobile-enquiry]");
 		const write = bar.locator("[data-mobile-write]");
 		await expect(bar).toBeHidden();
+		await page.evaluate(() => document.fonts.ready);
+		const layout = await page.evaluate(() => {
+			const growth = document.querySelector("#growth")!;
+			const tabs = document.querySelector("[data-tabs]")!;
+			return {
+				growthTop: growth.getBoundingClientRect().top + scrollY,
+				tabsTop: tabs.getBoundingClientRect().top + scrollY,
+			};
+		});
+		await page.evaluate(y => window.scrollTo(0, y), layout.growthTop - 300);
+		await expect(bar).toBeVisible();
+		await expect(write).toHaveAttribute("href", "/contact?service=marketing#enquiry");
+		await page.evaluate(y => window.scrollTo(0, y), layout.tabsTop - 200);
+		await expect(write).toHaveAttribute("href", "/contact?service=performance#enquiry");
 		await page.goto("/#services");
 		await expect(page.locator("#services .lfw-path__go").first()).toBeInViewport();
 		await expect(bar).toBeHidden();

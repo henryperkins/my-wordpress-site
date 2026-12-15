@@ -127,21 +127,28 @@ function review(link: HTMLAnchorElement, fields: AlexFields, local: HTMLFormElem
 			if (prefill(local, fields, call)) stage("draft_filled");
 			return;
 		}
+		if (signal.aborted) return;
 		const tab = window.open(link.href, "_blank");
 		if (!tab) return; // Let the ordinary link work if scripted popups are blocked.
 		event.preventDefault();
 		const listener = new AbortController();
-		signal.addEventListener("abort", () => listener.abort(), { once: true });
-		window.setTimeout(() => listener.abort(), 15000);
+		let timeout = 0;
+		const stop = () => {
+			window.clearTimeout(timeout);
+			signal.removeEventListener("abort", stop);
+			listener.abort();
+		};
+		timeout = window.setTimeout(stop, 15000);
+		signal.addEventListener("abort", stop, { once: true });
 		window.addEventListener("message", (message) => {
 			if (message.source !== tab || message.origin !== location.origin || message.data !== ready) return;
-			listener.abort();
+			stop();
 			if (tab.closed || tab.location.pathname !== link.pathname) return;
 			tab.opener = null;
 			const form = tab.document.querySelector<HTMLFormElement>(formSelector);
 			if (form && prefill(form, fields, call)) stage("draft_filled");
 		}, { signal: listener.signal });
-	}, { once: true });
+	});
 }
 
 type Tool = (args: Record<string, unknown>) => string;
