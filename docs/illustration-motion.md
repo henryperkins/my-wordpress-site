@@ -1,14 +1,18 @@
 # Illustrated homepage experiment
 
-This branch keeps the default rendering in place. There is no CMS migration, route change, stored preference or request parameter. A build variable selects a design for one isolated Worker.
+Scroll effects and service covers are off by default. There is no CMS migration, route change, stored preference or request parameter. A build variable selects a design for one isolated Worker.
 
 | `PUBLIC_LAKEFRONT_MOTION` | Home page |
 | --- | --- |
-| Unset or unrecognized | Current, including the original timed lighthouse sweep |
+| Unset or unrecognized | The original timed lighthouse sweep and ordinary service links |
 | `flow` | Scroll the existing artwork. Keep the ordinary service grid. |
 | `covers` | Flow with a second action on each of the four service drawings |
 
 The two illustrated builds render on `/` outside EmDash edit mode. The experiment adds no comparison controls to the site. The preview bar, film controls and offline link handling belong to the separate review files.
+
+## Compact homepage spacing
+
+All three branch builds use the selected tighter spacing around the illustrated Chicago header. It removes up to 24 CSS pixels of vertical space on compact screens, with the original gaps restored as space allows. At 360 × 741 the skyline keeps its 169 px width. At 390 × 844 the original spacing already fits. Short screens with the copy above the drawing, desktop layouts and alternative CMS photos keep their earlier spacing. This works without JavaScript or motion.
 
 ## What to try
 

@@ -76,6 +76,33 @@ test("the Chicago print leaves both actions visible just above the short-screen 
 	expect((await art.boundingBox())?.width).toBeCloseTo(844 * 0.31, 0);
 });
 
+test("the Chicago cover keeps both actions in view with System sans on compact screens", async ({ page }) => {
+	await page.setViewportSize({ width: 360, height: 741 });
+	await page.goto("/");
+	// Match the public typography on this page without writing any Studio setting.
+	await page.evaluate(async () => {
+		for (const name of ["--font-body", "--font-display"]) {
+			document.documentElement.style.setProperty(name, "system-ui, sans-serif");
+		}
+		await document.fonts.ready;
+	});
+	const hero = page.locator(".lfw-cover");
+	const art = hero.locator(".lfw-cover__art");
+	const actions = hero.locator(".lfw-hero__pair a");
+	await expect(actions).toHaveCount(2);
+	for (const [width, height] of [[360, 741], [375, 741], [390, 741], [412, 741], [601, 741], [360, 844]]) {
+		await page.setViewportSize({ width, height });
+		for (const action of await actions.all()) {
+			await expect(action, width + " × " + height).toBeInViewport({ ratio: 1 });
+		}
+		if (width === 360 && height === 741) expect((await art.boundingBox())!.width).toBeCloseTo(169, 0);
+	}
+	// The larger phone already has room for the original gaps.
+	await page.setViewportSize({ width: 390, height: 844 });
+	await expect(art).toHaveCSS("margin-top", "16px");
+	await expect(hero.locator(".lfw-hero__body")).toHaveCSS("row-gap", "16px");
+});
+
 test("the October hosting rule retains the brand teal beside its lighter night label", async ({ page }) => {
 	await page.goto("/");
 	const eyebrow = page.locator("#hosting .lf-eyebrow");

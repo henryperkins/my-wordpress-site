@@ -389,13 +389,23 @@ h4,
    The lead and eyebrow each wrap again on narrow phones. Only cap the print
    when needed, so taller screens retain the original size and composition. */
 @media (max-width: 900px) and (height > 740px) {
-  /* On wider tablets both heading lines grow with the viewport (2 × 3.2vw
-     at 1.06 leading). Leave the buttons and their focus rings in view. */
-  .lfw-cover__art { max-width: calc(100svh - max(424px, 378px + 6.8vw)); }
+  /* Recover up to 24px around the existing print and copy. Restore the
+     full gaps as the screen gets taller. Narrow phones need another line. */
+  .lfw-cover { --cover-trim: clamp(0px, (818px - 100svh) / 4, 8px); }
+  .lfw-cover .lfw-hero__body {
+    padding-top: calc(var(--space-3) - var(--cover-trim) / 2);
+    gap: calc(var(--space-4) - var(--cover-trim) / 2);
+  }
+  .lfw-cover__art {
+    margin-top: calc(var(--space-4) - var(--cover-trim));
+    /* On wider tablets allow for two heading lines at 3.2vw and 1.06 leading. */
+    max-width: calc(100svh - max(424px, 378px + 6.8vw));
+  }
   @media (max-width: 600px) {
     .lfw-cover__art { max-width: calc(100svh - 532px); }
   }
   @media (max-width: 374px) {
+    .lfw-cover { --cover-trim: clamp(0px, (872px - 100svh) / 5, 8px); }
     .lfw-cover__art { max-width: calc(100svh - 572px); }
   }
   @media (max-width: 339px) {
