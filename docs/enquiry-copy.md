@@ -8,9 +8,9 @@ On the `contact` page, find the version 1 `lf_enquiry` block with anchor `enquir
 
 | Field | Proposed value |
 | --- | --- |
-| Lead (`lead`) | We’ll review your project and Henry will reply by email. |
+| Lead (`lead`) | Henry will review your project and reply by email. |
 | Notes label (`notes_label`) | What would you like your website or app to do? |
-| Notes placeholder (`notes_placeholder`) | For example, let customers order online. |
+| Notes placeholder (`notes_placeholder`) | For example, let customers order online or book appointments. |
 
 Keep the **Start a project** eyebrow, **Tell us about your project** headline and **Send request** button. Keep the existing `footnote` of “Only your name and email are required.” It now appears once below the lead. An omitted `show_website` still offers the current website field inside the disclosure.
 
@@ -30,7 +30,7 @@ On the `consultation` page, use its `lf_enquiry` block (`consultation-form` in t
 
 | Field | Proposed value |
 | --- | --- |
-| Lead (`lead`) | We’ll reply by email to arrange a time. This request doesn’t reserve a slot. |
+| Lead (`lead`) | We’ll email you to arrange a time. Your first consultation is free. |
 | Notes placeholder (`notes_placeholder`) | For example, reaching more local customers. |
 
 Keep **What would you like to cover?**, **Request consultation**, the same required-fields footnote, `show_phone: true` and `show_website: false`. Leave needs, platform and timeline empty. The request has its own confirmation and [Website Consultation inbox](enquiry-inbox.md).

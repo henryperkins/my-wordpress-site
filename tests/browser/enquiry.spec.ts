@@ -62,7 +62,7 @@ for (const [query, expected] of [
 		await page.evaluate(() => document.fonts.ready);
 		const heading = page.locator("#enquiry .lfw-sechead");
 		expect((await heading.boundingBox())!.y).toBeGreaterThanOrEqual((await page.getByRole("banner").boundingBox())!.height);
-		await expect(heading).toContainText(/reply by email/i);
+		await expect(heading).toContainText("Henry will review your project and reply by email.");
 		await expect(page.getByText("Only your name and email are required.", { exact: true })).toHaveCount(1);
 		await expect(page.locator("#enquiry")).not.toContainText("unknown-service");
 		await expect(form.locator("[data-enquiry-labels]")).toHaveText(expected.join(", "));
@@ -76,6 +76,7 @@ for (const [query, expected] of [
 		await expect(aside.getByRole("link", { name: "Book a consultation" })).toHaveAttribute("href", "/consultation#enquiry");
 		await fillReply(form);
 		const notes = form.getByLabel(/What would you like your website or app to do.*Optional/);
+		await expect(notes).toHaveAttribute("placeholder", "For example, let customers order online or book appointments.");
 		const summary = form.locator("summary");
 		await expect(summary).toHaveText("Add project details (optional)");
 		for (const field of [notes, summary, submit]) {
@@ -98,7 +99,7 @@ for (const [query, expected] of [
 
 test("consultation requests an email reply with optional topic and phone only", async ({ page }) => {
 	const form = await openEnquiry(page, "/consultation#enquiry");
-	await expect(page.locator("#enquiry .lfw-lead")).toContainText(/reply by email to arrange a time/);
+	await expect(page.locator("#enquiry .lfw-lead")).toHaveText("We’ll email you to arrange a time. Your first consultation is free.");
 	await expect(form.locator("details, [name=website], [name=needs], [name=timeline], [name=platform]")).toHaveCount(0);
 	await expect(form.getByLabel(/Phone.*Optional/)).toBeVisible();
 	await expect(form.getByLabel(/What would you like to cover.*Optional/)).toBeVisible();
