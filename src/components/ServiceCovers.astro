@@ -46,13 +46,17 @@ import Icon from "./Icon.astro";
 						</g>
 						<path class="cover-north" d="M260 1l-8 24 8-4 8 4Z" />
 						<path d="M18 260h57m370 0h57M260 458v46M95 90h14m-7-7v14m311 318h14m-7-7v14" stroke-width="2"/>
-						<g class="cover-dial">
+					</svg>
+					{/* The rotating scale needs its own surface. Otherwise WebKit
+					    repaints the entire chart every time the dial turns. */}
+					<div class="cover-compass">
+						<svg class="cover-dial" viewBox="0 0 520 520" fill="none" stroke="currentColor" focusable="false">
 							<circle cx="260" cy="260" r="244" stroke-dasharray="1.5 11.2758" stroke-width="6"/>
 							<circle cx="260" cy="260" r="244" stroke-dasharray="2 61.879" stroke-width="15"/>
 							<circle cx="260" cy="35" r="10" fill="var(--harbor-gold)" stroke="var(--lake-navy)" stroke-width="2"/>
 							<path d="M260 17v36m-18-18h36" stroke="var(--lake-navy)" stroke-width="1.6"/>
-						</g>
-					</svg>
+						</svg>
+					</div>
 				</div>
 			</div>
 			<div class="cover-foot">

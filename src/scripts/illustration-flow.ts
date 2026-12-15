@@ -3,6 +3,50 @@
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 const ease = (p: number) => p * p * (3 - 2 * p);
 
+// Keep the mobile WebKit compositor from repainting the city, photograph
+// and windows on every change of bearing. Reuse the actual SVG nodes
+// and the original clip path. The wide entrance keeps its original tree.
+function lakeLayers(lake: HTMLElement): (HTMLElement | SVGElement)[] {
+	if (!CSS.supports("-webkit-backdrop-filter", "blur(0)") || !matchMedia("(max-width: 900px)").matches) return [lake];
+	const clouds = lake.querySelector<SVGGElement>(".lake-clouds");
+	const disc = clouds?.parentElement;
+	const city = clouds?.ownerSVGElement;
+	const boat = lake.querySelector<SVGGElement>(".lake-voyage");
+	const dial = lake.querySelector<SVGGElement>(".lake-bearings");
+	const pointer = lake.querySelector<SVGPathElement>(".lake-needle");
+	const birds = lake.querySelector<SVGPathElement>(".lake-gulls");
+	if (!clouds || !disc || !city || !boat || !dial || !pointer || !birds) return [lake];
+
+	function layer() {
+		const svg = city!.cloneNode(false) as SVGSVGElement;
+		svg.style.willChange = "transform";
+		return svg;
+	}
+	// Two clipped layers behind the buildings, one for the sky and
+	// another for the moving clouds. Paint servers stay in the original.
+	const sky = layer();
+	const skyMask = disc.cloneNode(false);
+	sky.appendChild(skyMask);
+	while (disc.firstChild && disc.firstChild !== clouds) skyMask.appendChild(disc.firstChild);
+	const wind = layer();
+	wind.appendChild(disc.cloneNode(false)).appendChild(clouds);
+	lake.insertBefore(sky, city);
+	lake.insertBefore(wind, city);
+
+	const foreground = layer();
+	foreground.appendChild(dial);
+	foreground.appendChild(pointer);
+	foreground.appendChild(disc.cloneNode(false)).appendChild(boat);
+	// Keep the horizon marks after the dial, as in the original print.
+	for (let node: Element | null = birds; node;) {
+		const next: Element | null = node.nextElementSibling;
+		foreground.appendChild(node);
+		node = next;
+	}
+	lake.appendChild(foreground);
+	return [clouds, boat, dial, pointer, birds];
+}
+
 // The wave SVG stretches independently on each axis. Its non-scaling
 // strokes, including dashes, are measured in *screen* pixels. Cache the
 // curve segments once, then rescale only after a layout change.
@@ -25,6 +69,7 @@ export function followIllustrations(home: HTMLElement) {
 	const enabled = matchMedia("screen and (prefers-reduced-motion: no-preference) and (forced-colors: none)");
 	const header = document.querySelector<HTMLElement>("[data-header]");
 	const lake = home.querySelector<HTMLElement>(".lfw-cover .lake-print");
+	let moving: (HTMLElement | SVGElement)[] = [];
 	const prints = home.querySelectorAll<HTMLElement>(".lfw-paths--prints .lfw-path__icon");
 	const lights = home.querySelectorAll<SVGSVGElement>(".harbor-light");
 	const waves = Array.from(home.querySelectorAll<SVGSVGElement>(".lfw-closing__lines"), svg => ({
@@ -53,19 +98,20 @@ export function followIllustrations(home: HTMLElement) {
 		}
 
 		if (lake) {
+			if (!moving.length) moving = lakeLayers(lake);
 			// Short phones show the offer before the boat. Wait for the
 			// print to reach the top, then cross while the hull is visible.
 			const start = Math.max(0, top(lake) - inset - 60);
 			track(start, lake.offsetHeight * .77 + 40, p => {
-				if (p === 0) lake.style.removeProperty("--sail");
-				else lake.style.setProperty("--sail", ease(p).toFixed(4));
+				const value = p === 0 ? "" : ease(p).toFixed(4);
+				for (const element of moving) element.style.setProperty("--sail", value);
 			});
 		}
 		const deck = home.querySelector<HTMLElement>(".service-covers:not([hidden])");
 		if (deck) {
 			let start = top(deck) - inset;
 			for (const page of deck.querySelectorAll<HTMLElement>(".service-cover")) {
-				const dial = page.querySelector<SVGGElement>(".cover-dial")!;
+				const dial = page.querySelector<SVGSVGElement>(".cover-dial")!;
 				const span = height - inset;
 				track(start - span, span * 2, p => {
 					dial.style.setProperty("--turn", (72 * (p - .5)).toFixed(2) + "deg");
@@ -124,8 +170,8 @@ export function followIllustrations(home: HTMLElement) {
 			refresh();
 		} else {
 			removeEventListener("scroll", schedule);
-			lake?.style.removeProperty("--sail");
-			for (const dial of home.querySelectorAll<SVGGElement>(".cover-dial")) dial.style.removeProperty("--turn");
+			for (const element of moving) element.style.removeProperty("--sail");
+			for (const dial of home.querySelectorAll<SVGSVGElement>(".cover-dial")) dial.style.removeProperty("--turn");
 			for (const icon of prints) icon.style.removeProperty("--assembly");
 			for (const light of lights) light.style.removeProperty("--sweep");
 			for (const { lines } of waves) for (const { path } of lines) {

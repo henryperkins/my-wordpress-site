@@ -226,3 +226,29 @@ test("forced colors keep the actions and suppress all scroll effects", async ({ 
 	await page.keyboard.press("Escape");
 	await expect(open).toBeFocused();
 });
+
+test("a cold cover link lands on the right drawing and its dial follows native scrolling", async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 940 });
+	await page.goto("/#cover-wordpress");
+	const sheet = page.locator('[data-cover="cover-wordpress"]');
+	await expect(sheet.locator("h2")).toBeFocused();
+	await expect(sheet.locator(".lf-btn")).toBeInViewport();
+	const dial = sheet.locator(".cover-dial");
+	await expect(dial).toBeVisible();
+	await settle(page);
+	const y = await page.evaluate(() => scrollY);
+	const turn = () => dial.evaluate(el => getComputedStyle(el).transform);
+	const initial = await turn();
+	await scroll(page, y + 330);
+	expect(await turn()).not.toBe(initial);
+	await scroll(page, y);
+	expect(await turn()).toBe(initial);
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	await expect.poll(() => dial.evaluate(el => getComputedStyle(el).getPropertyValue("--turn"))).toBe("");
+	const fixed = await turn();
+	await scroll(page, y + 200);
+	expect(await turn()).toBe(fixed);
+	await page.keyboard.press("Escape");
+	await expect(page.locator("#cover-wordpress .cover-open")).toBeFocused();
+	await expect(page.locator("#cover-wordpress")).toBeInViewport();
+});

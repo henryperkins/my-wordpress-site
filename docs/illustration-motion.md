@@ -27,6 +27,8 @@ The IDs follow the service glyph across a reorder. The original website glyph is
 
 Desktop sheets can overlap if every sheet fits below the header, the viewport is at least 1081 by 700 CSS pixels and the primary pointer is fine and supports hover. Cards unpin when their text needs more room or keyboard focus moves through the controls. Phones use solid color and normal flow. The header, direct actions, hosting and consultation remain available throughout.
 
+The dial has its own SVG so its ticks can rotate without repainting the illustration and chart. On stacked WebKit layouts the sky, clouds, city and foreground occupy separate SVG surfaces. They reuse the original paths, retain the horizon marks above the compass and leave the wide entrance alone.
+
 The harbor light and its reflection track the scroll instead of playing a second timed sweep. The nine closing strokes start at the entering edge. Each dash uses the rendered path length because the SVG stretches independently in each direction.
 
 ## Runtime and accessibility
@@ -41,8 +43,8 @@ Use Node 24 and the pinned pnpm. Run this only in a separate checkout with dispo
 corepack pnpm install --frozen-lockfile
 corepack pnpm typecheck
 corepack pnpm test
-corepack pnpm test:browser:seeded
 corepack pnpm exec playwright install chromium webkit firefox
+corepack pnpm test:browser:seeded
 corepack pnpm build
 corepack pnpm preview --host 127.0.0.1 --port 4372
 PLAYWRIGHT_BASE_URL=http://127.0.0.1:4372 corepack pnpm exec playwright test -c tests/motion/playwright.config.ts
