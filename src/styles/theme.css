@@ -272,6 +272,8 @@ search-modal-snippet {
    a button wraps only when it has a line to itself and is still too long. One-line labels keep the 44px and 52px
    heights. Enquiry actions can also use a second line at large text sizes. */
 .lfw-hero__ctas .lf-btn,
+.lfw-invite .lf-btn,
+.lfw-alex[data-guided] .lf-btn,
 .lfw-sechead--row > .lf-btn,
 .lfw-help > .lf-btn,
 .lfw-offer > .lf-btn,
@@ -295,6 +297,8 @@ search-modal-snippet {
 }
 
 .lfw-hero__ctas .lf-btn__label,
+.lfw-invite .lf-btn__label,
+.lfw-alex[data-guided] .lf-btn__label,
 .lfw-help > .lf-btn .lf-btn__label,
 .lfw-offer > .lf-btn .lf-btn__label,
 .lfw-sechead--row > .lf-btn .lf-btn__label {

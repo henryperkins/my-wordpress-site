@@ -87,6 +87,23 @@ if (full) test.describe("staged contact routes", () => {
 		await expect(page.locator("[data-mobile-enquiry]")).toHaveCount(0);
 	});
 
+	test("contact actions reflow at 320px with doubled text", async ({ page }) => {
+		await page.setViewportSize({ width: 320, height: 720 });
+		for (const path of ["/", "/services#performance", "/hosting#e-commerce", "/contact#enquiry", "/consultation#enquiry"]) {
+			await page.goto(path);
+			await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+			await page.evaluate(() => document.fonts.ready);
+			const overflow = await page.evaluate(() => {
+				const controls = document.querySelectorAll(".lfw-journey a, .lfw-invite a, [data-mobile-enquiry] a, #talk-with-alex button, .lfw-panel .lf-btn");
+				return Math.max(document.documentElement.scrollWidth - innerWidth, ...[...controls].map(el => {
+					const rect = el.getBoundingClientRect();
+					return Math.max(-rect.left, rect.right - innerWidth, el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight);
+				}));
+			});
+			expect(overflow, path).toBeLessThanOrEqual(2);
+		}
+	});
+
 	test("the Alex invitation loads controls, never a session, and a review requires a second decision", async ({ page }) => {
 		const { requests, saves, counts } = await fixture(page);
 		await page.goto("/services#performance");
