@@ -267,6 +267,8 @@ if (full) test.describe("staged contact routes", () => {
 			await expect(page.locator("#performance a[data-alex-trigger]")).toBeHidden();
 			await expect(page.locator("#performance a[href*='service=performance']")).toBeVisible();
 			await page.goto("/hosting#e-commerce");
+			await expect(page.locator("html")).toHaveCSS("scroll-behavior", "auto");
+			await expect(page.locator("#e-commerce")).toBeInViewport();
 			await page.getByRole("link", { name: "Tell us about your store" }).click();
 			await expect(page.locator("[data-service-key=wordpress]")).toBeChecked();
 		} finally { await page.close(); }
