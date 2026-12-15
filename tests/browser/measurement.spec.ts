@@ -3,6 +3,21 @@ import { isBrowserCount, type BrowserCount } from "../../src/lib/enquiry-metrics
 
 const verify = process.env.PUBLIC_LAKEFRONT_METRICS === "verify";
 
+test("same-site navigation keeps search and form parameters out of the Referer header", async ({ browser, baseURL }) => {
+	test.skip(!baseURL || !["localhost", "127.0.0.1"].includes(new URL(baseURL).hostname));
+	const page = await browser.newPage({ baseURL, javaScriptEnabled: false });
+	try {
+		const response = await page.goto("/contact?service=hosting&lf_qa=private");
+		expect(response!.headers()["referrer-policy"]).toBe("strict-origin");
+		const navigation = page.waitForRequest(request => request.isNavigationRequest() && new URL(request.url()).pathname === "/privacy");
+		await page.locator('footer a[href="/privacy"]').click();
+		const nextRequest = await navigation;
+		expect(await nextRequest.headerValue("referer")).toBe(new URL("/", baseURL).href);
+	} finally {
+		await page.close();
+	}
+});
+
 if (!verify) {
 	test("the main policy explains the disabled counters, opt-outs and separate providers", async ({ page, baseURL }) => {
 		test.skip(!baseURL || !["localhost", "127.0.0.1"].includes(new URL(baseURL).hostname));

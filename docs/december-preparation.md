@@ -79,6 +79,7 @@ Availability lookups go directly from ElevenLabs to Cal.com. Use the filtered wi
 - Each hour the existing Worker schedule checks for `lf_enquiry_daily`. If present, it deletes dates at least 90 calendar days before today in Chicago. The active window includes today and the preceding 89 dates. Cleanup runs through a collection pause and without traffic. A missed check catches up on the next run. Investigate `[enquiry metrics] retention cleanup unavailable` if it appears in Worker logs.
 - This cleanup never creates a table or deletes Forms, calendar, conversation or notification records. A database restore can bring back old totals. Verify the cleanup on the restored database before reporting.
 - Keep `observability.redact_query_string` enabled in Wrangler and on the Worker. Check a synthetic request with a unique path and harmless query value in Workers Logs. Verify the path is visible and the query key and value are absent. This applies to new request URLs. It cannot erase earlier logs, redact arbitrary application messages or remove IP addresses from headers.
+- Public pages send `Referrer-Policy: strict-origin`. This keeps page paths and queries out of the browser’s next Referer header, including same-site navigation. Worker URL redaction alone does not scrub that header. Other sites and custom clients control the referrers they send.
 - Concurrent increments use an atomic upsert. Browser engagement counts are untrusted diagnostics. Delivery and calendar behavior are independent of telemetry failure.
 
 ## Verification and release boundary

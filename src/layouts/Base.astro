@@ -33,6 +33,8 @@ const { title, pageTitle, description, image, canonical, robots, type = "website
 
 // Alex runs in this document's shadow DOM. EmDash supplies its restrictive default on other routes.
 Astro.response.headers.set("Permissions-Policy", "camera=(), microphone=(self), geolocation=(), payment=()");
+// Worker URL redaction doesn't cover the Referer header on the next same-site request.
+Astro.response.headers.set("Referrer-Policy", "strict-origin");
 
 // Cache hints set here would arrive after the headers are sent; pages set them through lib/cache.ts instead.
 const [settingsResult, { menus }] = await Promise.all([getSiteSettingsWithCacheHint(), loadMenus()]);
