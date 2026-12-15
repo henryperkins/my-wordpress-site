@@ -11,6 +11,12 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 // project root so it cannot pick up a developer's .wrangler database or .dev.vars.
 const root = fileURLToPath(new URL("..", import.meta.url));
 const dir = await mkdtemp(join(tmpdir(), "lakefront-browser-"));
+const args = process.argv.slice(2);
+const measurement = args[0] === "--measurement";
+if (measurement) {
+	args.shift();
+	process.env.PUBLIC_LAKEFRONT_METRICS = "verify";
+}
 let server;
 try {
 	for (const name of [
@@ -38,7 +44,11 @@ try {
 	// Let Vite compile the first public page before browser timeouts start.
 	const home = await fetch(origin + "/", { redirect: "error" });
 	if (!home.ok || !(await home.text()).includes("data-header")) throw new Error("Local homepage failed to render");
-	const child = spawn(process.execPath, [fileURLToPath(import.meta.resolve("@playwright/test/cli")), "test", ...process.argv.slice(2)], {
+	if (measurement) {
+		const { checkLocalCounters } = await import("./measurement/check-local.mjs");
+		await checkLocalCounters(dir, origin);
+	}
+	const child = spawn(process.execPath, [fileURLToPath(import.meta.resolve("@playwright/test/cli")), "test", ...args], {
 		cwd: root, stdio: "inherit", env: { ...process.env, PLAYWRIGHT_BASE_URL: origin },
 	});
 	const [code] = await once(child, "exit");

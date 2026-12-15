@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createHash, randomBytes } from "node:crypto";
+import type { CountOutcome } from "../src/lib/metric-store.ts";
+import type { OutcomeCount } from "../src/lib/enquiry-metrics.ts";
 import { handleAlexEnquiry } from "../src/lib/alex-enquiry.ts";
 import { alexAgentId } from "../src/lib/elevenlabs.ts";
 import type { FormDefinition } from "@emdash-cms/plugin-forms";
@@ -381,12 +383,12 @@ const alex = {
 	intent: "consultation", name: "Robin Lee", email: "robin+web@example.com",
 };
 
-async function submit(inbox: EnquiryInbox, changes: Record<string, unknown> = {}, key = credential) {
+async function submit(inbox: EnquiryInbox, changes: Record<string, unknown> = {}, key = credential, count?: CountOutcome) {
 	const request = new Request("https://lakefrontdigital.io/api/alex/enquiry", {
 		method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
 		body: JSON.stringify({ ...alex, ...changes }),
 	});
-	const response = await handleAlexEnquiry(request, verifier, async () => inbox);
+	const response = await handleAlexEnquiry(request, verifier, async () => inbox, count);
 	assert.match(response.headers.get("cache-control")!, /no-store/);
 	const body = await response.text();
 	assert.doesNotMatch(body, /@|Robin|conv_synthetic/);
@@ -484,7 +486,7 @@ test("Alex distinguishes failed inbox storage from a persisted request with a fa
 
 import { handleAlexBooking, consultationEvent, type Attempt } from "../src/lib/alex-booking.ts";
 
-function bookingFixture() {
+function bookingFixture(count?: CountOutcome) {
 	const secret = randomBytes(32).toString("hex");
 	const verifier = createHash("sha256").update(secret).digest("hex");
 	const ledger = new MemoryStorage<Attempt>();
@@ -518,7 +520,7 @@ function bookingFixture() {
 			method: "POST", headers: { Authorization: "Bearer " + auth, "Content-Type": "application/json" },
 			body: JSON.stringify({ ...body, ...changes }),
 		});
-		const response = await handleAlexBooking(request, verifier, async () => ledger, send as typeof fetch, Date.parse("2026-12-01T12:00:00Z"));
+		const response = await handleAlexBooking(request, verifier, async () => ledger, send as typeof fetch, Date.parse("2026-12-01T12:00:00Z"), count);
 		return await response.json() as { status: string; data?: { status: string } };
 	}
 	return { state, body, ledger, invoke };
@@ -595,4 +597,71 @@ test("both daylight saving overlaps use the selected instant, never a guessed of
 		state.data.end = new Date(Date.parse(state.data.start) + 1800000).toISOString();
 		assert.equal((await invoke({ start: state.slot, localTime: "2027-11-07T01:30" })).data?.status, "accepted");
 	}
+});
+
+test("only the first non-spam insert counts, even when an alert fails or changes are retried", async () => {
+	const totals: OutcomeCount[] = [];
+	const count: CountOutcome = row => totals.push(row);
+	let first = true;
+	const { inbox } = fixture(async () => {
+		if (first) { first = false; throw new Error("mail unavailable"); }
+	});
+	await deliverEnquiry(enquiry, token, inbox, true, count);
+	await deliverEnquiry(enquiry, token, inbox, false, count);
+	assert.deepEqual(totals, []);
+	const next = crypto.randomUUID();
+	await deliverEnquiry(enquiry, next, inbox, false, count, true);
+	await deliverEnquiry(enquiry, next, inbox, false, count, true);
+	const consult = { ...enquiry, page: "/consultation/" };
+	await Promise.all([1, 2, 3].map(() => deliverEnquiry(consult, token, inbox, false, count)));
+	assert.deepEqual(totals, [
+		["review_saved", "contact", "server", "write", "unknown"],
+		["alert_failed", "contact", "server", "write", "unknown"],
+		["form_saved", "consultation", "server", "meet", "unknown"],
+	]);
+});
+
+test("a confirmed calendar slot plus its approved brief is one booking even across concurrent retries", async () => {
+	const totals: OutcomeCount[] = [];
+	const count: CountOutcome = row => totals.push(row);
+	const { invoke, body } = bookingFixture(count);
+	const { inbox } = fixture();
+	await Promise.all([invoke(), invoke(), invoke()]);
+	await invoke();
+	const fields = { conversation_id: body.conversation_id, notes: "Already booked via Cal.com. Example project." };
+	await submit(inbox, { ...fields, confirmed: false }, credential, count);
+	assert.equal(await submit(inbox, fields, credential, count), "submitted");
+	assert.equal(await submit(inbox, fields, credential, count), "submitted");
+	await submit(inbox, { ...fields, notes: "Different" }, credential, count);
+	assert.deepEqual(totals, [
+		["booking_attempt", "consultation", "server", "alex", "unknown"],
+		["booking_confirmed", "consultation", "server", "alex", "unknown"],
+		["voice_saved", "consultation", "server", "alex", "unknown"],
+	]);
+});
+
+test("a declined, pending, mismatched or uncertain booking never contributes a confirmation", async () => {
+	for (const scenario of ["pending", "timeout", "no_match", "conflict"]) {
+		const totals: OutcomeCount[] = [];
+		const { state, invoke } = bookingFixture(row => totals.push(row));
+		await invoke({ confirmed: false });
+		assert.equal(totals.length, 0);
+		if (scenario === "pending") state.data.status = "pending";
+		if (scenario === "timeout") state.timeout = true;
+		if (scenario === "no_match") state.data.attendees = [];
+		if (scenario === "conflict") state.slot = undefined;
+		await invoke();
+		await invoke();
+		assert.deepEqual(totals, [["booking_attempt", "consultation", "server", "alex", "unknown"]]);
+	}
+});
+
+test("a counter failure cannot turn a saved request or a verified appointment into a retry", async () => {
+	const unavailable = () => { throw new Error("count unavailable"); };
+	const { inbox, submissions } = fixture();
+	await deliverEnquiry(enquiry, token, inbox, false, unavailable);
+	assert.equal([...submissions.rows.values()][0].value.deliveryState, "sent");
+	assert.equal(await submit(inbox, {}, credential, unavailable), "submitted");
+	const { invoke } = bookingFixture(unavailable);
+	assert.equal((await invoke()).data?.status, "accepted");
 });

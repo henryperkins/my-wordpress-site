@@ -1,5 +1,6 @@
 ---
 import type { BlockComponentProps } from "emdash/ui";
+import { pageMeasurement } from "../../lib/metric-runtime";
 import { getMenu } from "emdash";
 import { env } from "cloudflare:workers";
 import type { PageContentBlock } from "../../../emdash-env";
@@ -95,6 +96,7 @@ const emailHref = contactMenu?.items.map((item) => href(item.url)).find((url) =>
 					</div>
 
 					<form class="lfw-form" method="post" action="/api/enquiry" hidden={sent}>
+						{pageMeasurement(Astro.url, !!Astro.locals.user, Astro.request.headers.get("cookie")) && <input type="hidden" name="lf_measure" value="form" />}
 						<input type="hidden" name="subject" value={value.subject || "Website enquiry"} />
 						<input type="hidden" name="page" value={page} />
 						<input type="hidden" name="anchor" value={anchor} />

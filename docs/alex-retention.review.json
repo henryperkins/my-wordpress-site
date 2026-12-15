@@ -6,16 +6,29 @@
     "identifiable_transcripts_days": 90,
     "unconverted_enquiries_maximum_months": 24,
     "applies_to_existing_records": false,
-    "scope": "New records after a separately approved effective date. Exclude clients and legal holds."
+    "scope": "New records after a separately approved effective date. Exclude clients and legal holds.",
+    "effective_at": null,
+    "clock": "Elapsed 24-hour days from the conversation start in UTC. Validate actual vendor timing before approval."
   },
   "elevenlabs_proposal": {
-    "note": "The agent exposes one retention period. The proposed separate audio and transcript schedules require a verified audio lifecycle. A common 30-day period is a possible alternative if separately approved.",
-    "candidate_for_joint_30_day_expiry_only": {
+    "scope": "Prospective 30-day audio and 90-day transcript plan. No production change, backfill, external archive or deletion is authorized.",
+    "limitation": "One retention_days setting with independent delete_audio and delete_transcript_and_pii switches. The public audio resource is read-only. Confirm exception handling before relying on any account-wide schedule.",
+    "audio_only_candidate_for_isolated_testing": {
       "retention_days": 30,
       "delete_audio": true,
-      "delete_transcript_and_pii": true,
+      "delete_transcript_and_pii": false,
       "apply_to_existing_conversations": false
-    }
+    },
+    "transcript_review": {
+      "due_days": 90,
+      "mechanism": "unverified",
+      "instruction": "Validate a separate expiry path by day 90. Whole-conversation deletion also affects metadata and is not approved. Do not shorten the transcript window to 30 days or extend audio to 90."
+    },
+    "evidence": [
+      "https://elevenlabs.io/docs/eleven-agents/customization/privacy/retention",
+      "https://elevenlabs.io/docs/api-reference/conversations/delete",
+      "https://api.elevenlabs.io/openapi.json"
+    ]
   },
   "emdash_proposal": {
     "apply_global_form_expiry": false,
@@ -28,8 +41,9 @@
     "Set limits for keyed booking attempts, server logs, exports, webhooks and backups."
   ],
   "verification": [
-    "Prove that existing records, client records and legal holds are unaffected.",
-    "Test synthetic expired and non-expired records.",
-    "Obtain approval before activating deletion."
+    "Confirm eligibility for new records only. Preserve prior records, clients, legal holds and unclassified records.",
+    "Exercise the 30-day and 90-day boundaries with synthetic data. Then verify provider timing, retained fields and exceptions separately.",
+    "Keep the effective date unset until the owner approves the handling of both record types and a separate release.",
+    "Never apply the shorter schedule to historical records or automatically expire the entire Forms inbox."
   ]
 }

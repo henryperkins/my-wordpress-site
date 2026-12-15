@@ -1,3 +1,4 @@
+import type { CountOutcome } from "./metric-store.ts";
 import { alexAgentId } from "./elevenlabs.ts";
 import { alexNotes, isAlexIntent, type AlexFields } from "./alex-fields.ts";
 import { parseEnquiry } from "./enquiry-data.ts";
@@ -21,7 +22,7 @@ const subjects = {
 };
 
 /** Server-to-server only. No visitor cookie, email destination, return URL or HTML in the tool contract. */
-export async function handleAlexEnquiry(request: Request, verifier: string, openInbox: () => Promise<EnquiryInbox>): Promise<Response> {
+export async function handleAlexEnquiry(request: Request, verifier: string, openInbox: () => Promise<EnquiryInbox>, count?: CountOutcome): Promise<Response> {
 	if (!await authenticated(request, verifier)) return reply("unauthorized", 401);
 	if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") return reply("invalid_format", 415);
 	const raw = await request.text().catch(() => "");
@@ -64,7 +65,7 @@ export async function handleAlexEnquiry(request: Request, verifier: string, open
 	try {
 		const inbox = await openInbox();
 		try {
-			await deliverEnquiry(enquiry, key, inbox);
+			await deliverEnquiry(enquiry, key, inbox, false, count);
 			return reply("submitted");
 		} catch (error) {
 			if (error instanceof AlexRequestChanged) return reply("previous_request_unchanged");

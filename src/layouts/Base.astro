@@ -1,4 +1,5 @@
 ---
+import { pageMeasurement } from "../lib/metric-runtime";
 import { getSiteSettingsWithCacheHint } from "emdash";
 import { EmDashBodyEnd, EmDashBodyStart, EmDashHead } from "emdash/ui";
 import { createPublicPageContext } from "emdash/page";
@@ -73,7 +74,7 @@ const cta = itemsOf(menus.header_cta)[0];
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" data-enquiry-metrics={pageMeasurement(Astro.url, !!Astro.locals.user, Astro.request.headers.get("cookie"))}>
 	<head>
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -122,6 +123,11 @@ const cta = itemsOf(menus.header_cta)[0];
 		{/* Read-only `search_site` tool for in-browser AI agents (WebMCP); inert elsewhere. Runs the public
 		    full-text search only when an agent calls it. Routes match the AI search `urlTemplates`. */}
 		<WebMcpSearch collections={["pages", "posts"]} routeMap={{ pages: "/:slug", posts: "/blog/:slug" }} />
+		<script>
+			if (document.documentElement.dataset.enquiryMetrics) {
+				void import("../scripts/enquiry-metrics").catch(() => {});
+			}
+		</script>
 		<EmDashBodyEnd page={pageCtx} />
 	</body>
 </html>

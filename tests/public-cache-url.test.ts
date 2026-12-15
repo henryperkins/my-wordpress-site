@@ -13,7 +13,7 @@ test("landing tags share a page key while service, search and repeated parameter
 });
 
 test("enquiry returns, previews, API routes and requests carrying credentials bypass the page cache", () => {
-	for (const path of ["/contact?enquiry=sent&utm_source=x", "/consultation?enquiry=failed", "/contact?enquiry_token=retry", "/?_preview=draft", "/_emdash/admin", "/api/enquiry", "/.well-known/oauth-protected-resource"]) {
+	for (const path of ["/contact?enquiry=sent&utm_source=x", "/consultation?enquiry=failed", "/contact?enquiry_token=retry", "/?_preview=draft", "/?lf_qa=1", "/_emdash/admin", "/api/enquiry", "/.well-known/oauth-protected-resource"]) {
 		assert.equal(publicCacheUrl(request(path)), null);
 	}
 	for (const init of [{ method: "POST" }, { headers: { Cookie: "astro-session=example" } }, { headers: { Authorization: "test" } }]) {

@@ -1,3 +1,4 @@
+import { recordOutcome, type CountOutcome } from "./metric-store.ts";
 import type { StorageCollection } from "emdash";
 import { alexAgentId } from "./elevenlabs.ts";
 import { authenticated } from "./alex-enquiry.ts";
@@ -101,7 +102,7 @@ function outcomeResponse(outcome: Outcome, s: Selection) {
 	return reply(outcome);
 }
 
-export async function handleAlexBooking(request: Request, verifier: string, open: () => Promise<Ledger>, send: typeof fetch, now = Date.now()) {
+export async function handleAlexBooking(request: Request, verifier: string, open: () => Promise<Ledger>, send: typeof fetch, now = Date.now(), count?: CountOutcome) {
 	if (!await authenticated(request, verifier)) return reply("unauthorized", 401);
 	if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") return reply("invalid_format", 415);
 	const raw = await request.text().catch(() => "");
@@ -133,12 +134,14 @@ export async function handleAlexBooking(request: Request, verifier: string, open
 			return reply("previous_attempt");
 		}
 		if (!(await db.compareAndSet(slotId, slot?.revision ?? null, claim)).applied) return reply("busy");
+		if (!previous) recordOutcome(count, ["booking_attempt", "consultation", "server", "alex", "unknown"]);
 		const outcome = await book(s, send).catch(() => "unconfirmed" as const);
 		for (const id of [slotId, callId]) {
 			const row = await db.getVersioned(id);
 			if (!row || row.value.fingerprint !== fingerprint ||
 				!(await db.compareAndSet(id, row.revision, { fingerprint, outcome })).applied) throw new Error("Ledger conflict");
 		}
+		if (outcome === "accepted") recordOutcome(count, ["booking_confirmed", "consultation", "server", "alex", "unknown"]);
 		if (outcome === "unconfirmed" || outcome === "mismatch") console.warn("[alex] booking requires review", outcome);
 		return outcomeResponse(outcome, s);
 	} catch {

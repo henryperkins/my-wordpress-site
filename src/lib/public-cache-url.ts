@@ -2,7 +2,7 @@ const TRACKING = /^(?:utm_(?:source|medium|campaign|term|content|id|source_platf
 
 /** Keep the Worker cache lookup and the browser's cache policy in sync. */
 export function hasPrivatePageParams(url: URL): boolean {
-	return ["enquiry", "enquiry_token", "_preview"].some((key) => url.searchParams.has(key));
+	return ["enquiry", "enquiry_token", "_preview", "lf_qa"].some((key) => url.searchParams.has(key));
 }
 
 /** The gateway routes private requests straight to Astro. Only public page URLs lose tracking parameters. */

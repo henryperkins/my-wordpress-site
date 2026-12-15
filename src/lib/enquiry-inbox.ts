@@ -1,3 +1,4 @@
+import { recordOutcome, type CountOutcome } from "./metric-store.ts";
 import type { FormDefinition, Submission } from "@emdash-cms/plugin-forms";
 import type { StorageCollection } from "emdash";
 import type { Enquiry } from "./enquiry-data.ts";
@@ -50,7 +51,10 @@ export async function enquirySubmissionId(token: SubmissionKey, enquiry: Enquiry
 }
 
 /** Persist before mailing; successful sends are never repeated by a retry of the same request. */
-export async function deliverEnquiry(enquiry: Enquiry, token: SubmissionKey, inbox: EnquiryInbox, suspectedSpam = false): Promise<string> {
+export async function deliverEnquiry(
+	enquiry: Enquiry, token: SubmissionKey, inbox: EnquiryInbox, suspectedSpam = false,
+	count?: CountOutcome, reviewed = false,
+): Promise<string> {
 	// Astro serves either spelling. Preserve the original path for the saved enquiry and retries.
 	const formId = /^\/consultation\/?$/.test(enquiry.page) ? ENQUIRY_FORM_IDS.consultation : ENQUIRY_FORM_IDS.project;
 	const form = await inbox.forms.getVersioned(formId);
@@ -92,6 +96,12 @@ export async function deliverEnquiry(enquiry: Enquiry, token: SubmissionKey, inb
 	}
 	if (!claimed) throw new Error("The enquiry could not be claimed for delivery");
 
+	const destination = formId === ENQUIRY_FORM_IDS.consultation ? "consultation" : "contact";
+	const route = typeof token === "object" ? "alex" : destination === "consultation" ? "meet" : "write";
+	if (inserted && !suspectedSpam) {
+		const event = route === "alex" ? "voice_saved" : reviewed ? "review_saved" : "form_saved";
+		recordOutcome(count, [event, destination, "server", route, "unknown"]);
+	}
 	if (inserted) {
 		try {
 			for (let attempt = 0; attempt < 5; attempt++) {
@@ -113,6 +123,7 @@ export async function deliverEnquiry(enquiry: Enquiry, token: SubmissionKey, inb
 	try {
 		await inbox.send(enquiry);
 	} catch (error) {
+		if (inserted) recordOutcome(count, ["alert_failed", destination, "server", route, "unknown"]);
 		try { await markDelivery(id, "failed", inbox); }
 		catch (updateError) { inbox.logError?.(`Failed delivery status could not be saved: ${String(updateError)}`); }
 		// Voice intake distinguishes an unconfirmed notification from a completed send.

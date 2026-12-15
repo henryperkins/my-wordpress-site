@@ -1,3 +1,4 @@
+import { outcomeCounter } from "../../lib/metric-runtime";
 import type { APIRoute } from "astro";
 import { env } from "cloudflare:workers";
 import { deliverEnquiry } from "../../lib/enquiry-inbox";
@@ -73,7 +74,10 @@ export const POST: APIRoute = async ({ request, url, locals, cookies }) => {
 	if (!parsed.enquiry) return wantsJson ? json({ ok: false, errors: parsed.errors }, 422) : back("invalid", parsed.draft, parsed.errors);
 
 	try {
-		await deliverEnquiry(parsed.enquiry, token, await openEnquiryInbox(locals, url.origin), parsed.spam);
+		// This constant marker labels the route only. parseEnquiry never stores it in Forms or email.
+		const source = form.get("lf_measure");
+		const count = source === "form" || source === "review" ? outcomeCounter(request, !!locals.user) : undefined;
+		await deliverEnquiry(parsed.enquiry, token, await openEnquiryInbox(locals, url.origin), parsed.spam, count, source === "review");
 	} catch (error) {
 		console.error("[enquiry] send failed", error);
 		return wantsJson ? json({ ok: false, message: FAILED }, 502) : back("failed", parsed.enquiry);

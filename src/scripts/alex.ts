@@ -27,6 +27,7 @@ if (document.querySelector(formSelector)) window.opener?.postMessage(ready, loca
 
 function prefill(form: HTMLFormElement, fields: AlexFields, call: symbol) {
 	let preserved = false;
+	let filled = false;
 	const fill = (key: string, value?: string, clearPrevious = false, noteSource?: AlexFields) => {
 		const field = form.elements.namedItem(key) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null;
 		if (!field || typeof value !== "string") return;
@@ -46,6 +47,7 @@ function prefill(form: HTMLFormElement, fields: AlexFields, call: symbol) {
 			return;
 		}
 		field.value = value;
+		filled = true;
 		const event = field.localName === "select" ? "change" : "input";
 		field.dispatchEvent(new Event(event, { bubbles: true }));
 		edits.set(field, { call, value, noteSource });
@@ -82,6 +84,7 @@ function prefill(form: HTMLFormElement, fields: AlexFields, call: symbol) {
 		status.setAttribute("role", "status");
 		form.insertBefore(status, form.firstChild);
 	}
+	if (filled) status.dataset.filled = "";
 	status.textContent = preserved
 		? "Some details were already filled in or couldn’t be updated. Check your contact details and notes before sending."
 		: "Review your details before sending. Nothing has been submitted yet.";
@@ -104,17 +107,23 @@ function prefill(form: HTMLFormElement, fields: AlexFields, call: symbol) {
 			});
 		}, { once: true });
 	}
+	return filled;
 }
+
+type ReviewStep = "review_shown" | "review_opened" | "draft_filled";
 
 // Opening another page in the call tab would disconnect Alex. Wait for a real click and
 // only write to the matching same-origin form, preserving typed or restored values.
-function review(link: HTMLAnchorElement, fields: AlexFields, local: HTMLFormElement | null, call: symbol, signal: AbortSignal) {
+function review(link: HTMLAnchorElement, fields: AlexFields, local: HTMLFormElement | null, call: symbol, signal: AbortSignal,
+	stage: (step: ReviewStep) => void,
+) {
 	link.addEventListener("click", (event) => {
+		stage("review_opened");
 		if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
 		if (local) {
 			event.preventDefault();
 			history.replaceState(history.state, "", link.href);
-			prefill(local, fields, call);
+			if (prefill(local, fields, call)) stage("draft_filled");
 			return;
 		}
 		const tab = window.open(link.href, "_blank");
@@ -129,13 +138,13 @@ function review(link: HTMLAnchorElement, fields: AlexFields, local: HTMLFormElem
 			if (tab.closed || tab.location.pathname !== link.pathname) return;
 			tab.opener = null;
 			const form = tab.document.querySelector<HTMLFormElement>(formSelector);
-			if (form) prefill(form, fields, call);
+			if (form && prefill(form, fields, call)) stage("draft_filled");
 		}, { signal: listener.signal });
 	}, { once: true });
 }
 
 type Tool = (args: Record<string, unknown>) => string;
-type WidgetCall = CustomEvent<{ config: { clientTools?: Record<string, Tool> } }>;
+type WidgetCall = CustomEvent<{ config: { clientTools?: Record<string, Tool>; onConnect?: (detail: unknown) => void } }>;
 
 export function registerAlexTools(widget: HTMLElement, output: HTMLElement) {
 	let expiry = 0;
@@ -165,6 +174,22 @@ export function registerAlexTools(widget: HTMLElement, output: HTMLElement) {
 		if (!config) return;
 		reset();
 		const call = Symbol();
+		// Only a finite stage name leaves this closure. Do not pass the vendor
+		// event, connection details, action link or proposed answers to analytics.
+		const stages = new Set<string>();
+		const stage = (step: ReviewStep | "call_started" | "call_connected") => {
+			if (!document.documentElement.dataset.enquiryMetrics || stages.has(step)) return;
+			stages.add(step);
+			widget.dispatchEvent(new CustomEvent("lakefront:alex-stage", { detail: step }));
+		};
+		if (document.documentElement.dataset.enquiryMetrics) {
+			stage("call_started");
+			const original = config.onConnect;
+			config.onConnect = function (detail) {
+				stage("call_connected");
+				original?.call(this, detail);
+			};
+		}
 		config.clientTools = {
 			...config.clientTools,
 			show_service_page({ page }) {
@@ -183,7 +208,8 @@ export function registerAlexTools(widget: HTMLElement, output: HTMLElement) {
 				const label = consultation ? "Review consultation request"
 					: args.intent === "follow_up" ? "Review follow-up request" : "Review project enquiry";
 				const link = showLink(local ? "#enquiry" : path + "#enquiry", label, !!local);
-				review(link, { ...args, intent: args.intent }, local, call, pending.signal);
+				review(link, { ...args, intent: args.intent }, local, call, pending.signal, stage);
+				stage("review_shown");
 				return "link_shown";
 			},
 		};
