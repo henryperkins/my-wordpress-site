@@ -461,8 +461,49 @@ test("project review reveals later corrections, respects edits and sends once on
 	await expect(form.locator("details")).not.toHaveAttribute("open");
 	await expect(notes).toHaveValue("");
 	await expect(timeline).toHaveValue("");
+	// The first correction in a fresh request must not recover the old brief.
+	await invoke("show_enquiry_form", { intent: "project", timeline: "Early spring" });
+	await link.press("Enter");
+	await expect(notes).toHaveValue("Timeline: Early spring");
+	await invoke("show_enquiry_form", { intent: "project", timeline: "Just exploring" });
+	await link.press("Enter");
+	await expect(notes).toHaveValue("");
+	await expect(timeline).toHaveValue("Just exploring");
 	expect(writes).toEqual(["/api/enquiry"]);
 });
+
+for (const [initial, correction] of [["Early spring", "In 1–3 months"], ["In 1–3 months", "Early spring"]]) {
+	test(`a partial timeline correction from ${initial} to ${correction} keeps the reviewed brief`, async ({ page }) => {
+		await page.emulateMedia({ reducedMotion: "reduce" });
+		await page.goto("/contact#enquiry");
+		const invoke = sameCall(page);
+		const review = page.locator("[data-alex-action] a");
+		const form = page.locator("[data-enquiry] form");
+		const notes = form.locator("[name=notes]");
+		const timeline = form.locator("[name=timeline]");
+		const description = "Online store\nTimeline: keep this line from the brief.";
+		const expectedNotes = (date: string) => [
+			"Preferred reply by phone.", "Phone: 3125550142",
+			...(date === "Early spring" ? ["Timeline: Early spring"] : []), description,
+		].join("\n");
+		await invoke("show_enquiry_form", {
+			intent: "project", preference: "phone", phone: "3125550142", notes: description, timeline: initial,
+		});
+		await review.press("Enter");
+		await expect(notes).toHaveValue(expectedNotes(initial));
+		// A superseded suggestion was never reviewed. Only the date is corrected.
+		await invoke("show_enquiry_form", { intent: "project", notes: "Unreviewed replacement" });
+		await invoke("show_enquiry_form", { intent: "project", timeline: correction });
+		await expect(notes).toHaveValue(expectedNotes(initial));
+		await review.press("Enter");
+		await expect(timeline).toHaveValue(correction === "Early spring" ? "" : correction);
+		await expect(notes).toHaveValue(expectedNotes(correction));
+		await notes.fill("Keep my edit");
+		await invoke("show_enquiry_form", { intent: "project", timeline: initial });
+		await review.press("Enter");
+		await expect(notes).toHaveValue("Keep my edit");
+	});
+}
 
 test("reviewing a restored project preserves its website, notes and cleared fields", async ({ page }) => {
 	const response = await page.request.post("/api/enquiry", {

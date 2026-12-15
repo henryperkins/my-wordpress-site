@@ -12,7 +12,7 @@ const formSelector = "[data-enquiry] form:not([hidden])";
 
 // A visitor clearing a field is an edit, even before the first review. Keep
 // provenance in memory and forget it when starting another request.
-const edits = new WeakMap<object, { call: symbol; value: string } | null>();
+const edits = new WeakMap<object, { call: symbol; value: string; noteSource?: AlexFields } | null>();
 for (const form of document.querySelectorAll<HTMLFormElement>("[data-enquiry] form")) {
 	form.addEventListener("input", (event) => {
 		if (event.isTrusted && event.target) edits.set(event.target, null);
@@ -27,7 +27,7 @@ if (document.querySelector(formSelector)) window.opener?.postMessage(ready, loca
 
 function prefill(form: HTMLFormElement, fields: AlexFields, call: symbol) {
 	let preserved = false;
-	const fill = (key: string, value?: string, clearPrevious = false) => {
+	const fill = (key: string, value?: string, clearPrevious = false, noteSource?: AlexFields) => {
 		const field = form.elements.namedItem(key) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null;
 		if (!field || typeof value !== "string") return;
 		const previous = edits.get(field);
@@ -36,7 +36,10 @@ function prefill(form: HTMLFormElement, fields: AlexFields, call: symbol) {
 		// even if the visitor collapsed the section after a previous review.
 		const details = field.closest("details");
 		if (details) details.open = true;
-		if (field.value === value) return;
+		if (field.value === value) {
+			if (previous?.call === call && previous.value === value) previous.noteSource = noteSource;
+			return;
+		}
 		if (previous === null || (previous === undefined ? !!field.value : previous.call !== call || previous.value !== field.value)
 			|| ("maxLength" in field && field.maxLength >= 0 && value.length > field.maxLength)) {
 			preserved = true;
@@ -45,7 +48,7 @@ function prefill(form: HTMLFormElement, fields: AlexFields, call: symbol) {
 		field.value = value;
 		const event = field.localName === "select" ? "change" : "input";
 		field.dispatchEvent(new Event(event, { bubbles: true }));
-		edits.set(field, { call, value });
+		edits.set(field, { call, value, noteSource });
 	};
 	for (const key of ["name", "email", "phone", "website"] as const) fill(key, fields[key]);
 	const timeline = form.elements.namedItem("timeline") as HTMLSelectElement | null;
@@ -54,9 +57,24 @@ function prefill(form: HTMLFormElement, fields: AlexFields, call: symbol) {
 		const matches = [...timeline.options].some((o) => o.value === fields.timeline);
 		fill("timeline", matches ? fields.timeline : "", true);
 	}
+	// Corrections may contain only the intent and a date. Rebuild from the
+	// answers behind these notes, never by stripping lines from free text.
 	const notes = form.querySelector<HTMLTextAreaElement>("[name=notes]");
-	const onlyTimeline = notes && /^Timeline: [^\n]+$/.test(notes.value);
-	fill("notes", alexNotes(fields, timeline?.value === fields.timeline), Boolean(fields.timeline && onlyTimeline));
+	if (notes) {
+		const previous = edits.get(notes);
+		const prior = previous?.call === call && previous.noteSource?.intent === fields.intent
+			? previous.noteSource : undefined;
+		const date = fields.timeline ?? prior?.timeline;
+		const source: AlexFields = {
+			intent: fields.intent,
+			preference: fields.preference ?? prior?.preference,
+			phone: fields.intent !== "consultation" ? fields.phone ?? prior?.phone : undefined,
+			website: fields.intent === "consultation" ? fields.website ?? prior?.website : undefined,
+			timeline: timeline?.value === date ? undefined : date,
+			notes: fields.notes ?? prior?.notes,
+		};
+		fill("notes", alexNotes(source, false), Boolean(prior && fields.timeline), source);
+	}
 	let status = form.querySelector<HTMLElement>("[data-alex-review]");
 	if (!status) {
 		status = form.ownerDocument.createElement("p");
