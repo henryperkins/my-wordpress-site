@@ -12,6 +12,7 @@ const textAgent = guided ? textAgentId(import.meta.env.PUBLIC_LAKEFRONT_TEXT_AGE
 const schedule = journey("availability") && Astro.url.pathname.replace(/\/$/, "") === "/consultation";
 const onEnquiryPage = ["/contact", "/consultation"].includes(Astro.url.pathname.replace(/\/$/, ""));
 const formHref = onEnquiryPage ? "#enquiry" : "/contact#enquiry";
+const messageLink = guide && !schedule ? guide.written : undefined;
 
 // The band every page ends on: the assistant's start button, and the vendor's widget once a visitor asks for it.
 // Nothing loads from ElevenLabs before then. The header's launcher and the menu's link (Header.astro) jump here and
@@ -27,14 +28,13 @@ const formHref = onEnquiryPage ? "#enquiry" : "/contact#enquiry";
 				<Eyebrow rule="leading">Talk with Alex</Eyebrow>
 				<h2 id="lfw-alex-title" class="lfw-h2">{schedule ? "Find a time with Henry" : guide?.heading ?? "Not sure what to write?"}</h2>
 				{schedule ? (
-					<p class="lfw-p">Tell Alex your time zone and a day that works for you. Ask about a free 30-minute video consultation with Henry. You’ll hear the available times before choosing one.</p>
+					<p class="lfw-p">Tell Alex your time zone and a day that works, and you’ll hear the open times for a free 30-minute video consultation before you choose.</p>
 				) : (
-					<p class="lfw-p">{guide?.intro ?? "Tell Alex what’s happening with your website. Ask for a draft, then open the review link to check and edit your enquiry before sending it to Henry."}</p>
+					<p class="lfw-p">{guide?.intro ?? "Alex can answer or draft a message you can edit before it goes to Henry."}</p>
 				)}
-				{guide && !schedule && <p class="lfw-p"><a href={formHref} data-alex-written>{guide.written}</a></p>}
 				<p class="lfw-alex__example">“<span data-alex-question={!schedule ? "" : undefined}>{schedule ? "When is Henry next available?" : "Do I need a new website or changes to this one?"}</span>”</p>
 				<details class="lfw-alex__questions">
-					<summary>More questions you can ask Alex</summary>
+					<summary>More questions for Alex</summary>
 					<ul>
 						{!schedule && <li data-alex-takeover>Can you take over a website someone else built?</li>}
 						{schedule && <li>Can Henry arrange a time with me by email?</li>}
@@ -47,8 +47,8 @@ const formHref = onEnquiryPage ? "#enquiry" : "/contact#enquiry";
 		)}
 		<div class="lfw-alex__info">
 			{!guided && <h2 id="lfw-alex-title" class="lfw-card-title">Talk with Alex</h2>}
-			<p class="lfw-p" id={guided ? "lfw-alex-notice" : undefined}>Alex is Lakefront Digital’s AI assistant. <span id={guided ? undefined : "lfw-alex-notice"}>ElevenLabs records and transcribes this call. You can <a href={formHref}>use the enquiry form</a> instead.</span></p>
-			{guided ? <p class="lfw-p">For bookings, Alex shares your name, email and chosen time with Cal.com after you confirm. <a href={schedule ? "#enquiry" : "/consultation#enquiry"}>Arrange a time by email</a> or read our <a href="/privacy">privacy policy</a>.</p>
+			<p class="lfw-p" id={guided ? "lfw-alex-notice" : undefined}>Alex is Lakefront Digital’s AI assistant. <span id={guided ? undefined : "lfw-alex-notice"}>ElevenLabs records and transcribes this call. You can <a href={formHref} data-alex-written={messageLink ? "" : undefined}>{messageLink ?? "use the enquiry form"}</a> instead.</span></p>
+			{guided ? <p class="lfw-p">A booking shares your name, email and time with Cal.com after you confirm. <a href={schedule ? "#enquiry" : "/consultation#enquiry"}>Arrange a time by email</a> or read our <a href="/privacy">privacy policy</a>.</p>
 				: <p class="lfw-p">For a free 30-minute video consultation with Henry, Alex can share your name, email and chosen time with Cal.com after you confirm. The <a href="/consultation#enquiry">consultation form</a> lets you arrange a time by email. <a href="/privacy">Privacy policy</a></p>}
 			<p role="status" class="lfw-alex-status lfw-vh" data-alex-status></p>
 			<div class="lfw-p lfw-alex-action" data-alex-action aria-live="polite"></div>

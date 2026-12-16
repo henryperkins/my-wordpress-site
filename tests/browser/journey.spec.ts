@@ -169,7 +169,7 @@ if (full) test.describe("staged contact routes", () => {
 		await trigger.press("Enter");
 		const start = region.getByRole("button", { name: "Start voice call" });
 		await expect(start).toBeVisible();
-		await expect(start).toHaveAccessibleDescription(/AI assistant.*ElevenLabs records and transcribes.*enquiry form/);
+		await expect(start).toHaveAccessibleDescription(/AI assistant.*ElevenLabs records and transcribes.*send Henry a message/);
 		await expect(region).not.toHaveAttribute("data-alex-active");
 		await expect(region.locator("#lfw-alex-notice a")).toHaveAttribute("href", "/contact?service=performance#enquiry");
 		await region.locator("summary").click();
