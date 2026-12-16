@@ -94,6 +94,27 @@ if (full) test.describe("staged contact routes", () => {
 		await expect(page.locator("[data-mobile-enquiry]")).toHaveCount(0);
 	});
 
+	test("the published system fonts keep all three actions and the enlarged form example in view", async ({ page }) => {
+		await fixture(page);
+		// Model Studio can override the sample fonts independently of the build.
+		const theme = ":root:root { --font-display: system-ui, sans-serif; --font-body: system-ui, sans-serif; }";
+		await page.goto("/");
+		await page.addStyleTag({ content: theme });
+		const links = page.locator(".lfw-journey a");
+		await expect(links).toHaveCount(3);
+		for (const [width, height] of [[320,568],[320,601],[340,741],[390,818],[412,741],[428,812],[680,741]]) {
+			await page.setViewportSize({ width, height });
+			await page.evaluate(() => window.scrollTo(0, 0));
+			for (const link of await links.all()) await expect(link, width + " × " + height).toBeInViewport({ ratio: 0.99 });
+		}
+		await page.setViewportSize({ width: 320, height: 568 });
+		await page.goto("/contact?service=wordpress&context=store#enquiry");
+		await page.addStyleTag({ content: theme + "html { font-size: 200% !important; }" });
+		const notes = page.locator("[data-enquiry] textarea");
+		expect(await notes.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(2);
+		expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+	});
+
 	test("each invitation keeps its reviewed label and the original consultation destination", async ({ page }) => {
 		await fixture(page);
 		await page.goto("/");
