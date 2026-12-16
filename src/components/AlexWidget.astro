@@ -27,22 +27,7 @@ const messageLink = guide && !schedule ? guide.written : undefined;
 			<div class="lfw-alex__guide">
 				<Eyebrow rule="leading">Talk with Alex</Eyebrow>
 				<h2 id="lfw-alex-title" class="lfw-h2">{schedule ? "Find a time with Henry" : guide?.heading ?? "Not sure what to write?"}</h2>
-				{schedule ? (
-					<p class="lfw-p">Tell Alex your time zone and a day that works, and you’ll hear the open times for a free 30-minute video consultation before you choose.</p>
-				) : (
-					<p class="lfw-p">{guide?.intro ?? "Alex can answer or draft a message you can edit before it goes to Henry."}</p>
-				)}
-				<p class="lfw-alex__example">“<span data-alex-question={!schedule ? "" : undefined}>{schedule ? "When is Henry next available?" : "Do I need a new website or changes to this one?"}</span>”</p>
-				<details class="lfw-alex__questions">
-					<summary>More questions for Alex</summary>
-					<ul>
-						{!schedule && <li data-alex-takeover>Can you take over a website someone else built?</li>}
-						{schedule && <li>Can Henry arrange a time with me by email?</li>}
-						{!schedule && <li>Can I keep my domain when I move my hosting?</li>}
-						{!schedule && <li>What happens during a site move?</li>}
-						<li>How does the free consultation work?</li>
-					</ul>
-				</details>
+				<p class="lfw-p">{schedule ? "Tell Alex your time zone and a day. You’ll hear the open times before you choose." : "Ask Alex, then edit the draft before it goes to Henry."}</p>
 			</div>
 		)}
 		<div class="lfw-alex__info">
@@ -333,24 +318,6 @@ const messageLink = guide && !schedule ? guide.written : undefined;
 	[data-guided] .lfw-alex__info { border-top: 1px solid var(--border-default); padding-top: var(--space-3); }
 	[data-guided] .lfw-alex__info .lfw-p { font: var(--type-body-sm); }
 	[data-guided] .lfw-alex__slot { justify-items: start; align-self: start; }
-	.lfw-alex__example {
-		margin: var(--space-4) 0 0;
-		padding-inline-start: var(--space-3);
-		border-inline-start: 2px solid var(--rule-brand);
-		color: var(--text-link);
-		font: var(--type-body);
-		font-style: italic;
-	}
-	.lfw-alex__questions { margin-top: var(--space-1); }
-	.lfw-alex__questions summary {
-		color: var(--text-link);
-		font: var(--type-label);
-		padding-block: var(--space-3);
-		cursor: pointer;
-		min-height: 44px;
-	}
-	.lfw-alex__questions ul { margin: 0; padding-inline-start: var(--space-5); font: var(--type-body-sm); }
-	.lfw-alex__questions li { margin-top: var(--space-1); }
 	[data-guided] .lfw-alex-action :global(a) {
 		display: inline-flex;
 		align-items: center;

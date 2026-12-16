@@ -11,7 +11,6 @@
 	"homepage": "Work directly with Henry, from your first question to ongoing website care. Tell me what you need, or let Alex help you figure it out.",
 	"alex": {
 		"heading": "Not sure where to start?",
-		"intro": "Alex can answer or draft a message you can edit before it goes to Henry.",
 		"written": "send Henry a message",
 		"questions": {
 			"app": "Can you help me run an app on another platform?",

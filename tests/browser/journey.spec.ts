@@ -172,8 +172,6 @@ if (full) test.describe("staged contact routes", () => {
 		await expect(start).toHaveAccessibleDescription(/AI assistant.*ElevenLabs records and transcribes.*send Henry a message/);
 		await expect(region).not.toHaveAttribute("data-alex-active");
 		await expect(region.locator("#lfw-alex-notice a")).toHaveAttribute("href", "/contact?service=performance#enquiry");
-		await region.locator("summary").click();
-		await expect(region.getByText(/slowing down/)).toBeVisible();
 		expect(requests).toHaveLength(1);
 		expect(saves).toEqual([]);
 		await start.click();
