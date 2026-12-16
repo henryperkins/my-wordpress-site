@@ -1,3 +1,4 @@
+import { enquiryPost } from "./fixtures/enquiry";
 import { expect, test, type Locator, type Page, type Request } from "@playwright/test";
 import { ENQUIRY_HONEYPOT } from "../../src/lib/enquiry-data";
 
@@ -15,7 +16,7 @@ const messages = {
 
 // Intercept enhanced sends. The no-JS recovery test also checks local validation and a held inbox record.
 test.beforeEach(async ({ page }) => {
-	await page.route("**/api/enquiry", (route) => route.abort("blockedbyclient"));
+	await page.route(enquiryPost, (route) => route.abort("blockedbyclient"));
 });
 
 test("form returns, retry tokens and preview links stay out of browser caches", async ({ request }) => {
@@ -56,7 +57,7 @@ for (const [query, expected] of [
 	test(`short project form ${query || "without a preset"} sends only the selected CMS labels`, async ({ page }) => {
 		await page.setViewportSize({ width: 1363, height: 936 });
 		await page.emulateMedia({ reducedMotion: "reduce" });
-		await page.route("**/api/enquiry", (route) => route.fulfill({ json: { ok: true } }));
+		await page.route(enquiryPost, (route) => route.fulfill({ json: { ok: true } }));
 		const form = await openEnquiry(page, "/contact" + query + "#enquiry");
 		await expect(form).toHaveCount(1);
 		await page.evaluate(() => document.fonts.ready);
@@ -83,7 +84,7 @@ for (const [query, expected] of [
 			await page.keyboard.press("Tab");
 			await expect(field).toBeFocused();
 		}
-		const sent = page.waitForRequest("**/api/enquiry");
+		const sent = page.waitForRequest(enquiryPost);
 		await page.keyboard.press("Enter");
 		const data = await postedFields(await sent);
 		expect(data.getAll("needs")).toEqual(expected);
@@ -109,7 +110,7 @@ test("consultation requests an email reply with optional topic and phone only", 
 test("editing a preset preserves a collapsed brief across validation, failure and retry, then resets", async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: "reduce" });
 	const sends: Request[] = [];
-	await page.route("**/api/enquiry", (route) => {
+	await page.route(enquiryPost, (route) => {
 		sends.push(route.request());
 		if (sends.length === 1) return route.fulfill({ status: 422, json: { errors: { website: "Check the website." } } });
 		if (sends.length === 2) return route.fulfill({ status: 502, json: { ok: false } });
@@ -231,7 +232,7 @@ for (const [path, width] of [["/contact", 390], ["/contact", 1440], ["/consultat
 	test(`${path} at ${width}px: blank and invalid fields expose readable descriptions after correction and retry`, async ({ page }) => {
 		await page.setViewportSize({ width, height: 900 });
 		let requests = 0;
-		await page.route("**/api/enquiry", async (route) => {
+		await page.route(enquiryPost, async (route) => {
 			requests += 1;
 			await route.abort("blockedbyclient");
 		});
@@ -344,7 +345,7 @@ test("project details reflow with doubled text and keep keyboard focus in both d
 });
 
 test("an invalid optional phone is explained and can be cleared before retrying", async ({ page }) => {
-	await page.route("**/api/enquiry", (route) => route.fulfill({ status: 502, json: { ok: false, message: messages.failed } }));
+	await page.route(enquiryPost, (route) => route.fulfill({ status: 502, json: { ok: false, message: messages.failed } }));
 	const form = await openEnquiry(page, "/consultation");
 	await fillConsultation(form);
 	const phone = form.getByLabel("Phone", { exact: false });
@@ -363,13 +364,13 @@ test("an invalid optional phone is explained and can be cleared before retrying"
 });
 
 test("server field errors preserve details and describe the fields", async ({ page }) => {
-	await page.route("**/api/enquiry", (route) => route.fulfill({
+	await page.route(enquiryPost, (route) => route.fulfill({
 		status: 422,
 		json: { ok: false, errors: { name: messages.name, email: messages.email, phone: messages.phone } },
 	}));
 	const form = await openEnquiry(page, "/consultation");
 	await fillConsultation(form);
-	const request = page.waitForRequest("**/api/enquiry");
+	const request = page.waitForRequest(enquiryPost);
 	await clickSubmit(form.locator('button[type="submit"]'));
 	expect((await request).headers().accept).toContain("application/json");
 	await expectConsultationValues(form);
@@ -385,7 +386,7 @@ for (const path of ["/contact", "/consultation"]) {
 		let release!: () => void;
 		const pending = new Promise<void>((resolve) => { release = resolve; });
 		let requests = 0;
-		await page.route("**/api/enquiry", async (route) => {
+		await page.route(enquiryPost, async (route) => {
 			requests++;
 			await pending;
 			await route.fulfill({ json: { ok: true } });
@@ -417,7 +418,7 @@ for (const failure of ["server", "offline", "non-json"] as const) {
 	test(`${failure} failure keeps the request available for a successful retry`, async ({ page }) => {
 		let succeed = false;
 		const submittedTokens: string[] = [];
-		await page.route("**/api/enquiry", async (route) => {
+		await page.route(enquiryPost, async (route) => {
 			// Enhanced submissions use multipart FormData; inspect the actual hidden field sent.
 			const body = route.request().postData() ?? "";
 			submittedTokens.push(body.match(/name="enquiry_token"\r\n\r\n([^\r\n]*)/)?.[1] ?? "");
@@ -487,7 +488,7 @@ for (const failure of ["server", "offline", "non-json"] as const) {
 }
 
 test("a contact delivery error is focused and revealed above the long form", async ({ page }) => {
-	await page.route("**/api/enquiry", (route) => route.fulfill({ status: 502, json: { ok: false, message: messages.failed } }));
+	await page.route(enquiryPost, (route) => route.fulfill({ status: 502, json: { ok: false, message: messages.failed } }));
 	const form = await openEnquiry(page, "/contact");
 	await form.locator("summary").press("Enter");
 	await form.getByLabel("Your name", { exact: true }).fill("Jordan Reyes");
@@ -506,7 +507,7 @@ test("a recovered draft starts a blank request after an enhanced success", async
 		maxRedirects: 0,
 	});
 	expect(response.status()).toBe(303);
-	await page.route("**/api/enquiry", (route) => route.fulfill({ json: { ok: true } }));
+	await page.route(enquiryPost, (route) => route.fulfill({ json: { ok: true } }));
 	const form = await openEnquiry(page, response.headers().location);
 	await expect(form.locator('[name="notes"]')).toHaveValue("Recovered notes");
 	await form.getByLabel("Phone", { exact: false }).fill("(312) 555-0142");
@@ -537,8 +538,8 @@ test("a cleared draft overrides a link until a new request, which restores only 
 	await expect(form.locator("[name=needs]:checked")).toHaveCount(0);
 	await expect(form.locator("[data-enquiry-selection]")).toBeHidden();
 	await form.locator("[name=name]").fill("Jordan");
-	await page.route("**/api/enquiry", (route) => route.fulfill({ json: { ok: true } }));
-	const sent = page.waitForRequest("**/api/enquiry");
+	await page.route(enquiryPost, (route) => route.fulfill({ json: { ok: true } }));
+	const sent = page.waitForRequest(enquiryPost);
 	await form.locator("[type=submit]").press("Enter");
 	const data = await postedFields(await sent);
 	expect(data.get("enquiry_token")).toBe(token);
@@ -557,7 +558,7 @@ test.describe("without JavaScript", () => {
 	test.use({ javaScriptEnabled: false });
 
 	test("an ordinary project POST sends the checked labels after closing, with or without edits", async ({ page }) => {
-		await page.route("**/api/enquiry", (route) => route.fulfill({ contentType: "text/plain", body: "Captured" }));
+		await page.route(enquiryPost, (route) => route.fulfill({ contentType: "text/plain", body: "Captured" }));
 		for (const expected of [["WordPress Design"], [], ["SEO", "Hosting"]]) {
 			await page.goto("/contact?service=wordpress#enquiry");
 			const form = page.locator("[data-enquiry] form");
@@ -570,7 +571,7 @@ test.describe("without JavaScript", () => {
 				for (const label of ["WordPress Design", ...expected]) await form.locator("label").filter({ hasText: label }).click();
 				await form.locator("summary").press("Enter");
 			}
-			const sent = page.waitForRequest("**/api/enquiry");
+			const sent = page.waitForRequest(enquiryPost);
 			await form.locator("[type=submit]").press("Enter");
 			const request = await sent;
 			expect(request.headers().accept).not.toContain("application/json");
@@ -621,7 +622,7 @@ test.describe("without JavaScript", () => {
 
 	test("local invalid redirects recover private values and errors through reload and correction", async ({ page, browser, baseURL }) => {
 		test.skip(!["localhost", "127.0.0.1", "[::1]"].includes(new URL(baseURL!).hostname), "This check writes to the local Forms inbox.");
-		await page.unroute("**/api/enquiry");
+		await page.unroute(enquiryPost);
 		await page.goto("/consultation");
 		const form = page.locator("[data-enquiry] form");
 		await fillConsultation(form);
@@ -677,7 +678,7 @@ test.describe("without JavaScript", () => {
 	});
 
 	test("the form posts its details normally without JSON enhancement", async ({ page }) => {
-		await page.route("**/api/enquiry", (route) => route.fulfill({ status: 200, contentType: "text/plain", body: "Request captured" }));
+		await page.route(enquiryPost, (route) => route.fulfill({ status: 200, contentType: "text/plain", body: "Request captured" }));
 		await page.goto("/consultation");
 		const form = page.locator("[data-enquiry] form");
 		// noValidate reflects this boolean attribute. Firefox cannot reliably
@@ -687,7 +688,7 @@ test.describe("without JavaScript", () => {
 		await expect(form.locator('[name="name"]')).toBeFocused();
 		await fillConsultation(form);
 		const [request] = await Promise.all([
-			page.waitForRequest("**/api/enquiry"),
+			page.waitForRequest(enquiryPost),
 			form.locator('button[type="submit"]').press("Enter"),
 		]);
 		expect(request.method()).toBe("POST");

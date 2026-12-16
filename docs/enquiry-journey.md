@@ -1,6 +1,17 @@
 # Lakefront enquiry journey
 
-**Staged for review • 15 December 2026**. No automatic start date, published CMS revisions, live agent edits, new analytics or retention jobs. The default site still uses its current invitations. Release decisions for measurement, the site, the provider and retention remain separate.
+**16 December 2026**. The `problems` build includes the six approved changes. Cloudflare Workers Builds deploys this stage with extended mobile actions. The release keeps the existing collection setting, provider configuration, booking checks and inboxes.
+
+## What changes for visitors
+
+1. The header and consultation invitations say **Request a consultation**. The named offer and link destinations stay the same.
+2. The homepage keeps the Chicago print and headline. **Send Henry a message** opens the project form. The other two routes lead to Alex or the free consultation.
+3. Contextual invitations load Alex’s controls. **Start voice call** remains a separate choice. Visitors can write instead or review and edit a draft before sending it.
+4. The project form uses the selected CMS need. Only `wordpress` accepts `context=store`, and only `hosting` accepts `context=app`. Both hints travel in allowlisted URLs. No new form fields are sent. Cleared, multiple and unknown services show the general introduction.
+5. The two mobile actions follow the active section, including illustrated routes created after page load. Corrections from the same Alex conversation can reopen the same unsent review. Edits and intentional clears take priority.
+6. The two written confirmations describe an email reply. A consultation request leaves the calendar open. The browser receives no independently verified calendar result, so only Alex can confirm an accepted appointment.
+
+The [release copy](../seed/enquiry-copy.json) and [rendering rules](../src/lib/enquiry-content.ts) operate on matching version 1 EmDash blocks and the existing header action. The page, block key, previous fields and destination constrain each change. The Worker leaves saved pages, menus, drafts and revisions intact. Visual editing and draft previews show the underlying CMS values. An editor can replace those values in EmDash. Once the wording has been adopted there, the corresponding rules can be retired. A rollback to the previous Worker version restores the prior presentation for unedited content.
 
 ## Local review
 
@@ -40,13 +51,13 @@ corepack pnpm exec emdash seed /tmp/lakefront-sample.json --validate
 
 The list includes slug, block, optional nested item, prior sample values and proposed fields. It contains sample keys. Compare the current revisions and identify each live block by type, purpose and anchor. A sample key or a default field is insufficient evidence of a live match. Stop on missing or duplicate targets. Preserve intervening edits, all unmentioned fields and the existing primary menu. On a separately authorized release, use EmDash’s content tools to prepare and preview the exact revisions, pair those changes with the matching site stage and verify cache invalidation. Never apply the sample seed to a populated site.
 
-The revised hero uses the existing lead plus the note as the AI sentence. Its primary and secondary fields carry the project and Henry links. The special layout requires both expected destinations and the home stage. Other hero blocks keep their normal renderer. Only the literal assistant fragment produces a voice launcher for service actions. No external URL or visitor-provided text determines a service preset.
+The earlier home stage uses the lead and a separate AI note. The current stage combines the introduction into one paragraph. Its primary and secondary fields carry the project and Henry links. The special layout requires both expected destinations and the home stage. Other hero blocks keep their normal renderer. Only the literal assistant fragment produces a voice launcher for service actions. No external URL or visitor-provided text determines a service preset.
 
 ## Alex and the written handoff
 
 - An invitation loads the call controls. Only a visitor can start a voice session. The existing recording notice remains visible. The separate proposed pre-call wording is still **draft only**.
 - Give a visitor who declines recording a direct written path. Keep the privacy link and Cal.com explanation. Verify microphone denial and widget failure in both form contexts.
-- The call captures one allowlisted service key for a project review. Contact details and notes stay in memory. A review requires a click. Different pages use a same-origin tab to keep the call open. Existing form edits, including intentionally cleared fields, take precedence over corrections. A draft never auto-submits.
+- The call captures one allowlisted service key and, where applicable, its store or app hint for a project review. Contact details and notes stay in memory. A review requires a click. Different pages use a same-origin tab to keep the call open. Existing form edits, including intentionally cleared fields, take precedence over corrections. A draft never auto-submits.
 - The [existing procedures](alex-intake.md) retain separate consent for a calendar booking and direct voice submission. An email request, slot search or pending booking does not establish a confirmed meeting. Preserve the accepted-calendar check, replay protection and notification recovery.
 
 The website can set the widget label locally. Alex’s first message cannot be overridden by the embed in the reviewed provider configuration. [The offline agent helper](../scripts/journey/agent.mjs) accepts a private local JSON file containing `version`, `first_message`, `prompt` and `widget.start_call_text` from the reviewed configuration. Run `node scripts/journey/agent.mjs /private/path/snapshot.json` privately. Its output contains the agent prompt. Keep both files out of the repository. It checks the prior instructions and prepares three changed fields only. It cannot publish. Compare the base version again before any change, keep provider tools mocked and review all procedures together. Do not use the existing styling command to publish these changes.
@@ -59,7 +70,9 @@ Configure that agent separately for text only. Require the draft-only instructio
 
 ## Measurement and decisions
 
-The [December measurement implementation](december-preparation.md) stays independently disabled by default. Keep the counters off pending separate release approval. Check the published policy and effective date before starting collection. A visitor denominator is needed only for rates. Keep the planned 4–17 January 2027 baseline and 19 January–1 February Alex window conditional. Preserve a full two-week baseline if approvals shift. Change one decision at a time. Test the routes privately with five small-business owners before comparing outcomes. The clarity target is four out of five finding each route unaided, with everyone understanding when recording and delivery happen.
+The [measurement implementation](december-preparation.md) is controlled independently of the invitation stage. The production setting stays at `baseline`. Mark the December cutover when comparing periods. The six changes ship together, so a difference in totals cannot identify the effect of any one change. Preserve the 4–17 January 2027 baseline for the deployed experience. Leave any 19 January–1 February experiment subject to separate approval and the December evidence. The historical `alex` report name only selects the second date window.
+
+Check each route with five small-business owners. Aim for at least four finding each route unaided and all five understanding when recording, delivery and appointment confirmation happen. Record misunderstood or abandoned interactions. Record physical iPhone Safari and Android Chrome checks separately from browser emulation.
 
 The proposed business metric is **qualified enquiries × 100 ÷ distinct eligible visitors in the same window**. The earlier care-only rule and opportunities per 1,000 visits are superseded proposals. Use the following draft stages for Henry’s review.
 

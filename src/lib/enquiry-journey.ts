@@ -17,9 +17,41 @@ export function serviceKey(value?: string | null): Service | undefined {
 	return services.find(key => key === value);
 }
 
-export function projectHref(service?: string | null) {
+// A context disambiguates an existing service. It can never select a
+// different service, become a form field, or set an inbox destination.
+export type ProjectHint = "store" | "app";
+export type ProjectOrigin = { service?: Service; context?: ProjectHint };
+
+export function projectHint(service?: string | null, hint?: string | null): ProjectHint | undefined {
+	if (service === "wordpress" && hint === "store") return hint;
+	if (service === "hosting" && hint === "app") return hint;
+}
+
+export function projectOrigin(params: URLSearchParams): ProjectOrigin {
+	const services = params.getAll("service");
+	const hints = params.getAll("context");
+	const service = services.length === 1 ? serviceKey(services[0].toLowerCase()) : undefined;
+	return { service, context: hints.length === 1 ? projectHint(service, hints[0]) : undefined };
+}
+
+export function projectQuery(service?: string | null, hint?: string | null) {
 	const key = serviceKey(service);
-	return key ? `/contact?service=${key}#enquiry` : "/contact#enquiry";
+	if (!key) return "";
+	const context = projectHint(key, hint);
+	return "?service=" + key + (context ? "&context=" + context : "");
+}
+
+export function projectHref(service?: string | null, hint?: string | null) {
+	return "/contact" + projectQuery(service, hint) + "#enquiry";
+}
+
+export function projectTopic(selected: Array<string | undefined>, hint?: string | null) {
+	const [key] = selected;
+	if (selected.length !== 1) return "general";
+	const context = projectHint(key, hint);
+	if (context) return context;
+	if (key === "wordpress" || key === "hosting" || key === "seo" || key === "performance") return key;
+	return "general";
 }
 
 export function articleService(categories: string[]) {
@@ -33,6 +65,18 @@ export function pageService(path: string, panel?: string, section?: string): Ser
 		case "/services": return section === "growth" ? "marketing" : serviceKey(panel);
 		case "": return section === "hosting" ? "hosting" : undefined;
 	}
+}
+
+export function pageOrigin(path: string, panel?: string, section?: string): ProjectOrigin {
+	const page = path.replace(/\/$/, "");
+	if ((page === "/hosting" && section === "apps") || (!page && section === "cover-apps")) {
+		return { service: "hosting", context: "app" };
+	}
+	if (page === "/hosting" && panel === "e-commerce") return { service: "wordpress", context: "store" };
+	if (!page && section === "cover-websites") return { service: "wordpress" };
+	if (!page && section === "cover-wordpress") return { service: "hosting" };
+	if (!page && section === "cover-growth") return { service: "marketing" };
+	return { service: pageService(path, panel, section) };
 }
 
 // The live voice agent has an audio greeting and server-side write tools.

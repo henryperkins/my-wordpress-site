@@ -1,4 +1,4 @@
-import { pageService, projectHref, serviceKey } from "../lib/enquiry-journey";
+import { pageOrigin, pageService, projectHref, serviceKey } from "../lib/enquiry-journey";
 
 // A convenience for long reading stretches only. A scroll must never load the widget.
 export function mobileEnquiry(bar: HTMLElement) {
@@ -13,12 +13,23 @@ export function mobileEnquiry(bar: HTMLElement) {
 	const media = matchMedia("screen and (max-width: 760px) and (min-height: 481px)");
 	const viewport = window.visualViewport;
 	const article = document.querySelector<HTMLElement>("[data-article-service]");
-	const sections = document.querySelectorAll("#main :is(#growth, #hosting, [data-tabs])");
-	const actions = document.querySelectorAll([
+	const contextual = bar.hasAttribute("data-contextual");
+	const identifySections = () => document.querySelectorAll(contextual
+		? "#main :is(#growth, #hosting, #apps, #cover-apps, [data-cover], [data-tabs])"
+		: "#main :is(#growth, #hosting, [data-tabs])");
+	const identifyActions = () => document.querySelectorAll([
 		"#main :is(.lfw-hero__ctas, .lfw-offer .lf-btn, .lfw-invite, .lfw-help, .lfw-closing, form)",
 		'#main :is(a[href^="/contact"], a[href^="/consultation#enquiry"], [data-alex-trigger])',
 		"#talk-with-alex", "footer",
 	].join(", "));
+	let sections = identifySections();
+	let actions = identifyActions();
+	// Covers are created on first open. Their contact and consultation links
+	// are absent from the initial NodeList. Refresh only when the section changes.
+	if (contextual) window.addEventListener("lakefront:sectionchange", () => {
+		sections = identifySections();
+		actions = identifyActions();
+	});
 	let searchOpen = false;
 	let frame = 0;
 
@@ -47,8 +58,15 @@ export function mobileEnquiry(bar: HTMLElement) {
 			undefined,
 		);
 		const panel = section?.querySelector("[role=tabpanel].is-active");
-		const service = serviceKey(article?.dataset.articleService) ?? pageService(location.pathname, panel?.id, section?.id);
-		const href = projectHref(service);
+		const sectionKey = section?.getAttribute("data-cover") ?? section?.id;
+		const origin = contextual ? pageOrigin(location.pathname, panel?.id, sectionKey)
+			: { service: pageService(location.pathname, panel?.id, section?.id) };
+		const service = serviceKey(article?.dataset.articleService) ?? origin.service;
+		const href = projectHref(service, origin.context);
+		if (talk.dataset.context !== origin.context) {
+			if (origin.context) talk.dataset.context = origin.context;
+			else delete talk.dataset.context;
+		}
 		if (write.getAttribute("href") !== href) write.setAttribute("href", href);
 		if (talk.dataset.service !== service) {
 			if (service) talk.dataset.service = service;

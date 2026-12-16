@@ -1,4 +1,4 @@
-import { pageService, projectHref, serviceKey, type Service } from "../lib/enquiry-journey";
+import { pageOrigin, pageService, projectHint, projectHref, serviceKey, type ProjectOrigin, type Service } from "../lib/enquiry-journey";
 
 const questions: Record<Service, string> = {
 	wordpress: "What would it take to build my website or online store?",
@@ -21,29 +21,50 @@ export function alexContext(section: HTMLElement) {
 	const path = location.pathname.replace(/\/$/, "");
 	const project = path === "/contact";
 	const onForm = project || path === "/consultation";
-	let service: Service | undefined;
-	const source = (trigger?: HTMLElement) => {
+	const invitations: Record<string, string> | undefined = section.dataset.invitations && JSON.parse(section.dataset.invitations);
+	const suggestions: Record<string, string> | undefined = section.dataset.questions && JSON.parse(section.dataset.questions);
+	const startLabel = section.querySelector<HTMLElement>("[data-alex-start] .lf-btn__label");
+	const initial = startLabel?.textContent;
+	let origin: ProjectOrigin = {};
+	const source = (trigger?: HTMLElement): ProjectOrigin => {
 		if (project) {
-			const checked = document.querySelector<HTMLElement>("[data-enquiry] [data-service-key]:checked");
-			return serviceKey(checked?.dataset.serviceKey);
+			const checked = document.querySelectorAll<HTMLElement>("[data-enquiry] [data-service-key]:checked");
+			const service = !invitations || checked.length === 1 ? serviceKey(checked[0]?.dataset.serviceKey) : undefined;
+			const hint = document.querySelector<HTMLElement>("[data-enquiry]")?.dataset.projectHint;
+			return { service, context: projectHint(service, hint) };
 		}
 		// A blank mobile preset is deliberate when reading between service sections.
-		if (trigger?.closest("[data-mobile-enquiry]")) return serviceKey(trigger.dataset.service);
+		if (trigger?.closest("[data-mobile-enquiry]")) {
+			const service = serviceKey(trigger.dataset.service);
+			return { service, context: projectHint(service, trigger.dataset.context) };
+		}
 		const panel = document.querySelector("[data-tabs] .is-active[role=tabpanel]");
 		const article = document.querySelector<HTMLElement>("[data-article-service]");
-		return serviceKey(trigger?.dataset.service) ?? serviceKey(article?.dataset.articleService)
-			?? pageService(path, panel?.id, location.hash.slice(1));
+		const anchor = location.hash.slice(1);
+		const service = serviceKey(trigger?.dataset.service) ?? serviceKey(article?.dataset.articleService);
+		if (service || !invitations) return { service: service ?? pageService(path, panel?.id, anchor) };
+		// Retain the previous launcher's exact context when it moves focus
+		// to the assistant and the page no longer has its service fragment.
+		if (anchor === "talk-with-alex" && trigger) return origin;
+		return pageOrigin(path, panel?.id, anchor);
 	};
 	const update = (trigger?: HTMLElement) => {
 		if (section.matches("[data-alex-active], [data-text-active]")) return;
-		service = source(trigger);
+		origin = source(trigger);
+		const { service, context } = origin;
 		if (written && !onForm) {
-			written.href = projectHref(service);
-			const denied = section.querySelector<HTMLAnchorElement>("[data-alex-status] a");
-			if (denied) denied.href = written.href;
+			const href = projectHref(service, context);
+			written.href = href;
+			const alternatives = section.querySelectorAll<HTMLAnchorElement>("[data-alex-status] a, [data-alex-written]");
+			for (const link of alternatives) link.href = href;
 		}
-		if (suggestion) suggestion.textContent = service ? questions[service] : "Do I need a new website or changes to this one?";
-		if (takeover) takeover.hidden = service === "hosting";
+		if (startLabel && invitations && initial) {
+			const topic = service === "wordpress" || service === "hosting" ? service : undefined;
+			startLabel.textContent = topic && !context ? invitations[topic] : initial;
+		}
+		if (suggestion) suggestion.textContent = (context && suggestions?.[context])
+			?? (service ? questions[service] : "Do I need a new website or changes to this one?");
+		if (takeover) takeover.hidden = service === "hosting" && !context;
 	};
 	update();
 	window.addEventListener("lakefront:sectionchange", () => update());
@@ -52,5 +73,5 @@ export function alexContext(section: HTMLElement) {
 		if (location.hash !== "#talk-with-alex") update();
 	});
 	document.querySelector("[data-enquiry] form")?.addEventListener("change", () => update());
-	return { update, current: () => service };
+	return { update, current: () => origin };
 }

@@ -1,3 +1,4 @@
+import { enquiryPost } from "./fixtures/enquiry";
 import { expect, test, type Page } from "@playwright/test";
 import { isBrowserCount, type BrowserCount } from "../../src/lib/enquiry-metrics";
 
@@ -62,7 +63,7 @@ if (verify) test.describe("anonymous enquiry measurement", () => {
 		expect(["localhost", "127.0.0.1"]).toContain(new URL(baseURL!).hostname);
 		await page.emulateMedia({ reducedMotion: "reduce" });
 		await page.route("https://elevenlabs.io/**", route => route.abort());
-		await page.route("**/api/enquiry", route => route.abort());
+		await page.route(enquiryPost, route => route.abort());
 	});
 
 	test("both engines deliver counts to the actual local collector with no cookies or referrer", async ({ page, baseURL }) => {
@@ -147,7 +148,7 @@ if (verify) test.describe("anonymous enquiry measurement", () => {
 			expect(rows.filter(([event]) => event === step)).toHaveLength(1);
 		}
 		expect(JSON.stringify(rows)).not.toMatch(/PRIVATE|@|Sample|wordpress|change/);
-		await page.route("**/api/enquiry", route => route.fulfill({ json: { ok: true } }));
+		await page.route(enquiryPost, route => route.fulfill({ json: { ok: true } }));
 		const source = () => form.evaluate((f: HTMLFormElement) => new FormData(f).get("lf_measure"));
 		expect(await source()).toBe("review");
 		await form.getByRole("button", { name: "Send request" }).click();

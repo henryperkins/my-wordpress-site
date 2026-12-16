@@ -1,10 +1,14 @@
 ---
+import copy from "../../seed/enquiry-copy.json";
+import { journey } from "../lib/enquiry-journey";
 import Button from "./Button.astro";
 import AlexTrigger from "./AlexTrigger.astro";
+
+const contextual = journey("problems");
 ---
 
-<nav class="lfw-mobile-enquiry" aria-label="Contact options" data-mobile-enquiry hidden>
-	<Button href="/contact#enquiry" size="sm" iconRight="arrow-right" data-mobile-write>Tell us what you need</Button>
+<nav class="lfw-mobile-enquiry" aria-label="Contact options" data-mobile-enquiry data-contextual={contextual ? "" : undefined} hidden>
+	<Button href="/contact#enquiry" size="sm" iconRight="arrow-right" data-mobile-write>{contextual ? copy.mobile : "Tell us what you need"}</Button>
 	<AlexTrigger size="sm" />
 </nav>
 
@@ -30,6 +34,7 @@ import AlexTrigger from "./AlexTrigger.astro";
 			padding: var(--space-3) max(var(--space-3), env(safe-area-inset-right))
 				calc(var(--space-3) + env(safe-area-inset-bottom)) max(var(--space-3), env(safe-area-inset-left));
 		}
+		.lfw-mobile-enquiry[data-contextual]:not([hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 		.lfw-mobile-enquiry :global(.lf-btn) {
 			min-block-size: 44px;
 			height: auto;

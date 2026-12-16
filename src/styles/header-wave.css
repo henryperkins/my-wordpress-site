@@ -35,6 +35,11 @@
 	.lfw-header .lfw-nav .lfw-nav-print { width: 18px; height: 18px; }
 }
 
+/* Leave room for the wider consultation label before switching to Menu. */
+@media (1081px <= width < 1100px) {
+	.lfw-header .lfw-nav > a { --nav-inset: 8px; }
+}
+
 /* Lay the two labels in the same cell. Reserving the wider text keeps the X
    over the menu symbol even when a different font loads. */
 .lfw-header .lfw-menu:active { transform: none; }

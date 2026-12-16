@@ -1,11 +1,12 @@
 ---
 import AlexText from "./AlexText.astro";
-import { textAgentId } from "../lib/enquiry-journey";
+import copy from "../../seed/enquiry-copy.json";
 import Eyebrow from "./Eyebrow.astro";
-import { journey } from "../lib/enquiry-journey";
+import { journey, textAgentId } from "../lib/enquiry-journey";
 import Button from "./Button.astro";
 import { alexAgentId } from "../lib/elevenlabs";
 
+const guide = journey("problems") ? copy.alex : undefined;
 const guided = journey("alex");
 const textAgent = guided ? textAgentId(import.meta.env.PUBLIC_LAKEFRONT_TEXT_AGENT_ID, alexAgentId) : undefined;
 const schedule = journey("availability") && Astro.url.pathname.replace(/\/$/, "") === "/consultation";
@@ -18,17 +19,19 @@ const formHref = onEnquiryPage ? "#enquiry" : "/contact#enquiry";
 // moves when the widget takes the button's place. The assistant needs JavaScript; without it the band is not shown.
 ---
 
-<section id="talk-with-alex" class="lfw-alex" aria-labelledby="lfw-alex-title" tabindex="-1" data-guided={guided ? "" : undefined}>
+<section id="talk-with-alex" class="lfw-alex" aria-labelledby="lfw-alex-title" tabindex="-1" data-guided={guided ? "" : undefined}
+	data-invitations={guide && JSON.stringify(guide.invitations)} data-questions={guide && JSON.stringify(guide.questions)}>
 	<div class="lfw-container lfw-alex__in">
 		{guided && (
 			<div class="lfw-alex__guide">
 				<Eyebrow rule="leading">Talk with Alex</Eyebrow>
-				<h2 id="lfw-alex-title" class="lfw-h2">{schedule ? "Find a time with Henry" : "Not sure what to write?"}</h2>
+				<h2 id="lfw-alex-title" class="lfw-h2">{schedule ? "Find a time with Henry" : guide?.heading ?? "Not sure what to write?"}</h2>
 				{schedule ? (
 					<p class="lfw-p">Tell Alex your time zone and a day that works for you. Ask about a free 30-minute video consultation with Henry. You’ll hear the available times before choosing one.</p>
 				) : (
-					<p class="lfw-p">Tell Alex what’s happening with your website. Ask for a draft, then open the review link to check and edit your enquiry before sending it to Henry.</p>
+					<p class="lfw-p">{guide?.intro ?? "Tell Alex what’s happening with your website. Ask for a draft, then open the review link to check and edit your enquiry before sending it to Henry."}</p>
 				)}
+				{guide && !schedule && <p class="lfw-p"><a href={formHref} data-alex-written>{guide.written}</a></p>}
 				<p class="lfw-alex__example">“<span data-alex-question={!schedule ? "" : undefined}>{schedule ? "When is Henry next available?" : "Do I need a new website or changes to this one?"}</span>”</p>
 				<details class="lfw-alex__questions">
 					<summary>More questions you can ask Alex</summary>
@@ -227,6 +230,15 @@ const formHref = onEnquiryPage ? "#enquiry" : "/contact#enquiry";
 		});
 
 		start.addEventListener("click", load);
+		// Only a deliberate invitation click can queue loading during startup.
+		// The widget still requires its own Start voice call decision.
+		document.dispatchEvent(new Event("lakefront:alex-ready"));
+		const waiting = document.querySelector<HTMLElement>("[data-alex-waiting]");
+		if (waiting) {
+			waiting.removeAttribute("data-alex-waiting");
+			if (waiting !== start) context?.update(waiting);
+			load();
+		}
 		// The illustrated service covers create their links after the initial render.
 		document.addEventListener("click", event => {
 			const trigger = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-alex-trigger]") : null;
@@ -263,6 +275,7 @@ const formHref = onEnquiryPage ? "#enquiry" : "/contact#enquiry";
 		max-inline-size: 100%;
 		min-block-size: 118px;
 	}
+	[data-invitations] .lfw-alex__slot { inline-size: 100%; }
 	.lfw-alex__slot :global(elevenlabs-convai) {
 		display: none;
 		position: static;

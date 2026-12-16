@@ -1,10 +1,10 @@
 import type { TextConversation } from "@elevenlabs/client";
 import { textHandoffs } from "./alex";
-import { projectHref, type Service } from "../lib/enquiry-journey";
+import { projectHref, type ProjectOrigin } from "../lib/enquiry-journey";
 
 // Disabled unless a separately reviewed public text agent is supplied. No API key,
 // audio capture, persistent session, HTML rendering or direct submit/booking tools.
-export function installChat(section: HTMLElement, chat: HTMLElement, service: () => Service | undefined, closeVoice: () => void) {
+export function installChat(section: HTMLElement, chat: HTMLElement, origin: () => ProjectOrigin, closeVoice: () => void) {
 	const start = chat.querySelector<HTMLButtonElement>("[data-text-start]")!;
 	const panel = chat.querySelector<HTMLElement>("#alex-chat")!;
 	const status = chat.querySelector<HTMLElement>("[data-text-status]")!;
@@ -14,7 +14,7 @@ export function installChat(section: HTMLElement, chat: HTMLElement, service: ()
 	const input = form.querySelector<HTMLTextAreaElement>("textarea")!;
 	const submit = form.querySelector<HTMLButtonElement>("[type=submit]")!;
 	const written = chat.querySelector<HTMLAnchorElement>("[data-text-form]")!;
-	const links = textHandoffs(actions, service);
+	const links = textHandoffs(actions, origin);
 	const unavailable = "Text chat is unavailable. You can still use the written form.";
 	let token: symbol | undefined;
 	let conversation: TextConversation | undefined;
@@ -24,7 +24,8 @@ export function installChat(section: HTMLElement, chat: HTMLElement, service: ()
 		const voice = section.hasAttribute("data-alex-active");
 		start.disabled = voice;
 		const formLink = section.querySelector<HTMLAnchorElement>("#lfw-alex-notice a");
-		written.href = formLink?.getAttribute("href") ?? projectHref(service());
+		const { service, context } = origin();
+		written.href = formLink?.getAttribute("href") ?? projectHref(service, context);
 	}
 	const observer = new MutationObserver(sync);
 	observer.observe(section, { attributes: true, attributeFilter: ["data-alex-active"] });

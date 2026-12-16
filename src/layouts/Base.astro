@@ -1,10 +1,12 @@
 ---
+import { isEditorialView } from "../lib/published-content";
 import { pageMeasurement } from "../lib/metric-runtime";
 import { getSiteSettingsWithCacheHint } from "emdash";
 import { EmDashBodyEnd, EmDashBodyStart, EmDashHead } from "emdash/ui";
 import { createPublicPageContext } from "emdash/page";
 import WebMcpSearch from "emdash/ui/webmcp-search";
 import { Font } from "astro:assets";
+import { enquiryAction } from "../lib/enquiry-content";
 import { journey } from "../lib/enquiry-journey";
 import MobileEnquiry from "../components/MobileEnquiry.astro";
 import AlexWidget from "../components/AlexWidget.astro";
@@ -78,7 +80,8 @@ const pilot = ["/services", "/hosting"].includes(path);
 const extended = import.meta.env.PUBLIC_LAKEFRONT_MOBILE_PAGES === "extended" && (!path || type === "article");
 const mobileActions = journey("mobile") && !Astro.locals.user && (pilot || extended);
 const primary = itemsOf(menus.primary);
-const cta = itemsOf(menus.header_cta)[0];
+const action = itemsOf(menus.header_cta)[0];
+const cta = journey("problems") && !isEditorialView() && action ? enquiryAction(action) : action;
 ---
 
 <!doctype html>
@@ -99,6 +102,22 @@ const cta = itemsOf(menus.header_cta)[0];
 				}, { once: true });
 			}
 		</script>
+		{journey("problems") && <script is:inline>
+			// On a slow connection the HTML can be interactive before the module arrives.
+			// Keep only the latest explicit click, never a fragment or page visit.
+			(() => {
+				let last;
+				const remember = event => {
+					if (!event.isTrusted || event.defaultPrevented || event.button !== 0
+						|| event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+					last?.removeAttribute("data-alex-waiting");
+					last = event.target.closest("[data-alex-trigger], [data-alex-start]");
+					last?.setAttribute("data-alex-waiting", "");
+				};
+				document.addEventListener("click", remember);
+				document.addEventListener("lakefront:alex-ready", () => document.removeEventListener("click", remember), { once: true });
+			})();
+		</script>}
 		<Font cssVariable="--font-display" preload />
 		<Font cssVariable="--font-body" preload={[{ style: "normal" }]} />
 		<link rel="icon" href={settings?.favicon?.url || "/favicon.png"} />

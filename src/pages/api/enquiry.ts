@@ -1,3 +1,4 @@
+import { journey, projectOrigin } from "../../lib/enquiry-journey";
 import { outcomeCounter } from "../../lib/metric-runtime";
 import type { APIRoute } from "astro";
 import { env } from "cloudflare:workers";
@@ -61,6 +62,13 @@ export const POST: APIRoute = async ({ request, url, locals, cookies }) => {
 			}
 		}
 		const destination = new URL(`${page}?enquiry=${status}#${anchor}`, url);
+		// Keep only a recognized origin on ordinary redirects. The saved needs
+		// (including an empty array) remain authoritative on a failed attempt.
+		if (journey("problems") && /^\/contact\/?$/.test(page)) {
+			const { service, context } = projectOrigin(url.searchParams);
+			if (service) destination.searchParams.set("service", service);
+			if (context) destination.searchParams.set("context", context);
+		}
 		// A no-JavaScript retry reuses this opaque key. It grants no read access to the saved enquiry.
 		if (status === "failed") destination.searchParams.set("enquiry_token", token);
 		return new Response(null, { status: 303, headers: { Location: destination.toString(), "Cache-Control": "private, no-store" } });

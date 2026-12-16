@@ -1,3 +1,5 @@
+import { enquiryPost, enquiryOrAlexPost } from "./fixtures/enquiry";
+import copy from "../../seed/enquiry-copy.json" with { type: "json" };
 import { expect, test, type Page } from "@playwright/test";
 import { isBrowserCount, type BrowserCount } from "../../src/lib/enquiry-metrics";
 
@@ -37,7 +39,7 @@ async function fixture(page: Page) {
 			});
 		` });
 	});
-	await page.context().route(/\/api\/(enquiry|alex\/(enquiry|booking))$/, async route => {
+	await page.context().route(enquiryOrAlexPost, async route => {
 		saves.push(route.request().url());
 		await route.fulfill({ json: { ok: true } });
 	});
@@ -70,13 +72,18 @@ if (full) test.describe("staged contact routes", () => {
 		const header = page.locator("[data-header]");
 		const hero = page.locator(".lfw-hero__pair");
 		await expect(header.locator(".lfw-header__cta")).toHaveAttribute("href", "/consultation#enquiry");
-		await expect(hero.getByText("Tell us what you need")).toBeVisible();
+		await expect(header.locator(".lfw-header__cta")).toHaveText(copy.consultation);
+		await expect(page.locator(".lfw-cover .lfw-lead")).toHaveText(copy.homepage);
+		await expect(page.locator("#lfw-alex-title")).toHaveText(copy.alex.heading);
+		await expect(page.locator("[data-alex-written]")).toHaveText(copy.alex.written);
+		await expect(hero.getByText("Send Henry a message")).toBeVisible();
 		await expect(hero.getByRole("link", { name: "Talk with Alex" })).toBeVisible();
 		await expect(hero.getByText(/free consultation with Henry/)).toBeVisible();
 		await expect(page.locator("main")).not.toContainText(/clear brief|already know what you need/);
 		await page.evaluate(() => document.fonts.ready);
-		for (const [width, height] of [[1440,900],[390,844],[320,568],[360,741],[375,812],[430,932]]) {
+		for (const [width, height] of [[1440,900],[1081,800],[1024,768],[768,1024],[601,812],[390,844],[320,568],[360,741],[375,812],[390,741],[430,932]]) {
 			await page.setViewportSize({ width, height });
+			if (width === 1081) await expect(header.locator(".lfw-header__cta")).toBeVisible();
 			for (const action of await hero.getByRole("link").all()) await expect(action).toBeInViewport({ ratio: 0.99 });
 			expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
 		}
@@ -85,6 +92,34 @@ if (full) test.describe("staged contact routes", () => {
 		await expect(page).toHaveURL(/\/consultation#enquiry$/);
 		await expect(page.locator("[data-enquiry] form")).toBeVisible();
 		await expect(page.locator("[data-mobile-enquiry]")).toHaveCount(0);
+	});
+
+	test("each invitation keeps its reviewed label and the original consultation destination", async ({ page }) => {
+		await fixture(page);
+		await page.goto("/");
+		await expect(page.locator("#consultation .lf-btn")).toHaveText(copy.consultation);
+		await expect(page.locator("[data-header] .lfw-header__cta")).toHaveAttribute("href", "/consultation#enquiry");
+		await expect(page.locator("[data-header] .lfw-header__cta")).toHaveText(copy.consultation);
+		await expect(page.locator("[data-mobile-enquiry] [data-mobile-write]")).toHaveText("Message Henry");
+		await expect(page.locator("[data-invite=unsure] a")).toHaveText(copy.alex.invitations.unsure);
+		await page.goto("/services#wordpress");
+		await expect(page.locator("#talk-with-alex [data-alex-start]")).toHaveText(copy.alex.invitations.wordpress);
+		await expect(page.locator("#performance [data-alex-trigger]")).toHaveText(copy.alex.invitations.performance);
+		await expect(page.locator("[data-invite=growth] [data-alex-trigger]")).toHaveText(copy.alex.invitations.growth);
+		for (const id of ["social", "analytics", "wordpress", "seo", "content"]) {
+			await expect(page.locator("#" + id + ' a[href="/consultation#enquiry"]')).toHaveText(copy.consultation);
+		}
+		await page.goto("/hosting");
+		await expect(page.locator("[data-alex-start]")).toHaveText(copy.alex.invitations.hosting);
+		await page.goto("/contact");
+		await expect(page.locator('aside a[href="/consultation#enquiry"]')).toHaveText(copy.consultation);
+		await expect(page.locator("[data-invite=project] a")).toHaveText(copy.alex.invitations.project);
+		await page.goto("/consultation");
+		await expect(page.locator('[data-header] .lfw-header__cta')).toHaveAttribute("href", "#enquiry");
+		await expect(page.locator('main a[href="#enquiry"]')).toHaveText(copy.consultation);
+		await expect(page.locator(".lfw-contact__intro .lf-eyebrow")).toHaveText(copy.consultation);
+		await expect(page.locator('[data-enquiry] [type="submit"]')).toHaveText("Request a time by email");
+		await expect(page.locator('[data-invite=availability] a')).toHaveText("Check availability with Alex");
 	});
 
 	test("contact actions reflow at 320px with doubled text", async ({ page }) => {
@@ -109,7 +144,7 @@ if (full) test.describe("staged contact routes", () => {
 		await page.goto("/services#performance");
 		const region = page.locator("#talk-with-alex");
 		const trigger = page.locator("#performance [data-alex-trigger]");
-		await expect(trigger).toHaveText("Talk through the problem");
+		await expect(trigger).toHaveText("Talk through the slowdown with Alex");
 		await trigger.press("Enter");
 		const start = region.getByRole("button", { name: "Start voice call" });
 		await expect(start).toBeVisible();
@@ -202,7 +237,7 @@ if (full) test.describe("staged contact routes", () => {
 		expect(saves).toEqual([]);
 		await page.locator("[name=name]").fill(brief.name);
 		await page.getByRole("button", { name: "Request a time by email" }).click();
-		await expect(page.locator("[data-enquiry-done]")).toContainText("schedule");
+		await expect(page.locator("[data-enquiry-done]")).toContainText("Your request doesn’t reserve a place on his calendar.");
 		expect(saves.map(url => new URL(url).pathname)).toEqual(["/api/enquiry"]);
 	});
 
@@ -213,10 +248,10 @@ if (full) test.describe("staged contact routes", () => {
 		for (const [name, path] of [
 			["Tell us about your idea", "/contact?service=wordpress#enquiry"],
 			["Explore ongoing care", "/hosting#management"],
-			["Talk about your app", "/contact?service=hosting#enquiry"],
+			["Talk about your app", "/contact?service=hosting&context=app#enquiry"],
 			["Discuss my hosting", "/contact?service=hosting#enquiry"],
 			["Request a conversation with Henry", "/consultation#enquiry"],
-			["Ask Alex", "#talk-with-alex"],
+			["Ask Alex where to start", "#talk-with-alex"],
 		]) await expect(page.locator("main").getByRole("link", { name, exact: true })).toHaveAttribute("href", path);
 		await page.getByRole("link", { name: "Talk through my options" }).click();
 		await expect(page.locator("#lfw-alex-notice a")).toHaveAttribute("href", "/contact?service=marketing#enquiry");
@@ -244,6 +279,7 @@ if (full) test.describe("staged contact routes", () => {
 		});
 		await page.evaluate(y => window.scrollTo(0, y), layout.growthTop - 300);
 		await expect(bar).toBeVisible();
+		await expect(bar.getByRole("link")).toHaveText(["Message Henry", "Talk with Alex"]);
 		await expect(write).toHaveAttribute("href", "/contact?service=marketing#enquiry");
 		await page.evaluate(y => window.scrollTo(0, y), layout.tabsTop - 200);
 		await expect(write).toHaveAttribute("href", "/contact?service=performance#enquiry");
@@ -270,16 +306,16 @@ if (full) test.describe("staged contact routes", () => {
 		await expect(bar).toBeHidden();
 		await page.goto("/hosting#e-commerce");
 		await expect(bar).toBeVisible();
-		await expect(write).toHaveAttribute("href", "/contact?service=wordpress#enquiry");
+		await expect(write).toHaveAttribute("href", "/contact?service=wordpress&context=store#enquiry");
 		expect(requests).toHaveLength(0);
 		await bar.locator("[data-alex-trigger]").click();
-		await expect(page.locator("#lfw-alex-notice a")).toHaveAttribute("href", "/contact?service=wordpress#enquiry");
+		await expect(page.locator("#lfw-alex-notice a")).toHaveAttribute("href", "/contact?service=wordpress&context=store#enquiry");
 		await page.getByRole("button", { name: "Start voice call" }).click();
 		await page.evaluate(() => { location.hash = "e-commerce"; });
 		await expect(page.locator("#e-commerce")).toBeInViewport();
 		await expect(bar).toBeHidden();
 		await offer(page);
-		await expect(page.locator("[data-alex-action] a")).toHaveAttribute("href", "/contact?service=wordpress#enquiry");
+		await expect(page.locator("[data-alex-action] a")).toHaveAttribute("href", "/contact?service=wordpress&context=store#enquiry");
 		if (measured) await expect.poll(() => counts.some(([step,,source]) => step === "call_started" && source === "mobile_bar")).toBe(true);
 		await page.locator("elevenlabs-convai").evaluate((el: any) => el.call.onDisconnect({}));
 		await expect(bar).toBeVisible();
@@ -313,11 +349,148 @@ if (full) test.describe("staged contact routes", () => {
 	test("a failed widget keeps a service-specific written escape route", async ({ page }) => {
 		await page.route("https://elevenlabs.io/**", route => route.abort());
 		await page.goto("/services#growth");
-		await page.getByRole("link", { name: "Help me choose where to start" }).click();
+		await page.getByRole("link", { name: "Explore growth options with Alex" }).click();
 		await expect(page.locator("[data-alex-status]")).toContainText("temporarily unavailable");
 		await page.locator("#lfw-alex-notice a").click();
 		await expect(page).toHaveURL(/contact\?service=marketing#enquiry$/);
 		await expect(page.locator("[data-service-key=marketing]")).toBeChecked();
+	});
+
+	test("a second review keeps the visitor’s cleared fields in the same unsent tab", async ({ page, context }) => {
+		const { saves } = await fixture(page);
+		await page.goto("/hosting#apps");
+		const route = "/contact?service=hosting&context=app#enquiry";
+		await expect(page.locator("#apps .lf-btn")).toHaveAttribute("href", route);
+		await page.locator("[data-header] .lfw-alex-trigger").click();
+		await expect(page.locator("[data-alex-written]")).toHaveAttribute("href", route);
+		await page.getByRole("button", { name: "Start voice call" }).click();
+		await offer(page);
+		const link = page.locator("[data-alex-action] a");
+		await expect(link).toHaveAttribute("href", route);
+		const [tab] = await Promise.all([page.waitForEvent("popup"), link.click()]);
+		const form = tab.locator("[data-enquiry] form");
+		await expect(form.locator("[name=email]")).toHaveValue(brief.email);
+		await form.locator("[name=email]").fill("");
+		await form.locator("[name=notes]").fill("My own words");
+		await page.bringToFront();
+		await offer(page, { ...brief, email: "correction@example.invalid", notes: "Corrected draft" });
+		await link.click();
+		await expect(form.locator("[data-alex-review]")).toContainText("couldn’t be updated");
+		await expect(form.locator("[name=email]")).toHaveValue("");
+		await expect(form.locator("[name=notes]")).toHaveValue("My own words");
+		await expect(tab.locator(".lfw-contact__intro .lfw-lead")).toContainText(copy.project.app[1]);
+		expect(context.pages()).toHaveLength(2);
+		expect(saves).toEqual([]);
+	});
+
+	test("clearing a timeline before asking Alex also keeps it out of the notes", async ({ page }) => {
+		const { saves } = await fixture(page);
+		await page.goto("/contact?service=hosting&context=app#enquiry");
+		const form = page.locator("[data-enquiry] form");
+		await form.locator("summary").click();
+		const timeline = form.locator("[name=timeline]");
+		await timeline.selectOption({ index: 1 });
+		await timeline.selectOption({ index: 0 });
+		const fields = { ...brief, timeline: "Just exploring" };
+		await page.locator("[data-invite=project] a").click();
+		await page.getByRole("button", { name: "Start voice call" }).click();
+		await offer(page, fields);
+		await page.locator("[data-alex-action] a").click();
+		await expect(timeline).toHaveValue("");
+		await expect(form.locator("[name=notes]")).toHaveValue(brief.notes);
+		expect(saves).toEqual([]);
+	});
+
+	for (const enhanced of [true, false]) test.describe(enhanced ? "enhanced" : "ordinary", () => {
+		test.use({ javaScriptEnabled: enhanced, viewport: { width: 320, height: 650 } });
+
+		test("app, multiple and cleared choices update in place and survive validation", async ({ page }) => {
+			await page.goto("/contact?service=hosting&context=app#enquiry");
+			const form = page.locator("[data-enquiry] form");
+			const lead = page.locator(".lfw-contact__intro .lfw-lead:visible");
+			await expect(lead).toContainText(copy.project.app[1]);
+			await form.locator("summary").click();
+			for (const [key, topic] of [["seo","general"], ["hosting","seo"], ["seo","general"]] as const) {
+				await form.locator(`label:has([data-service-key=${key}])`).click();
+				await expect(lead).toContainText(copy.project[topic][1]);
+			}
+			await form.locator("[name=name]").fill(brief.name);
+			// HTML permits an email with a local domain. The server rejects it.
+			await form.locator("[name=email]").fill("sam@example");
+			await form.locator("[type=submit]").click();
+			await expect(form.locator("[name=email]")).toHaveAttribute("aria-invalid", "true");
+			if (!enhanced) await expect(page).toHaveURL(/enquiry=invalid&service=hosting&context=app/);
+			await expect(form.locator("[name=needs]:checked")).toHaveCount(0);
+			await expect(lead).toContainText(copy.project.general[1]);
+		});
+
+		for (const kind of ["project", "consultation"] as const) {
+			test(kind + " gives an accurate confirmation and a reusable form", async ({ page }) => {
+				const store = kind === "project";
+				const path = store ? "/contact?service=wordpress&context=store" : "/consultation";
+				await page.goto(path + "#enquiry");
+				const form = page.locator("[data-enquiry] form");
+				const done = page.locator("[data-enquiry-done]");
+				await expect(form.locator('[name="service"],[name="context"]')).toHaveCount(0);
+				await form.locator("[name=name]").fill(brief.name);
+				await form.locator("[name=email]").fill(brief.email);
+				await form.locator("[name=notes]").fill(brief.notes);
+				if (enhanced) {
+					// The failure occurs before any data reaches the local inbox.
+					await page.route(enquiryPost, route => route.fulfill({ status: 502, json: { ok: false } }), { times: 1 });
+					await form.locator("[type=submit]").click();
+					await expect(form.locator("[data-enquiry-alert]")).toBeVisible();
+					await expect(form.locator("[name=notes]")).toHaveValue(brief.notes);
+				}
+				// The loopback-only runner holds a flagged test record without email.
+				await form.locator("[name=lf_check]").evaluate((el: HTMLInputElement) => { el.value = "held"; });
+				const [response] = await Promise.all([
+					page.waitForResponse(r => new URL(r.url()).pathname === "/api/enquiry"),
+					form.locator("[type=submit]").click(),
+				]);
+				expect(response.status()).toBe(enhanced ? 200 : 303);
+				expect(new URL(response.url()).searchParams.get("context")).toBe(store ? "store" : null);
+				await expect(done).toBeVisible();
+				await expect(done.locator("h2")).toHaveText(copy.confirmations[kind].success_title);
+				await expect(done.locator("p")).toHaveText(copy.confirmations[kind].success_text);
+				await expect(done).not.toContainText("Your consultation is booked.");
+				await expect(form).toBeHidden();
+				if (enhanced) await expect(done).toBeFocused();
+				else await expect(page).toHaveURL(/enquiry=sent/);
+				await done.locator("a").click();
+				await expect(form.locator("[name=email]")).toHaveValue("");
+				if (store) await expect(page.locator(".lfw-contact__intro h2:visible")).toHaveText(copy.project.store[0]);
+			});
+		}
+	});
+
+	test("all project origins support the editable form and keep a generic fallback", async ({ page }) => {
+		await fixture(page);
+		const intro = page.locator(".lfw-contact__intro");
+		for (const [query, topic] of [
+			["", "general"], ["service=wordpress", "wordpress"], ["service=hosting", "hosting"],
+			["service=performance", "performance"], ["service=seo", "seo"], ["service=consulting", "general"],
+			["service=wordpress&context=store", "store"], ["service=missing", "general"], ["service=seo&service=wordpress", "general"],
+			["service=hosting&context=store", "hosting"], ["service=hosting&context=app", "app"],
+		] as const) {
+			await page.goto("/contact?" + query + "#enquiry");
+			const [title, opening] = copy.project[topic];
+			await expect(intro.locator("h2")).toHaveText(title);
+			await expect(intro.locator(".lfw-lead")).toHaveText(opening + " " + copy.project.reply);
+			await expect(intro).toContainText("Only your name and email are required.");
+		}
+		const form = page.locator("[data-enquiry] form");
+		await form.locator("summary").click();
+		const choose = (key: string) => form.locator(`label:has([data-service-key="${key}"])`).click();
+		await choose("seo");
+		await expect(intro.locator(".lfw-lead")).toHaveText(copy.project.general[1] + " " + copy.project.reply);
+		await choose("hosting");
+		await expect(intro.locator("h2")).toHaveText(copy.project.seo[0]);
+		await choose("seo");
+		await expect(intro.locator(".lfw-lead")).toHaveText(copy.project.general[1] + " " + copy.project.reply);
+		await choose("wordpress");
+		await expect(intro.locator("h2")).toHaveText(copy.project.wordpress[0]);
+		expect(await form.evaluate(f => [...new FormData(f as HTMLFormElement).entries()].filter(([name]) => ["service", "needs", "context"].includes(name)))).toEqual([["needs", "WordPress Design"]]);
 	});
 
 	if (process.env.PUBLIC_LAKEFRONT_TEXT_AGENT_ID === "agent_localtexttest0000000000000001") {

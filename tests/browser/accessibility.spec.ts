@@ -211,6 +211,7 @@ test("closing search cancels its pending request and queued debounce", async ({ 
 		try { await route.fulfill({ json: { success: true, result: { chunks: resultChunks(2) } } }); }
 		catch { /* A dismissed request has already been aborted by the browser. */ }
 	});
+	await page.clock.install();
 	await page.goto("/");
 	const opener = homeLink(page);
 	await opener.focus();
@@ -230,13 +231,18 @@ test("closing search cancels its pending request and queued debounce", async ({ 
 	await expect(dialog.getByRole("region", { name: "Popular searches" })).toBeVisible();
 	await expect(dialog.getByRole("status")).not.toContainText("Searching");
 	await expect(input).not.toHaveAttribute("aria-activedescendant", /./);
+	// Escape must land inside the 300ms debounce, even when a busy WebKit
+	// worker takes longer than that to dispatch the next keyboard action.
+	await page.clock.pauseAt(new Date(Date.now() + 60_000));
 	await input.fill("queued");
-	await input.press("Escape");
-	// The installed snippet debounces for 300ms. Wait past that boundary to
-	// prove dismissal did not leave a search scheduled.
-	await page.waitForTimeout(500);
+	await page.clock.runFor(150);
+	await expect(input).toHaveValue("queued");
 	expect(requests).toBe(1);
+	await input.press("Escape");
+	await page.clock.runFor(500);
+	await expect(dialog).toBeHidden();
 	await expect(opener).toBeFocused();
+	expect(requests).toBe(1);
 });
 
 for (const width of [390, 1440]) {

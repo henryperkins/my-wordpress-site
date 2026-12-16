@@ -49,14 +49,14 @@ lakefrontdigital.io is the marketing site for Lakefront Digital (Lakefront Digit
 ## Operating Context
 
 - **Three ways to get in touch: two forms and an assistant.**
-  - "Book a consultation" goes to `/consultation#enquiry`. It is a desktop header button and an ordinary mobile menu link; the page owns the primary mobile action.
-  - "Start a project" goes to `/contact#enquiry`. The home hero and closing band pair it with "Book a consultation"; those buttons go straight to each form's `#enquiry`. Each form carries its own heading, so the jump lands on it; /contact has no separate intro. Since the November 2026 home concept it's no longer in the main menu.
-  - Service pages link to `/contact?service=<slug>#enquiry`, which pre-ticks that need. On the home page, "Move your site to us" and the app route's "Talk about your app" use `?service=hosting`.
-  - Under the home hero's buttons, a note says the first consultation is free, sends visitors with a clear brief to "Start a project", and says we reply by email.
+  - "Request a consultation" goes to `/consultation#enquiry`. The link appears in the desktop header and the mobile menu. "Request a time by email" asks Henry to arrange a time. Only Alex can confirm a booking after the calendar accepts it.
+  - "Send Henry a message" opens `/contact#enquiry`. The homepage pairs it with "Talk with Alex" and a supporting "Request a free consultation with Henry" link. The closing band retains its own invitations.
+  - Service links preselect an editable need at `/contact?service=<slug>#enquiry`. Stores use `service=wordpress&context=store` and apps use `service=hosting&context=app`. These hints distinguish the opening questions for shared service selections.
+  - Long mobile pages offer "Message Henry" and "Talk with Alex" while reading away from other contact actions. See [the enquiry journey](docs/enquiry-journey.md).
   - The footer also lists the email address and phone number.
   - "Talk with Alex" opens an AI voice assistant, an ElevenLabs agent. The owner set its place, label and loading on 2026-11-23.
     - It is an outline button beside the coral button in the header on wide screens, an ordinary menu link at 1080px and below, and a band above the footer on every page.
-    - Nothing loads from ElevenLabs until a visitor presses "Talk with Alex". The assistant needs JavaScript; without it, it isn't offered and the two forms remain.
+    - Selecting an invitation loads the controls. "Start voice call" is a separate decision. The two forms remain available without JavaScript.
     - The band's sentence says Alex is Lakefront Digital's AI assistant. Keep that disclosure wherever the wording changes.
     - The agent asks about the project and, when a visitor gives them, notes a name, business email, phone number, company, project type and budget range (its configuration on 2026-11-23).
     - **Open:** the agent's spoken greeting calls Alex "your consultation assistant" and its prompt calls Lakefront "a web design studio". Neither says it's an AI, and neither is edited in this repo.
@@ -124,8 +124,8 @@ lakefrontdigital.io is the marketing site for Lakefront Digital (Lakefront Digit
 - **Terminology:**
   - "Website Consultation" is the named offer, in title case.
   - "First consultation" is the free conversation that starts it. Say "Everything after that is quoted" where the two meet.
-  - "Book a consultation" is the button.
-  - "Start a project" is the project enquiry route.
+  - "Request a consultation" is the consultation button.
+  - "Send Henry a message" is the homepage project enquiry button.
 
 ## Brand Commitments
 

@@ -1,3 +1,4 @@
+import { enquiryPost } from "./fixtures/enquiry";
 import { expect, test } from "@playwright/test";
 import { ENQUIRY_HONEYPOT } from "../../src/lib/enquiry-data";
 
@@ -7,7 +8,7 @@ test.skip(({ browserName }) => browserName !== "chromium");
 
 for (const path of ["/contact", "/consultation"]) {
 	test(`${path} fills the reply fields and leaves the spam check empty`, async ({ page, context }) => {
-		await page.route("**/api/enquiry", (route) => route.abort());
+		await page.route(enquiryPost, (route) => route.abort());
 		await page.goto(path);
 		const form = page.locator("[data-enquiry] form");
 		await form.locator('[name="name"]').focus();

@@ -1,6 +1,8 @@
 // Enquiry forms post to /api/enquiry for the CMS inbox and email. Without JavaScript the browser
 // submits normally and the endpoint redirects back with ?enquiry=sent. With it, the form validates
 // inline, sends in the background and swaps in the thank-you message.
+import type { projectIntroductions } from "../lib/enquiry-content";
+import { projectTopic } from "../lib/enquiry-journey";
 import { ENQUIRY_FAILURE } from "../lib/enquiry-data";
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -45,9 +47,18 @@ for (const root of document.querySelectorAll<HTMLElement>("[data-enquiry]")) {
 	const context = selection?.querySelector<HTMLElement>("[data-enquiry-context]");
 	const edit = selection?.querySelector<HTMLButtonElement>("[data-enquiry-edit]");
 	const checkedNeeds = () => [...form.querySelectorAll<HTMLInputElement>('input[name="needs"]:checked')];
+	const project: ReturnType<typeof projectIntroductions> | undefined = root.dataset.projectCopy && JSON.parse(root.dataset.projectCopy);
+	const heading = root.querySelector<HTMLElement>(".lfw-contact__intro h2");
+	const lead = root.querySelector<HTMLElement>(".lfw-contact__intro .lfw-lead");
 	const syncSelection = () => {
 		if (!selection || !labels || !context) return;
 		const checked = checkedNeeds();
+		if (project && heading && lead) {
+			const topic = projectTopic(checked.map(input => input.dataset.serviceKey), root.dataset.projectHint);
+			const [title, introduction] = project[topic];
+			heading.textContent = title;
+			lead.textContent = introduction;
+		}
 		selection.hidden = !checked.length;
 		labels.textContent = checked.map((input) => input.value).join(", ");
 		context.textContent = checked.some((input) => input.hasAttribute("data-enquiry-preset"))

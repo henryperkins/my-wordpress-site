@@ -1,0 +1,50 @@
+{
+	"previous": {
+		"consultation": "Book a consultation",
+		"success_title": "Thanks, {name}. We're on it.",
+		"project": "We will review your request and reply to {email}.",
+		"meeting": "We’ll reply to {email} to schedule your free first consultation."
+	},
+	"consultation": "Request a consultation",
+	"button": "Send Henry a message",
+	"mobile": "Message Henry",
+	"homepage": "Work directly with Henry, from your first question to ongoing website care. Tell me what you need, or let Alex help you figure it out.",
+	"alex": {
+		"heading": "Not sure where to start?",
+		"intro": "Tell Alex what you’re trying to do or what isn’t working. Alex can help you explore your options and draft a message for Henry. You can review and edit it before you send it.",
+		"written": "Prefer to write? Send Henry a message",
+		"questions": {
+			"app": "Can you help me run an app on another platform?",
+			"store": "How can I start selling online?"
+		},
+		"invitations": {
+			"unsure": "Ask Alex where to start",
+			"project": "Draft a message with Alex",
+			"performance": "Talk through the slowdown with Alex",
+			"growth": "Explore growth options with Alex",
+			"wordpress": "Talk through your website idea with Alex",
+			"hosting": "Ask Alex about hosting and ongoing care",
+			"availability": "Check availability with Alex"
+		}
+	},
+	"confirmations": {
+		"project": {
+			"success_title": "Your message has been sent.",
+			"success_text": "Henry will review your message and reply by email. If he needs more details, he’ll ask you then."
+		},
+		"consultation": {
+			"success_title": "Your consultation request has been sent.",
+			"success_text": "Henry will email you to arrange a time. Your request doesn’t reserve a place on his calendar."
+		}
+	},
+	"project": {
+		"reply": "Henry will review your message and reply by email.",
+		"general": ["Tell Henry what you need", "A sentence is enough to get started."],
+		"wordpress": ["Tell Henry about your website idea", "What would you like your new website to do?"],
+		"hosting": ["Tell Henry about your current website", "What would you like help looking after?"],
+		"performance": ["What’s slowing your website down?", "Tell Henry where you notice the slowdown."],
+		"seo": ["What would you like more people to find?", "Which services, products or pages would you like people to discover?"],
+		"store": ["Tell Henry about your online store", "What would you like customers to be able to buy or do online?"],
+		"app": ["Tell Henry what you need", "What does your app do, and what would you like help running or maintaining?"]
+	}
+}

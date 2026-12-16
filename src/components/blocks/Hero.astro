@@ -26,7 +26,7 @@ const title = splitHeadline(value.headline, value.highlight);
 const wave = value.layout === "wave";
 const write = cta(value.primary_cta_label, value.primary_cta_url);
 const meet = cta(value.secondary_cta_label, value.secondary_cta_url);
-// The candidate uses the CMS note for the voice-specific sentence and the secondary action for Henry.
+// Earlier invitations use the CMS note for a voice-specific sentence. The combined introduction leaves it empty.
 // Unrevised pages and editor-authored destinations retain the ordinary pair.
 const guided = journey("home") && Astro.url.pathname === "/" && index === 0
 	&& write?.url === "/contact#enquiry" && meet?.url === "/consultation#enquiry";
@@ -43,7 +43,7 @@ const lead = value.lead?.replace(/(\S)—(?=\S)/g, "$1⁠—");
 
 {
 	wave ? (
-		<section class:list={["lfw-hero lfw-hero--wave", cover && "lfw-cover"]} id={value.anchor_id || undefined}>
+		<section class:list={["lfw-hero lfw-hero--wave", cover && "lfw-cover", cover && guided && journey("problems") && "lfw-cover--message"]} id={value.anchor_id || undefined}>
 			{/* The copy comes first in reading order, even when the artwork stacks above it */}
 			<div class="lfw-hero__body">
 				{eyebrow.length > 1 && <Eyebrow items={eyebrow} />}

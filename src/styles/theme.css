@@ -592,6 +592,18 @@ h4,
   }
 }
 
+/* Keep the consultation link visible when the longer introduction wraps.
+   Cap the existing illustration only where the print and copy stack. */
+@media (375px <= width <= 410px) and (height > 740px) {
+  .lfw-cover--message .lfw-cover__art { max-width: calc(100svh - 572px); }
+}
+@media (600px < width <= 640px) and (height > 740px) {
+  .lfw-cover--message .lfw-cover__art { max-width: calc(100svh - 476px); }
+}
+@media (max-width: 410px) and (max-height: 600px) {
+  .lfw-cover--message .lfw-hero__body { padding-top: var(--space-4); gap: var(--space-3); }
+}
+
 /* The short homepage invitation keeps the human option in the same group. */
 .lfw-hero--wave .lfw-journey { row-gap: var(--space-2); }
 .lfw-journey__meet { width: 100%; }
@@ -607,4 +619,39 @@ html:not(.js) { scroll-behavior: auto; }
 }
 @media print {
   [data-alex-trigger], .lfw-voice-lead { display: none !important; }
+}
+
+/* Do not move a call or consent control between pointer down and release
+   during a same-document jump in WebKit. */
+html:has(#talk-with-alex:target), html:has(#talk-with-alex[data-alex-active]) { scroll-behavior: auto; }
+
+/* Large type can make the optional example longer than its three rows. */
+@media (max-width: 400px) {
+	[data-project-copy] textarea { min-height: max(112px, 6.9em); }
+}
+
+/* The server-rendered introduction remains the fallback in older browsers.
+   A single checked service can opt into its own heading. Multiple or cleared
+   choices use General. Store and app copy are prepared by the server. */
+.lfw-project-intros { display: none; }
+@supports selector(:has(input:checked)) {
+	html:not(.js) [data-project-copy] .lfw-contact__intro:has(.lfw-project-intros) > .lfw-sechead { display: none; }
+	.lfw-project-intros { display: block; }
+	.lfw-project-intros [data-choice="general"] { display: var(--general-heading, block); }
+	.lfw-project-intros [data-choice="wordpress"] { display: var(--wordpress-heading, none); }
+	.lfw-project-intros [data-choice="hosting"] { display: var(--hosting-heading, none); }
+	.lfw-project-intros [data-choice="performance"] { display: var(--performance-heading, none); }
+	.lfw-project-intros [data-choice="seo"] { display: var(--seo-heading, none); }
+	[data-project-copy]:has([data-service-key="wordpress"]:checked):not(:has([name="needs"]:checked:not([data-service-key="wordpress"]))) {
+		--general-heading: none; --wordpress-heading: block;
+	}
+	[data-project-copy]:has([data-service-key="hosting"]:checked):not(:has([name="needs"]:checked:not([data-service-key="hosting"]))) {
+		--general-heading: none; --hosting-heading: block;
+	}
+	[data-project-copy]:has([data-service-key="performance"]:checked):not(:has([name="needs"]:checked:not([data-service-key="performance"]))) {
+		--general-heading: none; --performance-heading: block;
+	}
+	[data-project-copy]:has([data-service-key="seo"]:checked):not(:has([name="needs"]:checked:not([data-service-key="seo"]))) {
+		--general-heading: none; --seo-heading: block;
+	}
 }

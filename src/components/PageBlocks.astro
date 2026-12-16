@@ -1,5 +1,8 @@
 ---
+import { isEditorialView } from "../lib/published-content";
 import type { EditProxy } from "emdash";
+import { enquiryBlocks } from "../lib/enquiry-content";
+import { journey } from "../lib/enquiry-journey";
 import { homeMotion } from "../lib/home-motion";
 import HomeMotion from "./HomeMotion.astro";
 import { Blocks, defineBlockComponents } from "emdash/ui";
@@ -24,7 +27,8 @@ interface Props {
 }
 
 const { page, embedded = false } = Astro.props;
-const blocks = page.data.content ?? [];
+const content = page.data.content ?? [];
+const blocks = journey("problems") && !isEditorialView() ? enquiryBlocks(Astro.url.pathname, content) : content;
 
 const motion = homeMotion(Astro.url.pathname);
 

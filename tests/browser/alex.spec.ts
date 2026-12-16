@@ -1,3 +1,4 @@
+import { enquiryPost, enquiryOrAlexPost } from "./fixtures/enquiry";
 import { expect, test, type Page } from "@playwright/test";
 
 const vendorScript = "https://elevenlabs.io/convai-widget/index.js";
@@ -316,7 +317,7 @@ test("a consultation stays on the page and existing typing wins over voice data"
 test("a visitor can review a prefilled project in another tab without sending or exposing contact data", async ({ page, context }) => {
 	await page.setViewportSize({ width: 390, height: 820 });
 	const requests: string[] = [];
-	await context.route(/\/api\/(?:enquiry|alex\/(?:enquiry|booking))$/, (route) => { requests.push(route.request().url()); return route.abort(); });
+	await context.route(enquiryOrAlexPost, (route) => { requests.push(route.request().url()); return route.abort(); });
 	// Hold a later deferred script until review has started. Chromium can
 	// otherwise resolve the incoming fragment before the test sees the race.
 	const deferred = Promise.withResolvers<void>();
@@ -387,7 +388,7 @@ test("project review reveals later corrections, respects edits and sends once on
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.emulateMedia({ reducedMotion: "reduce" });
 	const writes: string[] = [];
-	await context.route(/\/api\/(?:enquiry|alex\/(?:enquiry|booking))$/, (route) => {
+	await context.route(enquiryOrAlexPost, (route) => {
 		writes.push(new URL(route.request().url()).pathname);
 		return route.fulfill({ json: { ok: true } });
 	});
@@ -444,7 +445,7 @@ test("project review reveals later corrections, respects edits and sends once on
 	await expect(notes).toHaveValue("Visitor’s brief");
 	await expect(page).toHaveURL(/\/contact\?service=wordpress#enquiry$/);
 	expect(writes).toEqual([]);
-	const sent = page.waitForRequest("**/api/enquiry");
+	const sent = page.waitForRequest(enquiryPost);
 	await form.locator("[type=submit]").press("Enter");
 	const request = await sent;
 	expect(request.method()).toBe("POST");

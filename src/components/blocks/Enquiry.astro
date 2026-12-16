@@ -1,11 +1,13 @@
 ---
+import { isEditorialView } from "../../lib/published-content";
 import type { BlockComponentProps } from "emdash/ui";
 import { pageMeasurement } from "../../lib/metric-runtime";
 import { getMenu } from "emdash";
 import { env } from "cloudflare:workers";
 import type { PageContentBlock } from "../../../emdash-env";
 import EnquiryInvite from "../EnquiryInvite.astro";
-import { journey, serviceKey } from "../../lib/enquiry-journey";
+import { projectIntroductions } from "../../lib/enquiry-content";
+import { journey, projectOrigin, projectQuery, projectTopic, serviceKey } from "../../lib/enquiry-journey";
 import Button from "../Button.astro";
 import Eyebrow from "../Eyebrow.astro";
 import Field from "../Field.astro";
@@ -53,7 +55,9 @@ const alert =
 				: "Add your name and an email we can reply to, then send the form again."
 			: "";
 // Only CMS choices can supply a preset or its display text. Older v1 rows have three cells.
-const service = Astro.url.searchParams.get("service")?.toLowerCase();
+const contextual = journey("problems") && !isEditorialView() && page.replace(/\/$/, "") === "/contact" && blockKey === "contact-form";
+const origin = contextual ? projectOrigin(Astro.url.searchParams) : undefined;
+const service = contextual ? origin?.service : Astro.url.searchParams.get("service")?.toLowerCase();
 const needs = lines(value.needs)
 	.map((line) => {
 		const [key = "", label = "", description = "", context] = cells(line);
@@ -64,6 +68,10 @@ const preset = needs.find((need) => need.key === service);
 // A cleared draft is intentional. The original link only becomes the default again on reset.
 const selected = needs.filter((need) => saved ? saved.needs.includes(need.label) : need === preset);
 const context = preset?.context ?? (preset?.key === "wordpress" ? "A new website or store" : "");
+const query = contextual ? projectQuery(preset?.key, origin?.context) : "";
+const againQuery = contextual ? query : preset ? `?service=${preset.key}` : "";
+const project = contextual ? projectIntroductions(value) : undefined;
+const introduction = project?.[projectTopic(selected.map(need => need.key), origin?.context)];
 const platforms = lines(value.platform_options);
 const timelines = lines(value.timeline_options);
 const hasDetails = showWebsite || timelines.length > 0 || needs.length > 0 || platforms.length > 0;
@@ -81,11 +89,25 @@ const contactMenu = await getMenu("footer_contact");
 const emailHref = contactMenu?.items.map((item) => href(item.url)).find((url) => url?.toLowerCase().startsWith("mailto:"));
 ---
 
-<section class="lfw-section" id={anchor} data-enquiry>
+<section class="lfw-section" id={anchor} data-enquiry data-project-copy={project && JSON.stringify(project)} data-project-hint={origin?.context}>
 	<div class="lfw-container">
 		<div class="lfw-contact">
 			<div class="lfw-contact__intro">
-				<SectionHead eyebrow={value.eyebrow} headline={value.headline} lead={value.lead} />
+				<SectionHead eyebrow={value.eyebrow} headline={introduction?.[0] ?? value.headline}
+					lead={introduction?.[1] ?? value.lead} />
+				{/* The ordinary form can also change needs before posting. With
+				    scripting off, :has() selects one introduction. Keep the alternatives
+				    hidden until that stylesheet is available. */}
+				{project && <noscript>
+					<div class="lfw-project-intros" hidden>
+						{["general", "wordpress", "hosting", "performance", "seo"].map(key => {
+							const [title, lead] = project[projectTopic([key], origin?.context)];
+							return <div data-choice={key}>
+								<SectionHead eyebrow={value.eyebrow} headline={title} lead={lead} />
+							</div>;
+						})}
+					</div>
+				</noscript>}
 				{value.footnote && <p>{value.footnote}</p>}
 				{journey("alex") && page.replace(/\/$/, "") === "/contact" && <EnquiryInvite kind="project" service={serviceKey(preset?.key)} />}
 				{journey("availability") && page.replace(/\/$/, "") === "/consultation" && <EnquiryInvite kind="availability" />}
@@ -96,10 +118,10 @@ const emailHref = contactMenu?.items.map((item) => href(item.url)).find((url) =>
 						<span class="lfw-tile lfw-tile--ok"><Icon name="circle-check" size={24} /></span>
 						<h2 class="lfw-h3" data-template={successTitle}>{fillTemplate(successTitle)}</h2>
 						<p class="lfw-p" data-template={successText}>{fillTemplate(successText)}</p>
-						<Button href={`${page}${preset ? `?service=${preset.key}` : ""}#${anchor}`} variant="ghost" data-enquiry-again>Send another request</Button>
+						<Button href={`${page}${againQuery}#${anchor}`} variant="ghost" data-enquiry-again>Send another request</Button>
 					</div>
 
-					<form class="lfw-form" method="post" action="/api/enquiry" hidden={sent}>
+					<form class="lfw-form" method="post" action={`/api/enquiry${query}`} hidden={sent}>
 						{pageMeasurement(Astro.url, !!Astro.locals.user, Astro.request.headers.get("cookie")) && <input type="hidden" name="lf_measure" value="form" />}
 						<input type="hidden" name="subject" value={value.subject || "Website enquiry"} />
 						<input type="hidden" name="page" value={page} />
@@ -118,7 +140,7 @@ const emailHref = contactMenu?.items.map((item) => href(item.url)).find((url) =>
 							<div class="lfw-selection" data-enquiry-selection hidden={!selected.length}>
 								<div aria-live="polite">
 									<div data-enquiry-initial>Initial selection (edit in project details below)</div>
-									<span data-enquiry-context={context}>{preset && selected.includes(preset) && context}</span>
+									<span data-enquiry-context={contextual ? "" : context}>{!contextual && preset && selected.includes(preset) && context}</span>
 									<strong data-enquiry-labels>{selected.map((need) => need.label).join(", ")}</strong>
 								</div>
 								<Button variant="link" data-enquiry-edit aria-label="Change selected services" aria-controls={`${uid}-details`} hidden>Change</Button>
