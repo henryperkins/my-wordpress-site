@@ -20,3 +20,15 @@ test("enquiry returns, previews, API routes and requests carrying credentials by
 		assert.equal(publicCacheUrl(request("/contact?utm_source=x", init)), null);
 	}
 });
+
+test("alternate hosts cannot populate or reuse a production page with a different measurement marker", () => {
+	const path = "/contact?service=hosting&context=app&utm_source=campaign";
+	const key = "/contact?service=hosting&context=app";
+	for (const method of ["GET", "HEAD"]) {
+		assert.equal(publicCacheUrl(request(path, { method }), base + "/")?.href, base + key);
+		for (const other of ["https://site.workers.dev", "https://alias.lakefront.example", base + ":8443", "http://lakefront.example"]) {
+			assert.equal(publicCacheUrl(new Request(other + path, { method }), base), null);
+		}
+	}
+	assert.equal(publicCacheUrl(request("/"), "invalid"), null);
+});

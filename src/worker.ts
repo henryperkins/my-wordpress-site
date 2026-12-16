@@ -27,7 +27,8 @@ export default class LakefrontWorker extends EmDashWorker {
 	override fetch(request: Request): Response | Promise<Response> {
 		// The Spacefast bundle runs this handler without ctx.exports, so its pages render directly.
 		const pages = this.ctx.exports?.PublicPages;
-		const url = publicCacheUrl(request);
+		const { EMDASH_SITE_URL } = this.env as Env & { EMDASH_SITE_URL?: string };
+		const url = publicCacheUrl(request, EMDASH_SITE_URL);
 		return url && pages ? pages.fetch(new Request(url, request)) : super.fetch(request);
 	}
 
