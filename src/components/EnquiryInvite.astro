@@ -15,7 +15,7 @@ const voiceOnly = kind === "project" || kind === "availability" || kind === "uns
 ---
 <div class:list={["lfw-invite", voiceOnly && "lfw-invite--voice"]} data-invite={kind}>
 	{kind === "project" && <>
-		<p><strong>{alex?.heading ?? "Not sure what to write?"}</strong> You can edit Alex’s draft before sending.</p>
+		<p><strong>{alex?.heading ?? "Not sure what to write?"}</strong> {alex ? "You can edit Alex’s draft before sending." : "Our AI assistant can help draft your enquiry. You can review and edit it before sending."}</p>
 		<AlexTrigger service={service}>{invites?.project ?? "Talk it through with Alex"}</AlexTrigger>
 	</>}
 	{kind === "availability" && <>
