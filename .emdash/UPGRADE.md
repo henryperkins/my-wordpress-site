@@ -1,12 +1,19 @@
 # EmDash upgrade work order
 
-This file is the handoff for upgrading the project at `C:\Users\htper\my-wordpress-site` to the npm `latest` release. The updater resolved the direct packages, changed and installed them where needed, refreshed the project EmDash skills, and compared the installed core migration manifests. It did not edit application code, apply a database migration, or deploy the site.
+This work order records the Lakefront Digital upgrade to EmDash 1.8.0. The updater installed the matching EmDash packages, refreshed the project skills, and identified the core migrations below.
 
 ## Package changes
 
-- `@emdash-cms/cloudflare`: `1.6.0` → `1.7.1` (`^1.6.0` → `^1.7.1`)
-- `@emdash-cms/plugin-forms`: `0.2.14` → `0.2.16` (`0.2.14` → `0.2.16`)
-- `emdash`: `1.6.0` → `1.7.1` (`^1.6.0` → `^1.7.1`)
+- `@emdash-cms/auth`: `1.7.1` → `1.8.0` (`1.7.1` → `1.8.0`)
+- `@emdash-cms/cloudflare`: `1.7.1` → `1.8.0` (`^1.7.1` → `^1.8.0`)
+- `@emdash-cms/plugin-forms`: `0.2.16` → `0.2.17` (`0.2.16` → `0.2.17`)
+- `emdash`: `1.7.1` → `1.8.0` (`^1.7.1` → `^1.8.0`)
+
+## Lakefront Digital configuration
+
+- The page-cache gateway bypasses the cache for every request with cookies, which covers the new `__Host-` cookies.
+- The local sandbox adapter forwards the configured D1 database and retains its 100-subrequest budget. Keep the existing registry admin repairs until the fixed plugin bundles are verified on the site.
+- The shared layout loads its EmDash hooks from `emdash/ui/hooks`. Content components continue to import their renderers from `emdash/ui`.
 
 ## Release entries to assess
 
@@ -14,1072 +21,800 @@ These are the complete authored major, minor, and patch entries crossed by the d
 
 ### Change 1
 
-Applies to: `@emdash-cms/cloudflare@1.7.1` (patch)\
-Source: [#5296](https://github.com/emdash-cms/emdash/pull/5296)
+Applies to: `@emdash-cms/auth@1.8.0` (patch)\
+Source: [#5390](https://github.com/emdash-cms/emdash/pull/5390)
 
-Fixes Cloudflare AI Search returning scheduled content once its scheduled time passed, even if it had not been published yet. Scheduled entries now appear in search results only after they are published. If you upgrade with scheduled entries already indexed, they appear once publication re-indexes them; reindex from the AI Search settings page if a published entry is missing.
+Adds the exported `Actor` and `PermissionResource` types, and an optional `resource` argument (`{ collection?: string }`) to `hasPermission()` and `canActOnOwn()`. Existing calls compile and return the same results; the resource does not change any decision yet.
 
 ### Change 2
 
-Applies to: `@emdash-cms/cloudflare@1.7.1` (patch)\
-Source: [#5025](https://github.com/emdash-cms/emdash/pull/5025)
+Applies to: `@emdash-cms/auth@1.8.0` (patch), `emdash@1.8.0` (patch)\
+Source: [#5148](https://github.com/emdash-cms/emdash/pull/5148)
 
-Fixes the `durableObjects()` database adapter retrying every coalesced read one by one after the Durable Object rejects the batch as overloaded, which added load to an object that was already overloaded. Those reads now fail with the original overload error.
+Fixes users staying unverified after they prove they own their email address. Signing in with an emailed magic link or recovery link now marks the address verified. So does signing in through, or linking, a GitHub, Google, or Microsoft account whose provider has verified the same address. Links from `createMagicLinkUrl()`, such as sign-in handover links, are not emailed, so using one does not verify the address.
+
+  The owner created through passkey setup now starts with a verified address, so comment notifications reach them.
+
+  Includes database migration `101_verify_setup_owner_email`, which runs with your site's other migrations. It changes no schema. It marks the owner of an existing site verified: the first user created on the site, if they are still an admin, have a passkey, and have no linked provider account. It changes at most one row and is safe to rerun. Rolling it back does not unverify the owner.
+
+  Other existing users, including owners who don't match those conditions, stay unverified after upgrading until they next sign in with a magic link, a recovery link, or a provider account. Signing in with a passkey does not verify an address.
+
+  Custom `AuthAdapter` implementations can add the optional `markEmailVerified(id, email)` method, which marks the address verified only if it still matches. Without it, EmDash falls back to `updateUser()`.
 
 ### Change 3
 
-Applies to: `@emdash-cms/cloudflare@1.7.1` (patch), `emdash@1.7.1` (patch)\
-Source: [#2449](https://github.com/emdash-cms/emdash/pull/2449)
+Applies to: `@emdash-cms/cloudflare@1.8.0` (patch)\
+Source: [#5480](https://github.com/emdash-cms/emdash/pull/5480)
 
-Fixes Cloudflare image renditions ignoring Astro's `fit` and single-keyword `position` options. Images requested with `fit="cover"` now crop to fill their box, and `cover`, `contain`, and `inside` never enlarge small sources. `fill` uses Cloudflare's `squeeze` mode, which can enlarge small sources.
-
-  Cached renditions that revalidate by ETag refresh after upgrading, and renditions with different crop positions no longer share an ETag. Image requests with a `fit` value that is not valid in an HTTP header no longer fail with a 500 error, and on Cloudflare the same holds for `position`.
+Fixes `GET /_image` skipping canonical URL redirects and `emdash:media:*` route cache tagging in dev when `@astrojs/cloudflare` 14.4+ exports its `@astrojs/cloudflare/image-service-binding` entrypoint (or when a split `{ build, runtime }` image service config is passed). Sites with a custom runtime image service continue to skip canonical redirects and media route cache tagging.
 
 ### Change 4
 
-Applies to: `@emdash-cms/cloudflare@1.7.1` (patch)\
-Source: [#5311](https://github.com/emdash-cms/emdash/pull/5311)
+Applies to: `@emdash-cms/cloudflare@1.8.0` (patch), `emdash@1.8.0` (patch)\
+Source: [#5387](https://github.com/emdash-cms/emdash/pull/5387)
 
-Speeds up sandboxed plugin storage `putMany()` on Cloudflare D1 by writing records in batches instead of making a separate request for every record.
+Fixes API request size limits being bypassed by chunked or understated-`Content-Length` bodies: EmDash now counts the bytes a request actually sends and answers `413` once a route's limit is passed, instead of reading the body into memory in full.
 
-  Failure recovery changes: writes commit in chunks of up to 100 items. Previously, each successful item remained committed when a later item failed. A failed write now rolls back the entire failing chunk, including earlier writes and revision changes in that chunk. Completed chunks remain committed, and later chunks are not attempted. After a rejection, read stored values before deciding what to retry. Use sequential individual `put()` calls if recovery depends on per-item commits.
+  API routes that take a JSON, text or form body accept up to 10 MiB, the limit JSON routes already applied when a request declared its length. Routes with their own limits keep them, now counted on actual bytes:
+
+  - Media uploads and replacements: the configured `maxUploadSize`, plus 64 KiB for multipart framing and form fields. Uploads to a media provider now follow the same body limit; before, only the file inside the body was checked, after the whole body had been read.
+  - Direct media uploads to a pending item and site import package files still stream to storage and are limited by their declared size, as before.
+  - Site import manifests: 8 MiB, as before.
+  - Plugin routes that declare a request body: their declared `maxBytes` (1 MiB by default, at most 8 MiB), as before.
+
+  These routes had no limit before and now have one:
+
+  - Plugin routes without a request declaration: 100 MiB. This leaves room for form submissions from `@emdash-cms/plugin-forms`, which send each attached file of up to 10 MiB base64-encoded in the JSON body; a submission with seven files at that size still fits.
+  - The MCP endpoint: room for a base64-encoded file of `maxUploadSize`, plus 10 MiB (about 77 MiB with the default 50 MB upload limit).
+  - WordPress import analysis and execution: 256 MiB.
+  - OAuth token, client registration and consent, theme preview, and the AI Search snippet endpoint in `@emdash-cms/cloudflare`: 10 MiB.
+
+  These limits are fixed and cannot be changed in configuration; only the MCP and media limits follow `maxUploadSize`. A WordPress site whose export is larger than 256 MiB can be imported with the EmDash Exporter plugin instead of a WXR upload.
+
+  An oversized body returns `PAYLOAD_TOO_LARGE`, the code JSON routes already used, with status `413`. Endpoints with their own error format keep it: plugin routes return `INVALID_PLUGIN_REQUEST`, media provider uploads `FILE_TOO_LARGE`, site import manifests `TRANSFER_LIMIT_EXCEEDED`, the OAuth token and client registration endpoints an OAuth error (`invalid_request` and `invalid_client_metadata`), the OAuth consent form an error page, the MCP endpoint a JSON-RPC error, and the AI Search snippet endpoint `{ "success": false, "error": "Request body too large" }`.
 
 ### Change 5
 
-Applies to: `@emdash-cms/cloudflare@1.7.1` (patch), `emdash@1.7.1` (patch)\
-Source: [#5299](https://github.com/emdash-cms/emdash/pull/5299)
+Applies to: `@emdash-cms/cloudflare@1.8.0` (patch), `emdash@1.8.0` (patch)\
+Source: [#5498](https://github.com/emdash-cms/emdash/pull/5498)
 
-Fixes site settings and redirect rules on requests that use a per-session database, such as playground sessions and Durable Object preview sessions created with `createPreviewMiddleware()`. Each session now reads its own `getSiteSettings()` values and redirect rules. Previously, sessions that shared a Worker isolate could receive the title, tagline and other settings, or the redirects, of a different session.
+Fixes D1 deployment migration target resolution for sites configured with `cloudflare.config.ts` (such as projects on `@astrojs/cloudflare` 15). `emdash migrate` now accepts `--cloudflare-config <path>` and `--cloudflare-mode <name>` (defaulting to `production`) alongside existing Wrangler config support, and `@emdash-cms/cloudflare` reads D1 bindings and `accountId` from the Cloudflare config file. Config-only targeting requires a database UUID (`id`) on the D1 binding in `cloudflare.config.ts`; otherwise pass `--d1 <database-uuid>` explicitly.
 
 ### Change 6
 
-Applies to: `@emdash-cms/cloudflare@1.7.1` (patch)\
-Source: [#5299](https://github.com/emdash-cms/emdash/pull/5299)
+Applies to: `@emdash-cms/cloudflare@1.8.0` (patch), `emdash@1.8.0` (patch)\
+Source: [#5313](https://github.com/emdash-cms/emdash/pull/5313)
 
-Updates the playground reset endpoint, `/_playground/reset`, to start a new session only on a `POST` request that sends the `X-EmDash-Request: 1` header. Following a link to the endpoint no longer clears the current playground session. The playground toolbar's reset button and the loading page's retry button send the new request, and the toolbar shows "Reset failed" when the reset does not complete.
+Improves cold-start latency on Cloudflare D1 sites with read replication: new Worker isolates now read startup state from the nearest D1 read replica under `session: "auto"` instead of always routing to the primary. Under `session: "auto"`, an isolate can load plugin status, hook selections, and setup flags from a slightly lagging replica for its lifetime; use `session: "primary-first"` if startup state must come from the primary. Post-migration retries and post-seed refreshes still read from the primary.
 
 ### Change 7
 
-Applies to: `@emdash-cms/cloudflare@1.7.1` (patch)\
-Source: [#5296](https://github.com/emdash-cms/emdash/pull/5296)
+Applies to: `@emdash-cms/cloudflare@1.8.0` (patch), `emdash@1.8.0` (patch)\
+Source: [#5371](https://github.com/emdash-cms/emdash/pull/5371)
 
-Updates the Cloudflare Stream media provider to hide videos that require signed URLs, matching how the Cloudflare Images provider treats signed-only images. These videos no longer appear in the media picker, and looking one up by ID returns nothing. Entries that already reference such a video keep their saved media value.
+Fixes framing and caching headers on responses EmDash serves, so its own pages and API cannot be framed, and a response that depends on who is signed in is not stored by a shared cache.
+
+  #### Framing under `/_emdash/`
+
+  Responses under `/_emdash/` (the admin, the API, the OAuth consent page, and plugin routes) now send `frame-ancestors 'none'` in their Content-Security-Policy and `X-Frame-Options: DENY`. This now also covers public API routes, plugin routes, and the admin under `astro dev`, which could previously be framed by the same origin or, with a route's own policy, by any origin. A `frame-ancestors` directive a route sets is replaced with `'none'`.
+
+  Media files served from `/_emdash/api/media/file/` keep the framing headers they had. Your site's own pages are unchanged: they get `X-Frame-Options: SAMEORIGIN` when they send no Content-Security-Policy, as before.
+
+  #### Content-Security-Policy on admin responses
+
+  Admin and API responses that sandbox themselves, such as plugin registry artifacts, marketplace images, and media asset downloads, now keep their own `sandbox` policy instead of having it replaced by the admin policy.
+
+  A response that sends `X-Content-Type-Options` with a value other than `nosniff` now gets `nosniff`.
+
+  #### Caching
+
+  A response is now sent with `Cache-Control: private, no-store`, without `CDN-Cache-Control` or similar shared-cache headers, when it could otherwise be stored by a shared cache and either:
+
+  - the request is signed in, through a session, an API or OAuth token, or an external auth provider; or
+  - EmDash sets or clears its session, sign-in, setup, preview, or playground cookie on it.
+
+  This applies to every path, including the image endpoint and media files when a response there sets one of these cookies, and to the playground and preview responses from `@emdash-cms/cloudflare`. A response that already sends an unqualified `private`, or `no-store`, keeps its own `Cache-Control`; a field-qualified `private="…"` does not count. For signed-in requests that set no EmDash cookie, the image endpoint, `/_emdash/api/media/file/`, and the OAuth consent page's versioned script keep their caching, because those bytes are the same for every visitor. Pages rendered with draft access, in edit mode or with a preview link, are sent `private, no-store` as before.
+
+  Signed-in editors and API clients are affected: their responses are no longer stored by browsers or CDNs that follow `Cache-Control`. Anonymous visitors see no change, including on pages where your site sets its own cookies.
 
 ### Change 8
 
-Applies to: `@emdash-cms/cloudflare@1.7.0` (minor)\
-Source: [#5109](https://github.com/emdash-cms/emdash/pull/5109)
+Applies to: `@emdash-cms/cloudflare@1.8.0` (patch), `@emdash-cms/plugin-forms@0.2.17` (patch), `emdash@1.8.0` (patch)\
+Source: [#5388](https://github.com/emdash-cms/emdash/pull/5388)
 
-Adds a `matchGroupsBy` option to the Cloudflare Access adapter so `roleMapping` can be keyed by IdP group ID instead of group display name. Some identity providers allow several groups with the same name and let members create groups, so with name matching a group named like a mapped key receives that key's role.
+Updates outbound HTTP requests made by the server so they follow one set of address, redirect and size rules. This covers:
 
-  Name matching stays the default. If members of your directory can create or rename groups, set `matchGroupsBy: "id"` and replace each group-name key with the group's `id` as reported by Access:
+  - plugin HTTP access
+  - WordPress and seed imports
+  - the plugin registry and marketplace
+  - update checks
+  - Turnstile verification
+  - custom-domain checks
+  - remote images
+  - AT Protocol sign-in
+  - the Cloudflare Images, Stream, D1, Access and preview integrations
+  - the forms and AI Search plugins
+  - the Bluesky embed
 
-  ```ts
-  auth: access({
-    teamDomain: "myteam.cloudflareaccess.com",
-    matchGroupsBy: "id",
-    roleMapping: {
-        "0b5c8e2a-3f1d-4c7e-9a61-2d4f8b7c1e90": 50,
-    },
-  }),
-  ```
+  #### Addresses
 
-  The `[cf-access] Identity from Access` log line now includes each group's `id` as well as its name. Matching by ID only helps when those differ: some generic SAML and OIDC providers report the group name as its `id`, and in that case you should restrict who can create groups in your identity provider instead. GitHub team keys keep the `"organization-name/team-name"` form with either setting.
+  URLs that come from content, plugins, publishers or other sites must reach a public address. Loopback, private, link-local and other non-public addresses are refused, as imports and plugin HTTP access already did.
+
+  Names ending in `.localhost`, `.local` or `.internal` are now refused for these URLs even when they resolve to a public address. So are `localhost.localdomain`, `ip6-localhost` and `ip6-loopback`.
+
+  URLs you configure yourself keep working on private and loopback addresses. These include a marketplace, a registry aggregator, an S3 or image endpoint, and a Cloudflare Access team domain.
+
+  Under `astro dev`, AT Protocol sign-in and the Cloudflare preview source may also reach loopback addresses, so a local PDS keeps working.
+
+  When the forms plugin cannot load a form definition in-process, it requests it from the site's configured origin (`siteUrl`, `EMDASH_SITE_URL` or `SITE_URL`). With no configured origin it uses the page's request URL, which must then reach a public address. Plugins can read the same origin with the new `getConfiguredSiteOrigin(locals)` from `emdash/plugin-utils`.
+
+  #### Plugin host allowlists
+
+  An `allowedHosts` entry now allows a host only when it is a hostname, an IP address, `*.` followed by a hostname, or `*`. A malformed entry matches no host instead of being reduced to a pattern; previously `*.` was read as `*` and allowed every host. This includes entries with a scheme, path, port or whitespace, and an empty entry. Manifests with such entries still load, and their valid entries keep working. To keep a host reachable, list it as a bare hostname, such as `api.example.com`. The same rule decides which image hosts a sandboxed plugin's Block Kit pages and widgets may load.
+
+  #### Redirects
+
+  - **Checks on every hop.** Every redirect target gets the same checks as the first URL.
+  - **Fixed service hosts.** Requests to a fixed service host must stay on that host's origin when redirected. These are the npm registry, Turnstile, the Cloudflare API, the DNS-over-HTTPS resolver, the PLC directory and Bluesky's oEmbed endpoint.
+  - **Credentials.** `Authorization`, `Cookie` and `Proxy-Authorization` are dropped when a redirect changes origin.
+  - **Method changes.** A 303 response, or a 301 or 302 after a POST, continues as a GET without the body.
+
+  #### Connections on Node.js
+
+  On Node.js, a request to a public host connects only to the addresses that passed the checks. Another address is tried only when the connection could not be opened, never after the request was sent. Each address gets 10 seconds to connect.
+
+  When Node.js sends `fetch` through a forward proxy, requests keep going through the proxy, with the address check before each request. This covers `NODE_USE_ENV_PROXY=1` or `--use-env-proxy` with `HTTPS_PROXY` or `HTTP_PROXY` set, and a proxy dispatcher installed with undici's `setGlobalDispatcher`.
+
+  Hosts that `NO_PROXY` sends around the proxy are still checked, but the connection is not limited to the checked addresses. A global dispatcher that is a plain undici `Agent`, for example one with its own CA certificates, is not detected, and requests to public hosts open their own connections without its settings.
+
+  Requests that did not check addresses before now use the operating system's DNS resolver for the check. These are AT Protocol sign-in, Stream uploads and the preview source. The others keep using DNS over HTTPS. Through a proxy, the operating system's answer is still checked, and a name that does not resolve locally is left for the proxy to resolve. On Cloudflare Workers, every address check is a DNS-over-HTTPS lookup: two subrequests per request and per redirect.
+
+  #### Limits
+
+  Requests that already had limits keep them. Requests that had none now get these defaults:
+
+  | Limit                 | Default    |
+  | --------------------- | ---------- |
+  | Redirects followed    | 20         |
+  | Response body size    | 1 GiB      |
+  | Total time, with body | 15 minutes |
+
+  These requests have their own limits:
+
+  - **Imports:** at most 5 redirects, as before.
+  - **Cloudflare Stream uploads:** no time limit, as before.
+  - **Marketplace catalogue and download requests:** no time limit, as before. Marketplace install reports get the 15-minute default.
+
+  On Node.js, a response whose `Content-Encoding` lists more than five codings is refused, as `fetch` refuses it.
+
+  Plain `http://` URLs keep working wherever they worked before. No new configuration is needed.
+
+  #### Package requirements
+
+  `@emdash-cms/auth-atproto`, `@emdash-cms/plugin-forms`, `@emdash-cms/plugin-ai-search` and `@emdash-cms/plugin-embeds` now require `emdash` 1.8.0 or later. Upgrade `emdash` together with them.
 
 ### Change 9
 
-Applies to: `@emdash-cms/cloudflare@1.7.0` (minor), `emdash@1.7.0` (patch)\
-Source: [#5152](https://github.com/emdash-cms/emdash/pull/5152)
+Applies to: `@emdash-cms/cloudflare@1.8.0` (patch)\
+Source: [#5198](https://github.com/emdash-cms/emdash/pull/5198)
 
-Fixes scheduled Workers Cache purges by adding the named `EmDashWorker` entrypoint for sites that re-export it as their default Worker export.
-
-  To enable the fix on an existing site, replace the object-style default export in `src/worker.ts` with this re-export:
-
-  ```ts
-  export {
-    EmDashWorker as default,
-    EmDashRoom,
-    EmDashRoomSite,
-    PluginBridge,
-  } from "@emdash-cms/cloudflare/worker";
-  ```
-
-  Sites with custom fetch or scheduled handling should extend `EmDashWorker`; see the [Cloudflare deployment documentation](https://docs.emdashcms.com/deployment/cloudflare/#a-custom-fetch-handler) for the `handleRoomUpgrade` and `createScheduledHandler()` delegation points. Custom scheduled handlers must pass `invalidateViaDefaultEntrypoint: true` to opt into RPC invalidation. The legacy object default export and direct `createScheduledHandler()` usage remain compatible, but scheduled Workers Cache purges require `EmDashWorker` as the site's default. `emdash doctor` recognizes the subclass form and adds a migration hint for legacy object-style entrypoints while continuing to accept their scheduler wiring. Cache invalidation from co-editing rooms and the plugin bridge is unchanged.
+Fixes Cloudflare image endpoint error logs to include the media storage key, error code, and message alongside the original error, so operators can distinguish quota and billing limits from invalid images in Workers Observability.
 
 ### Change 10
 
-Applies to: `@emdash-cms/cloudflare@1.7.0` (minor), `emdash@1.7.0` (minor)\
-Source: [#4686](https://github.com/emdash-cms/emdash/pull/4686)
+Applies to: `@emdash-cms/cloudflare@1.8.0` (patch), `emdash@1.8.0` (patch)\
+Source: [#4725](https://github.com/emdash-cms/emdash/pull/4725)
 
-Adds editorial comments: threads that staff leave on an entry while reviewing it, separate from the public comments visitors post.
+Fixes sandboxed plugins on Cloudflare to use the site's configured D1, Hyperdrive, or Durable Objects SQL database instead of always using the `DB` D1 binding. Sandboxed plugins now work on Hyperdrive deployments, reading and writing the same database as the rest of the site without reusing connections across events.
 
-  A thread points at the whole entry, a field, a Portable Text block, or a range of text in a block, and holds a conversation that can be resolved and reopened. Threads are private to staff and never appear on the site.
-
-  In the entry editor, select text in any Portable Text field and choose **Comment** in the formatting toolbar, or press ⌘⌥M (Ctrl+Alt+M), to start a thread beside it. To comment on an image, embed, divider or other non-text block, choose **Comment** in its block menu (or, without edit access, select the block and choose **Comment** in the toolbar above it), and to comment on a whole field, use the comment button at the end of the field's label row. The comment button in the editor bar, just before the settings panel toggle, shows or hides the margin and shows how many threads are open. Commenting needs no edit access: Contributors who can't edit an entry, and anyone viewing an entry while someone else holds its edit lock, can still select text and comment. Commented text stays highlighted as you edit, and a thread whose text was deleted is listed as detached with the text it referred to. Links of the form `?thread=<id>` open the editor with that thread selected and its text in view, and **Go to text** on an open thread selects the text it refers to.
-
-  The API lives under each entry, at `/_emdash/api/content/{collection}/{id}/threads`, with routes to list and start threads, reply, edit and delete comments, resolve and reopen threads, and store anchors after the entry's content changes. Each thread and comment in a response carries `can` flags that say what the caller may do with it.
-
-  #### Mentions and email
-
-  Type `@` in a comment to mention someone who can take part in threads. A comment body stores each mention as `<@USER_ID>`, and every thread in a response lists the users it mentions under `mentions`, with their current names, so a renamed user shows the new name. `GET …/threads/mentionable?q=` returns up to 10 people to mention, matched by display name, without email addresses. A new comment, or an edit that adds a mention, fails with `VALIDATION_ERROR` when it mentions a user who doesn't exist or can't take part. Mentions already in a comment don't stop it being edited.
-
-  When the site has an email provider, a new comment emails the people it mentions, the thread's creator and the authors of its earlier comments that weren't deleted, except its own author, anyone who can no longer take part, and users whose email address isn't verified. Editing a comment to mention someone new emails only that person. The email has the entry's title, an excerpt of the comment and a link to the thread. Without an email provider, nothing is sent, and the comment is still saved. See [Comment on an entry](https://docs.emdashcms.com/guides/working-with-content/#comment-on-an-entry) for mentions and comment emails.
-
-  #### MCP tools
-
-  AI agents can review entries through five MCP tools: `editorial_thread_list`, `editorial_mentionable_list`, `editorial_thread_create`, `editorial_comment_create` and `editorial_thread_resolve`. A token needs the `content:read` scope for `editorial_thread_list` and `editorial_mentionable_list`, and the `content:write` scope for the other three. `editorial_mentionable_list` finds the user IDs that comment bodies mention as `<@USER_ID>`. The user behind the token needs the `editorial:comment` and `content:read_drafts` permissions for every tool.
-
-  `editorial_thread_create` starts a thread on the whole entry, or on one field when you pass `field`. To comment on specific text, pass `field` and the exact `quote`, with optional `prefix` and `suffix` to tell repeated text apart. The tool finds the quote in the entry's current draft. Passing `prefix` or `suffix` without `quote` fails with `VALIDATION_ERROR`.
-
-  #### Visual editing
-
-  Editors can review threads on the site itself. In edit mode, each element bound with `{...entry.edit}` or `{...entry.edit.field}` shows a badge with the number of its open threads; threads on text and blocks in a field count toward that field's badge, and threads on a field the page doesn't show count toward the entry's badge. Hover over or tab to a bound element to show its comment button, which opens a popover where you can reply, resolve a thread you're allowed to resolve, follow **Open in admin**, and start a new thread on the entry or field.
-
-  A Portable Text field rendered with `<PortableText>` in edit mode gets a badge of its own even when no element around it is bound with `{...entry.edit.field}`. Its text and block threads are highlighted in the page editor, and clicking a highlight opens a popover next to it with just the threads on that text while the cursor stays in the text, and the field's badge still lists all of them; press ⌘⌥M (Ctrl+Alt+M) in a highlight to move to its reply box instead. To start a thread on text, select it and choose **Comment** in the formatting toolbar, or press ⌘⌥M (Ctrl+Alt+M). When you edit text that a thread points at, the thread moves with it on the next save. The page editor now keeps each block's `_key` when it saves, instead of giving every block a new one, so links to a block from comments and other content survive edits made on the page.
-
-  The toolbar loads threads with one request per entry on the page, at most four at a time, and only for signed-in users in edit mode who can take part in threads. The popover's code loads the first time someone opens it, from the editor-only `/_emdash/visual-editing/comments` page, which the site's Astro build bundles with `@astrojs/react`, as it does the inline editor. Pages for logged-out visitors don't change.
-
-  #### Permissions
-
-  Two permissions are new in `@emdash-cms/auth`. Every editorial route also needs `content:read_drafts`.
-
-  - `editorial:comment` (Contributor and above): read threads, start them, and reply.
-  - `editorial:manage` (Editor and above): resolve, reopen and delete any thread, and delete anyone's comment.
-
-  A thread's creator may also resolve and reopen it, and so may the entry's author when they hold `content:edit_own`. A creator may delete their own thread until someone else replies, and only a comment's author may edit it. Storing recomputed anchors needs edit access to the entry and its current `_rev`.
-
-  New playground sessions open with example threads on the "Building for the Long Term" post, from a demo reviewer, so visitors can reply, resolve and add their own.
-
-  #### Upgrading
-
-  A migration adds two tables, `_emdash_editorial_threads` and `_emdash_editorial_comments`. Threads stay while an entry is in the trash, where their comments and threads can still be deleted but not added, edited, resolved or moved, and are deleted with the entry or its collection. Site transfer leaves them out.
+  Updates `@emdash-cms/plugin-test` so the workerd test host supplies the database adapter required by sandbox bridge calls.
 
 ### Change 11
 
-Applies to: `@emdash-cms/cloudflare@1.7.0` (patch), `emdash@1.7.0` (patch)\
-Source: [`822ac68`](https://github.com/emdash-cms/emdash/commit/822ac68065a54a72252192919d8782846678a131)
+Applies to: `@emdash-cms/cloudflare@1.8.0` (patch), `emdash@1.8.0` (patch)\
+Source: [#5371](https://github.com/emdash-cms/emdash/pull/5371)
 
-On sites with an Astro `base`, admin and API requests under the base path, such as `/blog/_emdash/api/...`, now get the same authentication and request checks as the unprefixed paths. This includes the external auth provider, the `X-EmDash-Request` header, the admin Content-Security-Policy, the setup redirect and the write checks that run during a site transfer. Redirect rules, 404 logging and the visual editing toolbar no longer apply to these paths. This also covers a base with spaces or non-ASCII characters, such as `/my blog` or `/über`, whose requests arrive percent-encoded.
+Renames sign-in, setup, preview, and playground cookies with the `__Host-` prefix, which browsers accept only with `Secure`, `Path=/`, and no `Domain`, so a sibling subdomain or a plain-HTTP response cannot set or replace a cookie under the new name:
 
-  API tokens sent to paths under the base were previously ignored. They are now accepted and scope-checked as on the unprefixed paths.
+  | Cookie                                | Old name                                  | New name                                                | Renamed when                                                                                                 |
+  | ------------------------------------- | ----------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+  | Session                               | `astro-session`                           | `__Host-astro-session`                                  | In a production build. Astro already marks this cookie `Secure` there. Under `astro dev` it keeps its name.  |
+  | OAuth sign-in state                   | `emdash_oauth_state_*`                    | `__Host-emdash_oauth_state_*`                           | `siteUrl`, `EMDASH_SITE_URL`, or `SITE_URL` is `https://`, or none is set and the request URL is `https://`. |
+  | Setup nonce                           | `emdash_setup_nonce`                      | `__Host-emdash_setup_nonce`                             | As for OAuth sign-in state.                                                                                  |
+  | Preview (`@emdash-cms/cloudflare`)    | `emdash_preview`, `emdash_preview_params` | `__Host-emdash_preview`, `__Host-emdash_preview_params` | The request URL is `https://`.                                                                               |
+  | Playground (`@emdash-cms/cloudflare`) | `emdash_playground`                       | `__Host-emdash_playground`                              | The request URL is `https://`.                                                                               |
 
-  In `@emdash-cms/cloudflare`, preview mode and playground mode now apply their route restrictions to paths under the base, and Hyperdrive no longer serves `_emdash` reads under the base from the cached binding.
+  Otherwise each cookie keeps its old name. Behind a proxy that terminates TLS, set `siteUrl` so the OAuth and setup cookies get the `__Host-` name. The WordPress import cookies (`emdash_wp_auth`, `emdash_wp_auth_state`) are unchanged.
+
+  The session cookie keeps its name if your Astro config sets `session.cookie` to a name, a `domain`, a `path` other than `/`, or `secure: false`. A custom preview `cookieName` gets the prefix too. The OAuth and setup cookies now use `Path=/` instead of a path under `/_emdash/` when renamed. The preview params cookie is now `HttpOnly`.
+
+  Nobody is signed out by upgrading. On the first request after the upgrade, a browser holding only `astro-session` gets the same session under `__Host-astro-session`, and its `astro-session` cookie is left in place. Signing out clears both. A sign-in or setup started before the upgrade finishes after it.
+
+  In this release EmDash still reads the old names when the browser has no `__Host-` cookie, and copies an old `astro-session` to the new name, so a sibling subdomain that can set cookies for your domain can still set the old names. The next minor release stops reading the old names; from then on, only a cookie under the `__Host-` name is accepted.
+
+  #### Rolling back
+
+  If you roll back to the previous version, sessions that existed before the upgrade keep working, because the browser still holds `astro-session`. Users who first signed in after the upgrade hold only `__Host-astro-session`, which the previous version does not read, so they must sign in again.
+
+  #### What should I do?
+
+  Update anything that matches these cookies by name, such as a CDN cache bypass rule, a WAF rule, a reverse proxy, or a test, so it also matches `__Host-astro-session`, `__Host-emdash_oauth_state_*`, `__Host-emdash_setup_nonce`, `__Host-emdash_preview`, `__Host-emdash_preview_params`, and `__Host-emdash_playground`.
 
 ### Change 12
 
-Applies to: `@emdash-cms/cloudflare@1.7.0` (patch), `emdash@1.7.0` (patch)\
-Source: [#5106](https://github.com/emdash-cms/emdash/pull/5106)
+Applies to: `@emdash-cms/cloudflare@1.8.0` (patch), `emdash@1.8.0` (patch)\
+Source: [#5370](https://github.com/emdash-cms/emdash/pull/5370)
 
-Fixes the D1 and Durable Object read-replica bookmark cookies (`__em_d1_bookmark`, `__em_do_bookmark`) being set on requests that carry an `Authorization: Bearer` header the site never verified. The cookie is now set only for a signed-in session or a token the site has accepted, so a valid token sent to a public page no longer receives one. Requests with a Bearer header are still routed to the primary database.
+Fixes requests from `EmDashClient` and the visual editor for items whose identifiers contain `$ & + , : ; = @`, such as a term slug `c++`. These requests now reach their route unchanged. In the admin, `EmDashClient`, the visual editor and server-side requests, each identifier now fills exactly one path segment and cannot change which route a request addresses. URLs sent to the plugin marketplace and the Cloudflare APIs keep the encoding they already had, and configured delivery domains are used as written.
+
+  Some values cannot fill one path segment: an empty value, `.` or `..`, or a value that contains a backslash or a control character. These values are now refused before any request is sent:
+
+  - A client call made with such a value throws a `TypeError`.
+  - The marketplace icon and thumbnail routes respond with 404.
+  - Where the value comes from stored data, no URL is built. Media items returned to plugins have an empty `url`, and the admin shows no media preview, backup or export download, marketplace thumbnail or licence link.
+
+  To restore these URLs, upload the affected media files again under plain filenames.
+
+  `@emdash-cms/admin` adds these exports for building API paths:
+
+  - `apiPath`
+  - `pathSegments`
+  - `withQuery`
+  - the `ApiPath` type
+
+  The `apiFetch` it exports, and the `optionsEndpoint` and `verifyEndpoint` props of `PasskeyLogin` and `PasskeyRegistration`, accept an `ApiPath` as well as a string.
+
+  A route still receives an encoded `/`, `?` or `#` in an identifier as `%2F`, `%3F` or `%23`. Items whose identifiers contain those characters, such as scoped plugin IDs like `@scope/name`, are still not found.
 
 ### Change 13
 
-Applies to: `@emdash-cms/cloudflare@1.7.0` (patch)\
-Source: [#5027](https://github.com/emdash-cms/emdash/pull/5027)
+Applies to: `@emdash-cms/cloudflare@1.8.0` (patch), `emdash@1.8.0` (patch)\
+Source: [#5385](https://github.com/emdash-cms/emdash/pull/5385)
 
-Fixes Cloudflare Access `roleMapping` ignoring GitHub teams and assigning `defaultRole` to new users. Use organization-qualified team names as mapping keys, such as `"my-org/Web Admins": 50`; bare team names are not matched because users can create identically named teams in other organizations. Teams are matched in the order returned by Access, after any IdP groups. Existing users keep their assigned roles unless `syncRoles` is enabled.
+Updates sandboxed plugins so every plugin operation has one implementation, and plugins behave the same on the Cloudflare and workerd runtimes. Plugin content writes now go through the same save path as the admin and REST API on both runtimes.
+
+  #### What changes for plugin authors
+
+  - `ctx.content.create()` accepts only the collection's fields and `seo` in `data`. `ctx.content.update()` accepts only the collection's fields and `slug`, so it rejects `seo` unless the collection has a field named `seo`. Both methods ignore `author_id` and `primary_byline_id`, which the host sets. Other keys, including `status` and `slug` on create, `authorId` and timestamps, are rejected with a `VALIDATION_ERROR`. Previously `update()` ignored system columns such as `created_at`. To publish, unpublish or schedule an entry, prefer `ctx.content.publish()`, `unpublish()` or `schedule()`, which need the `content:publish` capability.
+  - `ctx.content.update()` and `ctx.content.delete()` take an entry's ID. `update()` reports `NOT_FOUND` and `delete()` returns `false` when no entry has that ID.
+  - `ctx.content.delete()` runs the `content:beforeDelete` hooks. A handler that returns `false` stops the delete, and `delete()` fails with `DELETE_BLOCKED`. It doesn't run `content:afterDelete`, so a plugin with `content:write` can't trigger other plugins' delete actions, such as removing a syndicated copy or sending a webhook. A delete made from inside a `content:beforeDelete` or `content:afterDelete` handler runs no delete hooks.
+  - `ctx.content.create()` skips the content save hooks only when it is called from inside a `content:beforeSave` or `content:afterSave` handler that the host invoked. The host decides this from its own record of the running invocation, and ignores any origin a plugin sends with the call.
+  - `ctx.content.update()` replies with the entry's actual `authorId`, `translationGroup`, `liveRevisionId`, `draftRevisionId` and `version`.
+  - `ctx.content.update()` and `ctx.content.delete()` report `NOT_FOUND`, `CONFLICT` and `VALIDATION_ERROR` failures with their codes on Cloudflare, as `create()` already did.
+  - `ctx.content.list()` filters by `status`, `locale` and `fieldFilters` in `where` on both runtimes. On Cloudflare, other `where` keys are now ignored.
+  - `ctx.comments.list()` and `ctx.bylines.list()` reject a `limit` outside 1–100 on Cloudflare, as they already did on workerd.
+  - Removes `ctx.content.createMany()`, `updateMany()` and `deleteMany()`, which existed only on Node.js and were never part of the typed or documented API. Call `ctx.content.create()`, `update()` and `delete()` for each entry instead.
+  - `ctx.http.fetch()` on Cloudflare applies the same host allowlist, redirect and private-address checks as the other runtimes, and reports refusals with the same messages. It resolves each hostname through DNS over HTTPS before connecting, which adds two subrequests per request and per redirect, and refuses a host with no public DNS record.
+  - `ctx.http.fetch()` refuses `*.localhost` hostnames, such as `app.localhost`, on every runtime.
+  - `ctx.storage` writes on Cloudflare record `created_at` and `updated_at` as ISO 8601 timestamps, as on workerd.
+  - Invalid arguments, such as a malformed `orderBy` in `ctx.content.list()`, are rejected with the same message on both runtimes. When a call has several invalid arguments, the error names the same one as before, with these exceptions:
+    - `ctx.content.create()` with an invalid locale and a non-string `translationOf` reports `translationOf`.
+    - A non-string `invocationId` is rejected even when the runtime supplies the invocation, where it was ignored.
+    - `ctx.media.delete()` rejects a non-string `invocationId` before deleting anything. Previously it deleted the media, then rejected the argument only for cached images.
+  - `ctx.comments.list()` and `ctx.comments.count()` on Cloudflare treat options that are not an object, such as `null`, as no options. Previously `null` threw a `TypeError`.
+  - Every plugin operation declares its arguments. Arguments and option keys an operation does not declare are still ignored, and they no longer reach the host's handlers. In development, the host logs a warning naming the plugin, the operation and the ignored argument, once for each. Production logs no warning.
+  - `ctx.email.send()` passes on only `to`, `cc`, `replyTo`, `subject`, `text` and `html`. Other keys in the message no longer reach `email:beforeSend` hooks or the email provider.
+
+  #### What should I do?
+
+  If a plugin sets `status` through `data` in `ctx.content.create()` or `update()`, save the entry without `status`, then call `ctx.content.publish()`, `unpublish()` or `schedule()` for the state you want. Remove `authorId` and timestamps from `data`. Set an entry's slug with `ctx.content.update()` after creating it, and address entries by ID in `update()` and `delete()`.
 
 ### Change 14
 
-Applies to: `@emdash-cms/cloudflare@1.7.0` (patch), `emdash@1.7.0` (patch)\
-Source: [#5143](https://github.com/emdash-cms/emdash/pull/5143)
+Applies to: `@emdash-cms/cloudflare@1.8.0` (patch), `emdash@1.8.0` (patch)\
+Source: [#5363](https://github.com/emdash-cms/emdash/pull/5363)
 
-Fixes the visual editing toolbar and Cloudflare preview toolbar overflowing on narrow screens. Both toolbars now wrap to fit the viewport, keeping the visual editing toolbar's **Publish** button, close buttons, and long status or error messages visible on mobile and in languages with longer labels.
+Updates the Cloudflare and workerd sandbox bridges to check plugin capabilities in one place. No change for plugins: the same calls are allowed or refused, with the same error messages.
 
 ### Change 15
 
-Applies to: `@emdash-cms/cloudflare@1.7.0` (patch), `emdash@1.7.0` (patch)\
-Source: [#4701](https://github.com/emdash-cms/emdash/pull/4701)
+Applies to: `@emdash-cms/plugin-forms@0.2.17` (patch)\
+Source: [#5196](https://github.com/emdash-cms/emdash/pull/5196)
 
-Fixes media served through EmDash's media route (R2 or local storage without a public bucket URL) being served as full-size originals in production when `siteUrl` isn't set in `astro.config.mjs` and neither `EMDASH_SITE_URL` nor `SITE_URL` is set at build time, as in the Cloudflare templates. On pages rendered on demand, the `Image` and `Gallery` components from `emdash/ui` now get resized WebP renditions and a responsive `srcset` without extra configuration, through the Cloudflare Images binding with the Cloudflare adapter's default image service, or through sharp on Node. Prerendered pages still need `siteUrl`, `EMDASH_SITE_URL` or `SITE_URL` when `astro build` runs. These images are served as the original file instead of failing when the Cloudflare Images binding returns an error, for example after the plan's monthly transformations run out, or on Node without `sharp` installed.
+Logs Turnstile server-side configuration and request failures at error level when the saved secret or HTTP capability is missing, or Siteverify reports `missing-input-secret`, `invalid-input-secret`, or `bad-request`, making these failures visible to error-only monitoring. Ordinary token rejections remain warnings; a valid secret from a different widget is not identified by this check.
 
 ### Change 16
 
-Applies to: `@emdash-cms/cloudflare@1.7.0` (patch), `emdash@1.7.0` (patch)\
-Source: [#5164](https://github.com/emdash-cms/emdash/pull/5164)
+Applies to: `emdash@1.8.0` (minor)\
+Source: [#5364](https://github.com/emdash-cms/emdash/pull/5364)
 
-Makes `emdash media repair-usage` stop safely before exhausting D1's per-request query allowance on Workers Paid, leaving queries available to release write leases and save status. Repair returns `CONTENT_USAGE_QUERY_LIMIT` and preserves its indexed-source count instead of returning a generic failure. This does not enable large collections to finish: resumable batches are not yet supported, and repeated runs restart at the first entry. Use `--json` and check the returned status rather than treating exit code `0` as complete coverage. The lower query allowance on Workers Free is not covered by this safeguard.
+Adds a declared contract for every plugin hook. Native and sandboxed plugins receive the same event: the fields documented for the hook, filtered by the capabilities the plugin declares. EmDash reads each handler's return value against the shape the hook accepts.
+
+  - A content entry's `byline` and `bylines` in content hook events need the `bylines:read` capability. Entry IDs, revision IDs, other entry metadata, and `actor` are delivered as before.
+  - In `media:afterUpload` events, `media.url` for a plugin without the `media:bytes:read` capability is the authenticated asset URL that `ctx.media.get()` returns, `/_emdash/api/media/asset/{id}/{filename}`. Plugins with `media:bytes:read` receive the file URL the host stores, which can name the file's storage key.
+  - `page:metadata` and `page:fragments` events gain `page.preview`, which is `true` when the page renders a draft through a preview link. `page.url` keeps its query string. The `_preview` parameter keeps its name and loses its value.
+  - Each plugin receives its own copy of the page context, so a handler that changes it does not affect other plugins or the rendered page.
+  - `content:beforeSave` applies a returned string `slug` along with the field values. Other keys that are not collection fields, such as `status` or `authorId`, are ignored and no longer fail the save.
+  - Properties a hook does not accept are dropped from a handler's return value. In development, EmDash logs one warning per plugin and hook that names them. Invalid `page:metadata` and `page:fragments` contributions are dropped one by one.
+  - `content:beforeDelete`, `email:beforeSend`, and `comment:beforeCreate` ignore a return value of the wrong type. Other hooks with a return value fail on one, and the hook's `errorPolicy` decides what happens next.
+  - The `PageMetadataEvent` and `PageFragmentEvent` types gain the required `page.preview` field. Code that builds these events, such as tests, must set it.
+
+  #### What should I do?
+
+  If your plugin reads `byline` or `bylines` from an entry in a content hook, add `bylines:read` to its `capabilities`.
+
+  If a `content:beforeSave` handler returns `status` to publish an entry, call `ctx.content.publish()` instead. It needs the `content:publish` capability.
 
 ### Change 17
 
-Applies to: `@emdash-cms/cloudflare@1.7.0` (patch)\
-Source: [`770d9c8`](https://github.com/emdash-cms/emdash/commit/770d9c84c183b1fb47853227bcd42afb0c299e87)
+Applies to: `emdash@1.8.0` (minor)\
+Source: [#5240](https://github.com/emdash-cms/emdash/pull/5240)
 
-Updates the plugin bridge for sandboxed plugins on Cloudflare to declare its internal helper methods as JavaScript private (`#`) members instead of TypeScript `private`. The bridge methods that plugins call are unchanged.
+Adds a generator meta tag to every page that renders `<EmDashHead>`, so the page's HTML names the CMS that made it. The tag shows EmDash's major version only:
+
+  ```html
+  <meta name="generator" content="EmDash 1" />
+  ```
+
+  After upgrading, sites using `<EmDashHead>` include the tag with no configuration. To leave it out, set `generator: false`:
+
+  ```js title="astro.config.mjs"
+  emdash({
+    generator: false,
+  });
+  ```
 
 ### Change 18
 
-Applies to: `@emdash-cms/plugin-forms@0.2.16` (patch)\
-Source: [#5295](https://github.com/emdash-cms/emdash/pull/5295)
+Applies to: `emdash@1.8.0` (minor)\
+Source: [#5473](https://github.com/emdash-cms/emdash/pull/5473)
 
-Fixes form submission CSV exports so a value containing a carriage return is quoted and stays in one cell.
+Adds manual cache invalidation across the REST API (`POST /_emdash/api/settings/cache/invalidate`), `EmDashClient.invalidateCache()`, and the `emdash cache invalidate` CLI command so administrators and scripts can refresh cached pages and object cache entries after changes made outside EmDash.
+
+  Run the CLI with your site URL (`--url` or `EMDASH_URL`) and an API token holding `settings:manage` (plus `content:read` when targeting `--entry`) to invalidate entries, exact paths, custom tags, or all EmDash content and chrome caches:
+
+  ```sh
+  npx emdash cache invalidate --url https://example.com --entry posts/hello-world
+  npx emdash cache invalidate --url https://example.com --path /blog
+  npx emdash cache invalidate --url https://example.com --tag all
+  npx emdash cache invalidate --url https://example.com --all
+  ```
+
+  Prefer `--entry` in scripts because `--all` costs several purge requests. Requests are capped at 100 targets and, when route caching is enabled, 10 purge requests per call. When no route cache provider is configured (including `astro dev`), `routeCache` reports `not_configured` while object cache invalidation still applies when an object cache is active. EmDash attempts to record a `cache_invalidate` audit entry for each successful request; audit write failures are logged without failing the completed invalidation. The CLI exits with status `1` on validation, authentication, or provider errors.
 
 ### Change 19
 
-Applies to: `@emdash-cms/plugin-forms@0.2.16` (patch)\
-Source: [#5246](https://github.com/emdash-cms/emdash/pull/5246)
+Applies to: `emdash@1.8.0` (minor)\
+Source: [#5159](https://github.com/emdash-cms/emdash/pull/5159)
 
-Fixes radio and checkbox-group fields having no accessible name. The field label now renders as the group's `<legend>` inside the `<fieldset>` (still with the `ec-form-label` class) instead of a `<label>` that pointed at an element that does not exist, so screen readers announce the question together with its options. If your site styles forms with its own CSS, check any selectors that target `label.ec-form-label` or expect the label before the fieldset.
+Lets a menu item update change what the item links to. `PUT /_emdash/api/menus/{name}/items/{id}` now accepts `type`, `referenceCollection` and `referenceId`, and accepts `null` for `referenceCollection`, `referenceId` and `customUrl`. Sending `type` replaces the item's whole link: any of `referenceCollection`, `referenceId` and `customUrl` that the update leaves out is cleared. For example, `{ "type": "page", "referenceCollection": "pages", "referenceId": "…" }` turns a custom link into a link to a page. Send `type` whenever you send `referenceCollection` or `referenceId`, and a `type` other than `custom` needs the reference it links through: `referenceId` for `page`, `post` and `taxonomy`, or `referenceCollection` for `collection`. Updates that leave these fields out behave as before.
 
 ### Change 20
 
-Applies to: `@emdash-cms/plugin-forms@0.2.16` (patch)\
-Source: [#4419](https://github.com/emdash-cms/emdash/pull/4419)
+Applies to: `emdash@1.8.0` (minor)\
+Source: [#5472](https://github.com/emdash-cms/emdash/pull/5472)
 
-Fixes two saves of the same form undoing each other's changes. A form update now leaves any field it does not send unchanged, instead of writing back the value it read at the start of the request. Saving a form in the editor no longer sets a form that was just paused from the forms list back to active, and pausing a form no longer reverts edits saved in the editor at the same moment.
+Adds a dark mode variant for images in Portable Text fields. Set `options: { darkVariant: true }` on a `portableText` field, or switch on **Dark mode variant** when you edit the field, and the image settings panel offers **Add dark mode variant** for each image in the text. The option also works on `portableText` fields in block types, and rich text inside a block now has the image settings panel. The variant is stored on the image node as `darkVariant: { asset, width?, height?, blurhash?, dominantColor? }`, in the same shape as the node's own asset, and shares the image's alt text, caption, link, alignment, and display size.
+
+  `PortableText` renders both images with the `emdash-image--light` and `emdash-image--dark` classes that `Image` uses, so templates need no change. Seed files can give the variant's `asset` a `$media` reference, and media usage records the variant at `<path>.darkVariant`. Image nodes without a variant are stored and rendered as before.
 
 ### Change 21
 
-Applies to: `@emdash-cms/plugin-forms@0.2.16` (patch)\
-Source: [#5295](https://github.com/emdash-cms/emdash/pull/5295)
+Applies to: `emdash@1.8.0` (minor)\
+Source: [#5266](https://github.com/emdash-cms/emdash/pull/5266)
 
-Fixes form file fields with an `accept` list allowing files whose declared content type is not in the list. An extension entry such as `.png` now matches only when the file name has that extension and the content type is the matching type, such as `image/png`, so `photo.png` sent as `image/jpeg` is rejected.
+Adds a `notFoundLog` option that stops EmDash from recording requests that end in a 404 response. Sites that track 404s elsewhere, or must not store visitors' referrer and user-agent strings, can turn the log off:
+
+  ```js
+  emdash({
+    notFoundLog: false,
+  });
+  ```
+
+  With `notFoundLog: false`, a 404 response no longer writes a row to the 404 log, so it no longer causes a database write. Redirect and gone rules still match, and redirect hit counts still update. Paths logged earlier stay in the **404 Errors** tab on the **Redirects** page. Sites that leave the option out keep logging as before.
 
 ### Change 22
 
-Applies to: `@emdash-cms/plugin-forms@0.2.15` (patch)\
-Source: [#5127](https://github.com/emdash-cms/emdash/pull/5127)
+Applies to: `emdash@1.8.0` (minor)\
+Source: [#5470](https://github.com/emdash-cms/emdash/pull/5470)
 
-Fixes form changes and submission counts overwriting each other. Recording a submission, deleting one and the retention cleanup now write only the form's submission counters, so a form paused, edited or deleted while a submission is being processed stays that way. Saving a form now writes only the fields it edits, so it no longer resets the submission count, and it returns not found instead of recreating a form that was deleted while the save was in progress. The submission count is recalculated from the stored submissions each time, which also corrects a count that was already wrong. The plugin now requires `emdash` 0.38.0 or later.
+Adds an opt-in dark mode variant to `image` sub-fields in repeaters, so editors can pick a second image for dark color schemes in each row, such as a logo strip. Set `darkVariant: true` on the sub-field, next to its `type`, or switch on **Dark mode variant** for the sub-field in the field editor:
+
+  ```json
+  { "slug": "logo", "label": "Logo", "type": "image", "darkVariant": true }
+  ```
+
+  It works in collection repeaters and in repeaters inside block types. The variant is stored under the row's image value as `darkVariant`, the same shape as top-level image fields, so `<Image image={row.logo} />` renders both images with no template change. The schema API, block type validation, and seed validation reject `darkVariant` on a sub-field that is not an `image`, or with a non-boolean value. In a block type, a list whose image sub-field sets `darkVariant` opens its items to edit them instead of showing a table.
 
 ### Change 23
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5259](https://github.com/emdash-cms/emdash/pull/5259)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5399](https://github.com/emdash-cms/emdash/pull/5399)
 
-Fixes admin text resizing when Noto Sans finishes loading. The system-font fallback the admin shows first is now sized from the upright Latin face of Noto Sans rather than an italic Cyrillic one, so it closely matches the web font and text barely reflows when the font arrives.
+Adds `@emdash-cms/internal-utils`, a new internal dependency of `emdash` and `@emdash-cms/admin` that holds the slug, HTML block, table, video block, editorial anchor and co-editing helpers both packages share. It installs automatically, and existing imports from `@emdash-cms/admin/slugify`, `@emdash-cms/admin/html-block`, `@emdash-cms/admin/portable-text-table` and `@emdash-cms/admin/internal/*` keep working. `@emdash-cms/internal-utils` is not a public API: do not import it directly, because its exports may change without notice.
 
 ### Change 24
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5300](https://github.com/emdash-cms/emdash/pull/5300)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5480](https://github.com/emdash-cms/emdash/pull/5480)
 
-Fixes the EmDash CLI sharing one stored login between every local dev server in the same project. Credentials saved by `emdash login` for a `localhost`, `127.0.0.1`, or `[::1]` URL now apply only to that exact scheme, host, and port, so dev servers on different ports keep separate logins.
-
-  Existing local logins keep working: the first command you run against a local URL after upgrading moves the stored login to that URL. To use another local URL from the same project, run `emdash login --url <url>` for it.
+Updates `GET /_image` for compatibility with Astro 7.5's split `{ build, runtime }` `AstroConfig["image"]["service"]` type and optional `service.config`. The endpoint now resolves the runtime image service and defaults omitted `service.config` to `{}` before invoking `parseURL` and `transform`, preserving stock Sharp detection, safe crop-position fallback, canonical URL redirects, media cache tagging, and custom runtime services across both flattened and split service configs.
 
 ### Change 25
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5300](https://github.com/emdash-cms/emdash/pull/5300)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5413](https://github.com/emdash-cms/emdash/pull/5413)
 
-Updates the EmDash CLI and `EmDashClient` from `emdash/client` to follow HTTP redirects only when they stay on the same origin. A redirect to a different scheme, host, or port, or a 307 or 308 redirect for a request with a body, is no longer followed with your stored token, refresh token, or `--header` values; the command reports the redirect status instead, and `emdash login` names the origin the site redirects to.
-
-  If your site URL redirects elsewhere, for example from `http://` to `https://` or from `example.com` to `www.example.com`, pass the final URL with `--url` or `EMDASH_URL`, then run `emdash login` again for that URL.
+Fixes `emdash media repair-usage` stalling on a large collection on D1. After a run stops with `CONTENT_USAGE_QUERY_LIMIT`, running it again now gets further each time instead of stopping at the same entry, so collections that could not finish before can finish. Repair still starts from the first entry on every run and has no cursor, so a collection too large to re-check within one request still needs [incremental maintenance recovery](https://docs.emdashcms.com/guides/media-library/#recover-an-interrupted-usage-repair).
 
 ### Change 26
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5300](https://github.com/emdash-cms/emdash/pull/5300)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#4985](https://github.com/emdash-cms/emdash/pull/4985)
 
-Fixes EmDash CLI commands printing raw control characters from site responses in interactive terminal output. Line breaks, escape sequences, and other control characters in keys, values, and cursors now appear as visible escapes such as `\n` and `\x1b`, as do the site name, user details, and verification URL and code shown by `emdash login` and `emdash whoami`. Output with `--json`, or when stdout is not a terminal, is unchanged.
+Fixes the blurhash placeholder never showing on `<Image>`, Portable Text images and galleries while the image loads. The inline style used invalid `background` shorthand, so browsers dropped it and the image box stayed blank until the file arrived. The placeholder is now removed once the image loads or fails, so it never shows through the transparent areas of PNGs. To do this, pages that render these components now load a small client-side script, even with `placeholder={false}`. Without JavaScript, the placeholder stays behind the image. If your site has a strict Content Security Policy, check that it allows this script.
 
 ### Change 27
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5298](https://github.com/emdash-cms/emdash/pull/5298)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5461](https://github.com/emdash-cms/emdash/pull/5461)
 
-Updates client IP resolution on Cloudflare so EmDash no longer reads `X-Forwarded-For` implicitly when `CF-Connecting-IP` is absent. The IP used by auth rate limits, comment rate limits, comment reactions and plugin request metadata now comes from `CF-Connecting-IP` or from a header you list in `trustedProxyHeaders`.
+Fixes missing user attribution in `@emdash-cms/plugin-audit-log`: `delete` (trash and permanent) and `media:upload` entries now record the `userId` of the user who made the change, like create and update entries already do. Upload attribution also covers replacing an existing media file.
 
-  Requests from Cloudflare's edge always carry `CF-Connecting-IP`, so most sites see no change. If your Worker receives requests without it, for example through another proxy you control, add that proxy's header to `trustedProxyHeaders`, such as `trustedProxyHeaders: ["x-forwarded-for"]`.
+  Plugin hooks `content:beforeDelete`, `content:afterDelete`, `content:afterPublish`, `content:afterUnpublish`, `content:afterRestore`, `content:afterSchedule`, `content:afterUnschedule`, and `media:afterUpload` now receive an optional `event.actor` (`{ id, role, source? }`) when an authenticated user triggers the action through the REST API or MCP. Scheduled, imported, and other internal actions omit it.
 
 ### Change 28
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5220](https://github.com/emdash-cms/emdash/pull/5220)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5458](https://github.com/emdash-cms/emdash/pull/5458)
 
-Fixes long-running CLI commands failing when a stored login token expires. The CLI refreshes the token during the command and reuses it for later requests. If an import execution step still fails, the error includes the `emdash site import resume` command to continue it.
+Reduces database reads on public pages by loading taxonomy term lists only when a page requests them, rather than prefetching every taxonomy on HTML navigations. Assigning or removing terms from entries now preserves cached count-free term lists; term edits still refresh those lists, and assignment-dependent counts and entry terms still refresh on assignment changes. `getTaxonomyTerms()` continues to return complete lists. No migration or configuration change is required.
+
+  For rolling deployments, complete the upgrade before editing taxonomy terms: older instances cannot invalidate the new list cache on upgraded instances, so those edits may take up to the configured object-cache TTL to appear. See the [rolling-deployment freshness guidance](https://docs.emdashcms.com/deployment/object-cache/#rolling-deployments).
 
 ### Change 29
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5292](https://github.com/emdash-cms/emdash/pull/5292)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5356](https://github.com/emdash-cms/emdash/pull/5356)
 
-Decodes HTML entities (such as `&amp;` and `&#039;`) in WordPress site titles and taglines during WordPress plugin imports instead of storing them literally.
+Fixes broken images on image-heavy Node pages when the image transform queue fills up. For media served through `/_emdash/api/media/file/…`, the `/_image` endpoint streams the stored original instead of returning 503 for overflow requests, without caching it as the requested rendition. Transform concurrency limits and overload responses for remote images, `publicUrl` media, and bundled assets are unchanged.
 
 ### Change 30
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5298](https://github.com/emdash-cms/emdash/pull/5298)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5498](https://github.com/emdash-cms/emdash/pull/5498)
 
-Fixes content saves by users who can edit only their own drafts, such as Contributors, so a save sent with an empty `_rev` fails with `409 CONFLICT` when the entry is published before the write, instead of changing the published entry's slug.
+Fixes `emdash doctor`, `emdash export-seed`, and the Vite dev watcher for Cloudflare sites using `cloudflare.config.ts` and `.cloudflare/` local state (such as projects on `@astrojs/cloudflare` 15):
+
+  - `emdash doctor` inspects `cloudflare.config.ts` (requires `@cloudflare/config` in the project, defaulting to `production` mode with an optional `--cloudflare-mode <name>` override) and prints `cloudflare.config.ts`-formatted fixes for missing Worker entrypoints and Cron Triggers.
+  - `emdash export-seed` discovers local D1 SQLite files in `.cloudflare/state/v3/d1/miniflare-D1DatabaseObject` alongside `.wrangler/state/v3/d1/miniflare-D1DatabaseObject`. If local D1 SQLite files exist in both directories, `emdash export-seed` stops and lists both paths so you can select one explicitly with `--database <path>`.
+  - The Astro integration ignores `**/.cloudflare/**` in Vite's dev file watcher alongside `**/.wrangler/**`.
 
 ### Change 31
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5298](https://github.com/emdash-cms/emdash/pull/5298)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5367](https://github.com/emdash-cms/emdash/pull/5367)
 
-Fixes `POST /_emdash/api/content/{collection}/{id}/terms/{taxonomy}` for users who can edit only their own drafts, such as Contributors, so the request fails with `409 CONFLICT` when the entry is published while the request is in progress, instead of changing the published entry's terms.
+Updates the EmDash integration to inject only the routes that apply to the site's configuration. A request to a route that is not injected gets the same response as any other unknown path: usually 404, or the sign-in requirement first where the path is under an authenticated prefix.
+
+  - Builds no longer contain the development endpoints `/_emdash/api/typegen`, `/_emdash/api/setup/dev-bypass`, `/_emdash/api/auth/dev-bypass`, `/_emdash/api/setup/dev-reset` and `/_emdash/api/dev/emails`. They now exist only under `astro dev`. In a build, a signed-in request to one now gets 404 instead of 403.
+  - Sites that set `auth` (for example Cloudflare Access) no longer have `/_emdash/api/setup/admin` and `/_emdash/api/setup/admin/verify` in their builds. Those sites create the first admin when the provider signs someone in, and both routes already answered `NOT_SUPPORTED`.
+  - Sites that do not set `marketplace` no longer have the deprecated marketplace browse, detail, icon, install and theme endpoints under `/_emdash/api/admin/plugins/marketplace` and `/_emdash/api/admin/themes/marketplace`. A signed-in request to one now gets 404 instead of `MARKETPLACE_NOT_CONFIGURED`. Updating and uninstalling installed plugins is unchanged.
+  - Once a server process has seen that setup is complete, which happens on the first admin page load or setup status check, `POST /_emdash/api/setup`, `/_emdash/api/setup/admin` and `/_emdash/api/setup/admin/verify` answer 404 instead of an "already complete" error. `/_emdash/api/setup/status` still answers. If setup is marked complete but the site has no users, the admin step stays available so the wizard can create one, and the routes reopen if a later check finds setup incomplete.
+
+  Two development checks now also require `astro dev`, not only `import.meta.env.DEV`: the setup wizard's use of the loopback request origin as the site URL, and the registry artifact proxy's acceptance of `http://localhost` artifact URLs. On Node.js, a build made with `NODE_ENV` other than `production` now needs `siteUrl` in the integration config, or the `EMDASH_SITE_URL` or `SITE_URL` environment variable, to run setup. On Cloudflare Workers, setup still uses the request's HTTPS origin when none of these is set.
+
+  If a script or test calls one of the development endpoints, run it against `astro dev`. If you still have plugins installed from the legacy marketplace, keep `marketplace` set until you replace or uninstall them.
 
 ### Change 32
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5285](https://github.com/emdash-cms/emdash/pull/5285)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5391](https://github.com/emdash-cms/emdash/pull/5391)
 
-Reduces server bundle size for sites that do not use the inline Portable Text editor or co-editing by keeping TipTap and ProseMirror out of the server build (for example, the Cloudflare blog template shrinks by about 240 KiB gzipped).
+Reduces server chunk hash churn across unchanged Astro rebuilds, keeps admin locale UI and server translation modules off the Cloudflare Worker startup path, and loads visual editing toolbar translations on demand in request middleware only when inserting a new server toolbar.
 
 ### Change 33
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5294](https://github.com/emdash-cms/emdash/pull/5294)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5496](https://github.com/emdash-cms/emdash/pull/5496)
 
-Fixes redundant layout-data reads on Cloudflare sites using both the object cache and Astro's route cache. Layout prefetch now reads fresh data in the page render's cache scope instead of reading the object cache and forcing the render to load the same data again.
+Reduces Astro server bundle size for sites using `emdash/ui` components or EmDash's built-in `.astro` routes by deduplicating shared runtime modules during `astro build`.
 
 ### Change 34
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5242](https://github.com/emdash-cms/emdash/pull/5242)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5357](https://github.com/emdash-cms/emdash/pull/5357)
 
-Fixes dashboard Recent Activity showing an entry's slug instead of its title when the collection's `titleField` is set to a field other than `title`.
+Fixes `<PortableText components>` mark and inline component overrides being dropped inside multi-paragraph blockquotes and tables, and preserves component overrides in Columns and Cover content. Table cells also apply the site's block-style overrides. `<WidgetArea>` accepts a `components` prop to apply the same overrides to content widgets.
 
 ### Change 35
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5291](https://github.com/emdash-cms/emdash/pull/5291)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5394](https://github.com/emdash-cms/emdash/pull/5394)
 
-Fixes `getComments()` silently stopping at 100 approved comments on posts with larger threads by walking cursor pages up to the 500-comment cap.
+Fixes broken sharing and sitemap images when a completed upload's media ID is saved as `seo.image` through REST, MCP, or plugins. Saves now resolve ready media IDs to storage-key URLs. Existing published entries are not repaired automatically; resave their media ID to convert it to a URL. Pending or failed upload IDs, unknown IDs, and legacy storage keys remain unchanged. Complete an upload before saving its SEO image, or resave the ID after confirmation, so SEO never captures a temporary upload key.
 
 ### Change 36
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5018](https://github.com/emdash-cms/emdash/pull/5018)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5406](https://github.com/emdash-cms/emdash/pull/5406)
 
-Reduces SQLite and D1 rows read when listing plugin settings and other options by prefix, avoiding full-table scans while preserving existing prefix matching.
-
-  Adds an index through a database migration. Sites using `check` migration mode must apply pending migrations before the upgraded application can initialize. Sites using `manual` mode can continue without the migration, but must apply it to benefit from the index.
+Reduces the server-side bundle for the EmDash admin page by excluding client-only UI and locale provider modules that translation loading does not need.
 
 ### Change 37
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5287](https://github.com/emdash-cms/emdash/pull/5287)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5373](https://github.com/emdash-cms/emdash/pull/5373)
 
-Defers loading `sanitize-html` in `Embed` and `HtmlBlock` until raw HTML sanitization is needed. Pages rendering Portable Text without inline HTML or provider embed HTML no longer load the HTML sanitizer on cold start.
+Fixes slug-only updates through the content API and MCP bypassing draft revisions and save hooks. In collections with revisions, slug changes now leave the live URL and redirects unchanged until publication. API clients and MCP agents must publish after saving to move the URL; the PUT response's `item.slug` remains the live slug, and conflicting slugs are rejected at publish time.
+
+  Slug-only REST and MCP saves now run `content:beforeSave` in every collection with an empty `content` object; the submitted slug itself is not part of that hook's field patch. Collections without revisions still update the slug immediately after save hooks run.
+
+  In revision-enabled collections, explicit `slug: null` updates also stay in the draft until publication. Publishing clears the slug for non-routable collections and rejects a cleared slug for routable collections, rather than silently ignoring it.
+
+  This also applies to drafts that already contain a staged null slug before upgrading. To retain the current slug, save it explicitly before publishing. Scheduled publication refuses a cleared slug in a routable collection and clears its schedule; save a valid slug and schedule the entry again.
 
 ### Change 38
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5275](https://github.com/emdash-cms/emdash/pull/5275)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5463](https://github.com/emdash-cms/emdash/pull/5463)
 
-Reduces database work when loading dashboard content counts on large sites. On SQLite and D1, counts can use existing indexes without reading every full content row. Counts remain current on each load.
+Fixes search result snippets to highlight matches in the most relevant searchable field instead of always repeating the first field, usually the title.
 
 ### Change 39
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5257](https://github.com/emdash-cms/emdash/pull/5257)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5418](https://github.com/emdash-cms/emdash/pull/5418)
 
-Adds each collection's `description` to the admin manifest, so the admin can size the Content Types list's loading rows before the full schema arrives. The field is present only when a collection has a description.
+Removes the `emdash` server dependency on `@emdash-cms/admin/api-path` by moving the shared URL path encoding helpers into `@emdash-cms/internal-utils/api-path`, reducing cross-package coupling during server and Cloudflare Workers bundling. Existing imports from `@emdash-cms/admin/api-path` and `emdash/internal/api-path` continue to work unchanged.
 
 ### Change 40
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5297](https://github.com/emdash-cms/emdash/pull/5297)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5398](https://github.com/emdash-cms/emdash/pull/5398)
 
-Limits marketplace plugin bundle downloads to 512 KB. Installing or updating a plugin from the marketplace now stops downloading a larger bundle and fails with `INVALID_BUNDLE`, instead of reading the whole response into memory before checking it. Bundles that unpack to more than 256 KB were already refused, so valid plugins are not affected.
+Fixes `emdash export-seed` failing to find the local database in Cloudflare starter projects. When `--database` is omitted and `data.db` is absent, the command uses the single SQLite database in Wrangler's default local D1 storage directory. If multiple databases exist, it lists their paths and asks you to select one with `--database`.
 
 ### Change 41
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5297](https://github.com/emdash-cms/emdash/pull/5297)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5083](https://github.com/emdash-cms/emdash/pull/5083)
 
-Applies `maxUploadSize` to the whole request body of media uploads (`POST /_emdash/api/media`) and media replacements (`PUT /_emdash/api/media/{id}/replace`), including requests sent without a `Content-Length` header. The server now stops reading a multipart body once it exceeds `maxUploadSize` plus a 64 KB allowance for form fields and multipart framing, and responds with `413 PAYLOAD_TOO_LARGE`. Previously such a body was read in full before the file size was checked, and extra form fields were not counted. Clients that send larger bodies need a higher `maxUploadSize` in the EmDash integration options.
+Fixes the admin boot loader and initial page title to render in the active admin locale instead of hardcoded English before the React app hydrates.
 
 ### Change 42
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5312](https://github.com/emdash-cms/emdash/pull/5312)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5471](https://github.com/emdash-cms/emdash/pull/5471)
 
-Returns mutable `no-store` `302` responses from `/_emdash/oauth/authorize` instead of `Response.redirect()`, so custom Astro middleware can add response headers without throwing `Can't modify immutable headers`.
+Adds an opt-in `dark_action_id` option to the Block Kit `media_picker` element (`mediaPicker("logo", "Logo", { darkActionId: "logo_dark" })`), so editors can add a dark mode image to a picked image in a plugin's Portable Text block. Setting `dark_action_id` enables the dark mode variant slot and stores the variant's URL beside the primary value under that key, so existing values stay plain URL strings and existing plugins can keep their own key names. Render both with `<Image image={node.logo} darkVariant={node.logo_dark} />`.
 
 ### Change 43
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5300](https://github.com/emdash-cms/emdash/pull/5300)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5110](https://github.com/emdash-cms/emdash/pull/5110)
 
-Fixes rich text read through the CLI, MCP content tools, `EmDashClient`, or `portableTextToMarkdown` from `emdash/client` ending a preserved block's `<!--ec:block ... -->` comment early when the block's data contains `-->`. Markdown output now writes `<` and `>` in preserved block data as the JSON escapes `\u003c` and `\u003e`, which read back to the same block. Markdown written by earlier versions still reads back unchanged.
+Fixes saving or publishing an entry on PostgreSQL sometimes failing with "Failed to update content" or "Failed to publish content" because of a database deadlock, when media usage tracking was processing that entry at the same time.
 
 ### Change 44
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5302](https://github.com/emdash-cms/emdash/pull/5302)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5462](https://github.com/emdash-cms/emdash/pull/5462)
 
-Fixes reference field limits on PostgreSQL so that two entries saved at the same moment can no longer both take the last slot on a relation limited by `maxParentsPerChild` or `maxChildrenPerParent`. The save that comes second is refused in the same way as a save made after the slot was taken. SQLite, libSQL and D1 already held the limit and are unaffected.
+Improves `getEmDashCollection` performance when `where` combines taxonomy and content-field filters, avoiding a full collection scan for selective terms. When several taxonomy filters have the same estimated size, the order of keys in `where` no longer changes which taxonomy is looked up first.
 
 ### Change 45
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5286](https://github.com/emdash-cms/emdash/pull/5286)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5315](https://github.com/emdash-cms/emdash/pull/5315)
 
-Omits client-only `react-day-picker/locale/*` calendar locales from SSR server bundles, and prunes excluded `react-day-picker/locale/*` chunks from client builds when `admin.locales` is configured.
+Fixes `/_image` requests on Node for EmDash media and fetched remote images failing with a 500 error when `position` is a value sharp does not recognise, such as `top left` (sharp spells it `left top`). The image is now cropped from the centre instead.
 
 ### Change 46
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#4917](https://github.com/emdash-cms/emdash/pull/4917)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5320](https://github.com/emdash-cms/emdash/pull/5320)
 
-Speeds up content saves, including admin autosave, on collections with revisions. Also fixes a save with a stale `_rev` that could store its draft over a schedule or unschedule landing at the same moment; it now returns `CONFLICT`.
+Fixes passkey registration, including the first admin's passkey during setup, failing when the browser reports a transport EmDash doesn't know, such as `smart-card` from Chrome on Linux with a YubiKey. Unknown transports are now ignored, as WebAuthn requires.
 
 ### Change 47
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5297](https://github.com/emdash-cms/emdash/pull/5297)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5342](https://github.com/emdash-cms/emdash/pull/5342)
 
-Limits the size of remote images the Node.js image endpoint fetches for transformation to the site's `maxUploadSize` (50 MB by default). The endpoint now stops downloading a source image once it exceeds the limit and responds with `404`, instead of reading the whole response into memory. Sites that transform larger remote images can raise `maxUploadSize` in the EmDash integration options.
+Fixes editing, deleting, and translating taxonomy terms whose slugs contain `/`, `?`, `#`, or literal percent escapes, including terms already saved with these slugs.
 
 ### Change 48
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5298](https://github.com/emdash-cms/emdash/pull/5298)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#4922](https://github.com/emdash-cms/emdash/pull/4922)
 
-Updates co-editing presence so a user with no display name appears to others in the room as "Unnamed user", in each viewer's admin language, instead of by their email address. Give users a display name to have them shown by name.
+Fixes the visual-editing toolbar appearing unstyled and unresponsive on sites using Astro's hash-based Content Security Policy. EmDash now registers stable toolbar script and stylesheet hashes when Astro CSP is enabled, and toolbar markup no longer needs inline style attributes. Sites managing their own CSP can allow the toolbar script with a hash that stays stable across sessions and languages for a given EmDash version. Update those hashes when upgrading EmDash.
 
 ### Change 49
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5302](https://github.com/emdash-cms/emdash/pull/5302)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5055](https://github.com/emdash-cms/emdash/pull/5055)
 
-Fixes co-editing on Node.js so a room socket that stops reading is disconnected once 8 MB of output is waiting to be sent to it, instead of the server holding an ever-growing queue in memory. The editor reconnects and resyncs as it does after any dropped connection.
+Fixes unpublished drafts appearing on the last page of the admin content list on SQLite and D1 when a collection uses `dateField: "publishedAt"`. When the admin list or the content API sorts by published date, entries without a publication date now come first in descending order and last in ascending order on every database, matching PostgreSQL. Other sort fields and frontend `getEmDashCollection` ordering are unchanged.
+
+  On SQLite and D1, API clients paging with a published-date cursor should discard in-progress cursors and restart from the first page after upgrading, because the position of entries without a publication date has changed.
 
 ### Change 50
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5264](https://github.com/emdash-cms/emdash/pull/5264)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5434](https://github.com/emdash-cms/emdash/pull/5434)
 
-Fixes content updates publishing draft edits when a collection schema read fails. The save now returns an error without changing content or revisions, rather than bypassing draft staging and field normalization.
+Fixes LiveSearch and MCP search failing with a SQL parser error on hosted Turso libSQL databases.
 
 ### Change 51
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5271](https://github.com/emdash-cms/emdash/pull/5271)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5454](https://github.com/emdash-cms/emdash/pull/5454)
 
-Fixes local `$media.file` imports in the setup wizard and dev-bypass on Cloudflare Workers, including `astro dev`. Astro embeds referenced files from the seed directory so setup does not need runtime filesystem access. Embedded media increases the server bundle size and can exceed Cloudflare Workers script-size limits; use public URLs for large media collections.
+Speeds up `<EmDashHead>` on multilingual sites when plugins provide alternate links for every configured locale (including any Astro locale `codes`) and `x-default`, avoiding redundant database lookups. Partial plugin overrides still receive core-generated links for missing locales.
 
 ### Change 52
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5302](https://github.com/emdash-cms/emdash/pull/5302)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5324](https://github.com/emdash-cms/emdash/pull/5324)
 
-Fixes the Node.js cron scheduler so that scheduling or cancelling several plugin cron tasks at once, or while a scheduled run is in progress, leaves a single wake-up. Previously, overlapping changes could leave extra timers that kept running cron and maintenance work more often than intended until the server restarted.
+Fixes the `<CommentForm>` Name field not offering browser or password-manager autofill until the visitor had filled the Email field. The Name and Email fields now identify themselves as the commenter's name and email address.
 
 ### Change 53
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5300](https://github.com/emdash-cms/emdash/pull/5300)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5326](https://github.com/emdash-cms/emdash/pull/5326)
 
-Fixes `emdash site export` accepting an export whose file index lists the same record chunk content under more than one path. Such an index never comes from a valid export. The command now stops with `TRANSFER_MANIFEST_INVALID` before downloading any files. A media file whose bytes match a record chunk is still downloaded once and written under both paths.
+Fixes the Vite warning about an unresolved `emdash > sanitize-html > parse5` dependency when starting `astro dev` with the Cloudflare adapter.
 
 ### Change 54
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5217](https://github.com/emdash-cms/emdash/pull/5217)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5457](https://github.com/emdash-cms/emdash/pull/5457)
 
-Fixes duplicate entries in revision history when publishing an unmodified draft. **Publish now** in the admin no longer saves first when there are no unsaved edits, and a content update (`PUT /_emdash/api/content/:collection/:id`) whose fields, slug, and reference selections match the current draft no longer creates a revision or stages a draft on a published entry. A manual save that matches an existing autosave now keeps that autosave revision instead of adding a copy.
+Reduces database work on cold starts and idle scheduler ticks, especially on Cloudflare Workers with a per-minute Cron Trigger. Migration readiness uses a single indexed lookup instead of counting the full migration history, and plugin storage index checks share one registry read per synchronization pass. Scheduler heartbeats are written at most once every two minutes while retaining the five-minute stale threshold.
 
 ### Change 55
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5216](https://github.com/emdash-cms/emdash/pull/5216)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5506](https://github.com/emdash-cms/emdash/pull/5506)
 
-Fixes media-usage maintenance getting stuck after an interrupted bulk repair, such as one that exceeded Cloudflare D1's per-invocation request limit. Maintenance can resume incremental reindexing 15 minutes after the last bulk repair attempt, allowing collection readiness and media usage counts to recover. Starting another bulk repair restarts that wait and can restart the maintenance scan from the first entry. A manual repair still running after 15 minutes can also be superseded by maintenance, including unbounded repairs on Node.js.
+Fixes long-running `emdash site export` attempts failing with `TRANSFER_EXPORT_CONCURRENT_WRITES` when a signed-in editor leaves the visual editing toolbar open, even though no content changes.
 
 ### Change 56
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5279](https://github.com/emdash-cms/emdash/pull/5279)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5481](https://github.com/emdash-cms/emdash/pull/5481)
 
-Fixes `emdash export-seed` leaving images in rich text, galleries, and content blocks pointing at the source database. Nested media now exports as `$media` references so seeding the export imports those images into the destination site.
+Fixes content saves accepting media of any type in a repeater `image` sub-field that sets `validation.allowedMimeTypes`, including repeaters inside block types. A save that submits such a sub-field now checks its image, and the image's dark mode variant, against that list. It fails with `INVALID_MIME_FOR_FIELD` when either one is a disallowed type, a deleted media item, or an external URL without a known type. Replace or clear the image or its dark mode variant to save it. If a save fails on a dark mode variant the editor no longer shows, switch the sub-field's `darkVariant` option back on to replace or remove it.
 
 ### Change 57
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5204](https://github.com/emdash-cms/emdash/pull/5204)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5268](https://github.com/emdash-cms/emdash/pull/5268)
 
-Fixes JPEG image requests using Astro's `f=jpg` parameter falling back to the full-size original on Cloudflare. Both `jpg` and `jpeg` now select JPEG output for image transformations.
+Fixes `emdash export-seed` dropping translation links between taxonomy terms in different locales, so seeding an export preserves their shared translation groups.
 
 ### Change 58
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5300](https://github.com/emdash-cms/emdash/pull/5300)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5210](https://github.com/emdash-cms/emdash/pull/5210)
 
-Fixes how `emdash import wordpress --execute` applies custom field mappings. A custom field mapped to `status`, or to a nested field under `status`, no longer replaces the `draft` status of a post that is password-protected in WordPress. Custom field names that contain a `__proto__`, `constructor`, or `prototype` segment, such as `section.__proto__.title`, are now skipped.
+Fixes `emdash seed` storing content that violates collection field rules, and makes `emdash seed --validate` reject violations against collections declared in the seed. Errors now identify entry and field paths for invalid types, required values, ranges, select options, and unknown fields.
+
+  - Programmatic `validateSeed()` now checks content field values by default. Call `validateSeed(seed, { validateContent: false })` for the previous structural-only checks. Application already performs its own database-aware validation, so a separate `validateSeed()` pre-check is unnecessary for schema-only application or partial updates. Standalone validation still needs collection definitions in the seed to check content-only entries.
+  - When content is included, `applySeed()` checks it against the effective database and seed field definitions before writing seed data. The setup wizard and development setup bypass reject invalid included sample content with HTTP 400 `INVALID_SEED` and field paths rather than inserting it. Schema-only seeding and environment type generation ignore excluded sample content, and updates to existing entries may still omit required fields that are not being changed.
+  - Development setup bypass now reports structurally invalid seeds instead of silently skipping them and creating a session.
+
+  Correct invalid values in existing seeds before reapplying them. New seed translations must include required non-translatable values too: unlike runtime translation creation, seeding does not inherit these values from the source entry.
 
 ### Change 59
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5297](https://github.com/emdash-cms/emdash/pull/5297)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5359](https://github.com/emdash-cms/emdash/pull/5359)
 
-Limits the size of each attachment the WordPress importer downloads to the site's `maxUploadSize` (50 MB by default). An attachment over the limit is now reported as failed with "File exceeds the upload size limit", and the importer stops downloading it, instead of reading the whole file into memory. To import larger attachments, raise `maxUploadSize` in the EmDash integration options before running the import.
+Fixes `emdash export-seed` and seed apply dropping an image's dark mode variant. Exported seeds now carry the variant as a `darkVariant` `$media` reference next to the image's `$media`, and applying a seed restores it with the primary image. This covers image fields, repeater image sub-fields, and image fields in blocks.
 
 ### Change 60
 
-Applies to: `emdash@1.7.1` (patch)\
-Source: [#5289](https://github.com/emdash-cms/emdash/pull/5289)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5489](https://github.com/emdash-cms/emdash/pull/5489)
 
-Removes a redundant redirect and settings freshness check on cacheable page requests to cold Workers, reducing database round trips before the response is returned.
+Reduces the server bundle size of EmDash sites by stopping SSR builds from bundling all full admin UI locale catalogs (net reduction of about 9.2 MiB raw / 3.0 MiB gzipped in the Cloudflare demo) and adds `loadServerMessages()` to `@emdash-cms/admin/locales/server` to load compact per-locale catalogs containing only server-rendered strings (admin loading shell, visual editing toolbar, and system emails).
+
+  - `loadVisualEditingToolbarLabels()` and the `@emdash-cms/admin/locales/emails` helpers now load the compact server catalogs instead of the full admin UI catalog, and `admin.locales` filters those server catalogs as well.
+  - The admin UI now loads its active full translation catalog in the browser on open instead of receiving a serialized catalog in the admin page HTML. If both the requested and English fallback catalogs fail to load, or plugin admin modules fail to load, the admin shows a localized message with a reload button instead of hanging on the boot loader.
 
 ### Change 61
 
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5104](https://github.com/emdash-cms/emdash/pull/5104)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5475](https://github.com/emdash-cms/emdash/pull/5475)
 
-Fixes Cloudflare Access sign-in for people whose Access email contains capital letters. New accounts are now stored with a lowercase email, so these sign-ins no longer fail with "Failed to provision user", and simultaneous first sign-ins no longer create a second account for the same person.
+Fixes Astro server island requests being intercepted by catch-all EmDash redirect rules or logged as 404s. Redirect matching and 404 logging now skip Astro's internal server islands route (`/_server-islands/[name]` by default, or the custom route resolved from `serverIslands.routePrefix`).
 
 ### Change 62
 
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5106](https://github.com/emdash-cms/emdash/pull/5106)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5065](https://github.com/emdash-cms/emdash/pull/5065)
 
-Fixes work deferred with `after()` possibly being dropped on Vercel and Netlify once the response is sent. `after()` now hands the task to the host's `waitUntil`: Netlify's request context, Vercel's request context, or `locals.waitUntil` when the site's own middleware sets one. Cloudflare keeps using its own `waitUntil`, and `@astrojs/node` still runs deferred work in the long-lived process.
+Fixes new automatic slug-change redirects on sites with an Astro `base`, so the old URL returns a 301 to the new URL under the same base path. Existing rules and manually entered redirect paths are unchanged; edit any previously generated base-free rules to include the base in both paths.
 
 ### Change 63
 
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5106](https://github.com/emdash-cms/emdash/pull/5106)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5340](https://github.com/emdash-cms/emdash/pull/5340)
 
-Updates production responses from `/_emdash/api` routes to omit the `Server-Timing` header, so query counts and durations no longer vary between API requests that otherwise get the same answer. Pages and the admin still send the header, and `astro dev` still sends it on API responses.
+Fixes `PUT /_emdash/api/admin/bylines/:id` clearing the bio, avatar, website, and linked user when those fields are omitted. Partial updates now preserve existing values; send an explicit `null` to clear a field.
 
 ### Change 64
 
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5116](https://github.com/emdash-cms/emdash/pull/5116)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5371](https://github.com/emdash-cms/emdash/pull/5371)
 
-Fixes Atmosphere sign-in leaving records in the database that were never removed. An OAuth state now stops working 10 minutes after the sign-in starts, as intended, and scheduled cleanup deletes the states of sign-ins that were started and never finished. Before, every abandoned attempt left a row in `_plugin_storage` that stayed there.
+Fixes page metadata from `<EmDashHead>` (SEO panel URLs, the default social image, JSON-LD site identifiers) using the address the request was sent to on a site with `siteUrl`, `EMDASH_SITE_URL`, or `SITE_URL` set. The order is otherwise unchanged: a `siteUrl` passed to `createPublicPageContext()` and the **Site URL** in **Settings > General** still come first, and a site with no configured origin still falls back to the request's address.
 
-  Atmosphere sign-in also no longer stores the access and refresh tokens it receives from an account's provider. They were written for every completed callback, including accounts the site then refused, and never used again. Scheduled cleanup deletes the token sets stored by earlier versions.
-
-  The cleanup of existing rows needs `emdash` upgraded, and the 10-minute state expiry and the end of token storage need `@emdash-cms/auth-atproto` upgraded.
-
-  Also fixes `/.well-known/atproto-client-metadata.json` using the host of the incoming request for `client_id` and `redirect_uris`. It now uses `siteUrl` (or `EMDASH_SITE_URL`), the same origin the login route sends to the account's provider, so sign-in no longer fails behind reverse proxies that forward a different `Host`.
+  No other URL changes. Auth, OAuth and MCP discovery, passkeys, and the cross-origin checks on form and API requests still use `siteUrl` or its environment variables, otherwise the request's address; the **Site URL** does not change them. Emails, `ctx.site.url`, sitemaps, and `robots.txt` keep their existing order.
 
 ### Change 65
 
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5106](https://github.com/emdash-cms/emdash/pull/5106)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#4860](https://github.com/emdash-cms/emdash/pull/4860)
 
-Updates `POST /_emdash/api/auth/magic-link/send` and `POST /_emdash/api/auth/signup/request` to respond before looking up the account and sending the email, so the response time is the same for every address and no longer depends on the email provider's speed. This applies on Cloudflare, `@astrojs/node`, Vercel and Netlify, and on sites whose own middleware sets `locals.waitUntil`. On other hosts the email is still sent before responding, as before. Delivery errors are still logged on the server.
+Fixes `Image` from `emdash/ui` and the Portable Text image and gallery blocks so SVG media without `formats` renders as a plain `<img>` with the original media URL. On Astro 6.4 and later, each SVG previously got a `srcset` of `/_image` URLs, one per width, that all returned the same unchanged SVG file, so browsers and caches fetched it under several URLs. SVGs rendered with `formats` are still sent to the image service.
 
 ### Change 66
 
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5145](https://github.com/emdash-cms/emdash/pull/5145)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5369](https://github.com/emdash-cms/emdash/pull/5369)
 
-Fixes admin content list and list API searches failing on Cloudflare D1 with long or multibyte search terms, whether collection search is enabled or disabled.
+Fixes revision listing by content slug in MCP `revision_list` and `GET /_emdash/api/content/{collection}/{id}/revisions`. Both accept an optional `locale` to select a translated entry. An unknown entry ID or slug, or an ID from another collection, now returns `NOT_FOUND` (HTTP 404 for REST) instead of an empty history; an existing entry with no revisions still returns an empty list.
 
 ### Change 67
 
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5077](https://github.com/emdash-cms/emdash/pull/5077)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5137](https://github.com/emdash-cms/emdash/pull/5137)
 
-Fixes plugin routes on Cloudflare staying broken with the error "This promise was created by a request that has since ended, so it can never settle" after cancellation during storage index checks or creation. Later requests can recover, and requests that wait too long for synchronization receive a `503 STORAGE_INDEXES_NOT_READY` response instead of hanging.
-
-  If cancellation interrupts an index removal whose outcome remains unknown, state-changing plugin routes stay blocked with 503. If its response never settles, this block lasts for the runtime's lifetime and a restart is required to clear it. Automatic recovery from an abandoned destructive schema operation is not included.
+Fixes redirect rules dropping request query strings, preserving campaign parameters such as `utm_source` and `gclid` on short and legacy URLs. Request parameters are passed through before any destination fragment unless the destination specifies its own query string (including an empty `?`), which takes precedence without merging. To discard incoming parameters for a rule, end its destination path with `?` before any fragment. With Astro's `memoryCache()`, redirect responses opt out of route caching because its default keys omit tracking parameters. Other providers, including Cloudflare, retain redirect response caching; their cache keys (including Cloudflare zone cache-key settings) must distinguish full query strings to avoid sharing visitors' parameters. Terminal 410 and 451 responses remain unchanged.
 
 ### Change 68
 
-Applies to: `emdash@1.7.0` (patch)\
-Source: [`69a77ad`](https://github.com/emdash-cms/emdash/commit/69a77ad6c74154ecd97781002c1b1176a4a47ad5)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5455](https://github.com/emdash-cms/emdash/pull/5455)
 
-Updates how EmDash decides that it is running in development. The development-only endpoints (`auth/dev-bypass`, `setup/dev-bypass`, `setup/dev-reset`, `dev/emails`, `dev/scheduled-tasks`, and `typegen`), the passkey sign-in fallback for external auth, the console email provider, the relaxed admin `Content-Security-Policy`, `Server-Timing` on `/_emdash/api` responses, and OAuth credentials read from build-time environment variables now apply only under the `astro dev` command. Before, a site built with `astro build` and `NODE_ENV` set to anything other than `production` also got them.
+Adds `emdash/ui/hooks` for importing `EmDashHead`, `EmDashBodyStart`, and `EmDashBodyEnd` in layouts without pulling in the Portable Text stylesheet. Change hook-only imports from `emdash/ui` to `emdash/ui/hooks`; existing imports remain supported. Continue importing content renderers such as `PortableText` from `emdash/ui` where needed.
 
 ### Change 69
 
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5015](https://github.com/emdash-cms/emdash/pull/5015)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5024](https://github.com/emdash-cms/emdash/pull/5024)
 
-Fixes `emdash content get --published` returning draft values when an entry has a pending draft. It now returns the published values. `EmDashClient.get()` also accepts a `published: true` option.
+Fixes media usage indexing on large D1 sites reading far more rows than it needs, which could overload the database and fail other requests. Picking up, finishing, retrying and publishing indexing work now reads rows in proportion to the batch instead of the whole queue or many times the batch. Failure logs now include the underlying cause and PostgreSQL's error code and detail, and keep the original error when scheduling its retry also fails. On PostgreSQL, a failed media usage update now reports its own error instead of a follow-up cleanup error.
 
 ### Change 70
 
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5088](https://github.com/emdash-cms/emdash/pull/5088)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5411](https://github.com/emdash-cms/emdash/pull/5411)
 
-`emdash login` and `emdash-plugin login` now open the sign-in page in your browser only when its address is an `http:` or `https:` URL. Any other address is still printed, so you can open it yourself. On Windows, `emdash-plugin login` now passes the full authorization URL to the browser, including the part after the first `&`.
+Fixes `page:metadata` and `page:fragments` hooks running three times instead of once when rendering a page with SEO panel data, avoiding repeated plugin work and database reads.
 
 ### Change 71
 
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5172](https://github.com/emdash-cms/emdash/pull/5172)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5456](https://github.com/emdash-cms/emdash/pull/5456)
 
-Fixes `emdash login` giving up with "Token exchange failed: [object Object]" while it waits for approval. When the token endpoint's rate limit answers with 429, for example because a second login is polling from the same IP address, the command now waits for `Retry-After` and keeps polling. Other API errors are reported with their message.
+Reduces database rows read by `getEmDashCollection()` and `getEmDashEntry()` when hydrating taxonomy terms for default-locale entries, without changing translated-term fallback behavior.
 
 ### Change 72
 
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5042](https://github.com/emdash-cms/emdash/pull/5042)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5501](https://github.com/emdash-cms/emdash/pull/5501)
 
-Fixes Cloudflare dev servers reloading the worker several times on the first page an editor visits, which could make that request take ten seconds or more. The inline editor's dependencies are now optimized when the dev server starts, whether or not co-editing is enabled.
+Fixes excessive database reads when listing public comments on SQLite and D1. Fetching one entry's comments could scan every approved comment on the site, making D1 rows read grow with the site's total comment count even for entries with no comments. The returned comments are unchanged. The fix takes effect after the new database migration runs, automatically in the default `auto` migration mode or through `emdash migrate`.
 
 ### Change 73
 
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5119](https://github.com/emdash-cms/emdash/pull/5119)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5355](https://github.com/emdash-cms/emdash/pull/5355)
 
-Updates `comment:beforeCreate` so that only the `authorName`, `authorEmail`, `body`, and `metadata` a handler returns are used. Changes a handler makes to `collection`, `contentId`, `parentId`, `authorUserId`, `ipHash`, or `userAgent` are now ignored, and the comment keeps the values from the submission. A plugin that rewrote those fields from this hook no longer can.
+Fixes excessive memory use for streamed media uploads on Node with local storage by writing incoming bytes to disk without buffering the whole file. Failed uploads leave existing files unchanged. Multipart upload and image replacement routes still buffer file data before passing it to storage.
 
 ### Change 74
 
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5096](https://github.com/emdash-cms/emdash/pull/5096)
+Applies to: `emdash@1.8.0` (patch)\
+Source: [#5221](https://github.com/emdash-cms/emdash/pull/5221)
 
-Limits the length of two values stored from public requests:
-
-  - The public comment endpoint now rejects an author email address longer than 254 characters with a `400` validation error, as it already does for over-long names and comment bodies. The `<CommentForm>` email input has a matching `maxlength`. Comments stored before upgrading are not changed.
-  - The 404 log no longer records requests whose path is longer than 2,048 characters. Visitors still get the same 404 response.
-
-### Change 75
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5090](https://github.com/emdash-cms/emdash/pull/5090)
-
-Fixes the public comment endpoints returning comments for entries that are drafts, unpublished, or in the trash. `GET /_emdash/api/comments/:collection/:contentId` now answers `404 Content not found` for such an entry, as submitting a comment to it already did. The reactions endpoint on the same path returns no counts for such an entry and no longer accepts reactions on its comments.
-
-### Change 76
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [`00367c1`](https://github.com/emdash-cms/emdash/commit/00367c12f4494f34b09ec97de7f42cbbabce5ff5)
-
-Changes `GET /_emdash/api/content/{collection}/authors` so it includes each author's `email` only for callers who hold `users:read` (admins), and for API tokens only when they also carry the `admin` scope. Contributors, authors, editors and narrower tokens receive `id`, `name` and `avatarUrl`. The content list's author filter labels an author with no name "Unnamed user".
-
-  If you call the exported `handleContentAuthors` directly, it now omits `email` unless you pass `{ includeEmail: true }`.
-
-### Change 77
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5115](https://github.com/emdash-cms/emdash/pull/5115)
-
-Applies link scheme checks to more of the places content stores a URL.
-
-  - The `src`, `url`, and `previewUrl` of `image` and `file` values, including a `darkVariant` and image sub-fields of repeaters, now accept only `http:` and `https:` URLs and paths without a scheme. The content API, MCP tools, seeds, and plugin content writes reject other schemes, such as `javascript:`, `data:`, and `blob:`, with a validation error. Seeds and plugin content writes check these values outside `blocks` fields, and also reject a URL that is not text.
-  - Seeds, plugin content updates, and site imports reject a `url` field value that is not text, or text that starts with `[` or `{`. Queries return stored text that looks like JSON as an array or object, so such a value did not read back as the text that was checked.
-  - Site import analysis reports a `dangling_reference` blocker for a block in an entry or revision whose block type or version is not in the package. Previously the URL fields of such a block were not checked.
-  - `getEmDashEntry()` and `getEmDashCollection()` drop a `__proto__` key in stored content instead of turning it into the prototype of the returned object, so a repeater row no longer exposes values that were stored under that key as its own fields. Search indexing ignores the key as well.
-
-  Existing entries are not changed. A stored value that the new checks reject is still returned by queries, but saving or duplicating that entry fails until the field is corrected. To render older values safely, pass the URL through `sanitizeHref()` before putting it in an `href`.
-
-### Change 78
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5098](https://github.com/emdash-cms/emdash/pull/5098)
-
-Fixes the single-entry content API answering differently for missing and existing entries when the caller's role can never perform the action. Updating, deleting, locking, publishing, unpublishing, scheduling, restoring or discarding the draft of an entry, restoring a revision, saving a recovery revision, joining an entry's co-editing room, and calling a plugin's editor panel or action now answer `403` to such a caller whether or not the entry exists. Previously a missing entry answered `404` and an existing one `403`. Roles that can perform the action still get `404` for a missing entry.
-
-### Change 79
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5013](https://github.com/emdash-cms/emdash/pull/5013)
-
-Fixes `decodeSlug()` so a slug containing a NUL byte (for example `/posts/%00`) returns `undefined`. On PostgreSQL, routes that decode their slug with it now show their 404 for such URLs instead of failing the content query with a 500.
-
-### Change 80
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5091](https://github.com/emdash-cms/emdash/pull/5091)
-
-Fixes feeds, JSON endpoints and other responses that are not full HTML pages keeping their route's `Cache-Control` header when rendered for an editor with the toolbar's edit mode on. These responses include unpublished revisions, so a CDN or caching reverse proxy in front of the site could store one and serve it to visitors. Every edit-mode response is now sent with `Cache-Control: private, no-store`, as pages showing the toolbar already were. This also applies to pages on sites that set `toolbar: false`. Stored media served through the image endpoint stays cacheable.
-
-### Change 81
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5212](https://github.com/emdash-cms/emdash/pull/5212)
-
-Updates the editorial comments UI so the page editor and the admin match. Each comment shows the person's photo or generated avatar with their name and time on one line, long threads collapse their middle replies, and the reply box keeps its send button in place. Opened from highlighted text, the page editor's comments popover no longer repeats the field name or the quoted text, and it fits short screens and long names.
-
-### Change 82
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#4828](https://github.com/emdash-cms/emdash/pull/4828)
-
-Fixes `emdash types` typing blocks fields as `unknown[]`. The generated `.emdash/types.ts` now types each blocks field as the union of its block types, with every retained version, matching the `emdash-env.d.ts` the dev server writes. The site that `emdash types` connects to generates the types, so a site you reach with `--url` needs this release before the output changes.
-
-### Change 83
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5104](https://github.com/emdash-cms/emdash/pull/5104)
-
-Fixes setup getting stuck when the first admin is created through GitHub, Google, Microsoft, or AT Protocol sign-in but linking the sign-in account fails partway through. Signing in again with the same account now finishes setup; any other account is still refused.
-
-  `canSelfSignup`'s `createUser` function in `@emdash-cms/auth` now also receives the account being linked, as `createUser(user, account)`, and may return an existing user for `findOrCreateOAuthUser()` to link that account to.
-
-### Change 84
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#4306](https://github.com/emdash-cms/emdash/pull/4306)
-
-Fixes the WordPress plugin import review screen so it lists the source site's navigation menus, letting you see which menus will be imported before running the import. Reports skipped menus when a same-named menu already exists, so the import result shows how many were created vs. skipped instead of silently dropping them.
-
-### Change 85
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5118](https://github.com/emdash-cms/emdash/pull/5118)
-
-Fixes isolated HTML blocks seeing the full address of the page they are on, including its query string and fragment, when the block's JavaScript removes the frame's `<base>` element. `document.baseURI` in an isolated block is now always the site's root address, in the admin preview as well as on the site.
-
-  The block's document now sits in a second sandboxed frame inside the block's frame. Blocks render, resize and open links as before. A few details change:
-
-  - **Block JavaScript:** `parent` is now the outer frame, so it is no longer the same as `top`, and `document.referrer` is empty. Send messages to the page with `parent.postMessage()`, not `top.postMessage()`: the outer frame passes them on, and the site only accepts messages from it. Messages from the page arrive with the outer frame as `event.source` and an `origin` of `"null"`.
-  - **Sites with a content security policy:** if the policy blocks the block's styles, the block's content stays 150 pixels tall even if your site's styles make the frame taller. If the policy sets `base-uri 'none'`, isolated blocks don't load; allow `'self'` in `base-uri` to show them.
-  - **Browser tests:** a test that looks inside an isolated block needs one more frame step, such as `page.frameLocator("iframe[data-emdash-html-block]").frameLocator("iframe")`.
-  - **`buildHtmlBlockFrame()`** from `@emdash-cms/admin/html-block` accepts an optional `title` for the inner frame.
-
-### Change 86
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5053](https://github.com/emdash-cms/emdash/pull/5053)
-
-Fixes WordPress imports dropping the alt text and caption of every media item. Media imported from a WXR file or through the EmDash Exporter now keeps the alt text and caption set in the WordPress media library. Media imported before this release keeps its empty alt text and caption, even if you rerun the media step, because the import reuses files it has already stored; add them in the media library. `parseWxr()` and `parseWxrString()` return each attachment's caption as `caption`, and `parseWxrString()` now fills each attachment's `meta`, as `parseWxr()` already did.
-
-### Change 87
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5056](https://github.com/emdash-cms/emdash/pull/5056)
-
-Fixes WordPress imports placing every category and hierarchical term at the top level. Categories and terms imported from a WXR file or through the EmDash Exporter now keep their WordPress parent when the EmDash taxonomy is hierarchical. Terms that already exist in EmDash keep their current parent, so importing again does not rearrange the categories of an earlier import. To nest those, edit each term in the admin and choose its parent.
-
-### Change 88
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5153](https://github.com/emdash-cms/emdash/pull/5153)
-
-The visual editor now reads and saves rich text with the admin editor's schema and converter, so a Portable Text field saves the same way from either editor. When you edit on the page, spans and link definitions keep their `_key`s (as blocks already did). Tables, galleries, embeds, videos and plugin blocks still show as placeholders to edit in the admin, and they save the way the admin editor saves them. If a field contains a table the admin editor can't open, the visual editor says so instead of loading the field.
-
-  Both editors now keep the `_key`, dimensions, display size, alignment, link and blur placeholder (`blurhash` and `dominantColor`) of an image block stored with only a `url` and no `asset`, such as imported content. Before, the admin editor dropped them on save.
-
-### Change 89
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5114](https://github.com/emdash-cms/emdash/pull/5114)
-
-Fixes the Image, Gallery, Cover and Columns Portable Text blocks and the `Image` component so they render stored color and size values only when each is a single valid CSS value.
-
-  `dominantColor` and `overlayColor` must be a color, a keyword or a `var()` reference. `minHeight` and a column's `width` must be a length, a percentage, a keyword such as `auto`, a `calc()`, `min()`, `max()` or `clamp()` of numbers and units, or a `var()` reference. A `var()` fallback must itself be one of these values. `overlayOpacity` can be a number, a numeric string or a percentage, and a gallery's `columns` must be a positive integer. Any other value is ignored and the block uses its default: a 300px minimum height, a black overlay at the block's opacity, an automatic column width, or three gallery columns. When an image block's own `dominantColor` is ignored, the color stored with the media is used.
-
-### Change 90
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5090](https://github.com/emdash-cms/emdash/pull/5090)
-
-Fixes comment reactions and per-client rate limits treating each address in an IPv6 /64 network as a separate visitor. IPv6 clients are now counted by their /64 network for comment reactions and for the comment, sign-in, signup, and OAuth rate limits; IPv4 clients are still counted by address. Reactions already stored by IPv6 visitors keep counting, but each of those visitors can react to the same comment once more. For IPv6 commenters, the comment `ipHash` passed to comment hooks and returned by the admin comments API now identifies the /64 network, and differs from hashes stored before the upgrade, so plugins that match comments on `ipHash` should expect older and newer hashes of the same visitor not to match.
-
-### Change 91
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5094](https://github.com/emdash-cms/emdash/pull/5094)
-
-Fixes several behaviours of the legacy `marketplace` option. Sites that do not set `marketplace` are unaffected.
-
-  - Plugin and theme search and detail lookups, update checks, installs, and updates follow redirects only while they stay on the marketplace origin. A redirect to another host is refused: installs and updates fail with `MARKETPLACE_REDIRECT_UNTRUSTED`, search and detail lookups fail with their usual error, and update checks skip the affected plugin. The install statistics request follows no redirects.
-  - The plugin icon and theme thumbnail proxies relay only PNG, JPEG, and WebP images, served as downloads. Other responses, including the marketplace's generated SVG fallback avatars, return `502 PROXY_ERROR`; an upstream 404 returns `404 NOT_FOUND`. Rejected upstream response bodies are no longer passed through.
-  - Installing a marketplace plugin fails with `PLUGIN_ID_CONFLICT` when the ID is already used by a `sandboxed: []` plugin or by a plugin installed from another source.
-  - Plugin bundles whose file names repeat, including `package/backend.js` next to `backend.js`, are refused with `INVALID_BUNDLE`.
-
-### Change 92
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5099](https://github.com/emdash-cms/emdash/pull/5099)
-
-Fixes `PUT /_emdash/api/media/{id}/replace` storing a file for a media item that was deleted while the replacement was still uploading. The route now checks the item again once the upload has arrived and responds with `404` if it is gone. If the item is deleted while the new file is being written, the route removes that file.
-
-### Change 93
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5099](https://github.com/emdash-cms/emdash/pull/5099)
-
-Fixes S3 signed media uploads so a confirmed file can no longer change afterwards. The upload URL from `POST /_emdash/api/media/upload-url` stays valid for an hour, and confirming the upload kept the file at the key that URL writes, so a later upload to the same URL replaced the confirmed file. Confirming a signed upload, through `POST /_emdash/api/media/{id}/confirm` or the MCP `media_create` tool, now copies the file to a new storage key and makes the item ready under that key.
-
-  The confirmed item's `storageKey` and `url` therefore differ from the `storageKey` in the upload URL response, as they already did for uploads sent through EmDash. Clients should use the values from the confirm response. Storage adapters can implement the new optional `copy()` method to copy files inside the storage service, as the S3 adapter does; adapters without it download and re-upload the file.
-
-### Change 94
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [`0f67ed9`](https://github.com/emdash-cms/emdash/commit/0f67ed9e852a0a238cf6476987e0be47e6c893dd)
-
-On sites that use an external auth provider such as Cloudflare Access, the OAuth consent page (`/_emdash/oauth/authorize`) now checks the provider on every request, as the admin and API routes do, including on sites with a non-root Astro `base`. With `syncRoles: true`, role changes from the provider apply before the page grants scopes. A request without a valid provider identity now gets a `401` instead of being identified by the EmDash session alone.
-
-### Change 95
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5100](https://github.com/emdash-cms/emdash/pull/5100)
-
-Fixes GitHub, Google, and Microsoft sign-in so the callback only signs in the browser that started the sign-in. Opening a callback link that was started in another browser now returns to the login page with `invalid_state` and leaves the current session unchanged.
-
-  Starting a sign-in now sets a short-lived `HttpOnly` cookie named `emdash_oauth_state_` followed by part of the sign-in's state, which the callback checks. Sign-ins started in several tabs of one browser can each finish. A sign-in that is in progress during the upgrade has to be started again. If you set a site URL, start sign-in from that host name: a sign-in started on another host name, such as `www.` instead of the bare domain, fails with `invalid_state`.
-
-### Change 96
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [`ef0e581`](https://github.com/emdash-cms/emdash/commit/ef0e5816fcf60e50bf20b43c07c841479262de89)
-
-Updates the OAuth consent page at `/_emdash/oauth/authorize` and the device authorization page in the admin. The Approve and Authorize buttons now respond only after the page has been visible and in focus for one second; a bar fills the button while it waits, and Deny works at once. On the consent page, the delay comes from a script served by the site at `/_emdash/oauth/authorize-guard`, and the page's `Content-Security-Policy` allows only same-origin scripts. If that script cannot run, Approve stays disabled and the page says the script is needed. A consent form opened before a different user signs in on the same browser is rejected; reload the page to get a fresh one. The consent page can no longer be displayed inside a frame, and its form is accepted only when the browser submits it from the consent page on the same site. A script that posts the consent form directly must send the site's `Origin` header. A site behind a proxy that terminates HTTPS must set `siteUrl` (or `EMDASH_SITE_URL`) to its public address, or the form is rejected as cross-origin.
-
-### Change 97
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5101](https://github.com/emdash-cms/emdash/pull/5101)
-
-Fixes `ctx.content.restore()` in plugins so restoring an entry that is not in the trash fails with `NOT_FOUND`, the same error a missing entry gets, instead of `CONFLICT`. Restoring trashed entries is unchanged.
-
-### Change 98
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5102](https://github.com/emdash-cms/emdash/pull/5102)
-
-Fixes updating a disabled marketplace or registry plugin so it stays disabled. The update installs the new version, and the plugin's hooks and routes stay off until an admin enables it again.
-
-### Change 99
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#4648](https://github.com/emdash-cms/emdash/pull/4648)
-
-Fixes WordPress imports from sites translated with Polylang. Posts in a WordPress export of **All content** are linked to their translations, and translated categories, tags, and other terms arrive in their own language, under their own names, linked to their translations. Previously each post arrived unlinked, and every term was created in the default locale and copied into the others under its slug, so posts outside the default locale showed slugs such as `past` instead of category names, and each locale listed the terms of every other. An export of **Posts** leaves out the translations of categories and tags, so its posts still arrive unlinked. Polylang's internal taxonomies are no longer reported as missing.
-
-  Imported terms join their translations that already exist on the site. When a term's existing translations sit in different translation groups, the import stops with a conflict that names them, because existing terms can't be linked. This happens when you import a Polylang site again after importing it with an earlier version: delete the entries, terms, and menus the earlier import created, empty those entries from the trash, then import again.
-
-### Change 100
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5092](https://github.com/emdash-cms/emdash/pull/5092)
-
-Fixes several gaps in preview links and the published-only snapshot:
-
-  - `POST /_emdash/api/content/{collection}/{id}/preview-url` now requires an API or OAuth token to hold `content:read` as well as `content:write`. A token without `content:read` gets `403 INSUFFICIENT_SCOPE`. Signed-in admin sessions are unaffected.
-  - The same endpoint now accepts an `expiresIn` of at most seven days and responds with `400 VALIDATION_ERROR` for a longer, zero, negative, or unrecognized value instead of signing it. The admin uses the one-hour default and is unaffected; API clients that request longer links must ask for `"7d"` or less.
-  - Links from that endpoint are now always signed for the entry's database ID, so a link requested by slug no longer opens a different entry that later takes the same slug.
-  - The published-only snapshot (`GET /_emdash/api/snapshot` with a preview signature, or without `?drafts=true`) no longer includes SEO metadata or the social image of an unpublished entry whose translation is published, and exports `draft_revision_id` and `scheduled_at` as `NULL` on content rows. Snapshots with `?drafts=true` and backups are unchanged.
-
-  Preview links issued before upgrading stay valid until they expire. To end them sooner, rotate the preview secret, then restart or redeploy every serving instance so none keeps using the old secret. When `EMDASH_PREVIEW_SECRET` is set, change it; deleting the `emdash:preview_secret` option has an effect only when no environment override is set. See [Preview secret](https://docs.emdashcms.com/deployment/secrets/#preview-secret) for the rotation steps.
-
-### Change 101
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5069](https://github.com/emdash-cms/emdash/pull/5069)
-
-Fixes image fields losing alt text and other media metadata when saving legacy values that contain a URL in `src` without an ID or provider, including images inside repeaters.
-
-### Change 102
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5158](https://github.com/emdash-cms/emdash/pull/5158)
-
-Fixes links into the public site on sites that set Astro's `base` (for example `/blog`). These links now include the base instead of 404ing:
-
-  - Preview links from the admin and the preview URL API, when they come from the collection's URL pattern or the default `/{collection}/{id}` path. A `pathPattern` in the request or `EMDASH_PREVIEW_PATH_PATTERN` is still used exactly as given.
-  - Menu items that point to content, taxonomy terms, and collection archives. Custom menu URLs are unchanged.
-  - The admin's View Site, Live View, View published, and calendar View live links.
-  - Links you insert with the editor's link picker from now on. Links already saved in your content keep their old paths.
-  - URLs returned by the plugin content API's `getPublicUrl()`, for trusted and sandboxed plugins.
-
-  If you worked around this, remove the workaround after upgrading, or the base will appear twice:
-
-  - A base written into a collection's URL pattern.
-  - A template that puts the base in front of `item.url` from `getMenu()`.
-  - A plugin that adds the base to what `getPublicUrl()` returns.
-
-### Change 103
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5122](https://github.com/emdash-cms/emdash/pull/5122)
-
-Fixes redirects from public raw plugin routes on sites behind a TLS-terminating proxy. The host now checks a plugin's `Location` against the site's public origin from `siteUrl` or `EMDASH_SITE_URL`, not the internal request URL, and treats a value with a scheme, such as `http:other.example/path`, as an absolute URL. As a result, an absolute redirect to the site's public `https://` address is accepted, and one to another host or to the same host over `http://` is refused. When `siteUrl` or `EMDASH_SITE_URL` is set, absolute redirects must use that origin, so use a relative path such as `/thanks` to stay on whichever host served the request. Relative redirects are unaffected.
-
-### Change 104
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5120](https://github.com/emdash-cms/emdash/pull/5120)
-
-Fixes `PUT /_emdash/api/content/{collection}/{id}` with `status: "draft"` so it unpublishes a published or scheduled entry the same way `POST .../unpublish` and the `content_update` MCP tool do. The request now needs `content:publish_own` or `content:publish_any`, a `content:beforeUnpublish` hook can reject it, `content:afterUnpublish` hooks run, and the live revision and any pending schedule are cleared. Other fields in the same request are saved first. If the unpublish then fails, the error says the fields were saved, and its `details._rev` is the `_rev` of that save. A draft that still has a live revision or pending schedule from an earlier version is unpublished the same way. On any other draft, `status` is ignored.
-
-### Change 105
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [`46f8a08`](https://github.com/emdash-cms/emdash/commit/46f8a08f611499936ab5b253d85a993bb8c8b1ec)
-
-Updates how `/_image` handles requests on Node.js:
-
-  - Images that are not EmDash media go to the image endpoint your adapter configured, so `@astrojs/node` reads bundled images from the build output.
-  - Images from other sites are fetched by EmDash itself, without the visitor's request headers, and only from hosts allowed by `image.domains` or `image.remotePatterns`. Every redirect must lead to an allowed host too, and never to an EmDash media route. A fetch that takes longer than 10 seconds answers `504`.
-  - With an adapter that does not read images from disk, a bundled image is fetched from your configured `siteUrl` (or `EMDASH_SITE_URL`). Without one, `/_image` answers `404` for it, so set `siteUrl` if you use such an adapter.
-  - An SVG opened directly at its `/_image` URL downloads instead of displaying; SVGs in `<img>` tags still render. A cached SVG is only confirmed as current by its `ETag`, not by date.
-  - The endpoint processes a limited number of images at once, with separate limits for images fetched from other sites and images read locally. Other requests wait, and when too many are waiting it answers `503` with `Retry-After`.
-  - A width or height above 4000 pixels returns the original image for media read from storage, and is scaled down to fit 4000 pixels for other images. For images that are not EmDash media, a width or height that is not a positive number answers `400`.
-  - AVIF renditions are served as `image/avif`.
-  - With `images: false` or a custom image endpoint, a configured site URL no longer adds the media route to `image.remotePatterns`, so EmDash media renders as a plain `<img>` there.
-
-### Change 106
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5060](https://github.com/emdash-cms/emdash/pull/5060)
-
-Fixes extending a saved link over adjacent text producing separate links on the rendered page. Saving now joins adjacent link spans with equivalent options while preserving stored link keys where possible. Existing split links are repaired the next time the content is edited and saved; links separated by unlinked text or with different options remain distinct.
-
-### Change 107
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [`c5877be`](https://github.com/emdash-cms/emdash/commit/c5877be40fb3351bff47e5ce5be41c439ab4f559)
-
-Changes which redirects plugin routes declared with `response: "raw"` can return. A redirect can no longer make the browser repeat a request other than `GET` or `HEAD`: EmDash now answers `500` when a raw route returns `307` or `308` with a `Location` header for such a request, or `301` or `302` for a request other than `POST`.
-
-  If a raw route redirects after a form submission or other write, return `303 See Other` instead. The browser follows it with `GET`. Redirects in response to `GET` and `HEAD` requests are unchanged.
-
-  The Portable Text block editor no longer follows redirects when it loads select options from a plugin's `optionsRoute`. The route must answer with the options directly. The editor also requests options only when `optionsRoute` is a valid plugin route name, such as `forms/list`, that stays inside the plugin's own routes, and when the plugin ID contains only lowercase letters, digits, `_` and `-`. Otherwise it sends no request and shows the field's static `options`.
-
-### Change 108
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5123](https://github.com/emdash-cms/emdash/pull/5123)
-
-Fixes redirect loop detection never finishing when a pattern redirect's destination is matched again by a pattern redirect, such as `/[...path]` → `/moved/[...path]` or `/[...path]` → `/[...path]/[...path]`. Listing redirects, saving a redirect, or analyzing a site package with such a rule ran until the server ran out of memory. Such a chain now counts as a loop: the Redirects page flags the rule, a site import writes it disabled, and a new redirect that leads into the chain is refused. A chain through more than 20 pattern redirects, or one that grows a path past 8,192 characters, is treated the same way.
-
-  Saving a redirect whose source has percent-encoded brackets, such as `/posts/%5Bslug%5D`, is no longer refused as a loop when its destination leads through other redirects to a path that the source would match as a pattern.
-
-### Change 109
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5117](https://github.com/emdash-cms/emdash/pull/5117)
-
-Fixes two problems with how registry plugin requests handle unusual responses:
-
-  - Registry plugin verification, install, update, update checks, and the registry image proxy no longer follow HTTP redirects from the aggregator. A redirect is now reported as an aggregator error. If your `registry` option points at a URL that redirects, change it to the final URL.
-  - On Node.js, a registry plugin's icon, banner, screenshot, or bundle host that answers with an HTTP status outside 200–599 no longer stops the server process. The download now fails like any other unavailable artifact.
-
-### Change 110
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [`52d7880`](https://github.com/emdash-cms/emdash/commit/52d78807957158096d8853828096a551f51e1110)
-
-Fixes images on sites that use Astro route caching with a route rule covering `/_image` or the media file route. A `304 Not Modified` answer to one browser's revalidation could be stored by the route cache and served to every visitor until the rule's `maxAge` expired, which broke the image for them. The route cache no longer stores `304` responses on any route, or any response other than `200` from the image endpoint route (`/_image` or your `image.endpoint.route`), such as a `404` for a missing file or an error. This applies whichever image endpoint serves the route, including a custom one.
-
-### Change 111
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5093](https://github.com/emdash-cms/emdash/pull/5093)
-
-Fixes sign-in keeping the session ID the browser already had. Signing in with a passkey, magic link, OAuth, Atmosphere, an invite, signup, first-admin setup or external authentication now starts the session under a new ID and removes the previous one from the session store.
-
-### Change 112
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5104](https://github.com/emdash-cms/emdash/pull/5104)
-
-Fixes first-admin creation so only one person becomes admin when several first sign-ins happen at the same moment.
-
-  - **GitHub, Google, Microsoft, and AT Protocol sign-in during setup:** the first sign-in becomes admin. A sign-in that finishes at the same time is now refused with `signup_not_allowed` instead of creating a second admin. With AT Protocol, only the account that becomes admin receives the email entered in the setup wizard, so another account can no longer be linked to the admin by that email.
-  - **Cloudflare Access:** when several people sign in to a new site at once, one becomes admin and the others get the role from their Access groups.
-
-  While setup is still open, a sign-in from a new identity is refused once any user exists, matching the passkey setup step.
-
-  `@emdash-cms/auth` adds an optional `createUser(user)` function to `canSelfSignup` results. When present, `findOrCreateOAuthUser()` calls it instead of `adapter.createUser()`. If it returns `null`, the sign-in is refused with `signup_not_allowed`.
-
-  `@emdash-cms/auth-atproto` now requires `emdash` 1.7.0 or later.
-
-### Change 113
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5107](https://github.com/emdash-cms/emdash/pull/5107)
-
-Fixes slug lookups that name no locale picking an arbitrary or lowest-code entry when entries in several locales share the slug.
-
-  - `getEmDashEntry` without a locale returns the default locale's published entry. An entry whose ID matches comes before one whose slug equals that ID, and a draft no longer hides a published entry with the same slug.
-  - Reads by slug through the REST API, CLI, `EmDashClient` and MCP return the default locale's entry, falling back to the lowest locale code only when the default locale has none.
-  - Changes addressed by a slug that exists in more than one locale now fail with `AMBIGUOUS_LOCALE` (400) unless the request names a locale. This covers update, delete, permanent delete, restore, publish, unpublish, schedule, unschedule, discard-draft, duplicate, edit locks, term assignment and plugin editor actions, through REST, the CLI, `EmDashClient` and MCP. Scripts that act on shared slugs without a locale must pass one or use the entry's ID. Changes addressed by ID are unaffected.
-  - Restore and permanent delete by slug prefer a trashed entry over a live entry with the same slug.
-
-  To name a locale, `emdash content delete`, `publish`, `unpublish`, `schedule` and `restore` now accept `--locale`. The matching `EmDashClient` methods accept a `locale` option, the restore and permanent-delete endpoints accept `?locale=`, and the MCP tools `content_delete`, `content_restore`, `content_permanent_delete`, `content_publish`, `content_unpublish`, `content_schedule`, `content_unschedule` and `content_discard_draft` accept a `locale` argument.
-
-### Change 114
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [`a14daef`](https://github.com/emdash-cms/emdash/commit/a14daef8b034633132ba2d3c7c848ca3a9e9f6ac)
-
-Updates the setup and sign-in APIs on sites that sign in through an external auth provider such as Cloudflare Access. Outside `astro dev`, `POST /_emdash/api/setup/admin`, `/_emdash/api/setup/admin/verify`, and the OAuth and auth-provider sign-in routes under `/_emdash/api/auth/` now answer 400 `NOT_SUPPORTED` on those sites, because users are created by signing in through the external provider. The setup wizard never showed the passkey step in this mode, so only scripts that called these routes directly are affected. If the provider is configured with `autoProvision: false`, turn it on for the first sign-in so that the first admin can be created.
-
-### Change 115
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5089](https://github.com/emdash-cms/emdash/pull/5089)
-
-Fixes read-only API responses showing users without `content:read_drafts`, such as subscribers, details of unpublished content:
-
-  - `GET /_emdash/api/menus/:name`, `GET /_emdash/api/menus`, and the `menu_get` and `menu_list` MCP tools now leave out menu items that link to draft, scheduled or trashed entries, along with the items nested under them, and count only the remaining items in `itemCount`. Subscribers now get the same items the site renders for visitors.
-  - `GET /_emdash/api/content/:collection/:id/terms/:taxonomy` now returns an empty `unresolved` list to these users, because those assignments can come from an unpublished translation. `terms` is unchanged.
-  - The content list and single-entry reads, over REST and through the `content_list` and `content_get` MCP tools, no longer return `draftRevisionId`, `version` or `_rev` to these users. Saving or discarding a draft changes these values while the published entry stays the same. These users cannot edit content, so they have no use for `_rev`.
-
-  Contributors and above still get the full responses.
-
-### Change 116
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5001](https://github.com/emdash-cms/emdash/pull/5001)
-
-Fixes the visual editor placing the caret at the start of an image-first body instead of where you first click in the text.
-
-### Change 117
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5161](https://github.com/emdash-cms/emdash/pull/5161)
-
-Fixes LiveSearch result links ignoring the collection's `urlPattern`, which sent root-level pages to URLs such as `/pages/my-page` instead of `/my-page`. Search and autocomplete results now include a resolved `url` with date tokens and locale prefixes. Explicit `routeMap` entries still override the default links. `WebMcpSearch` also uses the resolved URLs, and default search result URLs honor Astro's `trailingSlash` setting.
-
-### Change 118
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#4889](https://github.com/emdash-cms/emdash/pull/4889)
-
-Fixes stale route caches on Node after scheduled publishing or plugin content actions from hooks and cron tasks. Background purges become available once a non-prerendered request with route caching enabled accesses the EmDash runtime in that process. With `memoryCache()`, publishing invalidates the collection and entry tags so cached listings and articles refresh on the next request rather than waiting for expiry; other server processes retain their own caches until they expire.
-
-  With a compatible media cache provider, Node hook/cron media deletes and hourly cleanup also purge removed images once a route-cache-enabled request has accessed the EmDash runtime in that process. This does not enable automatic media caching with `memoryCache()`.
-
-### Change 119
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#4850](https://github.com/emdash-cms/emdash/pull/4850)
-
-Fixes creating a translation when the collection has a non-translatable reference field. The create failed, and on PostgreSQL the API reported the collection as missing.
-
-### Change 120
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5103](https://github.com/emdash-cms/emdash/pull/5103)
-
-Fixes creating a translation and restoring a revision so the permission check uses the same entry the action changes. Both now look up the entry by ID only:
-
-  - Creating a translation with `translationOf` (REST and the MCP `content_create` tool) checks edit permission on the entry with that ID. Previously, when that ID was also another entry's slug, the permission was checked against the other entry.
-  - Restoring a revision (`POST /_emdash/api/revisions/{id}/restore` and the MCP `revision_restore` tool) checks ownership of the revision's own entry, with the same correction.
-
-### Change 121
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#4888](https://github.com/emdash-cms/emdash/pull/4888)
-
-Fixes `emdash seed --validate` accepting unsupported repeater sub-field types. Invalid or missing types and non-object sub-field entries now produce an error identifying the sub-field instead of reporting the seed as valid. These errors also prevent the seed from being applied.
-
-### Change 122
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#4828](https://github.com/emdash-cms/emdash/pull/4828)
-
-Fixes `emdash-env.d.ts` declaring the same type name twice when a name generated for a blocks field or one of its block types matched a collection's interface name, another generated block name, or a type imported from `emdash`. For example, a `content` blocks field on `pages` next to a `page_content_blocks` collection declared `PageContentBlock` twice, and one of the two silently took the other's type. The clashing declaration now gets a number suffix, such as `PageContentBlock2`, and `.emdash/types.ts` uses the same names. Collection interface names, and generated block names that don't clash, stay the same.
-
-### Change 123
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5097](https://github.com/emdash-cms/emdash/pull/5097)
-
-Fixes the WordPress import wizard accepting a "Connect with WordPress" approval that it did not start. The wizard now sends a one-time value through WordPress, and `GET /_emdash/api/import/wordpress-plugin/callback` sends the admin back to the wizard without connecting unless that value returns within ten minutes. The callback also requires the `import:execute` permission, like the other import routes. When WordPress does not approve the connection, or the approval expires, the wizard now shows a message and its starting screen so the admin can reconnect.
-
-### Change 124
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#5097](https://github.com/emdash-cms/emdash/pull/5097)
-
-Fixes the exported `wxrSource` import source treating password-protected WordPress posts as published. Such posts now have the status `private`, so they import as drafts, as they do in the admin and CLI WordPress importers, and they are left out when `includeDrafts` is false.
-
-### Change 125
-
-Applies to: `emdash@1.7.0` (patch)\
-Source: [#4927](https://github.com/emdash-cms/emdash/pull/4927)
-
-Fixes MCP schema tools to accept URL and repeater fields, widget configuration and field sort order on creation, and collection admin settings, visibility and sidebar order on update. Adds `schema_reorder_fields` to reorder a collection's fields in one call.
-
-  `schema_create_field` now creates reference fields the same way as the REST API: set `validation.targetCollection` to create a relation, or `validation.relation` to bind an existing one. The older `options.collection` target remains accepted and now also creates a relation. A reference field with neither a target collection nor an existing relation is now rejected with `VALIDATION_ERROR` instead of being created without a relation.
+Limits site import, analysis, verification, and export steps by elapsed time as well as queries and bytes on all platforms, including Node.js and Cloudflare Workers. After five seconds, a step finishes its current unit and saves progress rather than starting more work. This can increase the number of requests on slow databases or storage, while reducing the risk of Workers CPU-limit failures during long transfers. A single unit can still exceed the platform limit; use Workers Paid and configure the deployed Worker's CPU limit for transfer workloads. This does not shorten the five-minute lease left by a platform-terminated request.
 
 ## Agent skills
 
@@ -1093,23 +828,23 @@ Use the refreshed `upgrading-emdash` skill for this work order. If the skills co
 
 ## Core database migrations
 
-Installed EmDash changed from `1.6.0` to `1.7.1`.
+Installed EmDash changed from `1.7.1` to `1.8.0`.
 
 The target package adds these core migrations:
 
-- `099_editorial_comments`
-- `100_options_prefix_index`
+- `101_verify_setup_owner_email`
+- `102_comments_content_order_index`
 
 Do not apply migrations until the application changes compile and the target build has generated `.emdash/migrations.json`. Before starting or deploying the upgraded build, follow [Backups and recovery](https://docs.emdashcms.com/guides/backups/) to create a restorable database backup, back up media storage separately, and retain the `EMDASH_ENCRYPTION_KEY` rotation list. A JSON backup is not a recovery point. Apply migrations from the same build artifact that will be deployed.
 
-Build the upgraded project and inspect the exact database target:
+Build the release revision and inspect the production `DB` binding for `my-dash-site` in `wrangler.jsonc`. Set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` with access to that database.
 
 ```sh
 pnpm build
 pnpm exec emdash migrate --status --wrangler-config wrangler.jsonc
 ```
 
-After a human has reviewed the target and backup, apply pending migrations:
+After reviewing the target and recovery point, apply pending migrations before pushing the release revision to `main`.
 
 ```sh
 pnpm exec emdash migrate --wrangler-config wrangler.jsonc
@@ -1117,7 +852,7 @@ pnpm exec emdash migrate --wrangler-config wrangler.jsonc
 
 The command shows the target and asks for confirmation. In a non-interactive shell, add `--expected-target-fingerprint` with the target fingerprint that the status command printed for the reviewed database.
 
-Deploy the same build artifact with the project's deployment workflow, without rebuilding it. On Cloudflare Workers, run `wrangler deploy`.
+Push the verified revision to `main` to start the checked Workers Builds release. The release script builds that revision, uploads a Worker version without traffic, verifies the templates on its version preview, and then promotes that version.
 
 Verify the deployed database against that artifact:
 
@@ -1127,29 +862,9 @@ pnpm exec emdash migrate --check --wrangler-config wrangler.jsonc
 
 Do not run migration `down()` functions or delete migration records to roll back. Restore the matching pre-migration database, media, keys, and application artifact together if recovery is required.
 
-The production D1 database `my-dash-site` and preview database `my-wordpress-site-preview` both reported `099_editorial_comments` and `100_options_prefix_index` pending, with no unknown migrations. For the shared preview, use `--d1 my-wordpress-site-preview` to select that database explicitly.
-
-## Lakefront Digital compatibility
-
-- Scheduled publishing and CMS writes already purge through `PublicPages.purgeTags()`. The named `PublicPages` entrypoint owns the Workers Cache, so the site's cache provider supplies the RPC path that the upstream default-entrypoint change introduces for standard sites.
-- Lakefront's public forms use `/api/enquiry` and their own markup. Forms 0.2.16 provides the CMS inbox and CSV export through the existing adapter.
-- The sandbox still uses the local subrequest budget and registry admin repairs. See [sandbox compatibility](../docs/plugin-sandbox.md).
-
 ## Verification
 
 1. Assess every release entry above and make the project changes it requires.
 2. Run the project's format, tests, typecheck, and build commands.
 3. Inspect the migration target and pending names before applying them.
 4. Verify the public site, admin sign-in, content editing, media reads, and encrypted plugin settings after deployment.
-
-The local rehearsal applied both migrations to a copy of a populated 1.6.0 database. The upgraded home page returned HTTP 200, all eight page records and four post records matched their pre-upgrade values, and SQLite passed its integrity check.
-
-## Cloudflare rollout on 2026-12-07
-
-Both D1 targets applied `099_editorial_comments` and `100_options_prefix_index`. Post-deployment checks reported 99 known migrations applied with zero pending or unknown migrations on each target.
-
-The same verified build serves the [release preview](https://emdash-1-7-1.my-wordpress-site.lakefrontdigital.io) and 100% of production traffic on Worker version `2bb723ba-a6eb-46d0-9762-f25ec0b3eb9b`. Production routes, a media checksum, live AI search, and eight focused Chromium and WebKit checks passed. The admin sign-in screen loaded. Authenticated editing still requires a signed-in session.
-
-## Restored from `main` on 2026-12-12
-
-The 1.7.1 upgrade was deployed by hand and not committed. At 21:55 UTC on 2026-12-07, the automatic Workers Builds deployment of the next commit on `main` replaced Worker version `2bb723ba` with a 1.6.0 build. That build ran on the migrated databases until PR #10 committed the upgrade; its merge deployed 1.7.1 as version `4fd33ce9` at 12:13 UTC on 2026-12-12. Commit hand-deployed upgrades before anything else lands on `main`.

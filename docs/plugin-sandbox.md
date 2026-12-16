@@ -39,6 +39,11 @@ local 100-subrequest budget and registry admin repairs are still in use. The
 new D1 batch behavior for sandboxed `putMany()` comes from the upstream runner
 and works through the existing adapter ([#5311](https://github.com/emdash-cms/emdash/pull/5311)).
 
+Retained for the upgrade to 1.8.0. The adapter forwards the configured database
+EmDash now supplies to the runner and still raises the subrequest budget to 100.
+Audit Log 0.2.5 fixes #3616. Keep the admin repairs until the fixed Audit Log and
+Webhook Notifier bundles are installed and verified on the site.
+
 EmDash 1.0.1 set a default of 10 subrequests in the Cloudflare runner and
 passed no resource limits to its factory. Raising the parent Worker's
 `limits.subrequests` leaves the sandbox's per-invocation budget at the runner's

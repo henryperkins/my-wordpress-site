@@ -25,6 +25,7 @@ test("example media mirrors the installed read schemas", async (t) => {
 		user: { id: userId, role: 40 },
 		tokenScopes: ["media:read"],
 		emdash: {
+			config: {},
 			getEnabledPluginMcpTools: async () => [],
 			async handleMediaList(args) {
 				calls.push({ name: list.name, arguments: args });
