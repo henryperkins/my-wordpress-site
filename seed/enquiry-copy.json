@@ -11,8 +11,8 @@
 	"homepage": "Work directly with Henry, from your first question to ongoing website care. Tell me what you need, or let Alex help you figure it out.",
 	"alex": {
 		"heading": "Not sure where to start?",
-		"intro": "Tell Alex what you’re trying to do or what isn’t working. Alex can help you explore your options and draft a message for Henry. You can review and edit it before you send it.",
-		"written": "Prefer to write? Send Henry a message",
+		"intro": "Alex can answer or draft a message you can edit before it goes to Henry.",
+		"written": "send Henry a message",
 		"questions": {
 			"app": "Can you help me run an app on another platform?",
 			"store": "How can I start selling online?"
