@@ -3,16 +3,18 @@ import * as React from "react";
 import { createRoot } from "react-dom/client";
 import { LinguiContext } from "@lingui/react";
 import { createEditorPanels } from "../../../plugins/emdash-studio/editor.jsx";
+import { readLakefrontPage } from "../../../src/lib/model-studio-pages.ts";
 
 export function mount({
 	fields,
 	fieldDefinitions,
 	panelOptions,
+	pageOptions,
 	entryId = "fictional",
 	locale = "en",
 } = {}) {
 	const host = document.createElement("aside");
-	host.setAttribute("aria-label", "Mock saved post");
+	host.setAttribute("aria-label", pageOptions ? "Mock saved page" : "Mock saved post");
 	document.body.prepend(host);
 	const initialContent = fields?.content ?? [{ _type: "image", asset: "fixture" }];
 	const snapshot = {
@@ -31,7 +33,8 @@ export function mount({
 		},
 		content: initialContent,
 	};
-	const [panel] = createEditorPanels(panelOptions);
+	const panels = createEditorPanels(pageOptions ? { page: { ...pageOptions, readContent: readLakefrontPage } } : panelOptions);
+	const panel = panels.find(({ id }) => id === (pageOptions ? "page-search" : "post-suggestion"));
 	const calls = [];
 	const editorDraft = {
 		get: () => snapshot,

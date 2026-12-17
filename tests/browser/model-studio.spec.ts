@@ -10,9 +10,14 @@ test.beforeEach(async ({ baseURL }) => {
 });
 
 test("only authenticated, CSRF-protected requests can inspect and run Studio abilities", async ({ request }) => {
+	const metadata = root + "abilities/studio/suggest-page-metadata/run";
+	const malformed = { draft: { body: "" } };
+	expect([401, 403]).toContain((await request.post(metadata, { data: malformed, headers })).status());
 	const denied = await request.get(root + "abilities");
 	expect([401, 403]).toContain(denied.status());
 	await request.get("/_emdash/api/auth/dev-bypass");
+	expect((await request.post(metadata, { data: malformed })).status()).toBe(403);
+	expect((await request.post(metadata, { data: malformed, headers })).status()).toBe(400);
 	expect((await request.get(root + "abilities")).status()).toBe(403);
 	const response = await request.get(root + "abilities?category=appearance", { headers });
 	const { data } = await response.json();
@@ -22,6 +27,7 @@ test("only authenticated, CSRF-protected requests can inspect and run Studio abi
 		"studio/generate-post",
 		"studio/suggest-excerpt",
 		"studio/suggest-titles",
+		"studio/suggest-page-metadata",
 	]);
 	const preview = data.find((item: { name: string }) => item.name === "studio/preview-theme");
 	const invalid = await request.post(root + preview.route, { headers, data: { css: "body{}" } });
@@ -72,7 +78,7 @@ test("previewing and inspecting abilities leave the public theme alone", async (
 	await button("Discard").click();
 	await expect(button("Apply theme")).toBeDisabled();
 	await button("Abilities").click();
-	await expect(studio.locator("details")).toHaveCount(8);
+	await expect(studio.locator("details")).toHaveCount(9);
 	await expect(studio.locator("summary").getByText("MCP", { exact: true })).toHaveCount(6);
 	await studio.locator("summary").filter({ hasText: "Preview theme" }).click();
 	await expect(studio.locator("pre:visible")).toContainText("canvas");
@@ -621,7 +627,7 @@ test("offline settings allow disabling AI without losing manual edits or example
 test("the dashboard is hidden without the native manage permission", async ({ page }) => {
 	const { studio, button, requests } = await mockDashboard(page, { admin: false });
 	await button("Abilities").click();
-	await expect(studio.locator("details")).toHaveCount(8);
+	await expect(studio.locator("details")).toHaveCount(9);
 	await expect(button("Settings")).toHaveCount(0);
 	await button("Theme").click();
 	await expect(button("Apply theme")).toBeDisabled();
@@ -1759,4 +1765,325 @@ test("brief review handles empty and unsupported bodies and rejects a changed fi
 	await button("Insert body").click();
 	await expect(panel.getByRole("alert")).toContainText("field types");
 	expect(await draft.evaluate((d) => d.calls)).toHaveLength(1);
+});
+
+const draftPageFields = {
+	title: "Working draft",
+	slug: "private-page",
+	template: "blocks",
+	summary: "Saved summary.",
+	keywords: "",
+	content: [
+		{ _type: "lf_page_intro", headline: "Useful headings", image: { src: "/private-image" } },
+		{
+			_type: "lf_card_grid",
+			layout: "columns",
+			cards: [{ text: "Copy on a card", benefit: "Private benefit from the old layout", link_url: "/private-url" }],
+		},
+		{ _type: "lf_enquiry", subject: "Private subject", notes_placeholder: "Personal details" },
+	],
+	body: richBody,
+	"seo.description": "Separate SEO text",
+};
+
+const pageSuggestion = { summary: "A clearer summary.", keywords: "website care, contact form" };
+const pageRoute = "**/model-studio/abilities/studio/suggest-page-metadata/run";
+
+async function openPagePanel(page: Page, options: Record<string, unknown> = {}, available = true) {
+	await page.route("**/model-studio/ai/status", (route) =>
+		route.fulfill({
+			json: {
+				success: true,
+				data: { canManage: true, ready: available, enabled: available, models: { post: siteModel } },
+			},
+		}),
+	);
+	await openStudio(page);
+	const draft = await page.evaluateHandle(async ({ path, options }) => (await import(path)).mount(options), {
+		path: "/tests/browser/fixtures/model-studio-sidebar.jsx",
+		options: {
+			fields: draftPageFields,
+			fieldDefinitions: [
+				{ slug: "title", type: "string" },
+				{ slug: "summary", type: "text" },
+				{ slug: "keywords", type: "text" },
+				{ slug: "content", type: "blocks" },
+				{ slug: "body", type: "portableText" },
+				{ slug: "seo.description", type: "text" },
+			],
+			pageOptions: {},
+			...options,
+		},
+	});
+	const panel = page.getByRole("complementary", { name: "Mock saved page" });
+	const button = (name: string) => panel.getByRole("button", { name, exact: true });
+	const check = (name: string) => panel.getByRole("checkbox", { name, exact: true });
+	const consent = check("Send this page’s text to Cloudflare Workers AI");
+	const summary = panel.getByRole("textbox", { name: "Suggested summary" });
+	const keywords = panel.getByRole("textbox", { name: "Suggested keywords" });
+	await button("Check page").click();
+	return { draft, panel, button, check, consent, summary, keywords };
+}
+
+test("page search checks and examples stay local and update only the selected fields", async ({ page }) => {
+	const attempts: Request[] = [];
+	await page.route(pageRoute, (route) => {
+		attempts.push(route.request());
+		return route.abort();
+	});
+	const { draft, panel, button, check, summary, keywords } = await openPagePanel(page, {}, false);
+	await expect(panel.getByText("Add search keywords.")).toBeVisible();
+	await expect(button("Generate suggestions")).toHaveCount(0);
+	await button("Try example").press("Enter");
+	await expect(panel.getByRole("heading", { name: "Review search text" })).toBeFocused();
+	await page.keyboard.press("Tab");
+	await expect(check("Summary")).toBeFocused();
+	await expect(check("Summary")).not.toBeChecked();
+	await expect(check("Search keywords")).not.toBeChecked();
+	await expect(button("Apply selected")).toBeDisabled();
+	await expect(panel.getByText("Saved summary.")).toBeVisible();
+	await check("Summary").click();
+	await summary.fill("<b>Not plain text</b>");
+	await expect(panel.getByRole("alert")).toContainText("Plain text");
+	await expect(button("Apply selected")).toBeDisabled();
+	await summary.fill("Reviewed\nsummary.");
+	await check("Search keywords").click();
+	await keywords.fill("Care,  CARE");
+	await expect(panel.getByRole("alert")).toContainText("duplicate");
+	await expect(button("Apply selected")).toBeDisabled();
+	await keywords.fill("Website care,contact  form");
+	await button("Apply selected").click();
+	await expect(panel.getByText("All checks passed")).toBeVisible();
+	expect(await draft.evaluate((d) => d.calls)).toEqual([
+		{
+			operations: [
+				{ op: "set", field: "summary", value: "Reviewed summary." },
+				{ op: "set", field: "keywords", value: "Website care, contact form" },
+			],
+			options: { expectedRevision: 1 },
+		},
+	]);
+	expect(await draft.evaluate((d) => d.snapshot.fields)).toMatchObject({
+		...draftPageFields,
+		summary: "Reviewed summary.",
+		keywords: "Website care, contact form",
+	});
+	await button("Try example").click();
+	await button("Discard").click();
+	expect(await draft.evaluate((d) => d.calls.length)).toBe(1);
+	expect(attempts).toEqual([]);
+});
+
+test("page search sends only reviewed copy after consent and rejects sending changed text", async ({ page }) => {
+	const requests: unknown[] = [];
+	await page.route(pageRoute, (route) => {
+		requests.push(route.request().postDataJSON());
+		return route.fulfill({ json: { success: true, data: { ok: true, result: pageSuggestion } } });
+	});
+	const { draft, panel, button, check, consent, keywords } = await openPagePanel(page);
+	await expect(consent).not.toBeChecked();
+	await expect(button("Generate suggestions")).toBeDisabled();
+	await panel.getByText("Page text to send").click();
+	const preview = panel.getByRole("region", { name: "Page text preview" });
+	await expect(preview).toContainText("Copy on a card");
+	await expect(preview).not.toContainText(/private|personal|Saved summary|Original introduction|Separate SEO/i);
+	await consent.click();
+	await draft.evaluate((d) => {
+		d.snapshot.fields.content[0].headline = "Updated headline";
+		d.snapshot.revision++;
+	});
+	await button("Generate suggestions").click();
+	await expect(panel.getByRole("alert")).toContainText("page changed");
+	await expect(consent).not.toBeChecked();
+	await expect(preview).toContainText("Updated headline");
+	expect(requests).toEqual([]);
+	await panel.getByLabel("Instructions (optional)").fill("Be specific.");
+	await consent.click();
+	await button("Generate suggestions").click();
+	await expect(keywords).toHaveValue(pageSuggestion.keywords);
+	expect(requests).toEqual([
+		{
+			draft: { title: "Working draft", body: "Updated headline\n\nCopy on a card" },
+			instructions: "Be specific.",
+		},
+	]);
+	await check("Search keywords").click();
+	await keywords.fill("site care, draft checks");
+	await button("Apply selected").click();
+	await expect(panel.getByText("Selected fields updated in the editor.")).toBeVisible();
+	expect(await draft.evaluate((d) => d.calls)).toEqual([
+		{
+			operations: [{ op: "set", field: "keywords", value: "site care, draft checks" }],
+			options: { expectedRevision: 2 },
+		},
+	]);
+	await consent.click();
+	await draft.evaluate((d) => d.render("fictional", "fr"));
+	await button("Check page").click();
+	await expect(consent).not.toBeChecked();
+	await expect(panel.getByLabel("Instructions (optional)")).toHaveValue("");
+	await consent.click();
+	await draft.evaluate((d) => d.render("other", "fr"));
+	await button("Check page").click();
+	await expect(consent).not.toBeChecked();
+});
+
+test("page search keeps edits but clears approvals on stale revisions and mid-patch races", async ({ page }) => {
+	const { draft, panel, button, check, summary } = await openPagePanel(page);
+	await button("Try example").click();
+	await summary.fill("Keep this edit.");
+	await check("Summary").click();
+	await draft.evaluate((d) => {
+		d.snapshot.revision++;
+		d.snapshot.fields.summary = "New current text";
+	});
+	await button("Apply selected").click();
+	await expect(panel.getByRole("alert")).toContainText("page changed");
+	await expect(panel.getByText("New current text")).toBeVisible();
+	await expect(summary).toHaveValue("Keep this edit.");
+	await expect(check("Summary")).not.toBeChecked();
+	expect(await draft.evaluate((d) => d.calls)).toEqual([]);
+	await check("Summary").click();
+	await draft.evaluate((d) => {
+		d.snapshot.staleOnPatch = true;
+	});
+	await button("Apply selected").click();
+	await expect(check("Summary")).not.toBeChecked();
+	await expect(button("Apply selected")).toBeDisabled();
+	await expect(summary).toHaveValue("Keep this edit.");
+	await check("Summary").click();
+	await button("Apply selected").click();
+	await expect(panel.getByText("Selected fields updated in the editor.")).toBeVisible();
+	expect(await draft.evaluate((d) => d.calls.map((c) => c.options.expectedRevision))).toEqual([2, 3]);
+	expect(await draft.evaluate((d) => d.snapshot.fields.summary)).toBe("Keep this edit.");
+});
+
+test("page search checks active legal copy and handles schema changes and read-only drafts", async ({ page }) => {
+	const { draft, panel, button, check, summary, keywords } = await openPagePanel(page, {
+		fields: { ...draftPageFields, template: "legal", intro: "Present", "seo.title": "Private" },
+		fieldDefinitions: [
+			{ slug: "title", type: "string" },
+			{ slug: "intro", type: "text", validation: { maxLength: 20 } },
+			{ slug: "seo.title", type: "string" },
+		],
+		pageOptions: { summaryField: "intro", keywordsField: "seo.title" },
+	});
+	await expect(panel.getByText(/table of contents/)).toBeVisible();
+	await expect(panel.getByText(/legal page introduction/)).toBeVisible();
+	await panel.getByText("Page text to send").click();
+	const preview = panel.getByRole("region");
+	await expect(preview).toContainText("Original introduction");
+	await expect(preview).not.toContainText(/card|private|inbox|image|media/i);
+	await button("Try example").click();
+	await expect(keywords).toHaveCount(0);
+	await check("Summary").click();
+	await expect(button("Apply selected")).toBeDisabled();
+	await summary.fill("Updated.");
+	await draft.evaluate((d) => {
+		d.snapshot.fieldDefinitions[1].type = "repeater";
+	});
+	await button("Apply selected").click();
+	await expect(panel.getByText(/no compatible/)).toBeVisible();
+	await expect(button("Try example")).toHaveCount(0);
+	await draft.evaluate((d) => {
+		d.snapshot.fieldDefinitions[1].type = "text";
+	});
+	await button("Check again").click();
+	await button("Try example").click();
+	await check("Summary").click();
+	await summary.fill("Fewer words.");
+	await draft.evaluate((d) => {
+		d.snapshot.readOnly = true;
+	});
+	await button("Apply selected").click();
+	await expect(panel.getByText(/read-only/)).toBeVisible();
+	expect(await draft.evaluate((d) => d.calls)).toEqual([]);
+});
+
+test("page search reviews current values if the page changes while generation is running", async ({ page }) => {
+	const { promise, resolve } = Promise.withResolvers<void>();
+	await page.route(pageRoute, async (route) => {
+		await promise;
+		await route.fulfill({ json: { success: true, data: { ok: true, result: pageSuggestion } } });
+	});
+	const { draft, panel, button, check, consent, summary } = await openPagePanel(page);
+	await consent.click();
+	const sent = page.waitForRequest(pageRoute);
+	await button("Generate suggestions").click();
+	await sent;
+	await expect(button("Check again")).toBeDisabled();
+	await draft.evaluate((d) => {
+		d.snapshot.revision++;
+		d.snapshot.fields.summary = "Updated during generation";
+	});
+	resolve();
+	await expect(panel.getByRole("alert")).toContainText("page changed");
+	await expect(panel.getByText("Updated during generation")).toBeVisible();
+	await expect(summary).toHaveValue(pageSuggestion.summary);
+	await expect(check("Summary")).not.toBeChecked();
+	await expect(button("Apply selected")).toBeDisabled();
+	await button("Discard").click();
+	await expect(consent).not.toBeChecked();
+	expect(await draft.evaluate((d) => d.calls)).toEqual([]);
+});
+
+test("page search fails closed on malformed suggestions and never sends an empty or unbounded draft", async ({
+	page,
+}) => {
+	const received: string[] = [];
+	await page.route(pageRoute, (route) => {
+		received.push(route.request().postDataJSON().draft.body);
+		return route.fulfill({
+			json: {
+				success: true,
+				data: { ok: true, result: { ...pageSuggestion, summary: "<i>Bad response</i>" } },
+			},
+		});
+	});
+	const { draft, panel, button, consent } = await openPagePanel(page, {
+		fields: { ...draftPageFields, content: [{ _type: "image", alt: "Private image" }] },
+	});
+	await expect(panel.getByText(/No supported page text/)).toBeVisible();
+	await expect(button("Generate suggestions")).toHaveCount(0);
+	await draft.evaluate((d) => {
+		d.snapshot.fields.content = [{ _type: "lf_page_intro", headline: "a".repeat(15999) + "😀" + "private end" }];
+		d.snapshot.revision++;
+	});
+	await button("Check again").click();
+	await expect(panel.getByText(/has been shortened/)).toBeVisible();
+	await consent.click();
+	await button("Generate suggestions").click();
+	await expect(panel.getByRole("alert")).toContainText("incomplete or invalid");
+	await expect(button("Apply selected")).toHaveCount(0);
+	expect(received).toEqual(["a".repeat(15999)]);
+	expect(await draft.evaluate((d) => d.calls)).toEqual([]);
+});
+
+test("page search loads in the native saved-page sidebar without using inference or writing", async ({ page }) => {
+	await openStudio(page);
+	const list = await page.request.get("/_emdash/api/content/pages?limit=50", { headers });
+	const entries = (await list.json()).data.items;
+	const entry = entries.find((item: { slug: string }) => item.slug === "services");
+	expect(entry).toBeTruthy();
+	const attempts: string[] = [];
+	await page.route(pageRoute, (route) => {
+		attempts.push("generate");
+		return route.abort();
+	});
+	await page.route("**/_emdash/api/content/pages/" + entry.id, (route) => {
+		if (route.request().method() === "GET") return route.continue();
+		attempts.push(route.request().method());
+		return route.abort();
+	});
+	await page.goto("/_emdash/admin/content/pages/" + entry.id);
+	const panel = page.locator(".ms-page-search");
+	await expect(panel).toBeVisible({ timeout: 30_000 });
+	await panel.getByRole("button", { name: "Check page" }).click();
+	await panel.getByText("Page text to send").click();
+	await expect(panel.getByRole("region")).toContainText(entry.data.content[0].headline);
+	await panel.getByRole("button", { name: "Try example" }).click();
+	await expect(panel.getByText(entry.data.summary, { exact: true })).toBeVisible();
+	await expect(panel.getByRole("button", { name: "Apply selected" })).toBeDisabled();
+	await panel.getByRole("button", { name: "Discard" }).click();
+	expect(attempts).toEqual([]);
 });

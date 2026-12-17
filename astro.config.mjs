@@ -61,6 +61,7 @@ export default defineConfig({
 			plugins: [
 				{
 					...modelStudio({
+						adminEntry: modulePath("./src/lib/model-studio-admin.ts"),
 						voice: "Lakefront Digital writes plain-English guides for small businesses in the US. Use we for the business, without implying a team. Focus on ongoing website care. Do not invent business claims.",
 					}),
 					entrypoint: modulePath("./src/lib/model-studio.ts"),

@@ -62,6 +62,7 @@ test("discovery, categories, execution permissions and MCP consent metadata agre
 		"studio/generate-post",
 		"studio/suggest-excerpt",
 		"studio/suggest-titles",
+		"studio/suggest-page-metadata",
 	]);
 	assert.equal(routes["abilities/studio/create-draft/run"], undefined);
 	assert.deepEqual(Object.keys(mcp.tools).sort(), [
@@ -86,6 +87,7 @@ test("discovery, categories, execution permissions and MCP consent metadata agre
 		"generate-theme": "plugins:manage",
 		"suggest-excerpt": "plugins:manage",
 		"suggest-titles": "plugins:manage",
+		"suggest-page-metadata": "plugins:manage",
 		"get-theme": "plugins:read",
 		"preview-theme": "plugins:read",
 		"apply-theme": "plugins:manage",
@@ -106,7 +108,7 @@ test("discovery, categories, execution permissions and MCP consent metadata agre
 		assert.equal(ability.input_schema.type, "object");
 		assert.equal(ability.output_schema.type, "object");
 		assert.equal(ability.annotations.destructive, /^(apply|reset|generate|suggest)-/.test(name));
-		if (["apply-theme", "reset-theme"].includes(name)) {
+		if (["apply-theme", "reset-theme", "suggest-page-metadata"].includes(name)) {
 			assert.ok(!ability.tool);
 			assert.ok(!Object.values(mcp.tools).some((t) => t.route === ability.route));
 			continue;

@@ -1,6 +1,6 @@
 # Model Studio for EmDash
 
-Model Studio is a native EmDash plugin for preparing blog drafts and trying changes to an existing theme. It follows the [WordPress Abilities API](https://developer.wordpress.org/apis/abilities-api/) pattern. Trusted code registers named operations, and the admin UI, authenticated HTTP clients and approved MCP tools use the same definitions.
+Model Studio is a native EmDash plugin for preparing blog drafts, reviewing page search text and trying changes to an existing theme. It follows the [WordPress Abilities API](https://developer.wordpress.org/apis/abilities-api/) pattern. Trusted code registers named operations, and the admin UI, authenticated HTTP clients and approved MCP tools use the same definitions.
 
 EmDash owns the content lifecycle. Use its [native tools](https://docs.emdashcms.com/reference/mcp-server/) for content, media, taxonomies, revisions, menus and publishing. Studio adds Workers AI suggestions and reviewable styling for your theme. Before registering a custom ability, check the built-in tools for an existing operation.
 
@@ -28,6 +28,17 @@ To add a section from a brief, follow these steps.
 Examples and manual edits work without inference. To enable generation locally, add `STUDIO_ACCOUNT_ID` and `STUDIO_AI_TOKEN` to the site's ignored `.dev.vars` file and restart the dev server. Scope the token to that account and allow Workers AI catalog reads and inference as needed. Each operation can be denied separately. Lakefront’s adapter makes these requests server-side through the Cloudflare REST API. Keep remote bindings disabled for local development.
 
 In production the adapter uses the Worker’s `AI` binding. The default model is `@cf/meta/llama-3.3-70b-instruct-fp8-fast`. Generation consumes inference quota. Keep secrets and private client material out of prompts and draft text you approve for sending. Generation alone saves nothing.
+
+### Check a saved page
+
+Open a saved page as an administrator and expand **Model Studio** in the editor sidebar.
+
+1. Choose **Check page** to check the current draft in your browser. The checklist flags missing titles, heading issues, empty or oversized summaries and missing or repeated keywords. Use **Check again** after edits. These checks use no inference, make no edits and never block publication.
+2. Expand **Page text to send** to inspect the title and copy. The Lakefront reader selects text from known block fields and repeaters, or the Portable Text body on the legal layout. It skips unknown blocks, images, link destinations and form configuration. The blog introduction is part of the source. Visible copy can still contain sensitive information. Studio previews up to 300 characters of title and 16,000 of page text and indicates any shortening.
+3. Use **Try example** offline, or add optional instructions, approve sending the preview to Cloudflare Workers AI and choose **Generate suggestions**. This uses the **Post suggestions** model, tuning and site writing guidance. Editing the draft before sending requires a new check and approval.
+4. Compare and edit the suggestions. Check **Summary**, **Search keywords** or both and choose **Apply selected**. Studio allows 240 characters for a summary and 500 for comma-separated keywords, or the field's smaller limit. If the draft changes, Studio refreshes the current values, keeps your suggestions and clears the selections. **Discard** leaves the draft unchanged.
+
+EmDash autosaves selected collection fields together. Studio leaves blocks, legal body, title, slug and native SEO settings alone. Publishing remains a separate action. The summary can also appear as public copy on the blog index, legal pages and pages without blocks.
 
 ## Configure Workers AI
 
@@ -159,7 +170,7 @@ const studio = modelStudio({
 3. Render `<EmDashHead page={page} />` in the public layout using [EmDash's page context](https://docs.emdashcms.com/plugins/creating-native-plugins/page-fragments/). Map the `tokens` option to your CSS variable names and set `baseTheme` to match your original colors, font choice and spacing. See [theme.mjs](theme.mjs) for the complete mappings. Without matching variables the overrides have no visible effect.
 4. Restart development or rebuild the host for the native entrypoints to load. If the site caches HTML, provide a runtime `purge` callback to invalidate affected pages after theme changes. Lakefront uses the `model-studio-theme` tag.
 
-The default sidebar targets saved `posts` with `title`, `excerpt` and `content`. For another collection, use an admin entry module like the one below. Set the registration descriptor’s `adminEntry` and the runtime’s `admin.entry` to that module, and match its field mapping to the server options.
+The default sidebar targets saved `posts` with `title`, `excerpt` and `content`. For another collection, use an admin entry module like the one below. Pass its module path as `modelStudio({ adminEntry })` to set both the descriptor and the runtime entry, and match its field mapping to the server options.
 
 ```jsx
 import { createEditorPanels } from "emdash-studio/admin";
@@ -170,6 +181,10 @@ export const contentEditorPanels = createEditorPanels({
 });
 ```
 
+To add the page sidebar, pass `page: { readContent }` to `createEditorPanels` in that module. The reader receives the local draft fields and returns `{ body, headingIssue?, notice? }`. Choose only the active layout’s visible copy for `body`, as a string or Portable Text array. Use an explicit list of supported fields and versions. See the [Lakefront admin entry](../../src/lib/model-studio-admin.ts) and [page reader](../../src/lib/model-studio-pages.ts).
+
+The optional page mapping defaults to `collection: "pages"`, `titleField: "title"`, `summaryField: "summary"` and `keywordsField: "keywords"`. Set a search field to `null` to omit it. Only distinct text or string fields are eligible. No extra plugin capabilities, settings migration or search indexing changes are needed.
+
 ## Discover and run abilities
 
 The private HTTP base is `/_emdash/api/plugins/model-studio`. Use an EmDash session with `X-EmDash-Request: 1` on every request, or a bearer token with the `admin` scope. The caller also needs the route permission.
@@ -177,6 +192,7 @@ The private HTTP base is `/_emdash/api/plugins/model-studio`. Use an EmDash sess
 | Operation | Permission | MCP eligible |
 | --- | --- | --- |
 | `studio/generate-post`, `studio/suggest-excerpt`, `studio/suggest-titles`, `studio/generate-theme` | `plugins:manage` | Yes, consumes quota |
+| `studio/suggest-page-metadata` | `plugins:manage` | No, consumes quota |
 | `studio/get-theme`, `studio/preview-theme` | `plugins:read` | Yes |
 | `studio/apply-theme`, `studio/reset-theme` | `plugins:manage` | No |
 

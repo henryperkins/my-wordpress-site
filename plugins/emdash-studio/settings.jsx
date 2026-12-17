@@ -618,7 +618,7 @@ export function AISettings({ onSaved, onDirty, onBusy }) {
 										</p>
 									)}
 									{slot === "post" && (
-										<p className="text-xs text-kumo-subtle">{t("Also used in the saved-post editor.")}</p>
+										<p className="text-xs text-kumo-subtle">{t("Also used for post and page suggestions in the editor.")}</p>
 									)}
 								</div>
 								<div className="ms-actions">

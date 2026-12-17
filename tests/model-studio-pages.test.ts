@@ -1,0 +1,133 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { readLakefrontPage } from "../src/lib/model-studio-pages.ts";
+import { readPage } from "../plugins/emdash-studio/page-metadata.mjs";
+
+const seed = JSON.parse(readFileSync(new URL("../seed/seed.json", import.meta.url), "utf8"));
+const fieldDefinitions = seed.collections.find((collection) => collection.slug === "pages").fields;
+function page(fields) {
+	return readPage(
+		{ fields, fieldDefinitions, revision: "page-1", readOnly: false },
+		{ readContent: readLakefrontPage },
+	);
+}
+
+test("all page layouts provide source text and heading checks, including the contact page’s title fallback", () => {
+	const seen = new Set();
+	for (const entry of seed.content.pages) {
+		const data = { ...entry.data, slug: entry.slug };
+		for (const block of data.content ?? []) seen.add(block._type);
+		const report = page(data);
+		assert.equal(report.draft.title, data.title);
+		assert.ok(report.draft.body, entry.slug);
+		assert.equal(report.headingIssue, undefined, entry.slug);
+		assert.equal(report.targets.length, 2);
+		assert.doesNotMatch(report.draft.body, /#enquiry|\/contact\?|r2:\/\//);
+		if (entry.slug === "blog") {
+			assert.match(report.notice, /introduction/);
+			assert.ok(report.draft.body.includes(data.summary));
+		}
+		if (entry.slug === "services") assert.ok(report.draft.body.includes(data.content[3].services[0].description));
+		if (entry.slug === "hosting") assert.ok(report.draft.body.includes(data.content[2].specs[0].title));
+	}
+	assert.deepEqual([...seen].sort(), seed.blockTypes.map((type) => type.slug).sort());
+});
+
+test("only allowlisted block text and repeater copy are sources, even with hidden layout data", () => {
+	const privateValue = "DO_NOT_SEND";
+	const data = {
+		template: "blocks",
+		title: "Our services",
+		slug: "services",
+		summary: privateValue,
+		keywords: privateValue,
+		"seo.title": privateValue,
+		body: [{ _type: "block", children: [{ text: privateValue }] }],
+		content: [
+			{
+				_type: "lf_hero",
+				headline: "Find a service",
+				_key: privateValue,
+				primary_cta_url: privateValue,
+				image: { alt: privateValue },
+			},
+			{
+				_type: "lf_card_grid",
+				cards: [{ title: "Local SEO", text: "Help visitors", link_url: privateValue, slug: privateValue }],
+			},
+			{
+				_type: "lf_service_tabs",
+				services: [{ name: "Migration", features: "Transfer | Check", image: privateValue }],
+			},
+			{
+				_type: "lf_enquiry",
+				lead: "Get in touch",
+				subject: privateValue,
+				notes_placeholder: privateValue,
+				needs: privateValue,
+			},
+			{ _type: "unknown", headline: privateValue, text: privateValue },
+			{ _type: "lf_hero", _version: 2, headline: privateValue },
+			null,
+		],
+	};
+	const report = page(data);
+	assert.match(
+		report.draft.body,
+		/Find a service[\s\S]*Local SEO[\s\S]*Help visitors[\s\S]*Migration[\s\S]*Transfer[\s\S]*Get in touch/,
+	);
+	assert.doesNotMatch(JSON.stringify(report.draft), /DO_NOT_SEND/);
+	assert.match(report.notice, /skipped/i);
+	assert.equal(page({ ...data, content: [] }).draft.body, "");
+	assert.match(page({ content: [{ _type: "lf_hero", headline: " " }] }).headingIssue, /headline/);
+	assert.match(page({ ...data, slug: "blog" }).headingIssue, /second/);
+});
+
+test("switching block layouts leaves inactive copy out of the page preview", () => {
+	const cards = [{ title: "Card", benefit: "Shorter waits" }];
+	const split = { _type: "lf_split", headline: "About", no_photo: true, panel_title: "Status", panel_rows: "Ready" };
+	const steps = { _type: "lf_steps", headline: "Steps", note: "First", list_title: "Tasks", steps: [{ title: "Check" }] };
+	const tabs = { _type: "lf_service_tabs", label: "Services", services: [{ name: "Care" }] };
+	const spec = { group: "Hosting", title: "Backup", tip_text: "Restore a copy" };
+	const content = [
+		{ _type: "lf_hero", headline: "Start", note: "Inactive CTA note" },
+		{ _type: "lf_card_grid", layout: "columns", cards },
+		{ _type: "lf_card_grid", layout: "rows", cards },
+		split,
+		steps,
+		tabs,
+		{ _type: "lf_spec_tabs", specs: [spec] },
+	];
+	const lines = (blocks) => page({ content: blocks }).draft.body.split("\n\n");
+	assert.deepEqual(lines(content), ["Start", "Card", "Card", "About", "Steps", "Check", "Care", "Backup"]);
+	const changed = [
+		{ _type: "lf_card_grid", cards },
+		{ ...split, night: true },
+		{ ...steps, layout: "split" },
+		{ ...tabs, services: [...tabs.services, { name: "Build" }] },
+		{ _type: "lf_spec_tabs", specs: [{ ...spec, tip_label: "Info" }, { group: "Management" }] },
+	];
+	const visible = lines(changed);
+	for (const label of ["Shorter waits", "Status", "Ready", "First", "Tasks", "Services", "Hosting", "Restore a copy"])
+		assert.ok(visible.includes(label), label);
+});
+
+test("legal pages read only their Portable Text body and flag headings that disrupt the contents list", () => {
+	const fields = { template: "legal", title: "Terms", content: [{ _type: "lf_hero", headline: "Do not send" }] };
+	const heading = (style, text = "Section") => ({
+		_type: "block",
+		style,
+		children: [{ _type: "span", text }],
+		markDefs: [{ href: "secret" }],
+	});
+	const draft = (body) => page({ ...fields, body });
+	const report = draft([heading("h2"), heading("h3", "Topic"), { _type: "image", alt: "secret" }]);
+	assert.equal(report.draft.body, "## Section\n\n### Topic");
+	assert.match(report.notice, /introduction/);
+	assert.match(draft([heading("normal")]).headingIssue, /level 2/);
+	assert.match(draft([heading("h1")]).headingIssue, /title/);
+	assert.match(draft([heading("h2", " ")]).headingIssue, /empty/);
+	assert.match(draft([heading("h2"), heading("h4")]).headingIssue, /level/);
+	assert.equal(draft([]).draft.body, "");
+});

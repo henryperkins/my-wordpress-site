@@ -14,10 +14,10 @@ export function modelStudio(options = {}) {
 	return {
 		...identity,
 		displayName: "Model Studio",
-		description: "Draft posts and preview theme changes with Cloudflare Workers AI.",
+		description: "Draft posts, review page search text and preview theme changes with Cloudflare Workers AI.",
 		format: "native",
 		entrypoint: "emdash-studio",
-		adminEntry,
+		adminEntry: options.adminEntry ?? adminEntry,
 		options,
 	};
 }
@@ -53,7 +53,7 @@ export function createPlugin(options = {}, { getAI = workersAI, purge, registerA
 		...identity,
 		capabilities: ["hooks.page-fragments:register"],
 		admin: {
-			entry: adminEntry,
+			entry: options.adminEntry ?? adminEntry,
 			pages: [{ path: "/studio", label: "Model Studio", icon: "paint-brush" }],
 		},
 		mcp,

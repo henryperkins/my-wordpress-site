@@ -1,5 +1,6 @@
 /* Keep Kumo responsible for control styling, colors and light/dark mode. */
-.ms-brief {
+.ms-brief,
+.ms-page-search {
 	overflow-wrap: anywhere;
 }
 .ms-brief-field {
@@ -7,18 +8,21 @@
 	grid-template-columns: minmax(0, 1fr);
 	gap: 8px;
 }
-.ms-brief .ms-current-text {
+.ms-brief .ms-current-text,
+.ms-page-search .ms-current-text {
 	white-space: pre-wrap;
 }
 .ms-brief .ms-formatted {
 	max-height: 10rem;
 	overflow: auto;
 }
-.ms-brief summary {
+.ms-brief summary,
+.ms-page-search summary {
 	cursor: pointer;
 	padding-block: 4px;
 }
-.ms-brief :is(summary, [tabindex]):focus-visible {
+.ms-brief :is(summary, [tabindex]):focus-visible,
+.ms-page-search :is(summary, [tabindex]):focus-visible {
 	outline: 2px solid currentColor;
 	outline-offset: 2px;
 }
@@ -46,6 +50,26 @@
 }
 .ms-brief .ms-formatted ol {
 	list-style-type: decimal;
+}
+.ms-page-search .ms-current-text {
+	max-height: 12rem;
+	overflow: auto;
+}
+.ms-page-search [tabindex="-1"] {
+	scroll-margin-block: 12px;
+}
+.ms-page-search .ms-checklist li {
+	display: grid;
+	grid-template-columns: 16px minmax(0, 1fr) auto;
+	gap: 6px;
+	align-items: baseline;
+	margin-top: 8px;
+}
+.ms-page-search .ms-checklist svg {
+	width: 16px;
+	height: 16px;
+	align-self: start;
+	margin-top: 2px;
 }
 
 .ms-studio {

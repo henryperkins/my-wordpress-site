@@ -12,6 +12,7 @@ type Theme = {
 	space: "compact" | "regular" | "generous";
 };
 export interface StudioOptions {
+	adminEntry?: string;
 	model?: string;
 	voice?: string;
 	collection?: string;

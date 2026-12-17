@@ -21,7 +21,9 @@ Reasoning and the final answer share the completion limit. Studio does not set p
 | Post suggestions | Returns a title, excerpt and body for a fictional library opening |
 | Theme suggestions | Returns colors, type and spacing with sufficient contrast |
 
-The post setting also applies to the saved-post editor sidebar. The confirmation dialog shows the token limit the sample will send, or notes when the model default applies. Each confirmed test makes one inference attempt and may use paid quota even if validation fails. Studio waits up to 45 seconds and does not retry automatically. Leave three seconds between tests.
+The **Post suggestions** setting also applies to the saved-post editor and [page summaries and keywords](../plugins/emdash-studio/README.md#check-a-saved-page). **Check page** and **Try example** run locally. **Generate suggestions** sends the approved title and page text, optional instructions and site writing guidance to Workers AI.
+
+The confirmation dialog shows the token limit the sample will send, or notes when the model default applies. Each confirmed test makes one inference attempt and may use paid quota even if validation fails. Studio waits up to 45 seconds and does not retry automatically. Leave three seconds between tests.
 
 ### Reasoning and tuning
 

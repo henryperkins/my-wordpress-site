@@ -2,6 +2,7 @@ import { z } from "zod";
 import { createAbilityRegistry, AbilityError } from "./registry.mjs";
 import { readPreferences, taskConfig } from "./ai-preferences.mjs";
 import { draftPrompt, generate } from "./generate.mjs";
+import { metadataInputSchema, metadataSchema } from "./page-metadata.mjs";
 import {
 	draftInputSchema,
 	excerptSchema,
@@ -25,7 +26,7 @@ const admin = "plugins:manage";
 
 export function studioAbilities(config, { getAI, purge }) {
 	const registry = createAbilityRegistry();
-	registry.registerCategory({ slug: "content", label: "Content", description: "Generate post suggestions for review." });
+	registry.registerCategory({ slug: "content", label: "Content", description: "Generate post and page suggestions for review." });
 	registry.registerCategory({
 		slug: "appearance",
 		label: "Appearance",
@@ -55,7 +56,7 @@ export function studioAbilities(config, { getAI, purge }) {
 		});
 	}
 
-	for (const [kind, label, description, output] of [
+	for (const [kind, label, description, output, inputSchema = draftInputSchema] of [
 		[
 			"excerpt",
 			"Suggest excerpt",
@@ -68,6 +69,13 @@ export function studioAbilities(config, { getAI, purge }) {
 			"Suggest three alternative titles from an existing draft with Workers AI. Uses inference quota. Saves nothing.",
 			titlesSchema,
 		],
+		[
+			"page-metadata",
+			"Suggest page summary and keywords",
+			"Suggest a summary and search keywords from approved page text with Workers AI. Uses inference quota. Saves nothing.",
+			metadataSchema,
+			metadataInputSchema,
+		],
 	]) {
 		registry.registerAbility({
 			name: "studio/suggest-" + kind,
@@ -75,9 +83,9 @@ export function studioAbilities(config, { getAI, purge }) {
 			category: "content",
 			description,
 			permission: admin,
-			mcp: true,
+			mcp: kind !== "page-metadata",
 			annotations: { destructive: true },
-			input: draftInputSchema,
+			input: inputSchema,
 			output,
 			async execute(ctx, input) {
 				const options = await taskConfig(ctx, config, "post");

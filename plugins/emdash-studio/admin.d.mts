@@ -3,6 +3,18 @@ export interface EditorPanelOptions {
   titleField?: string;
   excerptField?: string | null;
   bodyField?: string;
+  /** Opt in to page checks with a site-specific, local reader for the active layout. */
+  page?: {
+    collection?: string;
+    titleField?: string;
+    summaryField?: string | null;
+    keywordsField?: string | null;
+    readContent(fields: Record<string, unknown>): {
+      body: string | unknown[];
+      headingIssue?: string;
+      notice?: string;
+    };
+  };
 }
 
 export interface StudioEditorPanel {

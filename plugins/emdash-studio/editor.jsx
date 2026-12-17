@@ -4,6 +4,7 @@ import { useLingui } from "@lingui/react";
 import { apiFetch, parseApiResponse } from "emdash/plugin-utils";
 import { examples } from "./examples.mjs";
 import { BriefReview } from "./brief-review.jsx";
+import { PagePanel } from "./page-panel.jsx";
 import {
 	bodyPreview,
 	clipFieldText,
@@ -673,7 +674,7 @@ export function createEditorPanels(options = {}) {
 		excerpt: "excerptField" in options,
 		body: "bodyField" in options,
 	};
-	return [
+	const panels = [
 		{
 			id: "post-suggestion",
 			title: "Model Studio",
@@ -690,6 +691,20 @@ export function createEditorPanels(options = {}) {
 			),
 		},
 	];
+	const page = options.page;
+	if (page) {
+		panels.push({
+			id: "page-search",
+			title: "Model Studio",
+			collections: [page.collection ?? "pages"],
+			minRole: 50,
+			isVisible: ({ editorDraft }) => Boolean(editorDraft),
+			component: ({ editorDraft, entry, locale }) => (
+				<PagePanel key={entry.id + "/" + locale} editorDraft={editorDraft} options={page} apiRoot={apiRoot} />
+			),
+		});
+	}
+	return panels;
 }
 
 export const contentEditorPanels = createEditorPanels();

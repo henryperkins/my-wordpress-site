@@ -54,9 +54,11 @@ In local development, open **Model Studio → Assistant** and ask “Which field
 
 In the sidebar of a saved post, choose **Draft from brief** to [review changes](plugins/emdash-studio/README.md#review-a-saved-post) and add a section. Check **Content** and select **Append to body** to keep existing images, links and formatting. **Write an excerpt** and **Suggest titles** require approval before sending draft text to Workers AI.
 
+On a saved page, open **Model Studio → Check page** for a [local pre-publish checklist](plugins/emdash-studio/README.md#check-a-saved-page). Review the text extracted from the active layout before approving a request for a summary and search keywords. **Try example** works offline. Only checked fields change. EmDash's separate SEO settings and the page blocks stay untouched.
+
 EmDash handles drafts, revisions and publishing. **Save as draft** uses EmDash’s content API as the signed-in user. For AI assistants, use EmDash’s built-in `content_create` with draft status after review. The six Studio MCP tools cover Workers AI suggestions and theme inspection and preview.
 
-Administrators can configure **Model Studio → Settings**. Browse the Workers AI catalog, choose a default and override Assistant, Post suggestions or Theme suggestions. The saved-post sidebar uses the post choice. **Test model** asks for confirmation before sending a synthetic sample to Cloudflare. **Save settings** uses versioned EmDash plugin settings and takes effect on the next request. See the [Workers AI dashboard guide](docs/model-studio-workers-ai.md) for setup, permissions and recovery.
+Administrators can configure **Model Studio → Settings**. Browse the Workers AI catalog, choose a default and override Assistant, Post suggestions or Theme suggestions. Both editor sidebars use the post choice. **Test model** asks for confirmation before sending a synthetic sample to Cloudflare. **Save settings** uses versioned EmDash plugin settings and takes effect on the next request. See the [Workers AI dashboard guide](docs/model-studio-workers-ai.md) for setup, permissions and recovery.
 
 The [native plugin](plugins/emdash-studio/README.md) is linked locally. The [Lakefront adapter](src/lib/model-studio.ts) uses the Worker’s `AI` binding in production. For optional local discovery and inference, set `STUDIO_ACCOUNT_ID` and `STUDIO_AI_TOKEN` in the ignored `.dev.vars` file and restart the dev server. Inference sends the brief to Cloudflare and uses quota. Keep `remoteBindings: false` so local drafts stay out of production AI Search.
 

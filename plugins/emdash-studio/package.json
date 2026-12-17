@@ -1,7 +1,7 @@
 {
   "name": "emdash-studio",
   "version": "0.1.0",
-  "description": "Review Workers AI post drafts and preview design tokens in EmDash",
+  "description": "Review post drafts, page search text and design tokens in EmDash",
   "type": "module",
   "types": "./index.d.mts",
   "exports": {
@@ -21,6 +21,7 @@
     "admin.jsx",
     "assistant.jsx",
     "brief-review.jsx",
+    "page-panel.jsx",
     "media-results.jsx",
     "settings.jsx",
     "admin.css",

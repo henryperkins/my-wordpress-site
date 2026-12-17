@@ -1,5 +1,9 @@
 export const examples = {
 	theme: { canvas: "#fff9ee", ink: "#34251f", link: "#884016", type: "editorial", space: "generous" },
+	metadata: {
+		summary: "Learn how to test your contact form on a phone and check that enquiries and replies reach the right inbox.",
+		keywords: "contact form, email delivery, mobile testing, website enquiries",
+	},
 	post: {
 		title: "Check your contact form before a busy season",
 		excerpt: "A short test on your phone can catch a missed enquiry before a customer does.",
