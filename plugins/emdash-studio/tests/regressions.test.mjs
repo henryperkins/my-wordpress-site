@@ -452,6 +452,7 @@ test("package exports expose declarations for root and admin entrypoints", () =>
 	assert.equal(pkg.exports["."].types, "./index.d.mts");
 	assert.equal(pkg.exports["./admin"].types, "./admin.d.mts");
 	assert.ok(pkg.files.includes("admin.d.mts"));
+	assert.ok(pkg.files.includes("brief-review.jsx"));
 	assert.equal(existsSync(new URL("../admin.d.mts", import.meta.url)), true);
 	const verification = readFileSync(
 		new URL("../../../docs/verification/2026-12-13-model-studio/README.md", import.meta.url),

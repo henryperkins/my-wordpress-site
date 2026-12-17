@@ -37,7 +37,9 @@ const instructions = {
 	post: `Write an original blog draft in the language of the brief. Use only the supplied facts.
 Never invent results, citations, prices, clients, statistics or testimonials.
 Return a title under 140 characters, an excerpt under 320 characters, and a body.
-Use plain text paragraphs separated by blank lines and short subheadings on separate lines starting with ## .
+If the brief asks for a single section, include only that section in the body.
+Use one plain text paragraph per line. When useful, start a line with "## " for a heading, "### " for a subheading,
+"- " for a bullet or "1. " for a numbered list item. Use a separate line for each item.
 No HTML, code, links or other Markdown. Do not repeat the title. Keep it under 650 words.`,
 	excerpt: `Write one plain-English excerpt for the supplied article draft in the language of the draft.
 Summarize what the article actually covers and preserve its meaning.

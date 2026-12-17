@@ -20,6 +20,7 @@
     "admin.d.mts",
     "admin.jsx",
     "assistant.jsx",
+    "brief-review.jsx",
     "media-results.jsx",
     "settings.jsx",
     "admin.css",

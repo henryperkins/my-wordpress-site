@@ -3,20 +3,23 @@ import { Button, Checkbox, Radio, Select, Textarea } from "@cloudflare/kumo";
 import { useLingui } from "@lingui/react";
 import { apiFetch, parseApiResponse } from "emdash/plugin-utils";
 import { examples } from "./examples.mjs";
+import { BriefReview } from "./brief-review.jsx";
 import {
+	bodyPreview,
 	clipFieldText,
 	draftInputLimits,
 	extractDraftText,
 	limits,
 	normalizeSingleLine,
 	plainTextError,
-	portableText,
+	postSchema,
+	reviewedBody,
 } from "./content.mjs";
 
 const apiRoot = "/_emdash/api/plugins/model-studio/";
 
 // The host's SEO fields save independently, even on published entries.
-// Only configured collection fields with compatible types may be replaced.
+// Only configured collection fields with compatible types may be changed.
 function targets(snapshot, mapping) {
 	const definitions = Array.isArray(snapshot?.fieldDefinitions) ? snapshot.fieldDefinitions : [];
 	return Object.entries(mapping).flatMap(([key, field]) => {
@@ -33,6 +36,22 @@ function readDraft(snapshot, mapping) {
 	const excerpt = mapping.excerpt && typeof fields[mapping.excerpt] === "string" ? fields[mapping.excerpt].trim() : "";
 	const body = mapping.body ? extractDraftText(fields[mapping.body]) : { text: "", truncated: false };
 	return { title, excerpt, body };
+}
+
+function briefReview(snapshot, mapping, result) {
+	const fields = targets(snapshot, mapping).map((item) => {
+		const value = snapshot.fields?.[item.field];
+		const current = item.key === "body" ? bodyPreview(value) : typeof value === "string" ? value : "";
+		return { ...item, current };
+	});
+	return {
+		kind: "brief",
+		fields,
+		revision: snapshot.revision,
+		result,
+		chosen: {},
+		bodyMode: "append",
+	};
 }
 
 function availableActions(snapshot, mapping) {
@@ -71,7 +90,6 @@ function PostPanel({ editorDraft, initialMapping, overrides }) {
 	const [consent, setConsent] = React.useState(false);
 	const [busy, setBusy] = React.useState(false);
 	const [review, setReview] = React.useState(null);
-	const [chosen, setChosen] = React.useState({});
 	const [error, setError] = React.useState("");
 	const [done, setDone] = React.useState("");
 	const [ai, setAI] = React.useState(null);
@@ -82,7 +100,6 @@ function PostPanel({ editorDraft, initialMapping, overrides }) {
 		setTargetState("loading");
 		setTargetError("");
 		setReview(null);
-		setChosen({});
 		setError("");
 		setDone("");
 		apiFetch(apiRoot + "post-target")
@@ -187,8 +204,7 @@ function PostPanel({ editorDraft, initialMapping, overrides }) {
 		if (activeAction === "brief") {
 			if (example) {
 				setError("");
-				setChosen({});
-				setReview({ kind: "brief", fields, result: examples.post, revision: snapshot.revision });
+				setReview(briefReview(snapshot, mapping, examples.post));
 				return;
 			}
 			setBusy(true);
@@ -201,8 +217,13 @@ function PostPanel({ editorDraft, initialMapping, overrides }) {
 				});
 				const { result } = await parseApiResponse(response);
 				if (!mounted.current) return;
-				setChosen({});
-				setReview({ kind: "brief", fields, result, revision: snapshot.revision });
+				const parsed = postSchema.safeParse(result);
+				if (!parsed.success) return setError(t("invalidPost", "The suggestion was incomplete or invalid. Try again."));
+				// The request contains only the brief. Compare with the draft as it is now.
+				const latest = editorDraft.get();
+				if (latest.readOnly) return setError(readOnly);
+				if (!targets(latest, mapping).length) return setError(invalid);
+				setReview(briefReview(latest, mapping, { ...parsed.data, title: normalizeSingleLine(parsed.data.title) }));
 			} catch (cause) {
 				if (mounted.current)
 					setError(cause instanceof Error ? cause.message : t("error", "Generation failed. Try again."));
@@ -301,42 +322,39 @@ function PostPanel({ editorDraft, initialMapping, overrides }) {
 		}
 	}
 
+	function refreshBrief(snapshot) {
+		const next = briefReview(snapshot, mapping, review.result);
+		setReview(next.fields.length ? next : null);
+		setError(snapshot.readOnly ? readOnly : next.fields.length ? stale : invalid);
+	}
+
 	function insertBrief() {
 		const current = editorDraft.get();
 		if (current.readOnly) return setError(readOnly);
+		if (current.revision !== review.revision) return refreshBrief(current);
 		const currentTargets = targets(current, mapping);
-		const selectedFields = review.fields.filter(({ key }) => chosen[key]);
+		const selectedFields = review.fields.filter(({ key }) => review.chosen[key]);
 		if (
-			!selectedFields.every(({ key, field }) =>
-				currentTargets.some((item) => item.key === key && item.field === field),
-			)
+			!selectedFields.length ||
+			!selectedFields.every(({ key, field }) => currentTargets.some((item) => item.key === key && item.field === field))
 		) {
 			setReview(null);
-			setChosen({});
 			return setError(invalid);
 		}
-		const operations = selectedFields.map(({ key, field }) => ({
-			op: "set",
-			field,
-			value:
-				key === "body"
-					? portableText(review.result.body)
-					: key === "title"
-						? normalizeSingleLine(review.result.title)
-						: review.result[key],
-		}));
-		// Skip a known stale review. Keep the host's atomic revision check for races.
-		const result =
-			current.revision === review.revision
-				? editorDraft.patch(operations, { expectedRevision: review.revision })
-				: { ok: false, code: "EDITOR_DRAFT_STALE" };
+		// Build the whole patch first. The preview may be clipped, so append only
+		// to the original blocks from this exact revision, never to preview text.
+		const operations = [];
+		for (const { key, field, label } of selectedFields) {
+			const text = key === "title" ? normalizeSingleLine(review.result.title) : review.result[key];
+			const problem = plainTextError(text, limits[key]);
+			if (problem) return setError(label + " — " + problem);
+			const value = key === "body" ? reviewedBody(current.fields?.[field], text, review.bodyMode) : text.trim();
+			if (value === null) return setError(invalid);
+			operations.push({ op: "set", field, value });
+		}
+		const result = editorDraft.patch(operations, { expectedRevision: review.revision });
 		if (!result.ok) {
-			if (result.code === "EDITOR_DRAFT_STALE") {
-				const latest = editorDraft.get();
-				setChosen({});
-				setReview({ ...review, revision: latest.revision, fields: targets(latest, mapping) });
-				return setError(latest.readOnly ? readOnly : stale);
-			}
+			if (result.code === "EDITOR_DRAFT_STALE") return refreshBrief(editorDraft.get());
 			return setError(result.code === "EDITOR_DRAFT_READ_ONLY" ? readOnly : invalid);
 		}
 		setReview(null);
@@ -474,6 +492,7 @@ function PostPanel({ editorDraft, initialMapping, overrides }) {
 				<>
 					<Textarea
 						label={t("brief", "Post brief")}
+						placeholder={t("briefPlaceholder", "Write a short checklist for testing a contact form.")}
 						value={prompt}
 						onValueChange={setPrompt}
 						rows={4}
@@ -620,50 +639,16 @@ function PostPanel({ editorDraft, initialMapping, overrides }) {
 				</div>
 			)}
 			{review?.kind === "brief" && (
-				<>
-					<p>{t("review", "Select fields to replace. The editor’s usual autosave applies after insertion.")}</p>
-					{review.fields.map(({ key, label }) => (
-						<div className="grid gap-2" key={key}>
-							<Checkbox
-								label={label}
-								checked={!!chosen[key]}
-								disabled={busy}
-								onCheckedChange={(checked) => setChosen((old) => ({ ...old, [key]: checked }))}
-							/>
-							<Textarea
-								className="w-full"
-								readOnly
-								aria-label={label}
-								value={review.result[key]}
-								rows={key === "body" ? 6 : 2}
-								size="sm"
-							/>
-						</div>
-					))}
-					<div className="flex flex-wrap gap-2">
-						<Button
-							type="button"
-							size="sm"
-							variant="primary"
-							onClick={insertBrief}
-							disabled={busy || !Object.values(chosen).some(Boolean)}
-						>
-							{t("insert", "Replace selected")}
-						</Button>
-						<Button
-							type="button"
-							size="sm"
-							variant="ghost"
-							disabled={busy}
-							onClick={() => {
-								setReview(null);
-								setError("");
-							}}
-						>
-							{t("discard", "Discard")}
-						</Button>
-					</div>
-				</>
+				<BriefReview
+					t={t}
+					review={review}
+					busy={busy}
+					onChange={(next) => {
+						setError("");
+						setReview(next);
+					}}
+					onApply={insertBrief}
+				/>
 			)}
 			{error && (
 				<p role="alert" className="text-kumo-danger">

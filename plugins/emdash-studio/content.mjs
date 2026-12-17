@@ -55,7 +55,7 @@ const canonical = (value) => normalizeSingleLine(value).toLowerCase();
 export const postSchema = z.strictObject({
 	title: plain(limits.title),
 	excerpt: plain(limits.excerpt),
-	body: plain(limits.body).describe("Plain text paragraphs and ## subheadings on separate lines."),
+	body: plain(limits.body).describe("Plain text lines with optional ## or ### headings, - bullets and 1. list items."),
 });
 
 export const draftInputSchema = z.strictObject({
@@ -131,6 +131,16 @@ function clipText(text, maxLength) {
 	return { text: slice.trimEnd(), truncated: true };
 }
 
+function blockText(block) {
+	return block.children
+		.filter((child) => (child?._type === "span" || child?._type == null) && typeof child?.text === "string")
+		.map((child) => child.text)
+		.join("")
+		.replace(/\r?\n+/g, " ")
+		.replace(/[ \t]+/g, " ")
+		.trim();
+}
+
 export function extractDraftText(value, maxLength = limits.body) {
 	if (typeof value === "string") {
 		const normalized = value
@@ -146,17 +156,7 @@ export function extractDraftText(value, maxLength = limits.body) {
 	const blocks = [];
 	for (const block of value) {
 		if (!block || typeof block !== "object" || block._type !== "block" || !Array.isArray(block.children)) continue;
-		const raw = block.children
-			.filter(
-				(child) =>
-					child &&
-					typeof child === "object" &&
-					(child._type === "span" || child._type == null) &&
-					typeof child.text === "string",
-			)
-			.map((child) => child.text)
-			.join("");
-		const text = raw.replace(/\r?\n+/g, " ").replace(/[ \t]+/g, " ").trim();
+		const text = blockText(block);
 		if (!text) continue;
 		if (block.style === "h1" || block.style === "h2") blocks.push("## " + text);
 		else if (block.style === "h3" || block.style === "h4") blocks.push("### " + text);
@@ -181,16 +181,89 @@ export function draftRequest(target, post) {
 	return { status: "draft", data };
 }
 
+// Use the same small, line-oriented grammar for the preview and the patch.
+// A bare marker, a decimal or a year at the start of a sentence stays literal.
+export function postLines(body) {
+	return body.split(/\r\n?|\n/).flatMap((raw) => {
+		const line = raw.trim();
+		if (!line) return [];
+		const match = /^(##|###|-|[1-9]\d{0,2}\.)[ \t]+(.+)$/.exec(line);
+		if (!match) return [{ style: "normal", text: line }];
+		const [, marker, text] = match;
+		if (marker.startsWith("#")) return [{ style: marker === "##" ? "h2" : "h3", text }];
+		return [{ style: "normal", listItem: marker === "-" ? "bullet" : "number", level: 1, text }];
+	});
+}
+
 export function portableText(body) {
-	return body
-		.split(/\r?\n/)
-		.map((line) => line.trim())
-		.filter(Boolean)
-		.map((line) => ({
+	let listId;
+	return postLines(body).map(({ text, ...format }) => {
+		// Otherwise EmDash merges an appended list with a preceding list
+		// that also has no ID, changing the numbering shown in the preview.
+		if (format.listItem === "number") listId ??= crypto.randomUUID();
+		else listId = undefined;
+		return {
 			_key: crypto.randomUUID(),
 			_type: "block",
-			style: /^##\s+/.test(line) ? "h2" : "normal",
+			...format,
+			...(listId && { listId }),
 			markDefs: [],
-			children: [{ _key: crypto.randomUUID(), _type: "span", marks: [], text: line.replace(/^##\s+/, "") }],
-		}));
+			children: [{ _key: crypto.randomUUID(), _type: "span", marks: [], text }],
+		};
+	});
+}
+
+// A missing value is null in EmDash. Never coerce an unrecognized body to an
+// empty array, even for a replacement, since it could hide existing content.
+function supportedBody(value) {
+	return (
+		value === null ||
+		(Array.isArray(value) &&
+			value.every((block) => {
+				if (typeof block?._type !== "string" || !block._type) return false;
+				return block._type !== "block" || Array.isArray(block.children);
+			}))
+	);
+}
+
+export function bodyPreview(value) {
+	if (!supportedBody(value)) return { supported: false };
+	const blocks = value ?? [];
+	const lines = [];
+	let remaining = 1200;
+	let truncated = false;
+	let embeds = 0;
+	for (const [index, block] of blocks.entries()) {
+		if (block._type !== "block") {
+			embeds++;
+			continue;
+		}
+		for (const child of block.children) {
+			if (child?._type && child._type !== "span") embeds++;
+		}
+		if (truncated) continue;
+		const text = blockText(block);
+		if (!text) continue;
+		const clipped = clipText(text, remaining);
+		truncated = clipped.truncated;
+		if (!clipped.text) continue;
+		remaining -= clipped.text.length;
+		const style = ["h2", "h3"].includes(block.style) ? block.style : "normal";
+		const listItem = ["bullet", "number"].includes(block.listItem) ? block.listItem : undefined;
+		const previous = blocks[index - 1];
+		const line = { style, listItem, text: clipped.text };
+		if (listItem === "number" && (previous?.listItem !== "number" || previous.listId !== block.listId)) {
+			line.start = Number.isSafeInteger(block.listStart) && block.listStart > 0 ? block.listStart : 1;
+		}
+		lines.push(line);
+	}
+	return { supported: true, blocks: blocks.length, embeds, lines, truncated };
+}
+
+export function reviewedBody(current, suggestion, mode) {
+	if (!supportedBody(current) || plainTextError(suggestion, limits.body)) return null;
+	const blocks = portableText(suggestion);
+	if (mode === "append") return [...(current ?? []), ...blocks];
+	if (mode === "replace") return blocks;
+	return null;
 }

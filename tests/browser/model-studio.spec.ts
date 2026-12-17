@@ -1495,3 +1495,268 @@ test("draft-aware sidebar waits for custom field mapping and reports lookup fail
 	]);
 	expect(await draft.evaluate((d) => d.snapshot.fields.excerpt)).toBe("Default excerpt must not be reviewed");
 });
+
+const richBody = [
+	{
+		_key: "start",
+		_type: "block",
+		style: "normal",
+		markDefs: [{ _type: "link", _key: "url", href: "https://example.org/private-link" }],
+		children: [
+			{ _type: "span", _key: "intro", text: "Original introduction", marks: ["url", "strong"] },
+			{ _type: "image", _key: "inline", alt: "Private alt" },
+		],
+	},
+	{ _type: "image", _key: "photo", asset: { _ref: "private-media" } },
+	{ _type: "custom", _key: "card", data: { url: "private-embed" } },
+];
+
+async function openBrief(page: Page, options: Record<string, unknown> = {}) {
+	await openStudio(page);
+	const draft = await page.evaluateHandle(async ({ path, options }) => (await import(path)).mount(options), {
+		path: "/tests/browser/fixtures/model-studio-sidebar.jsx",
+		options,
+	});
+	const panel = page.getByRole("complementary", { name: "Mock saved post" });
+	const action = panel.getByRole("combobox", { name: "Action" });
+	await action.click();
+	await page.getByRole("option", { name: "Draft from brief" }).click();
+	const button = (name: string) => panel.getByRole("button", { name, exact: true });
+	const choose = (name: string) => panel.getByRole("checkbox", { name, exact: true });
+	const body = panel.getByRole("textbox", { name: "Suggested body" });
+	const append = panel.getByRole("radio", { name: "Append to body" });
+	const replace = panel.getByRole("radio", { name: "Replace body" });
+	return { draft, panel, button, choose, body, append, replace };
+}
+
+test("brief review previews and appends edited blocks in one atomic patch with no inference", async ({ page }) => {
+	const sent: Request[] = [];
+	page.on("request", (request) => {
+		if (/\/model-studio\/abilities\/studio\/(generate-|suggest-)/.test(request.url())) sent.push(request);
+	});
+	const { draft, panel, button, choose, body, append } = await openBrief(page, {
+		fields: { title: "Original title", excerpt: "Original excerpt", content: richBody },
+	});
+	await button("Try example").click();
+	await expect(panel.getByText("Original title")).toBeVisible();
+	await expect(panel.getByText("Original excerpt")).toBeVisible();
+	await expect(panel.getByText("Original introduction")).toBeVisible();
+	await expect(panel.getByText(/3 blocks · 3 embedded items/)).toBeVisible();
+	await expect(panel).not.toContainText(/private/i);
+	await expect(panel.getByRole("checkbox", { checked: true })).toHaveCount(0);
+	await expect(button("Apply selected")).toBeDisabled();
+
+	await choose("Review title").click();
+	await panel.getByLabel("Suggested title").fill("Edited\n  title");
+	await choose("Review body").press("Space");
+	await expect(append).toBeChecked();
+	await expect(panel.getByText("Replace title · Append to body")).toBeVisible();
+	await body.fill("<img src='invalid'>");
+	await button("Apply selected").click();
+	await expect(panel.getByRole("alert")).toContainText("Plain text only");
+	expect(await draft.evaluate((d) => d.calls)).toEqual([]);
+
+	await body.fill("### Checklist\n- One\n- Two\n1. First\n2. Second");
+	const preview = panel.locator("summary");
+	await preview.press("Enter");
+	await expect(panel.getByRole("heading", { name: "Checklist", level: 3 })).toBeVisible();
+	await expect(panel.locator("ul li")).toHaveText(["One", "Two"]);
+	await expect(panel.locator("ol li")).toHaveText(["First", "Second"]);
+	await button("Apply selected").click();
+	await expect(panel.getByRole("status")).toContainText("updated");
+	const calls = await draft.evaluate((d) => d.calls);
+	expect(calls).toHaveLength(1);
+	expect(calls[0].options).toEqual({ expectedRevision: 1 });
+	expect(calls[0].operations).toEqual([
+		{ op: "set", field: "title", value: "Edited title" },
+		{
+			op: "set",
+			field: "content",
+			value: [
+				...richBody,
+				expect.objectContaining({ style: "h3", children: [expect.objectContaining({ text: "Checklist" })] }),
+				expect.objectContaining({ listItem: "bullet", level: 1 }),
+				expect.objectContaining({ listItem: "bullet", level: 1 }),
+				expect.objectContaining({ listItem: "number", level: 1 }),
+				expect.objectContaining({ listItem: "number", level: 1 }),
+			],
+		},
+	]);
+	expect(await draft.evaluate((d) => d.snapshot.fields.excerpt)).toBe("Original excerpt");
+	expect(sent).toHaveLength(0);
+});
+
+test("brief review replaces an image-only body only after an explicit choice and resets on discard", async ({
+	page,
+}) => {
+	const { draft, panel, button, choose, body, append, replace } = await openBrief(page);
+	await button("Try example").click();
+	const check = choose("Review body");
+	await check.click();
+	await expect(append).toBeChecked();
+	await expect(panel.getByText(/1 block · 1 embedded item/)).toBeVisible();
+	await replace.click();
+	await expect(panel.getByText(/removes the entire current body/)).toBeVisible();
+	await check.click();
+	await check.click();
+	await expect(append).toBeChecked();
+	await replace.click();
+	await button("Discard").click();
+	await expect(body).toHaveCount(0);
+	expect(await draft.evaluate((d) => d.calls)).toHaveLength(0);
+	await button("Try example").click();
+	await expect(check).not.toBeChecked();
+	await check.click();
+	await expect(append).toBeChecked();
+	await replace.click();
+	await body.fill("One new paragraph.");
+	await button("Replace selected").click();
+	await expect(panel.getByRole("status")).toContainText("updated");
+	expect(await draft.evaluate((d) => d.snapshot.fields.content)).toEqual([
+		expect.objectContaining({ _type: "block", children: [expect.objectContaining({ text: "One new paragraph." })] }),
+	]);
+});
+
+test("brief review refreshes current values and resets replacement after both kinds of stale revision", async ({
+	page,
+}) => {
+	const { draft, panel, choose, button, body, append, replace } = await openBrief(page, {
+		fields: { title: "Before review", content: richBody },
+	});
+	await button("Try example").click();
+	await body.fill("Keep this edit through both changes.");
+	await choose("Review body").click();
+	await replace.click();
+	await draft.evaluate((d) => {
+		d.snapshot.fields.title = "Revised title";
+		d.snapshot.fields.content.push({ _type: "image", _key: "important" });
+		d.snapshot.revision++;
+	});
+	await button("Replace selected").click();
+	await expect(panel.getByRole("alert")).toContainText("post changed");
+	await expect(panel.getByText("Revised title")).toBeVisible();
+	await expect(panel.getByText(/4 blocks · 4 embedded items/)).toBeVisible();
+	await expect(choose("Review body")).not.toBeChecked();
+	expect(await draft.evaluate((d) => d.calls)).toHaveLength(0);
+	await choose("Review body").click();
+	await expect(append).toBeChecked();
+	await draft.evaluate((d) => {
+		d.snapshot.fields.excerpt = "Concurrent update";
+		d.snapshot.staleOnPatch = true;
+	});
+	await button("Append to body").click();
+	await expect(panel.getByRole("alert")).toContainText("post changed");
+	await expect(panel.getByText("Concurrent update")).toBeVisible();
+	await expect(choose("Review body")).not.toBeChecked();
+	await expect(body).toHaveValue("Keep this edit through both changes.");
+	await choose("Review body").click();
+	await button("Append to body").click();
+	await expect(panel.getByRole("status")).toContainText("updated");
+	expect(await draft.evaluate((d) => d.calls.at(-1))).toEqual({
+		operations: [
+			{
+				op: "set",
+				field: "content",
+				value: [
+					...richBody,
+					{ _type: "image", _key: "important" },
+					expect.objectContaining({
+						children: [expect.objectContaining({ text: "Keep this edit through both changes." })],
+					}),
+				],
+			},
+		],
+		options: { expectedRevision: 3 },
+	});
+});
+
+test("brief review sends only the brief and appends to the mapped body beyond the clipped preview", async ({
+	page,
+}) => {
+	const requests: Request[] = [];
+	await page.route("**/model-studio/ai/status", (route) =>
+		route.fulfill({ json: { success: true, data: { canManage: true, ready: true, models: { post: siteModel } } } }),
+	);
+	await page.route("**/model-studio/abilities/studio/generate-post/run", (route) => {
+		requests.push(route.request());
+		if (requests.length === 1) {
+			return route.fulfill({ json: { success: true, data: { result: { title: "Incomplete" } } } });
+		}
+		return route.fulfill({
+			json: {
+				success: true,
+				data: { result: { title: "Alternative", excerpt: "Summary", body: "## Final check\nRead it aloud." } },
+			},
+		});
+	});
+	const story = [
+		{ _type: "block", _key: "long", children: [{ _type: "span", text: "A long paragraph. ".repeat(1100) }] },
+		...richBody,
+	];
+	const { draft, panel, button, choose, append } = await openBrief(page, {
+		panelOptions: { titleField: "headline", excerptField: null, bodyField: "story" },
+		fieldDefinitions: [
+			{ slug: "headline", label: "Headline", type: "string" },
+			{ slug: "story", label: "Story", type: "portableText" },
+			{ slug: "content", label: "Wrong field", type: "portableText" },
+		],
+		fields: { headline: "Private headline", story, content: [] },
+	});
+	await panel.getByLabel("Post brief").fill("  Add a final check  ");
+	await button("Generate suggestion").click();
+	await expect(panel.getByRole("alert")).toContainText("incomplete or invalid");
+	await expect(panel.getByText("Review changes")).toHaveCount(0);
+	expect(await draft.evaluate((d) => d.calls)).toHaveLength(0);
+	await button("Generate suggestion").click();
+	await expect(panel.getByText(/Only the start of the body/)).toBeVisible();
+	await expect(panel.getByText("Private headline")).toBeVisible();
+	await expect(panel.getByLabel("Suggested excerpt")).toHaveCount(0);
+	await expect(choose("Wrong field")).toHaveCount(0);
+	expect(requests).toHaveLength(2);
+	for (const request of requests) expect(request.postDataJSON()).toEqual({ prompt: "Add a final check" });
+	await choose("Story").click();
+	await expect(append).toBeChecked();
+	await button("Append to body").click();
+	await expect(panel.getByRole("status")).toContainText("updated");
+	const fields = await draft.evaluate((d) => d.snapshot.fields);
+	expect(fields.story.slice(0, -2)).toEqual(story);
+	expect(fields.story.at(-2).style).toBe("h2");
+	expect(fields.story.at(-1).children[0].text).toBe("Read it aloud.");
+	expect(fields.headline).toBe("Private headline");
+	expect(fields.content).toEqual([]);
+});
+
+test("brief review handles empty and unsupported bodies and rejects a changed field definition", async ({ page }) => {
+	const { draft, panel, button, choose, body, replace } = await openBrief(page, { fields: { content: [] } });
+	await button("Try example").click();
+	await expect(panel.getByText("No body yet.")).toBeVisible();
+	await choose("Review body").click();
+	await expect(replace).toHaveCount(0);
+	await body.fill("   ");
+	await button("Insert body").click();
+	await expect(panel.getByRole("alert")).toContainText("Enter plain text");
+	await body.fill("Start here.");
+	await button("Insert body").click();
+	await expect(panel.getByRole("status")).toContainText("updated");
+	expect(await draft.evaluate((d) => d.snapshot.fields.content[0].children[0].text)).toBe("Start here.");
+
+	await draft.evaluate((d) => {
+		d.snapshot.fields.content = "Invalid serialized content";
+		d.snapshot.revision++;
+	});
+	await button("Try example").click();
+	await expect(choose("Review body")).toBeDisabled();
+	await expect(panel.getByText(/can’t read this body format/)).toBeVisible();
+	await expect(choose("Review title")).toBeEnabled();
+	await button("Discard").click();
+	await draft.evaluate((d) => {
+		d.snapshot.fields.content = [];
+		d.snapshot.revision++;
+	});
+	await button("Try example").click();
+	await choose("Review body").click();
+	await draft.evaluate((d) => (d.snapshot.fieldDefinitions[2].type = "text"));
+	await button("Insert body").click();
+	await expect(panel.getByRole("alert")).toContainText("field types");
+	expect(await draft.evaluate((d) => d.calls)).toHaveLength(1);
+});

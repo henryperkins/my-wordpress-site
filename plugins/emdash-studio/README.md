@@ -8,17 +8,26 @@ EmDash owns the content lifecycle. Use its [native tools](https://docs.emdashcms
 
 Start the site with `pnpm dev`. Sign in to EmDash and open **Model Studio** at `/_emdash/admin/plugins/model-studio/studio`.
 
-- **Post draft** — Try the example, type your own copy or generate a suggestion. Review the facts and edit the title, excerpt and body. Put each paragraph on its own line and prefix subheadings with `## `. **Save as draft** sends the reviewed fields to EmDash as a new, unpublished post. Follow **Open saved draft** to continue in the native editor. Publish separately there.
+- **Post draft** — Try the example, type your own copy or generate a suggestion. Review the facts and edit the title, excerpt and body. Put each paragraph on its own line. Start a line with `## ` for a heading, `### ` for a subheading, `- ` for a bullet or `1. ` for a numbered item. **Save as draft** sends the reviewed fields to EmDash as a new, unpublished post. Follow **Open saved draft** to continue in the native editor. Publish separately there.
 - **Theme** — Try the example or describe a look, such as “Use warm ivory, forest green links, serif headings and generous spacing.” Adjust the controls and check the desktop and mobile homepage previews. Confirming a change applies it across the site. Restoring the original theme removes the overrides.
 - **Assistant** — Ask “Which fields does a blog post have?” Check the field names, types and required flags. Follow up with “Which ones are required?” or “And the others?” Choose **Draft fields** to see the configured title, excerpt and body mappings. Lakefront development uses an example schema, which may differ from the running site.
 - **Abilities** — Inspect each operation’s input, output, required permission and MCP availability.
 - **Settings** — Choose and test Workers AI models for each task, then save the reviewed preferences. Only users with `plugins:manage` see this tab.
 
-Administrators can also open a saved post and expand **Model Studio** in the EmDash editor sidebar. Choose **Write an excerpt**, **Suggest titles** (three alternatives with short angle labels) or **Draft from brief**. Posts with body text default to **Write an excerpt**, or **Suggest titles** when no excerpt field is configured. Draft-aware actions require explicit per-entry approval before sending draft text to Cloudflare Workers AI, keep inline images and formatted blocks untouched, and replace only the single reviewed field. **Try example** works locally without sending draft text. EmDash may autosave accepted changes, and the plugin leaves the slug and SEO fields alone. If the post changed during review, review the current text again against the new revision.
+### Review a saved post
+
+Open a saved post and expand **Model Studio** in the EmDash sidebar. **Write an excerpt** and **Suggest titles** use the current draft text only after you approve sending it to Cloudflare Workers AI for this entry. Each updates just the reviewed field. Posts with body text default to **Write an excerpt**, or **Suggest titles** when the collection has no excerpt field.
+
+To add a section from a brief, follow these steps.
+
+1. Choose **Draft from brief**. Describe the section and include the facts it needs. Generation sends your brief and the configured writing guidance to Workers AI. The current post stays in the editor. **Try example** works without inference.
+2. Compare each current value with the editable suggestion. Check only the fields you want to change. Use **Preview formatting** to see the proposed headings, paragraphs and single-level lists. Long bodies show a shortened preview and a count of embedded items.
+3. Check the body field (**Content** in Lakefront). **Append to body** is the default when the body contains blocks, even if it contains only an image. Appending keeps every existing block, link, mark and inline image. **Replace body** removes the entire existing body. An empty body offers **Insert body**.
+4. Apply the selected changes together or choose **Discard**. If the draft changed during review, Studio refreshes the current values, keeps your edits and clears the selections. Review the fields and choose them again. The normal editor autosave applies after insertion. Studio leaves the slug and SEO fields alone.
 
 Examples and manual edits work without inference. To enable generation locally, add `STUDIO_ACCOUNT_ID` and `STUDIO_AI_TOKEN` to the site's ignored `.dev.vars` file and restart the dev server. Scope the token to that account and allow Workers AI catalog reads and inference as needed. Each operation can be denied separately. Lakefront’s adapter makes these requests server-side through the Cloudflare REST API. Keep remote bindings disabled for local development.
 
-In production the adapter uses the Worker’s `AI` binding. The default model is `@cf/meta/llama-3.3-70b-instruct-fp8-fast`. Each generation sends the brief and either the configured writing guidance or the base theme to Cloudflare and consumes inference quota. Keep secrets and private client material out of briefs. Generation alone saves nothing.
+In production the adapter uses the Worker’s `AI` binding. The default model is `@cf/meta/llama-3.3-70b-instruct-fp8-fast`. Generation consumes inference quota. Keep secrets and private client material out of prompts and draft text you approve for sending. Generation alone saves nothing.
 
 ## Configure Workers AI
 
@@ -63,7 +72,7 @@ A custom server adapter can expose `models({ page, per_page })` and `schema(name
 
 Use **Open saved draft** to continue in EmDash. In Lakefront, choose **Featured image** to select an existing library image or upload one. For an inline image, open the Portable Text block menu, choose **Image**, select a file and click **Insert image**. Select the block to review its alt text and caption. The [Media Library guide](https://docs.emdashcms.com/guides/media-library/) covers folders, provider support, edits and usage tracking.
 
-The sidebar replaces an entire checked field. Leave the body unchecked if you want to retain embedded images, links or custom blocks. Replacing the body with Studio text removes those blocks from that draft. Studio leaves separate media fields and library files alone.
+To keep existing media in the body, leave that field unchecked or use **Append to body**. Even when you choose **Replace body**, Studio leaves separate media fields and library files alone.
 
 **Open Media Library** opens EmDash in a separate tab. The example images exist only in development. Opening a result, viewing a preview or asking for placement leaves the draft unchanged.
 
@@ -217,7 +226,7 @@ Try asking “Propose a warm, high-contrast theme, check the result with preview
 
 ### Validation and approval
 
-Briefs are limited to 3,000 characters. Draft fields accept plain text up to 160 characters for the title, 400 for the excerpt and 16,000 for the body. The plugin converts paragraphs and headings to Portable Text and has no publication ability.
+Briefs are limited to 3,000 characters. Suggestions accept plain text up to 160 characters for the title, 400 for the excerpt and 16,000 for the new body text. HTML is rejected. Studio converts paragraphs, headings and lists to Portable Text. It appends to the full original block array from the reviewed revision, regardless of preview length. An unreadable body format disables changes to that field. Studio has no publication ability.
 
 Themes accept three six-digit hex colors, a built-in type choice and a section spacing preset. Model output cannot supply CSS, scripts or font URLs. Applying a theme requires a light canvas with relative luminance of at least 0.8 and text and link contrast of at least 4.5 to 1 against it. Check other surfaces separately. Lakefront retains the coral action colors and night palette.
 

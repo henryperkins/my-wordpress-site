@@ -56,7 +56,9 @@ Use **Open Media Library** for native search in a separate tab. Check crops on b
 
 ## Add media in the native editor
 
-After **Save as draft**, use **Open saved draft**. Choose a featured image or insert an image block with the built-in [Media Library picker](https://docs.emdashcms.com/guides/media-library/#select-media-for-content). Check alt text and captions in EmDash. On a post with existing inline media, keep the body unchecked in Studio’s sidebar to preserve those blocks. No dashboard option grants a model access to media or uploads.
+After **Save as draft**, use **Open saved draft**. Choose a featured image or insert an image block with the built-in [Media Library picker](https://docs.emdashcms.com/guides/media-library/#select-media-for-content). Check alt text and captions in EmDash. No dashboard option grants a model access to media or uploads.
+
+On a saved post, choose **Draft from brief** to add a section. Check **Content** and keep **Append to body** selected to preserve existing text, links, images and custom blocks. **Replace body** removes them from the draft. Leave **Content** unchecked to change only the title or excerpt. [Review the sidebar workflow](../plugins/emdash-studio/README.md#review-a-saved-post).
 
 ## Connect a site
 

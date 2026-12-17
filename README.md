@@ -52,7 +52,9 @@ In local development, open **Model Studio → Assistant** and ask “Which field
 
 **Assistant → Recent images** opens a read-only example with 15 fictional records. Ask “Which have blank alt text?” and “Show landscape images about the lake from those 12.” Inspect the second match, then choose **Preview** for an optional local illustration. **More images** checks the remaining three. Searches use metadata only, with no AI requests or access to site media. [See the demo and its limits](docs/model-studio-workers-ai.md#review-example-images).
 
-EmDash handles drafts, revisions and publishing. **Save as draft** uses EmDash’s content API as the signed-in user. For AI assistants, use EmDash’s built-in `content_create` with draft status after review. The four Studio MCP tools cover Workers AI suggestions and theme inspection and preview.
+In the sidebar of a saved post, choose **Draft from brief** to [review changes](plugins/emdash-studio/README.md#review-a-saved-post) and add a section. Check **Content** and select **Append to body** to keep existing images, links and formatting. **Write an excerpt** and **Suggest titles** require approval before sending draft text to Workers AI.
+
+EmDash handles drafts, revisions and publishing. **Save as draft** uses EmDash’s content API as the signed-in user. For AI assistants, use EmDash’s built-in `content_create` with draft status after review. The six Studio MCP tools cover Workers AI suggestions and theme inspection and preview.
 
 Administrators can configure **Model Studio → Settings**. Browse the Workers AI catalog, choose a default and override Assistant, Post suggestions or Theme suggestions. The saved-post sidebar uses the post choice. **Test model** asks for confirmation before sending a synthetic sample to Cloudflare. **Save settings** uses versioned EmDash plugin settings and takes effect on the next request. See the [Workers AI dashboard guide](docs/model-studio-workers-ai.md) for setup, permissions and recovery.
 

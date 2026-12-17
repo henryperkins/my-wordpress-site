@@ -188,6 +188,9 @@ test("Workers AI receives a structured request with provider defaults and return
 		assert.equal("max_completion_tokens" in input, false);
 	}
 	assert.match(requests[0].input.messages[0].content, /Use plain English/);
+	const instructions = requests[0].input.messages[0].content;
+	for (const marker of ["## ", "### ", "- ", "1. "]) assert.ok(instructions.includes('"' + marker + '"'));
+	assert.match(instructions, /No HTML/);
 	assert.deepEqual(writes, []);
 });
 

@@ -521,7 +521,7 @@ function Studio() {
 									);
 								})}
 								<p className="text-sm text-kumo-subtle">
-									Use ## for headings and a new line for each paragraph. Check all claims before publishing in EmDash.
+									Use a new line for each paragraph. Start a line with ## or ### for headings, - for bullets or 1. for a numbered list. Check all claims before publishing in EmDash.
 								</p>
 								<div className="ms-actions">
 									{saved ? (
