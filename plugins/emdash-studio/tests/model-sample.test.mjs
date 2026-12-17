@@ -253,6 +253,26 @@ test("a truncated, refused or invalid answer never validates a model or leaks sa
 	}
 });
 
+test("a valid theme with insufficient contrast reports the contrast requirement", async () => {
+	const lowContrast = { ...baseTheme, ink: "#ffffff", link: "#eeeeee" };
+	const s = sample(() => completion(lowContrast));
+	await assert.rejects(s.run(defaultModel, "theme"), (error) => {
+		assert.equal(error.status, 502);
+		assert.match(error.message, /contrast/i);
+		assert.match(error.message, /4\.5:1/);
+		assert.doesNotMatch(error.message, /format|JSON mode/i);
+		return true;
+	});
+	assert.equal(s.calls.length, 1);
+	assert.equal(s.records.get("ai-check:editor:theme").passed, false);
+});
+
+test("structuredInput omits token fields when no max_tokens is supplied", () => {
+	const input = structuredInput(defaultModel, "post", { response_format: {} });
+	assert.equal("max_tokens" in input, false);
+	assert.equal("max_completion_tokens" in input, false);
+});
+
 test("native HTTP errors retain the cause without exposing provider text or retrying", async () => {
 	for (const [status, expected, reason] of [
 		[400, 502, /rejected.*request/i],

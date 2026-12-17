@@ -160,6 +160,48 @@ test("reasoning metadata distinguishes mandatory efforts, optional switches and 
 	assert.equal(conflict.inputs.length, 0);
 });
 
+test("dual-control reasoning enables thinking for selected effort levels and disables it only for off", async () => {
+	const dual = fixture({
+		properties: [],
+		getSchema: () =>
+			schema({
+				...fields,
+				reasoning_effort: { anyOf: [{ type: "string", enum: ["low", "medium", "high"] }, { type: "null" }] },
+				chat_template_kwargs: { properties: { enable_thinking: { type: "boolean", default: false } } },
+			}),
+	});
+	const info = await dual.info();
+	assert.deepEqual(info.capabilities.reasoning.choices, ["none", "low", "medium", "high"]);
+	assert.equal(info.capabilities.reasoning.toggle, "template");
+	assert.equal(info.capabilities.reasoning.automatic, "low");
+	await dual.check();
+	assert.deepEqual(dual.inputs[0].chat_template_kwargs, { enable_thinking: true });
+	assert.equal(dual.inputs[0].reasoning_effort, "low");
+	await dual.check({ reasoning_effort: "high" });
+	assert.deepEqual(dual.inputs[1].chat_template_kwargs, { enable_thinking: true });
+	assert.equal(dual.inputs[1].reasoning_effort, "high");
+	await dual.check({ reasoning_effort: "none" });
+	assert.deepEqual(dual.inputs[2].chat_template_kwargs, { enable_thinking: false });
+	assert.equal(dual.inputs[2].reasoning_effort, undefined);
+	const direct = fixture({
+		properties: [],
+		getSchema: () =>
+			schema({
+				...fields,
+				reasoning_effort: { type: "string", enum: ["low", "high"] },
+				enable_thinking: { type: "boolean", default: false },
+			}),
+	});
+	const directInfo = await direct.info();
+	assert.equal(directInfo.capabilities.reasoning.toggle, "toggle");
+	await direct.check({ reasoning_effort: "high" });
+	assert.equal(direct.inputs[0].enable_thinking, true);
+	assert.equal(direct.inputs[0].reasoning_effort, "high");
+	await direct.check({ reasoning_effort: "none" });
+	assert.equal(direct.inputs[1].enable_thinking, false);
+	assert.equal(direct.inputs[1].reasoning_effort, undefined);
+});
+
 test("a new catalog model can describe reasoning without an input schema, with no controls invented", async () => {
 	const f = fixture({ properties: meta(["high", "low"], true), getSchema: null });
 	const listing = await f.refresh();

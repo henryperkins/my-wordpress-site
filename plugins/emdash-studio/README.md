@@ -29,7 +29,7 @@ Open **Model Studio → Settings** with a plugin administrator account. On an ex
 3. Choose **Test model** for a task. **Run test** sends one synthetic sample to Cloudflare and uses inference quota. It sends no site content, writing guidance, admin credentials or MCP results. Nothing is saved to content, theme or preferences. Studio checks the response against the task schema and shows the outcome and elapsed time. Models marked **Needs test** require a pass for every affected task and its current tuning. A failed retest supersedes the previous pass.
 4. Review the affected tasks and choose **Save settings**. Another administrator’s change causes a conflict. Use **Reload settings** to get their version before reapplying your changes. **Discard** reverts local edits. **Restore defaults** stages the enabled, untuned site default and clears all overrides. It requires a save.
 
-Turn **Enable Workers AI** off and save to block tests, AI interpretation and generation, including any already authorized generation tool. Local field questions still require a configured assistant source. Examples, manual review and theme previews remain available. Saving the switch does not grant MCP access or change the public site.
+Turn **Enable Workers AI** off and save to block tests, AI interpretation and generation, including any already authorized generation tool. Local field questions still require a configured assistant source. Examples, manual review and theme previews remain available. Model assignments and advanced controls can be edited after Workers AI is enabled and saved. Saving the switch does not grant MCP access or change the public site.
 
 ### Model discovery
 

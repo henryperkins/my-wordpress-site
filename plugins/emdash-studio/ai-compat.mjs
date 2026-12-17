@@ -61,10 +61,11 @@ export function structuredInput(model, task, input, profile = fallbackProfile(mo
 	const { max_tokens, response_format, reasoning_effort, ...options } = input;
 	const { format, tokens, reasoning } = profile.capabilities ?? {};
 	const effort = reasoning_effort ?? reasoning?.automatic;
-	if (reasoning?.toggle && ["none", "enabled"].includes(effort)) {
-		const enable_thinking = effort === "enabled";
+	if (reasoning?.toggle && effort) {
+		const enable_thinking = effort !== "none";
 		if (reasoning.toggle === "template") options.chat_template_kwargs = { enable_thinking };
 		else options.enable_thinking = enable_thinking;
+		if (!["none", "enabled"].includes(effort)) options.reasoning_effort = effort;
 	} else if (effort) options.reasoning_effort = effort;
 	if (
 		task === "assistant" &&
@@ -74,7 +75,8 @@ export function structuredInput(model, task, input, profile = fallbackProfile(mo
 		options.top_p == null
 	)
 		options.temperature = 0;
-	options[tokens ?? "max_tokens"] = Math.min(max_tokens, profile.ranges?.max_tokens?.[1] ?? max_tokens);
+	if (Number.isFinite(max_tokens))
+		options[tokens ?? "max_tokens"] = Math.min(max_tokens, profile.ranges?.max_tokens?.[1] ?? max_tokens);
 	const schema = response_format.json_schema;
 	if (format === "named") {
 		options.response_format = { type: "json_schema", json_schema: { name: "studio_" + task, strict: true, schema } };

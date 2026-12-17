@@ -95,12 +95,13 @@ async function inspectSelection(listing, record, choices) {
 	const details = await Promise.all(
 		pending.map(async (m) => {
 			const info = await request("/model?name=" + encodeURIComponent(m.name)).catch(() => null);
+			if (!info || (info.capabilities && info.schemaFound !== true)) return { ...m, inspected: false };
 			return {
 				...m,
 				...info,
-				capabilities: info ? info.capabilities : m.capabilities,
+				capabilities: info.capabilities,
 				inspected: true,
-				support: info?.capabilities?.format === "unsupported" ? "unsupported" : m.support,
+				support: info.capabilities?.format === "unsupported" ? "unsupported" : m.support,
 			};
 		}),
 	);
@@ -361,14 +362,13 @@ export function AISettings({ onSaved, onDirty, onBusy }) {
 	const canPick = !!listing?.models.length;
 	const changed = changedTasks(saved.siteModel, saved.value, draft);
 	const find = (name) => listing?.models.find((m) => m.name === name);
-	const hasCheck = (task) =>
-		matchesCheck(
-			saved.checks[task],
-			saved.source,
-			models[task],
-			draft.parameters[task],
-			contractKey(find(models[task]), task),
-		);
+	const hasCheck = (task) => {
+		const check = saved.checks[task];
+		const model = find(models[task]);
+		const computed = contractKey(model, task);
+		const contract = model?.inspected === false || computed === undefined ? (check?.contract ?? computed) : computed;
+		return matchesCheck(check, saved.source, models[task], draft.parameters[task], contract);
+	};
 	const requireListing = changed.filter(
 		(task) => models[task] !== saved.siteModel || Object.keys(draft.parameters[task] ?? {}).length,
 	);
@@ -419,6 +419,8 @@ export function AISettings({ onSaved, onDirty, onBusy }) {
 				throw error;
 			}
 			setSaved({ ...saved, checks: { ...saved.checks, [task]: result } });
+			if (saved.canInspect && listing && find(models[task])?.inspected === false)
+				setListing(await inspectSelection(listing, saved, draft));
 			setNotice(t(labels[task]) + " · " + t("Validated sample output") + " · " + result.elapsed + " ms");
 		});
 	}
@@ -519,12 +521,15 @@ export function AISettings({ onSaved, onDirty, onBusy }) {
 				<p role="status">
 					{t(
 						!saved.value.enabled && draft.enabled
-							? "Save to enable Workers AI before selecting models that need a test."
+							? "Save to enable Workers AI before changing models or controls."
 							: "When disabled, inference and model tests are off. Manual editing and examples remain available.",
 					)}
 				</p>
 			)}
-			<fieldset disabled={!!busy} className="ms-assignments rounded-lg border bg-kumo-base">
+			<fieldset
+				disabled={!!busy || !draft.enabled || !saved.value.enabled}
+				className="ms-assignments rounded-lg border bg-kumo-base"
+			>
 				<div className="ms-icon font-semibold">
 					<SlidersHorizontal />
 					{t("Model assignments")}

@@ -64,7 +64,7 @@ After **Save as draft**, use **Open saved draft**. Choose a featured image or in
 
 **Local development** keeps `remoteBindings: false`. To opt into real access, set `STUDIO_ACCOUNT_ID` and `STUDIO_AI_TOKEN` in the site’s ignored `.dev.vars` and restart the local server. The [server adapter](../src/lib/model-studio.ts) contacts only Cloudflare’s account API. Catalog reads use `GET /ai/models/search`. For selected models without a verified profile, the adapter can read `GET /ai/models/schema?model=…` to find supported numeric controls. Inference uses `POST /ai/run/{model}`. Allow the required account-specific Workers AI permissions only. Never paste credentials into Studio.
 
-**Offline** shows setup instructions and retains the saved choices. Examples and manual review work without inference. Turning off **Enable Workers AI** and saving blocks all Studio inference, including model tests. It preserves assignments. To test again, enable Workers AI and save. Local field questions continue to work when a read-only assistant source is configured. Lakefront uses an in-memory example MCP server in development. Live site MCP access is disconnected.
+**Offline** shows setup instructions and retains the saved choices. Examples and manual review work without inference. Turning off **Enable Workers AI** and saving blocks all Studio inference, including model tests. It preserves assignments. To test again, enable Workers AI and save; model assignments and advanced controls can be edited once it is enabled. Local field questions continue to work when a read-only assistant source is configured. Lakefront uses an in-memory example MCP server in development. Live site MCP access is disconnected.
 
 ## Data and permissions
 

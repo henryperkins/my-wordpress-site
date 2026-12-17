@@ -20,7 +20,7 @@ const schema = { slug: "articles", fields };
 const text = (value) => ({ content: [{ type: "text", text: JSON.stringify(value) }] });
 const options = { collection: "articles", titleField: "headline", bodyField: "story", excerptField: null };
 
-function fixture({ tools = [write, tool], result = text(schema), identity = user.id, run, listTools } = {}) {
+function fixture({ tools = [write, tool], result = text(schema), identity = user.id, run, listTools, getAI } = {}) {
 	const calls = [];
 	const connections = [];
 	let closed = 0;
@@ -43,7 +43,7 @@ function fixture({ tools = [write, tool], result = text(schema), identity = user
 				return { userId: identity, client, token: "server-only" };
 			},
 		},
-		getAI: () => ({ run }),
+		getAI: getAI ?? (() => ({ run })),
 		purge: () => assert.fail("No cache writes"),
 	});
 	return {
@@ -159,6 +159,16 @@ test("EmDash denials and invalid results fail closed without returning raw error
 		},
 	});
 	await assert.rejects(ask(), (error) => error.status === 403 && !error.message.includes("secret"));
+});
+
+test("AI interpretation reports an unavailable Workers AI connection as 503", async () => {
+	const { ask, calls, closed } = fixture({ getAI: () => null });
+	await assert.rejects(
+		ask(question, true),
+		(error) => error.status === 503 && /Connect Workers AI/.test(error.message),
+	);
+	assert.deepEqual(calls, []);
+	assert.equal(closed(), 1);
 });
 
 test("AI interprets the question with allowlisted metadata and cannot supply tools or facts", async () => {

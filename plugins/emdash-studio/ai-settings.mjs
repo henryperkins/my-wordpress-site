@@ -67,7 +67,7 @@ async function testModel(ai, { model, task, parameters }, profile) {
 		prompt,
 	);
 	if (task === "post") postSchema.parse(value);
-	else if (contrastProblem(theme.parse(value))) throw new Error();
+	else if (contrastProblem(theme.parse(value))) return "contrast";
 	return null;
 }
 
@@ -101,6 +101,11 @@ function sampleFailure(issue, { task, parameters }, profile) {
 		return new AbilityError(`The sample reached ${source} ${limit}-token limit before completing its answer.`, 502);
 	}
 	if (issue === "refusal") return new AbilityError("The model refused the sample. Choose a different model.", 502);
+	if (issue === "contrast")
+		return new AbilityError(
+			"The sample palette did not meet the 4.5:1 contrast requirement. Choose a model that returns a light canvas with readable text and links.",
+			502,
+		);
 	if (issue === "wrong_view")
 		return new AbilityError(
 			"The model misunderstood the sample. It didn’t select the required fields. Try a different Assistant model.",

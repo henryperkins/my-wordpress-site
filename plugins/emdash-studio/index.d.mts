@@ -19,7 +19,7 @@ export interface StudioOptions {
 	excerptField?: string | null;
 	bodyField?: string;
 	baseTheme?: Theme;
-	tokens?: Record<"canvas" | "ink" | "link" | "display" | "body" | "desktop" | "mobile", string[]>;
+	tokens?: Partial<Record<"canvas" | "ink" | "link" | "display" | "body" | "desktop" | "mobile", string[]>>;
 }
 
 interface AbilityInfo {
@@ -76,6 +76,7 @@ export interface ExampleMedia {
 export interface StudioAssistant {
 	source: "example" | "site";
 	media?: () => Promise<ExampleMedia>;
+	mediaTimeoutMs?: number;
 	connect(userId: string): Awaitable<{
 		userId: string;
 		client: {

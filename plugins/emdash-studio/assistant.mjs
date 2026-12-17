@@ -78,8 +78,14 @@ function localView(question, previousView) {
 export async function chooseView(getAI, options, tool, question, previousView) {
 	const { model, parameters } = options;
 	const choices = [...views, "unsupported"];
+	let ai;
 	try {
-		const ai = await getAI();
+		ai = await getAI();
+	} catch {
+		throw new AbilityError("Workers AI couldn’t interpret that question. Turn off AI to use the examples.", 502);
+	}
+	if (!ai?.run) throw new AbilityError("Connect Workers AI to interpret questions.", 503);
+	try {
 		const profile = await requestProfile(ai, options, "assistant");
 		const result = await ai.run(
 			model,

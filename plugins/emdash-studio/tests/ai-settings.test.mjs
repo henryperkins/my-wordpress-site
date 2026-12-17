@@ -303,6 +303,20 @@ test("all three tests validate synthetic outputs and sanitize upstream errors wi
 	}
 });
 
+test("disabling preserves assignments and enabling can be saved as its own step", async () => {
+	const { save, check, settings, calls } = fixture();
+	const configured = { ...defaults, overrides: { post: experimental } };
+	await check({ model: experimental });
+	const saved = await save(configured);
+	const count = calls.length;
+	const disabled = await save({ ...configured, enabled: false }, saved.revision);
+	assert.equal(disabled.value.enabled, false);
+	const enabled = await save({ ...configured, enabled: true }, disabled.revision);
+	assert.equal(enabled.value.enabled, true);
+	assert.equal(calls.length, count);
+	assert.deepEqual(await settings.get("workers-ai"), configured);
+});
+
 test("chat completions use the binding's named schema and require checks for the exact tuning", async () => {
 	const chat = "@cf/google/gemma-4-26b-a4b-it";
 	const { check, save, generate, calls, settings, kv } = fixture({
