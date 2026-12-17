@@ -58,13 +58,19 @@ test("discovery, categories, execution permissions and MCP consent metadata agre
 	} = fixture();
 	const info = await routes.abilities.handler({});
 	const content = await routes.abilities.handler({ input: { category: "content" } });
-	assert.deepEqual(content.map((a) => a.name), ["studio/generate-post"]);
+	assert.deepEqual(content.map((a) => a.name), [
+		"studio/generate-post",
+		"studio/suggest-excerpt",
+		"studio/suggest-titles",
+	]);
 	assert.equal(routes["abilities/studio/create-draft/run"], undefined);
 	assert.deepEqual(Object.keys(mcp.tools).sort(), [
 		"studio__generate-post",
 		"studio__generate-theme",
 		"studio__get-theme",
 		"studio__preview-theme",
+		"studio__suggest-excerpt",
+		"studio__suggest-titles",
 	]);
 	assert.deepEqual(await routes.abilities.handler({ input: { category: "missing" } }), []);
 	const categories = await routes.categories.handler({});
@@ -78,6 +84,8 @@ test("discovery, categories, execution permissions and MCP consent metadata agre
 	const permissions = {
 		"generate-post": "plugins:manage",
 		"generate-theme": "plugins:manage",
+		"suggest-excerpt": "plugins:manage",
+		"suggest-titles": "plugins:manage",
 		"get-theme": "plugins:read",
 		"preview-theme": "plugins:read",
 		"apply-theme": "plugins:manage",
@@ -97,7 +105,7 @@ test("discovery, categories, execution permissions and MCP consent metadata agre
 		assert.equal(route.request.body, "json");
 		assert.equal(ability.input_schema.type, "object");
 		assert.equal(ability.output_schema.type, "object");
-		assert.equal(ability.annotations.destructive, /^(apply|reset|generate)-/.test(name));
+		assert.equal(ability.annotations.destructive, /^(apply|reset|generate|suggest)-/.test(name));
 		if (["apply-theme", "reset-theme"].includes(name)) {
 			assert.ok(!ability.tool);
 			assert.ok(!Object.values(mcp.tools).some((t) => t.route === ability.route));

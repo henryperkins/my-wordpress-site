@@ -67,7 +67,7 @@ test("private assistant rejects caller-selected tools, arguments, user identitie
 	const route = plugin.routes["assistant/ask"];
 	assert.equal(route.permission, "schema:read");
 	assert.deepEqual(route.methods, ["POST"]);
-	assert.equal(Object.keys(plugin.mcp.tools).length, 4);
+	assert.equal(Object.keys(plugin.mcp.tools).length, 6);
 	for (const extra of [
 		{ tool: "content_create" },
 		{ slug: "pages" },

@@ -1,8 +1,14 @@
 import { z } from "zod";
 import { createAbilityRegistry, AbilityError } from "./registry.mjs";
 import { readPreferences, taskConfig } from "./ai-preferences.mjs";
-import { generate } from "./generate.mjs";
-import { postSchema } from "./content.mjs";
+import { draftPrompt, generate } from "./generate.mjs";
+import {
+	draftInputSchema,
+	excerptSchema,
+	normalizeTitlesResult,
+	postSchema,
+	titlesSchema,
+} from "./content.mjs";
 import { colors, contrastProblem, fonts, previewPath, readTheme, spacing, themeCSS } from "./theme.mjs";
 
 export const themeKey = "state:theme";
@@ -45,6 +51,40 @@ export function studioAbilities(config, { getAI, purge }) {
 				const ai = await getAI();
 				if (!ai?.run) throw new AbilityError("Connect Workers AI to generate suggestions.", 503);
 				return generate(ai, options, kind, prompt);
+			},
+		});
+	}
+
+	for (const [kind, label, description, output] of [
+		[
+			"excerpt",
+			"Suggest excerpt",
+			"Suggest an excerpt from an existing draft with Workers AI. Uses inference quota. Saves nothing.",
+			excerptSchema,
+		],
+		[
+			"titles",
+			"Suggest titles",
+			"Suggest three alternative titles from an existing draft with Workers AI. Uses inference quota. Saves nothing.",
+			titlesSchema,
+		],
+	]) {
+		registry.registerAbility({
+			name: "studio/suggest-" + kind,
+			label,
+			category: "content",
+			description,
+			permission: admin,
+			mcp: true,
+			annotations: { destructive: true },
+			input: draftInputSchema,
+			output,
+			async execute(ctx, input) {
+				const options = await taskConfig(ctx, config, "post");
+				const ai = await getAI();
+				if (!ai?.run) throw new AbilityError("Connect Workers AI to generate suggestions.", 503);
+				const result = await generate(ai, options, kind, draftPrompt(input));
+				return kind === "titles" ? normalizeTitlesResult(result) : result;
 			},
 		});
 	}

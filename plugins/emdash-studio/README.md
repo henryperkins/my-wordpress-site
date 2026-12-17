@@ -14,7 +14,7 @@ Start the site with `pnpm dev`. Sign in to EmDash and open **Model Studio** at `
 - **Abilities** — Inspect each operation’s input, output, required permission and MCP availability.
 - **Settings** — Choose and test Workers AI models for each task, then save the reviewed preferences. Only users with `plugins:manage` see this tab.
 
-Administrators can also open a saved post and expand **Model Studio** in the EmDash editor sidebar. Enter a brief or choose **Try example**, then review the suggested title, excerpt and body. **Replace selected** sends only the checked fields to the editor. EmDash may autosave those changes. The plugin leaves the slug and SEO fields alone. If the post changed during review, select the fields again against the new revision.
+Administrators can also open a saved post and expand **Model Studio** in the EmDash editor sidebar. Choose **Write an excerpt**, **Suggest titles** (three alternatives with short angle labels) or **Draft from brief**. Posts with body text default to **Write an excerpt**, or **Suggest titles** when no excerpt field is configured. Draft-aware actions require explicit per-entry approval before sending draft text to Cloudflare Workers AI, keep inline images and formatted blocks untouched, and replace only the single reviewed field. **Try example** works locally without sending draft text. EmDash may autosave accepted changes, and the plugin leaves the slug and SEO fields alone. If the post changed during review, review the current text again against the new revision.
 
 Examples and manual edits work without inference. To enable generation locally, add `STUDIO_ACCOUNT_ID` and `STUDIO_AI_TOKEN` to the site's ignored `.dev.vars` file and restart the dev server. Scope the token to that account and allow Workers AI catalog reads and inference as needed. Each operation can be denied separately. Lakefront’s adapter makes these requests server-side through the Cloudflare REST API. Keep remote bindings disabled for local development.
 
@@ -167,7 +167,7 @@ The private HTTP base is `/_emdash/api/plugins/model-studio`. Use an EmDash sess
 
 | Operation | Permission | MCP eligible |
 | --- | --- | --- |
-| `studio/generate-post`, `studio/generate-theme` | `plugins:manage` | Yes, consumes quota |
+| `studio/generate-post`, `studio/suggest-excerpt`, `studio/suggest-titles`, `studio/generate-theme` | `plugins:manage` | Yes, consumes quota |
 | `studio/get-theme`, `studio/preview-theme` | `plugins:read` | Yes |
 | `studio/apply-theme`, `studio/reset-theme` | `plugins:manage` | No |
 
@@ -209,7 +209,7 @@ The [documentation MCP server](https://docs.emdashcms.com/docs-mcp/) at `https:/
 
 In **Plugins**, review Model Studio’s tools and explicitly enable plugin MCP tools. Connect the client to `/_emdash/api/mcp` and grant the narrow token scope `mcp:tools:model-studio` plus the appropriate role permissions. Use the client’s tool list to verify consent. For example, the preview tool is `model-studio__studio__preview-theme`. Changes to tool definitions can require renewed consent. The two public theme mutations have no MCP tool.
 
-Studio exposes four tools for post suggestions, theme suggestions, reading the theme and previewing it. The plugin scope alone cannot save a draft. Clients that used `studio/create-draft` should switch to EmDash’s built-in `content_create` after review. That tool requires a separate `content:write` scope and the appropriate EmDash role. Request it only when you intend to allow content changes.
+Studio exposes six tools for post suggestions, draft excerpt and title suggestions, theme suggestions, reading the theme and previewing it. The plugin scope alone cannot save a draft. Clients that used `studio/create-draft` should switch to EmDash’s built-in `content_create` after review. That tool requires a separate `content:write` scope and the appropriate EmDash role. Request it only when you intend to allow content changes.
 
 For Lakefront, use `schema_get_collection` to confirm the field names, then pass the reviewed title, excerpt and body to `content_create` with `collection: "posts"` and `status: "draft"`. Map the body to `data.content`. The core MCP tool accepts Markdown for Portable Text fields. Publishing requires separate approval.
 

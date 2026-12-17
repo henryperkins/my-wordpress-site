@@ -18,7 +18,11 @@ test("only authenticated, CSRF-protected requests can inspect and run Studio abi
 	const { data } = await response.json();
 	expect(data).toHaveLength(5);
 	const content = await request.get(root + "abilities?category=content", { headers });
-	expect((await content.json()).data).toEqual([expect.objectContaining({ name: "studio/generate-post" })]);
+	expect((await content.json()).data.map((item: { name: string }) => item.name)).toEqual([
+		"studio/generate-post",
+		"studio/suggest-excerpt",
+		"studio/suggest-titles",
+	]);
 	const preview = data.find((item: { name: string }) => item.name === "studio/preview-theme");
 	const invalid = await request.post(root + preview.route, { headers, data: { css: "body{}" } });
 	expect(invalid.status()).toBe(400);
@@ -68,8 +72,8 @@ test("previewing and inspecting abilities leave the public theme alone", async (
 	await button("Discard").click();
 	await expect(button("Apply theme")).toBeDisabled();
 	await button("Abilities").click();
-	await expect(studio.locator("details")).toHaveCount(6);
-	await expect(studio.locator("summary").getByText("MCP", { exact: true })).toHaveCount(4);
+	await expect(studio.locator("details")).toHaveCount(8);
+	await expect(studio.locator("summary").getByText("MCP", { exact: true })).toHaveCount(6);
 	await studio.locator("summary").filter({ hasText: "Preview theme" }).click();
 	await expect(studio.locator("pre:visible")).toContainText("canvas");
 	await button("Theme").click();
@@ -261,7 +265,7 @@ test("production Assistant keeps field copy and topic when image browsing is una
 	await expect(log.getByText(/Choose one topic/)).toHaveCount(0);
 	await question.fill("Recent images");
 	await question.press("Enter");
-	await expect(log.getByText(/Image browsing isn’t connected/)).toBeVisible();
+	await expect(log.getByText(/Image browsing isn’t connected\. Use the Media Library/)).toBeVisible();
 	await expect(studio.getByRole("heading", { name: "Post fields", exact: true })).toBeVisible();
 	await question.fill("Which ones are required?");
 	await question.press("Enter");
@@ -617,7 +621,7 @@ test("offline settings allow disabling AI without losing manual edits or example
 test("the dashboard is hidden without the native manage permission", async ({ page }) => {
 	const { studio, button, requests } = await mockDashboard(page, { admin: false });
 	await button("Abilities").click();
-	await expect(studio.locator("details")).toHaveCount(6);
+	await expect(studio.locator("details")).toHaveCount(8);
 	await expect(button("Settings")).toHaveCount(0);
 	await button("Theme").click();
 	await expect(button("Apply theme")).toBeDisabled();
@@ -802,7 +806,7 @@ async function mediaSession(page: Page, ai = false) {
 			mediaPosts.push(request);
 			return route.continue();
 		}
-		if (/\/(ask-ai|generate-|ai\/run)/.test(path)) inferenceRequests.push(request);
+		if (/\/(ask-ai|generate-|suggest-|ai\/run)/.test(path)) inferenceRequests.push(request);
 		else if (
 			!["GET", "HEAD"].includes(request.method()) ||
 			path.startsWith("/_emdash/api/mcp") ||
@@ -1172,4 +1176,322 @@ test("media assistant separates field context and asks again after the visible o
 	await button("Clear chat").click();
 	await expect(details).toHaveCount(0);
 	check(["recent"]);
+});
+
+test("draft-aware sidebar writes an excerpt and suggests titles with per-entry consent and preserves inline media", async ({
+	page,
+}) => {
+	const requests: Request[] = [];
+	await page.route("**/model-studio/ai/status", (route) =>
+		route.fulfill({
+			json: {
+				success: true,
+				data: {
+					canManage: true,
+					ready: true,
+					enabled: true,
+					models: { assistant: siteModel, theme: siteModel, post: siteModel },
+				},
+			},
+		}),
+	);
+	await page.route(/\/model-studio\/abilities\/studio\/suggest-(excerpt|titles)\/run$/, (route) => {
+		const request = route.request();
+		requests.push(request);
+		if (request.url().includes("suggest-excerpt")) {
+			return route.fulfill({
+				json: {
+					success: true,
+					data: {
+						ok: true,
+						result: {
+							excerpt: "Your contact form says the message was sent. Did it actually reach your inbox?",
+						},
+					},
+				},
+			});
+		}
+		return route.fulfill({
+			json: {
+				success: true,
+				data: {
+					ok: true,
+					result: {
+						titles: [
+							{ angle: "Direct", title: "Test your website contact form before busy season" },
+							{ angle: "Question-led", title: "Are website enquiries actually reaching your inbox?" },
+							{ angle: "Benefit-focused", title: "Catch missed customer enquiries with a quick phone check" },
+						],
+					},
+				},
+			},
+		});
+	});
+	await openStudio(page);
+	const bodyBlocks = [
+		{ _type: "image", asset: "fixture-hero" },
+		{
+			_type: "block",
+			style: "h2",
+			markDefs: [],
+			children: [{ _type: "span", marks: [], text: "Send a test message" }],
+		},
+		{
+			_type: "block",
+			style: "normal",
+			markDefs: [],
+			children: [{ _type: "span", marks: [], text: "Try your contact form on a phone before busy season." }],
+		},
+	];
+	const draft = await page.evaluateHandle(
+		async ({ path, blocks }) =>
+			(await import(path)).mount({
+				fields: {
+					title: "Check your contact form",
+					excerpt: "A short test on your phone can catch a missed enquiry.",
+					content: blocks,
+				},
+			}),
+		{ path: "/tests/browser/fixtures/model-studio-sidebar.jsx", blocks: bodyBlocks },
+	);
+	const panel = page.getByRole("complementary", { name: "Mock saved post" });
+	await expect(panel.getByRole("combobox", { name: "Action" })).toContainText("Write an excerpt");
+	const consent = panel.getByRole("checkbox", { name: /Send this draft’s text/ });
+	const generateExcerpt = panel.getByRole("button", { name: "Generate suggestion" });
+	await expect(consent).not.toBeChecked();
+	await expect(generateExcerpt).toBeDisabled();
+	expect(requests).toHaveLength(0);
+
+	// Offline example works without sending draft text or enabling consent.
+	await panel.getByRole("button", { name: "Try example" }).click();
+	await expect(panel.getByText("A short test on your phone can catch a missed enquiry.")).toBeVisible();
+	await expect(panel.getByLabel("Suggested excerpt")).toHaveValue(/busy season/);
+	await panel.getByRole("button", { name: "Discard" }).click();
+	expect(requests).toHaveLength(0);
+
+	// Explicit consent enables live excerpt generation.
+	await consent.click();
+	await expect(generateExcerpt).toBeEnabled();
+	await panel.getByLabel("Instructions (optional)").fill("Keep it conversational.");
+	await generateExcerpt.click();
+	await expect(panel.getByLabel("Suggested excerpt")).toHaveValue(
+		"Your contact form says the message was sent. Did it actually reach your inbox?",
+	);
+	expect(requests).toHaveLength(1);
+	expect(requests[0].postDataJSON()).toEqual({
+		draft: {
+			title: "Check your contact form",
+			excerpt: "A short test on your phone can catch a missed enquiry.",
+			body: "## Send a test message\n\nTry your contact form on a phone before busy season.",
+		},
+		instructions: "Keep it conversational.",
+	});
+
+	// Plain-text validation catches HTML before patching; edited plain text patches only excerpt.
+	await panel.getByLabel("Suggested excerpt").fill("<b>Do not patch HTML</b>");
+	await panel.getByRole("button", { name: "Use excerpt" }).click();
+	await expect(panel.getByRole("alert")).toContainText(/Plain text only/i);
+	expect(await draft.evaluate((d) => d.calls)).toHaveLength(0);
+
+	await panel.getByLabel("Suggested excerpt").fill("Edited excerpt ready for readers.");
+	await panel.getByRole("button", { name: "Use excerpt" }).click();
+	await expect(panel.getByRole("status")).toContainText("Excerpt updated");
+	expect(await draft.evaluate((d) => d.calls)).toEqual([
+		{
+			operations: [{ op: "set", field: "excerpt", value: "Edited excerpt ready for readers." }],
+			options: { expectedRevision: 1 },
+		},
+	]);
+	expect(await draft.evaluate((d) => d.snapshot.fields.content)).toEqual(bodyBlocks);
+
+	// Switching actions on the same entry preserves consent.
+	await panel.getByRole("combobox", { name: "Action" }).click();
+	await page.getByRole("option", { name: "Suggest titles", exact: true }).click();
+	await expect(consent).toBeChecked();
+	await panel.getByRole("button", { name: "Generate suggestions" }).click();
+	await expect(panel.getByText("Question-led", { exact: true })).toBeVisible();
+	await panel.getByRole("radio", { name: /Are website enquiries actually reaching your inbox/ }).click();
+	await expect(panel.getByLabel("Selected title")).toHaveValue("Are website enquiries actually reaching your inbox?");
+	await panel.getByLabel("Selected title").fill("Are customer enquiries reaching your inbox?");
+
+	// Stale revision updates current title preview without discarding the user's edited suggestion.
+	await draft.evaluate((d) => {
+		d.snapshot.fields.title = "Updated elsewhere";
+		d.snapshot.staleOnPatch = true;
+	});
+	await panel.getByRole("button", { name: "Use title" }).click();
+	await expect(panel.getByRole("alert")).toContainText("post changed");
+	await expect(panel.getByText("Updated elsewhere")).toBeVisible();
+	await expect(panel.getByLabel("Selected title")).toHaveValue("Are customer enquiries reaching your inbox?");
+	await panel.getByRole("button", { name: "Use title" }).click();
+	await expect(panel.getByRole("status")).toContainText("Title updated");
+	expect(await draft.evaluate((d) => d.calls.at(-1))).toEqual({
+		operations: [{ op: "set", field: "title", value: "Are customer enquiries reaching your inbox?" }],
+		options: { expectedRevision: 2 },
+	});
+	expect(await draft.evaluate((d) => d.snapshot.fields.content)).toEqual(bodyBlocks);
+
+	// Consent resets when switching entries, changing locales, or reopening the editor.
+	await draft.evaluate((d) => d.render("second-post", "en"));
+	await expect(panel.getByRole("checkbox", { name: /Send this draft’s text/ })).not.toBeChecked();
+	await panel.getByRole("checkbox", { name: /Send this draft’s text/ }).click();
+	await expect(panel.getByRole("checkbox", { name: /Send this draft’s text/ })).toBeChecked();
+	await draft.evaluate((d) => d.render("second-post", "es"));
+	await expect(panel.getByRole("checkbox", { name: /Send this draft’s text/ })).not.toBeChecked();
+	await panel.getByRole("checkbox", { name: /Send this draft’s text/ }).click();
+	await draft.evaluate((d) => d.unmount());
+
+	const reopened = await page.evaluateHandle(
+		async ({ path, blocks }) =>
+			(await import(path)).mount({
+				fields: { title: "Reopened", excerpt: "", content: blocks },
+				entryId: "second-post",
+				locale: "es",
+			}),
+		{ path: "/tests/browser/fixtures/model-studio-sidebar.jsx", blocks: bodyBlocks },
+	);
+	await expect(panel.getByRole("checkbox", { name: /Send this draft’s text/ })).not.toBeChecked();
+	await reopened.evaluate((d) => d.unmount());
+});
+
+test("draft-aware sidebar defaults to Suggest titles when no excerpt field is configured", async ({ page }) => {
+	await openStudio(page);
+	const draft = await page.evaluateHandle(
+		async (path) =>
+			(await import(path)).mount({
+				panelOptions: { excerptField: null },
+				fieldDefinitions: [
+					{ slug: "title", label: "Headline", type: "string" },
+					{ slug: "content", label: "Body", type: "portableText" },
+				],
+				fields: {
+					title: "Existing headline",
+					content: [
+						{
+							_type: "block",
+							style: "normal",
+							markDefs: [],
+							children: [{ _type: "span", marks: [], text: "A populated body paragraph." }],
+						},
+					],
+				},
+			}),
+		"/tests/browser/fixtures/model-studio-sidebar.jsx",
+	);
+	const panel = page.getByRole("complementary", { name: "Mock saved post" });
+	const action = panel.getByRole("combobox", { name: "Action" });
+	await expect(action).toContainText("Suggest titles");
+	await action.click();
+	await expect(page.getByRole("option", { name: "Write an excerpt" })).toHaveCount(0);
+	await expect(page.getByRole("option", { name: "Suggest titles" })).toBeVisible();
+	await expect(page.getByRole("option", { name: "Draft from brief" })).toBeVisible();
+	await page.keyboard.press("Escape");
+
+	await panel.getByRole("button", { name: "Try example" }).click();
+	await expect(panel.getByText("Existing headline")).toBeVisible();
+	await expect(panel.getByText("Direct", { exact: true })).toBeVisible();
+	await panel.getByLabel("Selected title").fill("Internal\nlinks   guide");
+	await panel.getByRole("button", { name: "Use title" }).click();
+	await expect(panel.getByRole("status")).toContainText("Title updated");
+	expect(await draft.evaluate((d) => d.calls)).toEqual([
+		{
+			operations: [{ op: "set", field: "title", value: "Internal links guide" }],
+			options: { expectedRevision: 1 },
+		},
+	]);
+});
+
+test("draft-aware sidebar waits for custom field mapping and reports lookup failures before enabling actions", async ({
+	page,
+}) => {
+	await openStudio(page);
+	const targetStarted = Promise.withResolvers<void>();
+	const releaseTarget = Promise.withResolvers<void>();
+	let targetCalls = 0;
+	await page.route("**/model-studio/post-target", async (route) => {
+		targetCalls++;
+		if (targetCalls === 1) {
+			targetStarted.resolve();
+			await releaseTarget.promise;
+			return route.fulfill({
+				status: 500,
+				json: { success: false, error: { message: "Field mapping unavailable" } },
+			});
+		}
+		return route.fulfill({
+			json: {
+				success: true,
+				data: {
+					collection: "posts",
+					titleField: "headline",
+					excerptField: "summary",
+					bodyField: "story",
+				},
+			},
+		});
+	});
+	const draft = await page.evaluateHandle(
+		async (path) =>
+			(await import(path)).mount({
+				fieldDefinitions: [
+					{ slug: "title", label: "Default title", type: "string" },
+					{ slug: "excerpt", label: "Default excerpt", type: "text" },
+					{ slug: "content", label: "Default content", type: "portableText" },
+					{ slug: "headline", label: "Story headline", type: "string" },
+					{ slug: "summary", label: "Story summary", type: "text" },
+					{ slug: "story", label: "Story body", type: "portableText" },
+				],
+				fields: {
+					title: "Default title text",
+					excerpt: "Default excerpt must not be reviewed",
+					content: [
+						{
+							_type: "block",
+							style: "normal",
+							markDefs: [],
+							children: [{ _type: "span", marks: [], text: "Default content text." }],
+						},
+					],
+					headline: "Custom headline text",
+					summary: "Current custom summary",
+					story: [
+						{
+							_type: "block",
+							style: "normal",
+							markDefs: [],
+							children: [{ _type: "span", marks: [], text: "Custom story body text." }],
+						},
+					],
+				},
+			}),
+		"/tests/browser/fixtures/model-studio-sidebar.jsx",
+	);
+	const panel = page.getByRole("complementary", { name: "Mock saved post" });
+
+	// While /post-target is pending, no draft actions can start against default fields.
+	await targetStarted.promise;
+	await expect(panel.getByText(/Loading field settings/)).toBeVisible();
+	await expect(panel.getByRole("button", { name: "Try example" })).toHaveCount(0);
+	await expect(panel.getByRole("combobox", { name: "Action" })).toHaveCount(0);
+
+	// A failed /post-target lookup reports an alert and never falls back to default mappings.
+	releaseTarget.resolve();
+	await expect(panel.getByRole("alert")).toContainText("Field mapping unavailable");
+	await expect(panel.getByRole("button", { name: "Try example" })).toHaveCount(0);
+
+	// Retrying loads the custom mapping and binds review and patching strictly to summary.
+	await panel.getByRole("button", { name: "Retry" }).click();
+	await expect(panel.getByRole("combobox", { name: "Action" })).toContainText("Write an excerpt");
+	await panel.getByRole("button", { name: "Try example" }).click();
+	await expect(panel.getByText("Current custom summary")).toBeVisible();
+	await expect(panel.getByText("Default excerpt must not be reviewed")).toHaveCount(0);
+	await panel.getByRole("button", { name: "Use excerpt" }).click();
+	await expect(panel.getByRole("status")).toContainText("Excerpt updated");
+	expect(await draft.evaluate((d) => d.calls)).toEqual([
+		{
+			operations: [expect.objectContaining({ op: "set", field: "summary" })],
+			options: { expectedRevision: 1 },
+		},
+	]);
+	expect(await draft.evaluate((d) => d.snapshot.fields.excerpt)).toBe("Default excerpt must not be reviewed");
 });

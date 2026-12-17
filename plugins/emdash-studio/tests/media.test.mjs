@@ -186,7 +186,7 @@ test("private media route honors identity and bounds", async () => {
 	assert.ok(!route.public);
 	assert.deepEqual(route.methods, ["POST"]);
 	assert.equal(route.request.body, "json");
-	assert.equal(Object.keys(plugin.mcp.tools).length, 4);
+	assert.equal(Object.keys(plugin.mcp.tools).length, 6);
 	assert.deepEqual(plugin.capabilities, ["hooks.page-fragments:register"]);
 	assert.equal((await plugin.routes.assistant.handler({ user })).mediaSource, "example");
 	for (const key of ["id", "userId", "cursor", "tool", "url", "question", "query", "site", "arguments", "page"]) {
