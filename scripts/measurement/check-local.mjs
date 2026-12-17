@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { globSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -8,7 +8,7 @@ import { setTimeout as delay } from "node:timers/promises";
 // temporary SQLite file rather than adding a public endpoint for reporting.
 export async function checkLocalCounters(dir, origin) {
 	assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/);
-	const files = globSync(join(dir, ".wrangler/state/v3/d1/*/*.sqlite")).filter(f => !f.endsWith("/metadata.sqlite"));
+	const files = globSync(join(dir, ".wrangler/state/v3/d1/*/*.sqlite")).filter(file => basename(file) !== "metadata.sqlite");
 	assert.equal(files.length, 1);
 	const db = new DatabaseSync(files[0]);
 	try {

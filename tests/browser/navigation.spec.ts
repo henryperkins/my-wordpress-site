@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { enableHeaderLinkTabbing } from "./fixtures/header-keyboard";
 
 test("a long CMS menu collapses above the mobile breakpoint", async ({ page }) => {
 	await page.setViewportSize({ width: 1440, height: 900 });
@@ -108,10 +109,11 @@ test("a fresh fragment lands without a moving target before later smooth navigat
 	await expect(page.locator("#growth")).toBeInViewport();
 });
 
-test("the labelled menu floats over the page and returns focus on Escape", async ({ page }) => {
+test("the labelled menu floats over the page and returns focus on Escape", async ({ page, browserName }) => {
 	await page.emulateMedia({ reducedMotion: "reduce" });
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto("/services#growth");
+	await enableHeaderLinkTabbing(page, browserName);
 	const toggle = page.locator("[data-menu-toggle]");
 	const menu = page.getByRole("navigation", { name: "Menu", exact: true });
 	const growth = page.locator("#growth");
@@ -159,10 +161,11 @@ test("the landscape menu keeps the last action reachable and closes on focus lea
 	await expect(page.locator("[data-menu-toggle]")).toHaveAttribute("aria-expanded", "false");
 });
 
-test("the open menu and return focus stay visible on rotation from a deep section", async ({ page }) => {
+test("the open menu and return focus stay visible on rotation from a deep section", async ({ page, browserName }) => {
 	await page.emulateMedia({ reducedMotion: "reduce" });
 	await page.setViewportSize({ width: 320, height: 568 });
 	await page.goto("/services#growth");
+	await enableHeaderLinkTabbing(page, browserName);
 	const toggle = page.locator("[data-menu-toggle]");
 	const menu = page.locator("[data-mobile-nav]");
 	await expect(page.locator("#growth")).toBeInViewport();

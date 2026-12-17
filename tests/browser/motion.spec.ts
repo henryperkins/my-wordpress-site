@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
+import { enableHeaderLinkTabbing } from "./fixtures/header-keyboard";
 
 // Run with PUBLIC_LAKEFRONT_MOTION=current against the opt-out build to
 // exercise the original one-shot sweep separately from the public default.
@@ -79,9 +80,10 @@ test("only the side-by-side print has an entrance, and all three parts finish wi
 	expect(await print.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
 });
 
-test("the desktop line follows pointer and keyboard focus without changing the current section", async ({ page }) => {
+test("the desktop line follows pointer and keyboard focus without changing the current section", async ({ page, browserName }) => {
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.goto("/services#growth");
+	await enableHeaderLinkTabbing(page, browserName);
 	const nav = page.locator(".lfw-nav");
 	const current = nav.locator("a[aria-current]");
 	const hosting = nav.getByRole("link", { name: "Hosting" });
@@ -130,9 +132,10 @@ test("the desktop line follows pointer and keyboard focus without changing the c
 	await lineAt(hosting);
 });
 
-test("reversing the menu during dismissal keeps focus and links usable", async ({ page }) => {
+test("reversing the menu during dismissal keeps focus and links usable", async ({ page, browserName }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto("/");
+	await enableHeaderLinkTabbing(page, browserName);
 	const toggle = page.locator("[data-menu-toggle]");
 	const menu = page.locator("[data-mobile-nav]");
 	await expect(toggle.locator(".lfw-menu__face")).toHaveCSS("transition-property", /background-color.*border-color/);

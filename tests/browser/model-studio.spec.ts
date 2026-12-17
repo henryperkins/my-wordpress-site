@@ -32,7 +32,7 @@ test("only authenticated, CSRF-protected requests can inspect and run Studio abi
 });
 
 async function openStudio(page: Page, query = "") {
-	await page.request.get("/_emdash/api/auth/dev-bypass");
+	await page.request.get("/_emdash/api/auth/dev-bypass", { maxRetries: 1 });
 	await page.goto("/_emdash/admin/plugins/model-studio/studio" + query, { timeout: 60_000 });
 	const studio = page.locator(".ms-studio");
 	const button = (name: string) =>

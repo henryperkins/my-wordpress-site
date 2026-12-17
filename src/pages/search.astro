@@ -46,7 +46,7 @@ if (query) {
 		searchFailed = true;
 		if (error instanceof SearchUnavailableError) {
 			searchTitle = "Search isn't available on this host";
-			searchMessage = "Full-text search needs a database this host doesn't provide. The menus still open every page.";
+			searchMessage = "Use the site menu to keep browsing.";
 		}
 		Astro.response.status = 503;
 	}

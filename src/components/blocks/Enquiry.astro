@@ -82,7 +82,7 @@ const validation = (name: string) => ({
 });
 const columns = (n: number) => (n === 4 ? "lfw-choices--4" : n === 2 ? "lfw-choices--2" : undefined);
 const successTitle = value.success_title || "Thanks, {name}. We're on it.";
-const successText = value.success_text || "We will review your request and reply to {email}.";
+const successText = value.success_text || "We'll review your request and reply to {email}.";
 const asideItems = value.aside ? (value.aside_items ?? []) : [];
 // The page's cache hints already include footer_contact.
 const contactMenu = await getMenu("footer_contact");

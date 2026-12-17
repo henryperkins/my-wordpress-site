@@ -432,8 +432,8 @@ h4,
   }
   .lfw-cover__art {
     margin-top: calc(var(--space-4) - var(--cover-trim));
-    /* On wider tablets allow for two heading lines at 3.2vw and 1.06 leading. */
-    max-width: calc(100svh - max(424px, 378px + 6.8vw));
+    /* Reserve extra room for system fonts that wrap the heading on short tablets. */
+    max-width: calc(100svh - max(424px, 378px + 6.8vw) - 2 * var(--cover-trim));
   }
   @media (max-width: 600px) {
     .lfw-cover__art { max-width: calc(100svh - 532px); }

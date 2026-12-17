@@ -134,7 +134,7 @@ async function main() {
 		}
 		console.log(`Checking ${base}`);
 		const failures = await checkSite(base, Date.now().toString(36));
-		if (failures.length > 0) process.exit(1);
+		if (failures.length > 0) process.exitCode = 1;
 		return;
 	}
 
@@ -149,8 +149,7 @@ async function main() {
 	console.log(`\nChecking version ${versionId} at ${previewUrl}`);
 	const failures = await checkSite(previewUrl, versionId.slice(0, 8));
 	if (failures.length > 0) {
-		console.error(`\nVersion ${versionId} was uploaded but not deployed: ${failures.length} page check(s) failed. Production is unchanged.`);
-		process.exit(1);
+		throw new Error(`\nVersion ${versionId} was uploaded but not deployed: ${failures.length} page check(s) failed. Production is unchanged.`);
 	}
 
 	await wrangler(["versions", "deploy", `${versionId}@100%`, "--yes"]);
@@ -160,5 +159,5 @@ async function main() {
 
 main().catch((error) => {
 	console.error(error instanceof Error ? error.message : error);
-	process.exit(1);
+	process.exitCode = 1;
 });

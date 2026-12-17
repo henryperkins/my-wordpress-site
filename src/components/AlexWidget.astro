@@ -34,7 +34,7 @@ const messageLink = guide && !schedule ? guide.written : undefined;
 			{!guided && <h2 id="lfw-alex-title" class="lfw-card-title">Talk with Alex</h2>}
 			<p class="lfw-p" id={guided ? "lfw-alex-notice" : undefined}>Alex is Lakefront Digital’s AI assistant. <span id={guided ? undefined : "lfw-alex-notice"}>ElevenLabs records and transcribes this call. You can <a href={formHref} data-alex-written={messageLink ? "" : undefined}>{messageLink ?? "use the enquiry form"}</a> instead.</span></p>
 			{guided ? <p class="lfw-p">A booking shares your name, email and time with Cal.com after you confirm. <a href={schedule ? "#enquiry" : "/consultation#enquiry"}>Arrange a time by email</a> or read our <a href="/privacy">privacy policy</a>.</p>
-				: <p class="lfw-p">For a free 30-minute video consultation with Henry, Alex can share your name, email and chosen time with Cal.com after you confirm. The <a href="/consultation#enquiry">consultation form</a> lets you arrange a time by email. <a href="/privacy">Privacy policy</a></p>}
+				: <p class="lfw-p">For a free 30-minute video consultation with Henry, Alex can share your name, email and chosen time with Cal.com after you confirm. You can also <a href="/consultation#enquiry">arrange a time by email</a> or read our <a href="/privacy">privacy policy</a>.</p>}
 			<p role="status" class="lfw-alex-status lfw-vh" data-alex-status></p>
 			<div class="lfw-p lfw-alex-action" data-alex-action aria-live="polite"></div>
 		</div>

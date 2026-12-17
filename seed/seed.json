@@ -1972,7 +1972,7 @@
 				"data": {
 					"title": "Home",
 					"template": "blocks",
-					"summary": "We build, host and look after small-business websites across the US, from new sites to WordPress sites someone else built. Your first consultation is free.",
+					"summary": "We build, host and look after small-business websites and apps across the US. Your first consultation is free.",
 					"keywords": "web design, WordPress, WooCommerce, hosting, managed WordPress hosting, website management, website maintenance, SEO, content, analytics, social media, Chicago, small business",
 					"content": [
 						{
@@ -1983,7 +1983,7 @@
 							"eyebrow": "Chicago · Websites · Hosting · Growth",
 							"headline": "We build, host and look after your website.",
 							"highlight": "look after",
-							"lead": "New websites, existing WordPress sites, and apps—hosted on infrastructure we manage. Updates, backups, and monitoring, from Chicago for small businesses across the US.",
+							"lead": "New websites, existing WordPress sites and apps, hosted on infrastructure we manage. We handle updates, backups and monitoring, from Chicago for small businesses across the US.",
 							"primary_cta_label": "Book a consultation",
 							"primary_cta_url": "/consultation#enquiry",
 							"secondary_cta_label": "Start a project",
@@ -2061,7 +2061,7 @@
 							"eyebrow": "Website Consultation",
 							"headline": "Know where your site stands and what to do next.",
 							"highlight": "what to do next.",
-							"lead": "A practical conversation about your website and what your business needs next.",
+							"lead": "We look at your site together and talk through what your business needs next.",
 							"cta_label": "Book a consultation",
 							"cta_url": "/consultation#enquiry",
 							"note": "First consultation free. Everything after that is quoted.",
@@ -2073,11 +2073,11 @@
 								},
 								{
 									"title": "Business planning",
-									"text": "Work out what the site needs to do for the business."
+									"text": "Work out what your site needs to do for the business."
 								},
 								{
 									"title": "Recommendations for your goals",
-									"text": "Identify specific changes matched to those goals."
+									"text": "Identify specific changes that match your goals."
 								},
 								{
 									"title": "Growth roadmap",
@@ -2095,7 +2095,7 @@
 							"photo_first": true,
 							"eyebrow": "One point of contact",
 							"headline": "One person, accountable for your site.",
-							"body": "Lakefront Digital is run by Henry Perkins in Chicago. Henry is your point of contact for planning, delivery, and ongoing care, so the person you speak with at the start stays connected to the work.",
+							"body": "Lakefront Digital is run by Henry Perkins in Chicago. He handles planning, delivery and ongoing care himself, so you deal with the same person throughout.",
 							"person_name": "Henry Perkins",
 							"person_detail": "Lakefront Digital · Chicago",
 							"photo": "willis-fog"
@@ -2123,7 +2123,7 @@
 				"data": {
 					"title": "Services",
 					"template": "blocks",
-					"summary": "New websites and stores, managed WordPress hosting, app hosting, and growth services for small businesses across the US. Start a project or book a free first consultation.",
+					"summary": "Websites and stores, managed WordPress hosting, app hosting and growth services for small businesses across the US. Start a project or book a free first consultation.",
 					"keywords": "website performance, speed, security, maintenance, social media, analytics, Google Analytics, WordPress, e-commerce, SEO, keywords, link building, local SEO, content, blog, tech consulting, digital marketing, hosting, apps, app hosting, deployment, migrations, growth, ongoing care",
 					"content": [
 						{
@@ -2132,7 +2132,7 @@
 							"_key": "services-intro",
 							"eyebrow": "Websites, hosting, and growth",
 							"headline": "Help with your website, from build to everyday care",
-							"lead": "We build websites and stores, manage existing WordPress sites, and host apps. We also help small businesses get found through SEO, content, social media, and analytics. Based in Chicago, serving businesses across the US.",
+							"lead": "We build websites and stores, manage existing WordPress sites and host apps. We also help small businesses get found through SEO, content, social media and analytics. Based in Chicago, serving clients across the US.",
 							"night": false
 						},
 						{
@@ -2152,21 +2152,21 @@
 								{
 									"icon": "settings",
 									"title": "An existing WordPress site",
-									"text": "Move to managed hosting, with updates, backups, and monitoring.",
+									"text": "Move to managed hosting, with updates, backups and monitoring.",
 									"link_label": "Explore managed hosting",
 									"link_url": "/hosting#specs"
 								},
 								{
 									"icon": "code-xml",
 									"title": "An app or another platform",
-									"text": "Deployment and ongoing operation, scoped to your application.",
+									"text": "We deploy your app on infrastructure we manage and keep it running.",
 									"link_label": "Explore app hosting",
 									"link_url": "/hosting#apps"
 								},
 								{
 									"icon": "chart-column",
 									"title": "A site that needs more customers",
-									"text": "SEO, content, social media, and analytics to help people find you.",
+									"text": "SEO, content, social media and analytics to help people find you.",
 									"link_label": "See growth services",
 									"link_url": "/services#growth"
 								}
@@ -2179,27 +2179,27 @@
 							"anchor_id": "growth",
 							"eyebrow": "Growth services",
 							"headline": "Help people find you and understand what you offer",
-							"lead": "Start with the work your site needs most. We can help with search, content, social media connections, and understanding how visitors use your site.",
+							"lead": "Start with what your site needs most: search, content, social media or analytics.",
 							"layout": "rows",
 							"cards": [
 								{
 									"icon": "search",
 									"title": "SEO",
-									"text": "Review keywords, page information, links, and local search visibility.",
+									"text": "Review keywords, page titles and descriptions, links and local search visibility.",
 									"link_label": "Explore SEO",
 									"link_url": "/services#seo"
 								},
 								{
 									"icon": "pen-line",
 									"title": "Content",
-									"text": "Explain your services, publish useful articles, and keep information current.",
+									"text": "Explain your services, publish useful articles and keep pages current.",
 									"link_label": "Explore content",
 									"link_url": "/services#content"
 								},
 								{
 									"icon": "share-2",
 									"title": "Social media",
-									"text": "Connect your profiles, sharing tools, and feeds with your website.",
+									"text": "Connect your profiles, sharing tools and feeds with your website.",
 									"link_label": "Explore social media",
 									"link_url": "/services#social"
 								},
@@ -2223,9 +2223,9 @@
 									"tab_label": "Performance",
 									"icon": "gauge",
 									"name": "Website performance and maintenance",
-									"description": "We review what slows your site down, make performance and security improvements, and handle regular maintenance.",
-									"features": "Speed | Review load times and improve how pages load.\nSecurity | Address security issues and keep software updated.\nMaintenance | Handle updates, backups, and troubleshooting.",
-									"benefits": "A clearer view of what needs attention, with ongoing help to keep the site maintained.",
+									"description": "We find what's slowing your site down, fix performance and security problems, and keep it maintained.",
+									"features": "Speed | Find slow pages and make them load faster.\nSecurity | Fix security issues and keep software updated.\nMaintenance | Handle updates, backups and troubleshooting.",
+									"benefits": "A clearer view of what needs attention, and someone to handle the upkeep.",
 									"primary_cta_label": "Start a project",
 									"primary_cta_url": "/contact?service=performance#enquiry",
 									"secondary_cta_label": "Book a consultation",
@@ -2237,8 +2237,8 @@
 									"tab_label": "Social media",
 									"icon": "share-2",
 									"name": "Connect your website and social media",
-									"description": "We connect your website with your social profiles, add sharing tools, and embed feeds where they help visitors.",
-									"features": "Profile links | Help visitors find your social accounts.\nSharing tools | Let visitors share your content.\nEmbedded feeds | Show posts from your social accounts on your site.",
+									"description": "We link your website to your social profiles, add sharing buttons and embed feeds where they help.",
+									"features": "Profile links | Help visitors find your social accounts.\nSharing tools | Let visitors share your content.\nEmbedded feeds | Show recent posts from your social accounts on your site.",
 									"benefits": "Make it easier for visitors to move between your website and social accounts.",
 									"primary_cta_label": "Start a project",
 									"primary_cta_url": "/contact?service=social#enquiry",
@@ -2265,9 +2265,9 @@
 									"tab_label": "WordPress",
 									"icon": "layout-template",
 									"name": "A new WordPress website or store",
-									"description": "We build a website around your business, make it work on phones and desktops, and add WooCommerce when you need a store. Hosting and ongoing care follow the build.",
-									"features": "Website design | Pages that explain your business and help visitors take the next step.\nWooCommerce stores | Product pages, a storefront, and payment setup.\nOngoing care | Hosting, updates, backups, and maintenance after launch.",
-									"benefits": "One point of contact for the build and the work that follows it.",
+									"description": "We build a site around your business, make it work on phones and desktops, and add WooCommerce if you need a store. Hosting and ongoing care follow the build.",
+									"features": "Website design | Pages that explain your business and help visitors take the next step.\nWooCommerce stores | Product pages, a storefront and payment setup.\nOngoing care | Hosting, updates, backups and maintenance after launch.",
+									"benefits": "One point of contact for the build and the care that follows.",
 									"primary_cta_label": "Start a project",
 									"primary_cta_url": "/contact?service=wordpress#enquiry",
 									"secondary_cta_label": "Book a consultation",
@@ -2279,9 +2279,9 @@
 									"tab_label": "SEO",
 									"icon": "search",
 									"name": "Help people find you in search",
-									"description": "We review your keywords, page information, content, and links, including how your business appears in local searches.",
-									"features": "Keywords and pages | Match page titles, descriptions, and content to what people search for.\nLinks | Review opportunities for relevant links to your site.\nLocal search | Improve the information people find when searching for businesses like yours.",
-									"benefits": "A focused plan for improving search visibility, based on your business and the site you have.",
+									"description": "We review your keywords, page titles and descriptions, content and links, including how your business shows up in local search.",
+									"features": "Keywords and pages | Match page titles, descriptions and content to what people search for.\nLinks | Find opportunities for relevant links to your site.\nLocal search | Improve the details people find when they search for businesses like yours.",
+									"benefits": "A focused plan for improving search visibility, based on your business and your site.",
 									"primary_cta_label": "Start a project",
 									"primary_cta_url": "/contact?service=seo#enquiry",
 									"secondary_cta_label": "Book a consultation",
@@ -2293,9 +2293,9 @@
 									"tab_label": "Content",
 									"icon": "pen-line",
 									"name": "Clear, useful content for your site",
-									"description": "We write blog posts, clarify your messaging, and update existing pages so visitors can understand what you offer.",
-									"features": "Blog posts | Answer questions your customers ask.\nConsistent messaging | Explain your business clearly across your pages.\nContent updates | Keep information accurate and useful.",
-									"benefits": "Content that helps visitors understand your business and decide what to do next.",
+									"description": "We write blog posts, sharpen your messaging and update existing pages so visitors understand what you offer.",
+									"features": "Blog posts | Answer questions your customers ask.\nConsistent messaging | Explain your business clearly on every page.\nContent updates | Keep pages accurate and up to date.",
+									"benefits": "Content that helps visitors understand what you do and take the next step.",
 									"primary_cta_label": "Start a project",
 									"primary_cta_url": "/contact?service=content#enquiry",
 									"secondary_cta_label": "Book a consultation",
@@ -2313,21 +2313,21 @@
 								{
 									"icon": "lightbulb",
 									"title": "Tech consulting",
-									"text": "Help with platform choices and technical decisions for your business. Start with a free first consultation; further work is quoted.",
+									"text": "Help with platform choices and technical decisions. The first consultation is free; further work is quoted.",
 									"link_label": "Book a consultation",
 									"link_url": "/consultation#enquiry"
 								},
 								{
 									"icon": "server",
 									"title": "Hosting and ongoing care",
-									"text": "WordPress hosting, updates, backups, monitoring, and maintenance. App hosting is scoped to the application.",
+									"text": "WordPress hosting, updates, backups and monitoring. App hosting is scoped to your app.",
 									"link_label": "View hosting details",
 									"link_url": "/hosting"
 								},
 								{
 									"icon": "megaphone",
 									"title": "Digital marketing",
-									"text": "Plan and carry out marketing work around your business goals, with the scope agreed before it begins.",
+									"text": "Plan and run marketing work around your goals, with the scope agreed first.",
 									"link_label": "Discuss your goals",
 									"link_url": "/contact?service=marketing#enquiry"
 								}
@@ -2343,7 +2343,7 @@
 				"data": {
 					"title": "Hosting",
 					"template": "blocks",
-					"summary": "Managed hosting and ongoing care for WordPress sites, WooCommerce stores, and apps. App hosting is assessed and scoped to the application; WordPress care includes updates, daily backups, and monitoring.",
+					"summary": "Managed hosting and ongoing care for WordPress sites, WooCommerce stores and apps. WordPress care includes updates, daily backups and monitoring; app hosting is scoped to your app.",
 					"keywords": "hosting, AWS, Cloudflare, CDN, DDoS, NGINX, SSL, Let's Encrypt, backups, Jetpack, New Relic, monitoring, uptime, WP Rocket, ManageWP, Zendesk, support, WooCommerce, e-commerce, PayPal, Stripe, inventory, storefront, apps, app hosting, platforms, non-WordPress, deployment, migration, assessment, maintenance",
 					"content": [
 						{
@@ -2353,8 +2353,8 @@
 							"night": true,
 							"eyebrow": "Hosting and ongoing care",
 							"headline": "Hosting and care for your website or app",
-							"lead": "We host and manage WordPress sites, WooCommerce stores, and apps for small businesses. Bring an existing site or start with a new build; we’ll assess what it needs and quote the ongoing care.",
-							"stats": "99.9% | Uptime target for WordPress hosting\n24/7 | New Relic alerts for WordPress hosting\nDaily | Jetpack backups for WordPress sites"
+							"lead": "We host and manage WordPress sites, WooCommerce stores and apps for small businesses. Bring an existing site or start with a new build; we’ll assess what it needs and quote the care.",
+							"stats": "99.9% | Uptime target, WordPress hosting\n24/7 | New Relic alerts, WordPress hosting\nDaily | Jetpack backups, WordPress sites"
 						},
 						{
 							"_type": "lf_offer",
@@ -2363,7 +2363,7 @@
 							"anchor_id": "apps",
 							"icon": "code-xml",
 							"headline": "Apps and other platforms",
-							"text": "We deploy and run apps and non-WordPress sites on infrastructure we manage. The setup, updates, backups, monitoring, and maintenance depend on the application. Tell us what it runs on and what you need help with; we’ll assess the requirements and agree the scope before quoting.",
+							"text": "We deploy and run apps and non-WordPress sites on infrastructure we manage. What we handle depends on the app, so tell us what it runs on and what you need. We’ll assess it and agree the scope before quoting.",
 							"cta_label": "Request an app assessment",
 							"cta_url": "/contact?service=hosting#enquiry"
 						},
@@ -2379,30 +2379,30 @@
 									"group": "Hosting",
 									"icon": "cloud",
 									"title": "Infrastructure on AWS",
-									"text": "AWS infrastructure configured for your site and its traffic.",
+									"text": "Your site runs on AWS infrastructure sized for its traffic.",
 									"tags": "AWS"
 								},
 								{
 									"group": "Hosting",
 									"icon": "globe",
 									"title": "Availability",
-									"text": "Cloudflare CDN and redundancy support our 99.9% uptime target.",
+									"text": "Cloudflare's CDN and redundancy back our 99.9% uptime target.",
 									"tags": "Cloudflare",
 									"tip_label": "What is a CDN?",
-									"tip_text": "Content delivery network: copies of your site served from locations close to each visitor."
+									"tip_text": "A network of servers that keeps copies of your site close to each visitor."
 								},
 								{
 									"group": "Hosting",
 									"icon": "shield-check",
 									"title": "Security and backups",
-									"text": "Including Let's Encrypt SSL, daily Jetpack backups, and Cloudflare DDoS protection.",
+									"text": "Let's Encrypt handles SSL, Jetpack runs daily backups, and Cloudflare blocks DDoS attacks.",
 									"tags": "Let's Encrypt, Jetpack, Cloudflare"
 								},
 								{
 									"group": "Hosting",
 									"icon": "zap",
 									"title": "Caching and delivery",
-									"text": "NGINX as reverse proxy and caching, combined with Cloudflare CDN.",
+									"text": "NGINX acts as a reverse proxy and cache, with Cloudflare's CDN in front.",
 									"tags": "NGINX, Cloudflare",
 									"tip_label": "What is a reverse proxy?",
 									"tip_text": "A server in front of WordPress that answers repeat requests from a fast cache."
@@ -2411,56 +2411,56 @@
 									"group": "Management",
 									"icon": "refresh-cw",
 									"title": "Updates and performance",
-									"text": "WP Rocket and ManageWP for WordPress performance work and updates.",
+									"text": "WP Rocket speeds up pages, and ManageWP keeps WordPress updated.",
 									"tags": "WP Rocket, ManageWP"
 								},
 								{
 									"group": "Management",
 									"icon": "activity",
 									"title": "Monitoring",
-									"text": "New Relic for 24/7 alerts.",
+									"text": "New Relic watches the site and alerts us 24/7.",
 									"tags": "New Relic"
 								},
 								{
 									"group": "Management",
 									"icon": "history",
 									"title": "Backup and recovery",
-									"text": "Automated Jetpack backups with easy restoration.",
+									"text": "Jetpack backs up the site daily so we can restore it if something goes wrong.",
 									"tags": "Jetpack"
 								},
 								{
 									"group": "Management",
 									"icon": "headset",
 									"title": "Technical support",
-									"text": "Zendesk for tracking support requests.",
+									"text": "We track support requests in Zendesk.",
 									"tags": "Zendesk"
 								},
 								{
 									"group": "E-commerce",
 									"icon": "shopping-cart",
 									"title": "Store setup",
-									"text": "WooCommerce for store setup.",
+									"text": "We build your store on WooCommerce.",
 									"tags": "WooCommerce"
 								},
 								{
 									"group": "E-commerce",
 									"icon": "credit-card",
 									"title": "Payments",
-									"text": "PayPal and Stripe.",
+									"text": "Take payments through PayPal and Stripe.",
 									"tags": "PayPal, Stripe"
 								},
 								{
 									"group": "E-commerce",
 									"icon": "package",
 									"title": "Inventory management",
-									"text": "Built-in WooCommerce tools.",
+									"text": "WooCommerce's built-in tools handle inventory.",
 									"tags": "WooCommerce"
 								},
 								{
 									"group": "E-commerce",
 									"icon": "store",
 									"title": "Storefront design",
-									"text": "Themes and plugins from ThemeForest and WordPress Directory.",
+									"text": "We design the storefront with themes and plugins from ThemeForest and the WordPress Directory.",
 									"tags": "ThemeForest, WordPress Directory"
 								}
 							]
@@ -2471,9 +2471,9 @@
 							"_key": "hosting-offer",
 							"icon": "server",
 							"headline": "Move your WordPress site to us",
-							"text": "Hosting, WordPress updates, daily backups, monitoring, and maintenance, with one point of contact for ongoing care.",
-							"benefit": "We’ll review your current site and quote the move and ongoing management.",
-							"cta_label": "Discuss your hosting",
+							"text": "Hosting, WordPress updates, daily backups, monitoring and maintenance, with one point of contact throughout.",
+							"benefit": "We’ll review your current site and quote the move and ongoing care.",
+							"cta_label": "Ask about moving your site",
 							"cta_url": "/contact?service=hosting#enquiry"
 						}
 					]
@@ -2486,7 +2486,7 @@
 				"data": {
 					"title": "Contact",
 					"template": "blocks",
-					"summary": "Start a project for a new website, an existing WordPress site, an app, or growth services. Only name and email are required; we reply by email and quote the work after reviewing it.",
+					"summary": "Start a project for a new website, an existing WordPress site, an app or growth services. Only your name and email are required; we reply by email and quote after reviewing it.",
 					"keywords": "contact, start a project, quote, estimate, email, phone, WordPress, hosting, SEO, apps, app hosting, growth, migration, new website",
 					"content": [
 						{
@@ -2633,7 +2633,7 @@
 							"_key": "blog-cta",
 							"eyebrow": "SEO",
 							"headline": "Want us to handle your SEO?",
-							"text": "We optimize your site with high-value keywords, meta tags, and content, alongside link-building strategies and social media tactics.",
+							"text": "We can handle the keyword research, page titles and descriptions, content, links and local search for you.",
 							"cta_label": "Start a project",
 							"cta_url": "/contact?service=seo#enquiry",
 							"photo": "shore"
@@ -2649,7 +2649,7 @@
 					"title": "Terms and Conditions",
 					"template": "legal",
 					"eyebrow": "Legal",
-					"summary": "Welcome to Lakefront Digital. These Terms and Conditions govern your use of our website and services.",
+					"summary": "The terms that apply when you use the Lakefront Digital website or work with us.",
 					"keywords": "terms, conditions, legal, fees, payment, confidentiality, liability, Illinois",
 					"effective_date": "2024-06-20T00:00:00.000Z",
 					"body": [
@@ -2724,7 +2724,7 @@
 								{
 									"_type": "span",
 									"_key": "s10",
-									"text": "We offer services as detailed on our site. No guarantees of specific outcomes.",
+									"text": "We offer the services described on our site. We don't guarantee specific outcomes.",
 									"marks": []
 								}
 							]
@@ -2752,7 +2752,7 @@
 								{
 									"_type": "span",
 									"_key": "s14",
-									"text": "Must be 18+. Maintain account confidentiality. No prohibited activities.",
+									"text": "You must be 18 or older to use this site. Keep any account credentials confidential, and don't use the site for unlawful or prohibited activity.",
 									"marks": []
 								}
 							]
@@ -2780,7 +2780,7 @@
 								{
 									"_type": "span",
 									"_key": "s18",
-									"text": "All site content is owned by us. Limited license granted. Client content licensed to us for service provision.",
+									"text": "All content on this site belongs to us, and we grant a limited license to use it. You give us a license to use your content so we can provide the services.",
 									"marks": []
 								}
 							]
@@ -2808,7 +2808,7 @@
 								{
 									"_type": "span",
 									"_key": "s22",
-									"text": "Provide accurate info. Comply with laws. No objectionable content.",
+									"text": "You agree to give us accurate information, comply with applicable laws and not send us objectionable content.",
 									"marks": []
 								}
 							]
@@ -2836,7 +2836,7 @@
 								{
 									"_type": "span",
 									"_key": "s26",
-									"text": "Fees non-refundable. Invoices due upon receipt. You pay taxes.",
+									"text": "Fees are non-refundable. Invoices are due on receipt. You are responsible for applicable taxes.",
 									"marks": []
 								}
 							]
@@ -2864,7 +2864,7 @@
 								{
 									"_type": "span",
 									"_key": "s30",
-									"text": "Confidential info protected for 2 years post-termination.",
+									"text": "We protect confidential information for two years after our work together ends.",
 									"marks": []
 								}
 							]
@@ -2892,7 +2892,7 @@
 								{
 									"_type": "span",
 									"_key": "s34",
-									"text": "No warranties. No indirect damages. Liability capped at 12 months' payments.",
+									"text": "We provide our services without warranties. We are not liable for indirect damages, and our total liability is limited to the payments you made in the previous 12 months.",
 									"marks": []
 								}
 							]
@@ -2920,7 +2920,7 @@
 								{
 									"_type": "span",
 									"_key": "s38",
-									"text": "You indemnify us against claims from your use.",
+									"text": "You agree to indemnify us against claims arising from your use of the site or services.",
 									"marks": []
 								}
 							]
@@ -2948,7 +2948,7 @@
 								{
 									"_type": "span",
 									"_key": "s42",
-									"text": "We can terminate for any reason. Provisions survive.",
+									"text": "We can terminate our agreement for any reason. Provisions that should survive termination will continue to apply.",
 									"marks": []
 								}
 							]
@@ -2976,7 +2976,7 @@
 								{
 									"_type": "span",
 									"_key": "s46",
-									"text": "Illinois law. Disputes in Cook County courts.",
+									"text": "These terms are governed by Illinois law, and disputes will be heard in Cook County courts.",
 									"marks": []
 								}
 							]
@@ -3004,7 +3004,7 @@
 								{
 									"_type": "span",
 									"_key": "s50",
-									"text": "Changes effective upon posting.",
+									"text": "Changes take effect when we post them on this page.",
 									"marks": []
 								}
 							]
@@ -3032,7 +3032,7 @@
 								{
 									"_type": "span",
 									"_key": "s54",
-									"text": "Comply with WooCommerce, WordPress, and Google Analytics terms.",
+									"text": "You agree to comply with the WooCommerce, WordPress and Google Analytics terms.",
 									"marks": []
 								}
 							]
@@ -3060,7 +3060,7 @@
 								{
 									"_type": "span",
 									"_key": "s58",
-									"text": "No liability for uncontrollable events.",
+									"text": "We are not liable for delays or failures caused by events beyond our reasonable control.",
 									"marks": []
 								}
 							]
@@ -3088,7 +3088,7 @@
 								{
 									"_type": "span",
 									"_key": "s62",
-									"text": "Invalid provisions limited; rest enforceable.",
+									"text": "If any part of these terms is found unenforceable, the rest remains in effect. The unenforceable part will be limited to the extent the law allows.",
 									"marks": []
 								}
 							]
@@ -3116,7 +3116,7 @@
 								{
 									"_type": "span",
 									"_key": "s66",
-									"text": "These Terms are the full agreement.",
+									"text": "These Terms are the entire agreement between you and Lakefront Digital for use of the site and services.",
 									"marks": []
 								}
 							]
@@ -3495,7 +3495,7 @@
 									"_type": "span",
 									"_key": "sy",
 									"marks": [],
-									"text": "We use Cloudflare Web Analytics to understand how visitors find and use our site. It doesn't use cookies or local storage and doesn't follow you across other sites. It counts page views and records basic details such as the page, the site that referred you, and your browser, device type, and country. Our security provider, Cloudflare, may set cookies needed to protect the site. We don't use advertising cookies."
+									"text": "We use Cloudflare Web Analytics to see how visitors find and use our site. It sets no cookies or local storage, doesn't follow you across other sites, and records only basic details such as the page, referrer, browser, device type and country. Cloudflare may also set cookies needed to protect the site. We don't use advertising cookies."
 								}
 							]
 						},
@@ -3508,7 +3508,7 @@
 								{
 									"_type": "span",
 									"_key": "sGtm",
-									"text": "We use Google Tag Manager to manage scripts on the site. We have no tags configured in it. Loading Tag Manager can still send a request to Google and save an entry called _gcl_ls in your browser’s local storage.",
+									"text": "We use Google Tag Manager to manage scripts on the site. We have no tags configured in it. Loading it can still send a request to Google and save an entry called _gcl_ls in your browser’s local storage.",
 									"marks": []
 								}
 							]
@@ -4285,7 +4285,7 @@
 				"status": "draft",
 				"data": {
 					"title": "Keyword research",
-					"excerpt": "Keywords are the foundation of SEO. Conduct thorough research to identify terms your audience uses.",
+					"excerpt": "Start with the words your customers actually search for, then check demand, competition and intent before you write.",
 					"photo": "ripple",
 					"featured": false,
 					"content": [
@@ -4530,7 +4530,7 @@
 				"status": "draft",
 				"data": {
 					"title": "On-page optimization",
-					"excerpt": "On-page optimization refers to techniques applied directly on your website, including meta tags, headings, URL structure, and keyword-rich content.",
+					"excerpt": "What to fix on your own pages, from titles and headings to URLs and content, so search engines understand them and people find them.",
 					"photo": "window",
 					"featured": false,
 					"content": [
@@ -4775,7 +4775,7 @@
 				"status": "draft",
 				"data": {
 					"title": "Link building",
-					"excerpt": "Link building is the process of acquiring high-quality backlinks from external websites. Search engines consider backlinks as indicators of trust and authority.",
+					"excerpt": "Links from other sites tell search engines you're worth trusting. Here are the tactics worth your time, and the ones to avoid.",
 					"photo": "el-night",
 					"featured": false,
 					"content": [
