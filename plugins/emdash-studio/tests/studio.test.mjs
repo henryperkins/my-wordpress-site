@@ -153,7 +153,7 @@ test("a trusted extension registers per instance, validates inputs and outputs, 
 	assert.ok(!Object.values(plugin.mcp.tools).some((t) => t.route === "abilities/example/double/run"));
 });
 
-test("Workers AI receives a bounded structured request and returns unsaved suggestions", async () => {
+test("Workers AI receives a structured request with provider defaults and returns unsaved suggestions", async () => {
 	const requests = [];
 	const { call, writes, plugin } = fixture({
 		options: { model: "@cf/test", voice: "Use plain English." },
@@ -176,7 +176,8 @@ test("Workers AI receives a bounded structured request and returns unsaved sugge
 		assert.deepEqual(input.messages.at(-1), { role: "user", content: prompt });
 		assert.equal(input.response_format.type, "json_schema");
 		assert.deepEqual(input.response_format.json_schema.required.sort(), Object.keys(expected).sort());
-		assert.ok(input.max_tokens > 0);
+		assert.equal("max_tokens" in input, false);
+		assert.equal("max_completion_tokens" in input, false);
 	}
 	assert.match(requests[0].input.messages[0].content, /Use plain English/);
 	assert.deepEqual(writes, []);

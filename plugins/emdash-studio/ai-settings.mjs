@@ -11,7 +11,6 @@ import { catalogService, checkModel, inspectModel } from "./ai-catalog.mjs";
 import {
 	changedTasks,
 	contractKey,
-	limits,
 	matchesCheck,
 	tasks,
 	resolveModels,
@@ -23,20 +22,18 @@ import { modelName, tuning, preferences, readPreferences, settingsKey } from "./
 const admin = { permission: "plugins:manage" };
 const get = { ...admin, methods: ["GET"] };
 const post = { ...admin, methods: ["POST"], request: { body: "json", maxBytes: 4096 } };
-const testInput = z
-	.strictObject({
-		model: modelName,
-		task: z.enum(tasks),
-		parameters: tuning,
-		confirmed: z.literal(true),
-	})
-	.refine(({ task, parameters }) => (parameters.max_tokens ?? 0) <= limits[task]);
+const testInput = z.strictObject({
+	model: modelName,
+	task: z.enum(tasks),
+	parameters: tuning,
+	confirmed: z.literal(true),
+});
 const saveInput = z.strictObject({ revision: z.string().min(1).max(128).nullable(), value: preferences });
 const evidenceKey = (ctx, task) => "ai-check:" + ctx.user.id + ":" + task;
 
 async function testModel(ai, { model, task, parameters }, profile) {
 	// Never use site copy, author instructions, theme settings or an MCP session.
-	const sample = { ...parameters, max_tokens: tokenLimit(profile, task, parameters, true) };
+	const sample = { ...parameters, max_tokens: tokenLimit(profile, parameters) };
 	if (task === "assistant") {
 		const tool = {
 			name: "schema_get_collection",
@@ -90,15 +87,18 @@ function providerFailure(status) {
 
 function sampleFailure(issue, { task, parameters }, profile) {
 	if (issue === "length") {
-		const limit = tokenLimit(profile, task, parameters, true);
-		const automatic = tokenLimit(profile, task, { reasoning_effort: parameters.reasoning_effort }, true);
-		if (limit < automatic)
+		if (Number.isFinite(parameters.max_tokens))
 			return new AbilityError(
 				`The sample reached your ${parameters.max_tokens}-token limit. Raise or clear Maximum tokens in Advanced controls.`,
 				502,
 			);
-		const source = profile.ranges?.max_tokens?.[1] === limit ? "the model’s" : "Studio’s";
-		return new AbilityError(`The sample reached ${source} ${limit}-token limit before completing its answer.`, 502);
+		const limit = tokenLimit(profile, parameters);
+		return new AbilityError(
+			limit == null
+				? "The sample reached the model’s token limit before completing its answer. Set Maximum tokens in Advanced controls or choose a different model."
+				: `The sample reached the model’s ${limit}-token limit before completing its answer. Raise Maximum tokens in Advanced controls or choose a different model.`,
+			502,
+		);
 	}
 	if (issue === "refusal") return new AbilityError("The model refused the sample. Choose a different model.", 502);
 	if (issue === "contrast")
@@ -189,9 +189,7 @@ export function aiRoutes(config, getAI) {
 				const ai = await getAI();
 				if (!ai?.run) throw new AbilityError("Connect Workers AI before testing.", 503);
 				const listing = await catalog(ai);
-				const profile = await checkModel(ai, listing, model, parameters, task);
-				if (profile.ranges?.max_tokens?.[0] > tokenLimit(profile, task, parameters, true))
-					throw new AbilityError("The model’s minimum exceeds Studio’s sample limit.");
+				const profile = await checkModel(ai, listing, model, parameters);
 				await reserveTest(ctx);
 				const start = Date.now();
 				const outcome = (passed) => ({
@@ -202,7 +200,7 @@ export function aiRoutes(config, getAI) {
 					at: Date.now(),
 					elapsed: Date.now() - start,
 					source: listing.source,
-					contract: contractKey(profile, task),
+					contract: contractKey(profile),
 				});
 				const controller = new AbortController();
 				let failure;
@@ -279,7 +277,7 @@ export function aiRoutes(config, getAI) {
 					if (newDefault) await checkModel(ai, listing, value.model);
 					const recent = await checks(ctx);
 					for (const task of new Set([...changed, ...tuned])) {
-						const model = await checkModel(ai, listing, after[task], value.parameters[task], task);
+						const model = await checkModel(ai, listing, after[task], value.parameters[task]);
 						if (!changed.includes(task)) continue;
 						const check = recent[task];
 						const matches = matchesCheck(
@@ -287,7 +285,7 @@ export function aiRoutes(config, getAI) {
 							listing.source,
 							model.name,
 							value.parameters[task],
-							contractKey(model, task),
+							contractKey(model),
 						);
 						if (matches ? !check.passed : model.support === "test")
 							throw new AbilityError("Test the selected model for " + task + " before saving.");

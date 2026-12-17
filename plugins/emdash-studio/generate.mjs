@@ -32,7 +32,7 @@ Pick space from compact, regular, generous for section spacing. No CSS or markup
 export async function generate(ai, options, kind, prompt) {
 	const properties = schemas[kind];
 	const context = kind === "post" ? options.voice : JSON.stringify(options.baseTheme);
-	const profile = await requestProfile(ai, options, kind);
+	const profile = await requestProfile(ai, options);
 	const request = {
 		messages: [
 			{ role: "system", content: instructions[kind] + "\nSite context: " + (context ?? "") },
@@ -48,7 +48,7 @@ export async function generate(ai, options, kind, prompt) {
 			},
 		},
 		...options.parameters,
-		max_tokens: tokenLimit(profile, kind, options.parameters),
+		max_tokens: tokenLimit(profile, options.parameters),
 	};
 	let result;
 	try {

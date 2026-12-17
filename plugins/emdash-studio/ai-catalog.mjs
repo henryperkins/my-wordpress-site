@@ -137,23 +137,23 @@ export async function inspectModel(ai, catalog, name) {
 	return inspect(ai, row);
 }
 
-export async function checkModel(ai, catalog, name, parameters, task) {
+export async function checkModel(ai, catalog, name, parameters) {
 	const model = await inspectModel(ai, catalog, name);
-	return validateProfile(model, parameters, task);
+	return validateProfile(model, parameters);
 }
 
-function validateProfile(model, parameters, task) {
+function validateProfile(model, parameters) {
 	if (model.capabilities?.format === "unsupported")
 		throw new AbilityError("This model does not accept Studio’s text requests.");
-	const problem = tuningProblem(model, task, parameters);
+	const problem = tuningProblem(model, parameters);
 	if (problem) throw new AbilityError(problem);
 	return model;
 }
 
-export async function requestProfile(ai, options, task) {
+export async function requestProfile(ai, options) {
 	if (options.profile) return options.profile;
 	const listing = ai?.models && options.catalog ? await options.catalog(ai) : null;
 	if (!listing?.models.length)
-		return validateProfile(fallbackProfile(options.model, typeof ai?.schema === "function"), options.parameters, task);
-	return checkModel(ai, listing, options.model, options.parameters, task);
+		return validateProfile(fallbackProfile(options.model, typeof ai?.schema === "function"), options.parameters);
+	return checkModel(ai, listing, options.model, options.parameters);
 }

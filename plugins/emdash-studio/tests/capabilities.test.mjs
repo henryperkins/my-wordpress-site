@@ -123,7 +123,7 @@ test("discovery uses the selected message schema, shares it with tests and gener
 	assert.deepEqual(f.lookups, [name]);
 	assert.deepEqual(
 		f.inputs.map((r) => r.max_completion_tokens),
-		[384, 384],
+		[undefined, undefined],
 	);
 	for (const input of f.inputs) {
 		assert.equal(input.response_format.json_schema.name, "studio_post");
@@ -139,7 +139,7 @@ test("reasoning metadata distinguishes mandatory efforts, optional switches and 
 	await assert.rejects(required.check({ reasoning_effort: "none" }));
 	await required.check({}, "assistant");
 	assert.equal(required.inputs[0].reasoning_effort, "high");
-	assert.equal(required.inputs[0].max_completion_tokens, 384);
+	assert.equal(required.inputs[0].max_completion_tokens, undefined);
 	const toggle = fixture({
 		getSchema: () =>
 			schema({
@@ -212,7 +212,7 @@ test("a new catalog model can describe reasoning without an input schema, with n
 	await assert.rejects(f.check({ top_p: 0.5 }));
 	await f.check();
 	assert.equal(f.inputs[0].reasoning_effort, undefined);
-	assert.equal(f.inputs[0].max_tokens, 2048);
+	assert.equal(f.inputs[0].max_tokens, undefined);
 });
 
 test("refresh invalidates a cached contract and old evidence, and a known name accepts updated metadata", async () => {
@@ -229,13 +229,13 @@ test("refresh invalidates a cached contract and old evidence, and a known name a
 	await assert.rejects(f.save(), /Test the selected/);
 	await f.check();
 	assert.equal(f.inputs[1].reasoning_effort, undefined);
-	assert.equal(f.inputs[1].max_tokens, 256);
+	assert.equal(f.inputs[1].max_tokens, undefined);
 	assert.deepEqual(f.inputs[1].response_format, { type: "json_object" });
 	assert.match(f.inputs[1].messages[0].content, /JSON/);
 	assert.equal(f.lookups.length, 2);
 });
 
-test("out-of-range or unsupported controls are rejected before inference, including the selected task's bounds", async () => {
+test("out-of-range or unsupported controls are rejected before inference, including the model schema's bounds", async () => {
 	const f = fixture();
 	for (const parameters of [
 		{ temperature: 0.9 },
@@ -329,7 +329,7 @@ test("cold-start generation rediscovers saved settings without opening the admin
 		run: async (id, input) => {
 			assert.equal(id, name);
 			assert.equal(input.reasoning_effort, "low");
-			assert.equal(input.max_completion_tokens, 384);
+			assert.equal(input.max_completion_tokens, undefined);
 			assert.equal(input.top_k, 4);
 			return { response: post };
 		},
@@ -345,7 +345,7 @@ test("cold-start generation rediscovers saved settings without opening the admin
 	assert.equal(schemas, 1);
 });
 
-test("reasoning samples and live Assistant use the same allowance without disabling reasoning", async () => {
+test("reasoning samples and live Assistant share model token defaults and explicit limits without disabling reasoning", async () => {
 	const { chooseView } = await import("../assistant.mjs");
 	const { catalogService } = await import("../ai-catalog.mjs");
 	const properties = meta(["none", "low", "high"]);
@@ -356,11 +356,12 @@ test("reasoning samples and live Assistant use the same allowance without disabl
 			chat_template_kwargs: { properties: { enable_thinking: { type: "boolean", default: true } } },
 		});
 	for (const [parameters, effort, cap] of [
-		[{}, "high", 2048],
-		[{ reasoning_effort: "low" }, "low", 2048],
+		[{}, "high", undefined],
+		[{ reasoning_effort: "low" }, "low", undefined],
 		[{ max_tokens: 48 }, "high", 48],
+		[{ max_tokens: 4096 }, "high", 4096],
 		[{ reasoning_effort: "high", max_tokens: 640 }, "high", 640],
-		[{ reasoning_effort: "none" }, "none", 48],
+		[{ reasoning_effort: "none" }, "none", undefined],
 	]) {
 		const f = fixture({ properties, getSchema });
 		await f.check(parameters, "assistant");
@@ -383,6 +384,21 @@ test("reasoning samples and live Assistant use the same allowance without disabl
 		assert.equal(calls[0].max_completion_tokens, cap);
 		assert.equal(calls[0].reasoning_effort, effort);
 	}
+});
+
+test("a model schema token default applies when Maximum tokens is blank and an explicit value overrides it", async () => {
+	const f = fixture({
+		properties: meta(["none", "low", "high"]),
+		getSchema: () =>
+			schema({
+				...fields,
+				max_completion_tokens: { ...numeric("integer", 1, 8192), default: 1024 },
+			}),
+	});
+	await f.check({}, "assistant");
+	assert.equal(f.inputs[0].max_completion_tokens, 1024);
+	await f.check({ max_tokens: 4096 }, "assistant");
+	assert.equal(f.inputs[1].max_completion_tokens, 4096);
 });
 
 test("a catalog hint cannot add settings that a message schema omits or constrains", async () => {
@@ -416,7 +432,7 @@ test("a catalog hint cannot add settings that a message schema omits or constrai
 	assert.equal(request.reasoning_effort, undefined);
 	assert.equal(request.chat_template_kwargs, undefined);
 	assert.equal(request.temperature, undefined);
-	assert.equal(request.max_tokens, 240);
+	assert.equal(request.max_tokens, undefined);
 });
 
 test("failed schema lookup hides fallback tuning and rejects stale settings on a known model", async () => {

@@ -349,7 +349,7 @@ async function mockDashboard(
 				task,
 				parameters,
 				contract: discovery
-					? JSON.stringify([capabilities.format, capabilities.tokens, capabilities.reasoning, controls, ranges, 512])
+					? JSON.stringify([capabilities.format, capabilities.tokens, capabilities.reasoning, controls, ranges, null])
 					: undefined,
 				source: "binding",
 				passed,

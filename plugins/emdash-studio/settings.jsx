@@ -227,11 +227,11 @@ function Parameters({ task, model, value, onChange, t }) {
 		.filter((key) => Object.hasOwn(numericControls, key))
 		.map((key) => {
 			const [label, , , integer] = numericControls[key];
-			const [min, max] = controlBounds(model, key, task);
+			const [min, max] = controlBounds(model, key);
 			return { key, label, min, max, step: integer ? 1 : "any" };
 		})
 		.filter(({ min, max }) => min <= max);
-	const problem = tuningProblem(model, task, value);
+	const problem = tuningProblem(model, value);
 	function change(key, v) {
 		const next = { ...value };
 		if (v === undefined) delete next[key];
@@ -271,7 +271,9 @@ function Parameters({ task, model, value, onChange, t }) {
 						const fallback =
 							task === "assistant" && key === "temperature" && min === 0 && value.top_p == null
 								? 0
-								: model.capabilities?.defaults?.[key];
+								: key === "max_tokens"
+									? tokenLimit(model)
+									: model.capabilities?.defaults?.[key];
 						return (
 							<Input
 								key={key}
@@ -280,13 +282,7 @@ function Parameters({ task, model, value, onChange, t }) {
 								min={min}
 								max={max}
 								step={step}
-								placeholder={
-									key === "max_tokens"
-										? String(tokenLimit(model, task, { reasoning_effort: value.reasoning_effort }))
-										: fallback == null
-											? t("Default")
-											: String(fallback)
-								}
+								placeholder={fallback == null ? t("Default") : String(fallback)}
 								description={min.toLocaleString() + " – " + max.toLocaleString()}
 								value={value[key] ?? ""}
 								onChange={(e) => change(key, e.target.value === "" ? undefined : Number(e.target.value))}
@@ -365,7 +361,7 @@ export function AISettings({ onSaved, onDirty, onBusy }) {
 	const hasCheck = (task) => {
 		const check = saved.checks[task];
 		const model = find(models[task]);
-		const computed = contractKey(model, task);
+		const computed = contractKey(model);
 		const contract = model?.inspected === false || computed === undefined ? (check?.contract ?? computed) : computed;
 		return matchesCheck(check, saved.source, models[task], draft.parameters[task], contract);
 	};
@@ -381,7 +377,7 @@ export function AISettings({ onSaved, onDirty, onBusy }) {
 	const blocked = selections.some((name) => listing?.stale || !["supported", "test"].includes(find(name)?.support));
 	const invalid = (task) => {
 		const model = find(models[task]);
-		return !!model && !!tuningProblem(model, task, draft.parameters[task]);
+		return !!model && !!tuningProblem(model, draft.parameters[task]);
 	};
 	const invalidSettings = tasks.some((task) => (draft.enabled || changed.includes(task)) && invalid(task));
 	function edit(next) {
@@ -700,8 +696,12 @@ export function AISettings({ onSaved, onDirty, onBusy }) {
 					{test && (
 						<p className="text-sm">
 							{t("Sample limit")} ·{" "}
-							{tokenLimit(find(models[test]), test, draft.parameters[test], true).toLocaleString()}{" "}
-							{t("tokens, including any reasoning")}
+							{(() => {
+								const limit = tokenLimit(find(models[test]), draft.parameters[test]);
+								return limit == null
+									? t("Model default, including any reasoning")
+									: `${limit.toLocaleString()} ${t("tokens, including any reasoning")}`;
+							})()}
 						</p>
 					)}
 					{test && find(models[test])?.requiresPaidAccess && (

@@ -245,8 +245,8 @@ test("invalid inputs, non-text models, missing confirmations and unknown setting
 		{ model: "@cf/missing/name" },
 		{ model: "@cf/../token" },
 		{ parameters: { top_p: 2 } },
+		{ parameters: { max_tokens: 0 } },
 		{ parameters: { stream: true } },
-		{ task: "theme", parameters: { max_tokens: 257 } },
 	])
 		await assert.rejects(check(changes));
 	for (const extra of [
@@ -255,7 +255,7 @@ test("invalid inputs, non-text models, missing confirmations and unknown setting
 		{ model: "@cf/not/listed" },
 		{ overrides: { post: image } },
 		{ parameters: { assistant: { temperature: 4 } } },
-		{ parameters: { post: { max_tokens: 2305 } } },
+		{ parameters: { post: { max_tokens: 1.5 } } },
 		{ token: "secret" },
 	])
 		await assert.rejects(save({ ...defaults, ...extra }));
@@ -271,7 +271,7 @@ test("an unknown text model needs a fresh successful check for the exact caller 
 	assert.equal(evidence.task, "post");
 	assert.equal(settings.entries.size, 0);
 	assert.doesNotMatch(JSON.stringify(calls), /SECRET VOICE/);
-	assert.ok(calls[0].body.max_tokens <= 256);
+	assert.equal("max_tokens" in calls[0].body, false);
 	await assert.rejects(check(), { status: 429 });
 	await assert.rejects(call("settings/ai/save", { value, revision: null }, "other"), /Test the selected/);
 	await assert.rejects(save({ ...defaults, overrides: { theme: experimental } }), /Test the selected/);
@@ -332,7 +332,7 @@ test("chat completions use the binding's named schema and require checks for the
 	const body = calls[0].body;
 	assert.equal(body.response_format.json_schema.name, "studio_post");
 	assert.deepEqual(body.response_format.json_schema.schema.required, ["title", "excerpt", "body"]);
-	assert.equal(body.max_completion_tokens, 256);
+	assert.equal(body.max_completion_tokens, 512);
 	assert.equal(body.max_tokens, undefined);
 	await assert.rejects(save({ ...value, parameters: { post: { temperature: 0.2 } } }), /Test the selected/);
 	const evidence = await kv.get("ai-check:admin:post");
@@ -345,6 +345,28 @@ test("chat completions use the binding's named schema and require checks for the
 	await save(value);
 	assert.deepEqual((await generate("post")).result, post);
 	assert.equal(calls.at(-1).body.max_completion_tokens, 512);
+});
+
+test("token limits above 2048 follow the model schema range", async () => {
+	const { check, save, calls, settings } = fixture({
+		schema: async () => ({
+			input: {
+				properties: {
+					messages: { type: "array" },
+					response_format: { type: "object" },
+					max_tokens: { type: "integer", minimum: 1, maximum: 8192 },
+				},
+			},
+		}),
+		run: () => ({ response: post }),
+	});
+	await check({ model: experimental, parameters: { max_tokens: 4096 } });
+	assert.equal(calls[0].body.max_tokens, 4096);
+	await assert.rejects(check({ model: experimental, parameters: { max_tokens: 8193 } }), /range/);
+	const value = { ...defaults, overrides: { post: experimental }, parameters: { post: { max_tokens: 4096 } } };
+	const saved = await save(value);
+	assert.deepEqual(saved.value, value);
+	assert.deepEqual(await settings.get("workers-ai"), value);
 });
 
 test("late conflicts at compare-and-set never overwrite a concurrent admin change", async () => {

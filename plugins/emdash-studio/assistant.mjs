@@ -86,7 +86,7 @@ export async function chooseView(getAI, options, tool, question, previousView) {
 	}
 	if (!ai?.run) throw new AbilityError("Connect Workers AI to interpret questions.", 503);
 	try {
-		const profile = await requestProfile(ai, options, "assistant");
+		const profile = await requestProfile(ai, options);
 		const result = await ai.run(
 			model,
 			structuredInput(
@@ -107,7 +107,7 @@ export async function chooseView(getAI, options, tool, question, previousView) {
 						},
 					},
 					...parameters,
-					max_tokens: tokenLimit(profile, "assistant", parameters),
+					max_tokens: tokenLimit(profile, parameters),
 				},
 				profile,
 			),

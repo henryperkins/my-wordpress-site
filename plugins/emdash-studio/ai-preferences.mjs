@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { AbilityError } from "./registry.mjs";
-import { defaults, efforts, limits, numericControls, tasks, resolveModels } from "./ai-options.mjs";
+import { defaults, efforts, numericControls, tasks, resolveModels } from "./ai-options.mjs";
 
 export const settingsKey = "workers-ai";
 export const modelName = z
@@ -17,14 +17,12 @@ export const tuning = z.strictObject({
 	reasoning_effort: z.enum([...efforts, "enabled"]).optional(),
 });
 const taskRecord = (schema) => z.strictObject(Object.fromEntries(tasks.map((task) => [task, schema.optional()])));
-export const preferences = z
-	.strictObject({
-		enabled: z.boolean(),
-		model: modelName.nullable(),
-		overrides: taskRecord(modelName),
-		parameters: taskRecord(tuning),
-	})
-	.refine((value) => tasks.every((task) => (value.parameters[task]?.max_tokens ?? 0) <= limits[task]));
+export const preferences = z.strictObject({
+	enabled: z.boolean(),
+	model: modelName.nullable(),
+	overrides: taskRecord(modelName),
+	parameters: taskRecord(tuning),
+});
 
 export async function readPreferences(ctx) {
 	const record = await ctx.settings?.getVersioned(settingsKey);

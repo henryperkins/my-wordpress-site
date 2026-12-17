@@ -72,7 +72,7 @@ function sample(respond, source = "binding", inspect = true) {
 	};
 }
 
-test("DeepSeek V4.1 Flash uses High by default and passes Maximum through for each task", async () => {
+test("DeepSeek V4.1 Flash uses High by default and passes Maximum tokens above 2048 for each task", async () => {
 	const listing = await sample().catalog();
 	const model = listing.models.find((row) => row.name === deepseek);
 	assert.equal(model.support, "test");
@@ -83,17 +83,17 @@ test("DeepSeek V4.1 Flash uses High by default and passes Maximum through for ea
 		"max_tokens",
 		"reasoning_effort",
 	]);
-	for (const [task, answer, limit] of [
-		["assistant", { view: "required" }, 2048],
-		["post", post, 2048],
-		["theme", baseTheme, 2048],
+	for (const [task, answer] of [
+		["assistant", { view: "required" }],
+		["post", post],
+		["theme", baseTheme],
 	]) {
 		const s = sample(() => Response.json(completion(answer)));
 		assert.equal((await s.run(deepseek, task)).passed, true);
 		assert.equal(s.calls.length, 1);
 		const { input } = s.calls[0];
 		assert.equal(input.reasoning_effort, "high");
-		assert.equal(input.max_completion_tokens, limit);
+		assert.equal(input.max_completion_tokens, undefined);
 		assert.equal(input.max_tokens, undefined);
 		assert.equal(input.temperature, task === "assistant" ? 0 : undefined);
 		const { name, strict, schema } = input.response_format.json_schema;
@@ -102,12 +102,16 @@ test("DeepSeek V4.1 Flash uses High by default and passes Maximum through for ea
 		assert.equal(schema.additionalProperties, false);
 		assert.deepEqual(schema.required.toSorted(), Object.keys(answer).sort());
 
-		const parameters = { reasoning_effort: "max" };
+		const parameters = { reasoning_effort: "max", max_tokens: 4096 };
 		const check = await s.run(deepseek, task, parameters);
 		assert.equal(check.passed, true);
 		assert.deepEqual(check.parameters, parameters);
 		assert.equal(s.calls.length, 2);
-		assert.deepEqual(s.calls[1].input, { ...input, ...parameters });
+		assert.deepEqual(s.calls[1].input, {
+			...input,
+			reasoning_effort: "max",
+			max_completion_tokens: 4096,
+		});
 	}
 	const tuned = sample(() => completion({ view: "required" }), "rest");
 	await tuned.run(deepseek, "assistant", { temperature: 0.2, top_p: 0.8, max_tokens: 36 });
@@ -128,24 +132,26 @@ test("DeepSeek rejects aliases outside its advertised reasoning levels before in
 	assert.equal(s.calls.length, 0);
 });
 
-test("truncation only suggests clearing a custom cap when that would increase the sample limit", async () => {
-	for (const [task, parameters, limit, custom] of [
-		["assistant", {}, 2048, false],
-		["assistant", { max_tokens: 48 }, 48, true],
-		["assistant", { max_tokens: 32 }, 32, true],
-		["post", { max_tokens: 512 }, 512, true],
-		["post", { max_tokens: 2304 }, 2048, false],
-		["theme", { max_tokens: 80 }, 80, true],
+test("truncation identifies custom caps and samples honor values above 2048", async () => {
+	for (const [task, parameters, expected] of [
+		["assistant", {}, undefined],
+		["assistant", { max_tokens: 48 }, 48],
+		["assistant", { max_tokens: 4096 }, 4096],
+		["post", { max_tokens: 512 }, 512],
+		["post", { max_tokens: 2304 }, 2304],
+		["theme", { max_tokens: 80 }, 80],
+		["theme", { max_tokens: 4096 }, 4096],
 	]) {
 		const s = sample(() => completion({ view: "required" }, "length"));
 		await assert.rejects(s.run(gpt, task, parameters), (error) => {
 			assert.equal(error.status, 502);
 			assert.match(error.message, /token limit/i);
-			assert.ok(error.message.includes(String(limit)));
-			assert.equal(/clear/i.test(error.message), custom);
+			if (expected == null) assert.match(error.message, /model’s token limit/i);
+			else assert.ok(error.message.includes(String(expected)));
 			return true;
 		});
 		assert.equal(s.calls.length, 1);
+		assert.equal(s.calls[0].input.max_completion_tokens, expected);
 		assert.equal(s.records.get("ai-check:editor:" + task).passed, false);
 	}
 });
@@ -161,7 +167,7 @@ test("Llama classifies a specific field subset with low variability and honors e
 		const { input } = s.calls[0];
 		assert.equal(input.temperature, parameters.top_p ? undefined : (parameters.temperature ?? 0));
 		assert.equal(input.top_p, parameters.top_p);
-		assert.equal(input.max_tokens, 48);
+		assert.equal(input.max_tokens, undefined);
 		assert.match(input.messages[0].content, /"all" only/i);
 		assert.match(input.messages[0].content, /"required".*must/i);
 		assert.deepEqual(input.response_format.json_schema.properties.view.enum, [
@@ -200,7 +206,9 @@ test("a valid but wrong field selection fails the sample separately from a malfo
 
 test("Inkling allows reasoning before the strict field selection and rejects truncated answers", async () => {
 	const s = sample((input) =>
-		Response.json(completion({ view: "required" }, input.max_completion_tokens > 48 ? "stop" : "length")),
+		Response.json(
+			completion({ view: "required" }, input.max_completion_tokens === 48 ? "length" : "stop"),
+		),
 	);
 	const check = await s.run(inkling, "assistant");
 	assert.equal(check.passed, true);
@@ -210,12 +218,15 @@ test("Inkling allows reasoning before the strict field selection and rejects tru
 	assert.equal(input.response_format.json_schema.name, "studio_assistant");
 	assert.equal(input.response_format.json_schema.strict, true);
 	assert.deepEqual(input.response_format.json_schema.schema.required, ["view"]);
-	assert.equal(input.max_completion_tokens, 2048);
+	assert.equal(input.max_completion_tokens, undefined);
 	assert.equal(input.max_tokens, undefined);
 	assert.equal(input.reasoning_effort, "high");
 	await assert.rejects(s.run(inkling, "assistant", { max_tokens: 48 }), /your 48-token limit/);
 	assert.equal(s.calls.length, 2);
 	assert.equal(s.records.get("ai-check:editor:assistant").passed, false);
+	const higher = await s.run(inkling, "assistant", { max_tokens: 4096 });
+	assert.equal(higher.passed, true);
+	assert.equal(s.calls[2].input.max_completion_tokens, 4096);
 });
 
 test("GPT-OSS uses a supported effort without overriding a smaller cap or guessing an effort offline", async () => {
@@ -227,11 +238,13 @@ test("GPT-OSS uses a supported effort without overriding a smaller cap or guessi
 	assert.equal(input.temperature, 0.25);
 	assert.equal(input.response_format.json_schema.name, "studio_post");
 	assert.equal(options.returnRawResponse, undefined);
-	assert.equal(structuredInput(gpt, "post", { max_tokens: 2304, response_format: {} }).reasoning_effort, undefined);
+	assert.equal(structuredInput(gpt, "post", { max_tokens: 4096, response_format: {} }).reasoning_effort, undefined);
 	const offline = sample(() => completion({ view: "required" }), "binding", false);
 	await offline.run(inkling, "assistant");
 	assert.equal(offline.calls[0].input.reasoning_effort, undefined);
-	assert.equal(offline.calls[0].input.max_completion_tokens, 2048);
+	assert.equal(offline.calls[0].input.max_completion_tokens, undefined);
+	await offline.run(inkling, "assistant", { max_tokens: 4096 });
+	assert.equal(offline.calls[1].input.max_completion_tokens, 4096);
 	assert.equal(
 		structuredInput("@cf/google/gemma-4-26b-a4b-it", "post", { response_format: {} }).reasoning_effort,
 		undefined,
