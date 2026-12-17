@@ -1,11 +1,78 @@
 import { requestProfile } from "./ai-catalog.mjs";
 import { AbilityError } from "./registry.mjs";
 import { tokenLimit } from "./ai-options.mjs";
-import { fonts, spacing } from "./theme.mjs";
+import {
+	defaultThemePolicy,
+	fonts,
+	headingWeights,
+	radii,
+	resolveThemePolicy,
+	spacing,
+	typeScales,
+} from "./theme.mjs";
 import { completionIssue, structuredInput, structuredResponse } from "./ai-compat.mjs";
 export { defaultModel } from "./ai-compat.mjs";
 
 const string = { type: "string" };
+
+function themeSchemaProperties(policy = defaultThemePolicy) {
+	const resolved = resolveThemePolicy(policy);
+	return {
+		canvas: string,
+		surface: string,
+		sunken: string,
+		border: string,
+		ink: string,
+		muted: string,
+		link: string,
+		type: { type: "string", enum: Object.keys(fonts) },
+		typeScale: { type: "string", enum: Object.keys(typeScales) },
+		headingWeight: { type: "string", enum: Object.keys(headingWeights) },
+		radius: { type: "string", enum: Object.keys(radii) },
+		space: { type: "string", enum: Object.keys(spacing) },
+		...(resolved.allowActions ? { action: string, actionInk: string } : {}),
+		...(resolved.allowNight
+			? { nightCanvas: string, nightSurface: string, nightInk: string, nightLink: string }
+			: {}),
+	};
+}
+
+function themeInstructions(policy = defaultThemePolicy) {
+	const resolved = resolveThemePolicy(policy);
+	const lines = [
+		`Design a harmonious daylight palette and layout system for the existing site. Return all colors as #RRGGBB:`,
+		`- canvas: very light page background (relative luminance >= 0.80).`,
+		`- surface: very light card and input surface (relative luminance >= 0.80).`,
+		`- sunken: soft tinted panel surface (relative luminance >= 0.70).`,
+		`- border: subtle divider/card border harmonious with canvas.`,
+		`- ink: dark body and heading text.`,
+		`- muted: readable secondary/caption text.`,
+		`- link: dark accent for links, eyebrows and outline labels.`,
+		`ink, muted and link must each reach at least 4.5:1 contrast on canvas, surface and sunken.`,
+		`Pick type from site (original), editorial (serif headings), reader (serif body), classic (all serif), modern (humanist sans), system (system sans).`,
+		`Pick typeScale from compact, regular (site default), large.`,
+		`Pick headingWeight from regular (site default), refined, strong.`,
+		`Pick radius from sharp, subtle, rounded, soft.`,
+		`Pick space from compact, regular, generous for section spacing.`,
+	];
+	if (resolved.allowActions) {
+		lines.push(
+			`Also return action (primary button background) and actionInk (primary button text) as #RRGGBB with at least 4.5:1 contrast between actionInk and action, and keep action visually distinct from canvas.`,
+		);
+	} else {
+		lines.push(`Leave primary action button colors alone.`);
+	}
+	if (resolved.allowNight) {
+		lines.push(
+			`Also return nightCanvas (dark background, luminance <= 0.12), nightSurface (dark card surface, luminance <= 0.18), nightInk (light text) and nightLink (bright accent) as #RRGGBB, with nightInk and nightLink each reaching at least 4.5:1 contrast on both nightCanvas and nightSurface.`,
+		);
+	} else {
+		lines.push(`Leave dark/night section colors alone.`);
+	}
+	lines.push(`No CSS or markup.`);
+	return lines.join("\n");
+}
+
 const schemas = {
 	post: { title: string, excerpt: string, body: string },
 	excerpt: { excerpt: string },
@@ -25,13 +92,6 @@ const schemas = {
 				additionalProperties: false,
 			},
 		},
-	},
-	theme: {
-		canvas: string,
-		ink: string,
-		link: string,
-		type: { type: "string", enum: Object.keys(fonts) },
-		space: { type: "string", enum: Object.keys(spacing) },
 	},
 };
 const instructions = {
@@ -63,11 +123,6 @@ Write one or two concise sentences summarizing the page for a visitor. Aim for 1
 For keywords, return one string of distinct, relevant search phrases separated by commas, at most 500 characters.
 Use the words a visitor might search for. Avoid repetition and unrelated terms.
 Use single-line plain text in both fields. No HTML, Markdown, code or links.`,
-	theme: `Design a daylight palette for the existing site. Return canvas (very light near white),
-ink (dark body and heading text), link (dark accent for links and small labels), each as #RRGGBB.
-Both text colors need contrast of at least 4.5:1 on the canvas. Leave actions and night colors alone.
-Pick type from site (original), editorial (serif headings), reader (serif body), system (sans).
-Pick space from compact, regular, generous for section spacing. No CSS or markup.`,
 };
 
 export function draftPrompt({ draft, instructions: guidance }) {
@@ -120,12 +175,13 @@ export async function runModel(ai, model, input) {
 }
 
 export async function generate(ai, options, kind, prompt) {
-	const properties = schemas[kind];
+	const properties = kind === "theme" ? themeSchemaProperties(options.themePolicy) : schemas[kind];
+	const guidance = kind === "theme" ? themeInstructions(options.themePolicy) : instructions[kind];
 	const context = kind === "theme" ? JSON.stringify(options.baseTheme) : options.voice;
 	const profile = await requestProfile(ai, options);
 	const request = {
 		messages: [
-			{ role: "system", content: instructions[kind] + "\nSite context: " + (context ?? "") },
+			{ role: "system", content: guidance + "\nSite context: " + (context ?? "") },
 			{ role: "user", content: prompt.trim() },
 		],
 		response_format: {

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createPlugin } from "../index.mjs";
 import { defaults, tasks } from "../ai-options.mjs";
 import { defaultModel } from "../generate.mjs";
+import { themeExample } from "../examples.mjs";
 import { baseTheme } from "../theme.mjs";
 
 const small = "@cf/meta/llama-3-8b-instruct";
@@ -511,4 +512,62 @@ test("optional REST schema lookup reveals only supported controls for a selected
 	});
 	assert.deepEqual((await noSchema.call("settings/ai/model", { name: experimental })).controls, []);
 	assert.equal((await noSchema.check({ model: experimental })).passed, true);
+});
+
+test("theme model testing enforces opted-in 18-field schema, contrast checks and policy-scoped evidence", async () => {
+	const policy = { allowActions: true, allowNight: true };
+	const full = themeExample(policy);
+	let reply = baseTheme;
+	const { check, save, call, calls, kv } = fixture({
+		options: {
+			themePolicy: policy,
+			voice: "PRIVATE_VOICE",
+			baseTheme: { canvas: "#fefefe" },
+		},
+		run: () => ({ response: reply }),
+	});
+
+	assert.deepEqual((await call("settings/ai")).themePolicy, policy);
+
+	// A model that returns only the 12 daylight fields must fail when 18 fields are enabled.
+	await assert.rejects(check({ model: experimental, task: "theme" }), /theme format/i);
+	assert.equal(calls.length, 1);
+	const schema = calls[0].body.response_format.json_schema;
+	assert.equal(schema.required.length, 18);
+	for (const key of ["action", "actionInk", "nightCanvas", "nightSurface", "nightInk", "nightLink"]) {
+		assert.ok(schema.required.includes(key), `missing ${key} in model test schema`);
+	}
+	// Never send site voice or custom site baseTheme in synthetic model tests.
+	assert.doesNotMatch(JSON.stringify(calls[0].body), /PRIVATE_VOICE|#fefefe/i);
+
+	// A model that returns 18 fields with inaccessible action or night contrast fails the contrast check.
+	await kv.set("ai-test-limit:admin", 0);
+	reply = { ...full, action: "#f26b5b", actionInk: "#ffffff" };
+	await assert.rejects(check({ model: experimental, task: "theme" }), /contrast/i);
+
+	await kv.set("ai-test-limit:admin", 0);
+	reply = { ...full, nightCanvas: "#dddddd" };
+	await assert.rejects(check({ model: experimental, task: "theme" }), /contrast/i);
+
+	// A stale 12-field evidence record (no themePolicy) must not authorize saving an opted-in 18-field model.
+	const value = { ...defaults, overrides: { theme: experimental } };
+	await kv.set("ai-check:admin:theme", {
+		model: experimental,
+		task: "theme",
+		parameters: {},
+		passed: true,
+		at: Date.now(),
+		elapsed: 10,
+		source: "binding",
+		contract: undefined,
+	});
+	await assert.rejects(save(value), /Test the selected/);
+
+	// A valid 18-field response passes and authorizes saving.
+	await kv.set("ai-test-limit:admin", 0);
+	reply = full;
+	const passed = await check({ model: experimental, task: "theme" });
+	assert.equal(passed.passed, true);
+	assert.deepEqual(passed.themePolicy, policy);
+	await save(value);
 });

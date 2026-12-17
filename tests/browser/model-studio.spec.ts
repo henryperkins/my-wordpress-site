@@ -2087,3 +2087,189 @@ test("page search loads in the native saved-page sidebar without using inference
 	await panel.getByRole("button", { name: "Discard" }).click();
 	expect(attempts).toEqual([]);
 });
+
+test("expanded theme controls update preview tokens, harmonize surfaces, check WCAG contrast and enforce brand guardrails", async ({
+	page,
+}) => {
+	const { studio, button } = await openStudio(page);
+	const home = page.frameLocator('iframe[title="Homepage preview"]');
+	const cssVar = (name: string) =>
+		home.locator("html").evaluate((el, prop) => getComputedStyle(el).getPropertyValue(prop).trim(), name);
+
+	// Default Lakefront policy keeps action and night colors protected.
+	await expect(studio.getByText(/Primary action and night-section colors follow this site/)).toBeVisible();
+	await expect(studio.getByLabel("Primary button", { exact: true })).toHaveCount(0);
+	await expect(studio.getByLabel("Night canvas", { exact: true })).toHaveCount(0);
+
+	// Example applies cohesive daylight surfaces, borders, muted text, typography weight, corners and spacing.
+	await button("Try example").click();
+	await expect.poll(() => cssVar("--surface-canvas"), { timeout: 20_000 }).toBe("#fff9ee");
+	await expect.poll(() => cssVar("--surface-sunken")).toBe("#f5ebd8");
+	await expect.poll(() => cssVar("--border-default")).toBe("#dbc9ad");
+	await expect.poll(() => cssVar("--text-muted")).toBe("#655249");
+	await expect.poll(() => cssVar("--radius-lg")).toBe("8px");
+	await expect.poll(() => cssVar("--fw-extrabold")).toBe("600");
+	await expect.poll(() => cssVar("--section-y")).toBe("120px");
+	// Primary action button stays untouched under default policy.
+	expect((await cssVar("--action-primary-bg")).toLowerCase()).toBe("#f26b5b");
+
+	// Adjust typography scale, heading weight and corners directly.
+	const choose = async (label: string, option: string) => {
+		await studio.getByRole("combobox", { name: label }).click();
+		await page.getByRole("option", { name: option, exact: true }).click();
+	};
+	await choose("Type scale", "Large");
+	await choose("Heading weight", "Strong");
+	await choose("Corners", "Sharp");
+	await expect.poll(() => cssVar("--fs-body")).toBe("1.125rem");
+	await expect.poll(() => cssVar("--fw-extrabold")).toBe("800");
+	await expect.poll(() => cssVar("--radius-lg")).toBe("4px");
+
+	// Low-contrast secondary text triggers WCAG alert, disables Apply theme, and appears in Contrast check.
+	await studio.getByLabel("Secondary text", { exact: true }).fill("#b0b0b0");
+	await expect(studio.getByRole("alert")).toContainText("Secondary text");
+	await expect(button("Apply theme")).toBeDisabled();
+	await studio.locator("summary").filter({ hasText: "Contrast check" }).click();
+	await expect(studio.locator(".ms-contrast__list")).toContainText("Fail");
+
+	// Match surfaces derives accessible companion surfaces and restores passing AA contrast.
+	await button("Match surfaces").click();
+	await expect(studio.getByRole("alert")).toHaveCount(0);
+	await expect(studio.locator("summary").filter({ hasText: "Contrast check" })).toContainText("Passes AA");
+	await expect(button("Apply theme")).toBeEnabled();
+
+	await button("Discard").click();
+	await expect(button("Apply theme")).toBeDisabled();
+});
+
+test("preview links with disallowed action or night segments are rejected under default policy", async ({ page }) => {
+	const { studio } = await openStudio(
+		page,
+		"?studioPreview=v2-fff9ee-ffffff-f5ebd8-dbc9ad-34251f-655249-884016-editorial-regular-refined-subtle-generous-a-e59a3c-2a1d15",
+	);
+	await expect(studio.getByRole("alert")).toContainText("Invalid preview link");
+	await expect(studio.getByText("#F7FAF9", { exact: true })).toBeVisible();
+});
+
+test("opt-in theme policy unlocks primary action and night-section controls in the Theme tab", async ({ page }) => {
+	await page.route("**/model-studio/abilities/studio/get-theme/run", async (route) => {
+		const response = await route.fetch();
+		const body = await response.json();
+		body.data.result.policy = { allowActions: true, allowNight: true, nightSelector: '[data-theme="night"]' };
+		body.data.result.base = {
+			...body.data.result.base,
+			action: "#f26b5b",
+			actionInk: "#082a3a",
+			nightCanvas: "#082a3a",
+			nightSurface: "#0e394c",
+			nightInk: "#e3eef1",
+			nightLink: "#73afbc",
+		};
+		return route.fulfill({ response, json: body });
+	});
+
+	const { studio, button } = await openStudio(page);
+	const home = page.frameLocator('iframe[title="Homepage preview"]');
+	const cssVar = (name: string) =>
+		home.locator("html").evaluate((el, prop) => getComputedStyle(el).getPropertyValue(prop).trim(), name);
+
+	await expect(studio.getByLabel("Primary button", { exact: true })).toBeVisible();
+	await expect(studio.getByLabel("Button label", { exact: true })).toBeVisible();
+	await expect(studio.getByLabel("Night canvas", { exact: true })).toBeVisible();
+	await expect(studio.getByLabel("Night cards", { exact: true })).toBeVisible();
+	await expect(studio.getByLabel("Night text", { exact: true })).toBeVisible();
+	await expect(studio.getByLabel("Night links", { exact: true })).toBeVisible();
+	await expect(studio.getByText(/follow this site’s theme policy/)).toHaveCount(0);
+
+	await button("Try example").click();
+	await expect.poll(() => cssVar("--action-primary-bg"), { timeout: 20_000 }).toBe("#e59a3c");
+	await expect.poll(() => cssVar("--action-primary-fg")).toBe("#2a1d15");
+	await expect
+		.poll(() => home.locator("#model-studio-theme").textContent())
+		.toContain('[data-theme="night"]{--surface-canvas:#1e1612;');
+
+	// Low-contrast button label fails contrast audit and Match surfaces fixes it.
+	await studio.getByLabel("Button label", { exact: true }).fill("#ffffff");
+	await expect(studio.getByRole("alert")).toContainText("Button label");
+	await expect(button("Apply theme")).toBeDisabled();
+	await button("Match surfaces").click();
+	await expect(studio.getByRole("alert")).toHaveCount(0);
+	await expect(button("Apply theme")).toBeEnabled();
+});
+
+test("multi-page preview switches between discovered pages and generates a working copyable review link", async ({
+	page,
+}) => {
+	const { studio, button } = await openStudio(page);
+	const home = page.frameLocator('iframe[title="Homepage preview"]');
+
+	// Wait for the homepage iframe to load and populate discovered pages.
+	await expect
+		.poll(() => home.locator("html").evaluate((el) => getComputedStyle(el).getPropertyValue("--surface-canvas").trim()), {
+			timeout: 20_000,
+		})
+		.toBe("#f7faf9");
+
+	await button("Try example").click();
+	await expect.poll(() => home.locator("html").evaluate((el) => getComputedStyle(el).getPropertyValue("--surface-canvas").trim())).toBe("#fff9ee");
+
+	// Switch to Services discovered from site navigation and verify preview CSS injects into the new page.
+	await studio.getByRole("combobox", { name: "Preview page" }).click();
+	await page.getByRole("option", { name: "Services · /services", exact: true }).click();
+
+	const servicesFrame = page.frameLocator('iframe[title="Services preview"]');
+	await expect(studio.locator('iframe[title="Services preview"]')).toHaveAttribute("src", "/services");
+	await expect
+		.poll(
+			() =>
+				servicesFrame
+					.locator("html")
+					.evaluate((el) => getComputedStyle(el).getPropertyValue("--surface-canvas").trim()),
+			{ timeout: 20_000 },
+		)
+		.toBe("#fff9ee");
+	await expect(studio.getByText("Services (/services) at 1280px", { exact: false })).toBeVisible();
+
+	// Review link carries both the v2 theme tokens and the selected previewPage.
+	const shareInput = studio.getByLabel("Review link", { exact: true });
+	await expect(shareInput).toHaveValue(/studioPreview=v2-fff9ee-/);
+	await expect(shareInput).toHaveValue(/previewPage=%2Fservices/);
+	const reviewUrlText = await shareInput.inputValue();
+	const reviewUrl = new URL(reviewUrlText);
+	expect(reviewUrl.pathname).toBe("/_emdash/admin/plugins/model-studio/studio");
+	expect(reviewUrl.searchParams.get("previewPage")).toBe("/services");
+
+	// Copying the review link announces success without modifying the live site.
+	await button("Copy link").click();
+	await expect(studio.getByRole("status")).toContainText("Preview link copied.");
+
+	// Check zero horizontal overflow at 390px with the page switcher and review link bar visible.
+	await page.setViewportSize({ width: 390, height: 844 });
+	await expect.poll(() => studio.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+	await page.setViewportSize({ width: 1280, height: 900 });
+
+	// Opening the copied review link restores both the theme tokens and the /services preview page.
+	await openStudio(page, reviewUrl.search);
+	await expect(studio.getByText("Shared preview loaded.", { exact: false })).toBeVisible();
+	await expect(studio.locator('iframe[title="Services preview"]')).toHaveAttribute("src", "/services");
+	await expect
+		.poll(
+			() =>
+				page
+					.frameLocator('iframe[title="Services preview"]')
+					.locator("html")
+					.evaluate((el) => getComputedStyle(el).getPropertyValue("--surface-canvas").trim()),
+			{ timeout: 20_000 },
+		)
+		.toBe("#fff9ee");
+
+	// Public /services page remains untouched because nothing was applied.
+	await page.goto("/services", { timeout: 60_000 });
+	await expect(page.locator("#model-studio-theme")).toHaveCount(0);
+});
+
+test("invalid previewPage query parameters fail closed and keep the preview on the homepage", async ({ page }) => {
+	const { studio } = await openStudio(page, "?previewPage=%2F_emdash%2Fadmin");
+	await expect(studio.getByRole("alert")).toContainText("Invalid preview page link");
+	await expect(studio.locator('iframe[title="Homepage preview"]')).toHaveAttribute("src", "/");
+});

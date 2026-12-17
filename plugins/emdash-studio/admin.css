@@ -132,10 +132,95 @@
 .ms-studio .ms-color code {
 	margin-inline-start: auto;
 }
+.ms-studio .ms-theme-pair {
+	display: grid;
+	gap: 12px;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+}
+.ms-studio .ms-theme-pair > * {
+	min-width: 0;
+}
+.ms-studio .ms-contrast {
+	padding-block: 10px 0;
+}
+.ms-studio .ms-contrast__summary {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+.ms-studio .ms-contrast__list {
+	list-style: none;
+	margin: 10px 0 0;
+	padding: 0;
+	display: grid;
+	gap: 6px;
+}
+.ms-studio .ms-contrast__item {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+.ms-studio .ms-swatch {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: none;
+	width: 26px;
+	height: 22px;
+	border-radius: 4px;
+	border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+	font-size: 11px;
+	font-weight: 700;
+	line-height: 1;
+}
+.ms-studio .ms-contrast__label {
+	min-width: 0;
+	flex: 1;
+}
+.ms-studio .ms-contrast__meta {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	flex: none;
+}
 .ms-studio .ms-window {
 	padding: 14px;
 	position: sticky;
 	top: 14px;
+}
+.ms-studio .ms-preview-page {
+	flex: 1 1 170px;
+	min-width: 0;
+	max-width: 260px;
+}
+.ms-studio .ms-preview-footer {
+	display: grid;
+	gap: 8px;
+}
+.ms-studio .ms-share-bar {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: 8px;
+	align-items: center;
+}
+.ms-studio .ms-share-control {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: 8px;
+	align-items: center;
+	min-width: 0;
+}
+.ms-studio .ms-share-input {
+	min-width: 0;
+	width: 100%;
+	height: 30px;
+	padding-inline: 10px;
+	color: inherit;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 .ms-studio .ms-viewport {
 	height: clamp(410px, 64vh, 780px);
@@ -331,6 +416,13 @@
 	.ms-studio .ms-tabs [role="tab"] {
 		font-size: 12px;
 		padding-inline: 2px;
+	}
+	.ms-studio .ms-preview-page {
+		flex-basis: 100%;
+		max-width: none;
+	}
+	.ms-studio .ms-share-bar {
+		grid-template-columns: minmax(0, 1fr);
 	}
 	.ms-studio .ms-parameters {
 		grid-template-columns: minmax(0, 1fr);

@@ -411,7 +411,14 @@ export function AISettings({ onSaved, onDirty, onBusy }) {
 			model?.inspected === "failed" || model?.inspected === "catalog-only" || computed === undefined
 				? (check?.contract ?? computed)
 				: computed;
-		return matchesCheck(check, saved.source, models[task], draft.parameters[task], contract);
+		return matchesCheck(
+			check,
+			saved.source,
+			models[task],
+			draft.parameters[task],
+			contract,
+			task === "theme" ? saved.themePolicy : undefined,
+		);
 	};
 	const requireListing = changed.filter(
 		(task) => models[task] !== saved.siteModel || Object.keys(draft.parameters[task] ?? {}).length,

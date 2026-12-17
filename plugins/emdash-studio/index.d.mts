@@ -6,11 +6,70 @@ type Awaitable<T> = T | Promise<T>;
 type Permission = NonNullable<PluginRoute["permission"]>;
 type Theme = {
 	canvas: string;
+	surface: string;
+	sunken: string;
+	border: string;
 	ink: string;
+	muted: string;
 	link: string;
-	type: "site" | "editorial" | "reader" | "system";
+	type: "site" | "editorial" | "reader" | "classic" | "modern" | "system";
+	typeScale: "compact" | "regular" | "large";
+	headingWeight: "regular" | "refined" | "strong";
+	radius: "sharp" | "subtle" | "rounded" | "soft";
 	space: "compact" | "regular" | "generous";
+	action?: string;
+	actionInk?: string;
+	nightCanvas?: string;
+	nightSurface?: string;
+	nightInk?: string;
+	nightLink?: string;
 };
+type ThemeTokenSlot =
+	| "canvas"
+	| "surface"
+	| "sunken"
+	| "border"
+	| "borderSubtle"
+	| "ink"
+	| "muted"
+	| "link"
+	| "display"
+	| "body"
+	| "fsBody"
+	| "lhBody"
+	| "fsHero"
+	| "fsPageTitle"
+	| "fsSectionTitle"
+	| "fwBold"
+	| "fwExtrabold"
+	| "lsHeading"
+	| "radiusSm"
+	| "radiusMd"
+	| "radiusLg"
+	| "radiusXl"
+	| "radius2xl"
+	| "desktop"
+	| "mobile"
+	| "action"
+	| "actionHover"
+	| "actionInk"
+	| "nightCanvas"
+	| "nightSurface"
+	| "nightSunken"
+	| "nightBorder"
+	| "nightBorderSubtle"
+	| "nightInk"
+	| "nightMuted"
+	| "nightLink";
+export interface ThemePolicy {
+	allowActions?: boolean;
+	allowNight?: boolean;
+	nightSelector?: string;
+}
+export interface PreviewPage {
+	path: string;
+	label: string;
+}
 export interface StudioOptions {
 	adminEntry?: string;
 	model?: string;
@@ -19,8 +78,10 @@ export interface StudioOptions {
 	titleField?: string;
 	excerptField?: string | null;
 	bodyField?: string;
-	baseTheme?: Theme;
-	tokens?: Partial<Record<"canvas" | "ink" | "link" | "display" | "body" | "desktop" | "mobile", string[]>>;
+	baseTheme?: Partial<Theme>;
+	tokens?: Partial<Record<ThemeTokenSlot, string[]>>;
+	themePolicy?: ThemePolicy;
+	previewPages?: PreviewPage[];
 }
 
 interface AbilityInfo {

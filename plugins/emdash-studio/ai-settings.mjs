@@ -1,11 +1,11 @@
 import { hasPermission } from "@emdash-cms/auth";
 import { z } from "zod";
-import { theme } from "./abilities.mjs";
+import { themeSchema } from "./abilities.mjs";
 import { postSchema } from "./content.mjs";
 import { generate } from "./generate.mjs";
 import { completionIssue } from "./ai-compat.mjs";
 import { chooseView } from "./assistant.mjs";
-import { baseTheme, contrastProblem } from "./theme.mjs";
+import { contrastProblem, defaultThemePolicy, resolveBaseTheme, resolveThemePolicy } from "./theme.mjs";
 import { AbilityError } from "./registry.mjs";
 import { catalogService, checkModel, inspectModel } from "./ai-catalog.mjs";
 import {
@@ -31,7 +31,17 @@ const testInput = z.strictObject({
 const saveInput = z.strictObject({ revision: z.string().min(1).max(128).nullable(), value: preferences });
 const evidenceKey = (ctx, task) => "ai-check:" + ctx.user.id + ":" + task;
 
-async function testModel(ai, { model, task, parameters }, profile) {
+function syntheticThemePrompt(policy) {
+	return [
+		"Suggest a white canvas with white cards, soft light panels, dark text, dark secondary text, dark links, rounded corners and regular spacing.",
+		...(policy.allowActions ? ["Include a primary button color with a high-contrast button label."] : []),
+		...(policy.allowNight
+			? ["Include a dark night canvas, dark night cards, light night text and bright night links."]
+			: []),
+	].join(" ");
+}
+
+async function testModel(ai, { model, task, parameters }, profile, policy = defaultThemePolicy) {
 	// Never use site copy, author instructions, theme settings or an MCP session.
 	const sample = { ...parameters, max_tokens: tokenLimit(profile, parameters) };
 	if (task === "assistant") {
@@ -48,23 +58,25 @@ async function testModel(ai, { model, task, parameters }, profile) {
 		);
 		return view === "required" ? null : "wrong_view";
 	}
+	const resolvedPolicy = resolveThemePolicy(policy);
 	const prompt =
 		task === "post"
 			? "The library opens Monday. Return only JSON with title, excerpt and body. Use at most eight words per field."
-			: "Suggest a white canvas with dark text and regular spacing.";
+			: syntheticThemePrompt(resolvedPolicy);
 	const value = await generate(
 		ai,
 		{
 			model,
 			profile,
-			baseTheme,
+			baseTheme: resolveBaseTheme(undefined, resolvedPolicy),
+			themePolicy: resolvedPolicy,
 			parameters: sample,
 		},
 		task,
 		prompt,
 	);
 	if (task === "post") postSchema.parse(value);
-	else if (contrastProblem(theme.parse(value))) return "contrast";
+	else if (contrastProblem(themeSchema(resolvedPolicy).parse(value), resolvedPolicy)) return "contrast";
 	return null;
 }
 
@@ -142,6 +154,8 @@ async function checks(ctx) {
 
 export function aiRoutes(config, getAI) {
 	const catalog = config.catalog ?? catalogService();
+	const policy = resolveThemePolicy(config.themePolicy);
+	const publicPolicy = { allowActions: policy.allowActions, allowNight: policy.allowNight };
 	async function status(ctx) {
 		const [{ value, invalid }, ai] = await Promise.all([readPreferences(ctx), getAI()]);
 		return {
@@ -156,6 +170,7 @@ export function aiRoutes(config, getAI) {
 		return {
 			...record,
 			siteModel: config.model,
+			themePolicy: publicPolicy,
 			canInspect: typeof ai?.schema === "function",
 			source: ai?.source === "rest" ? "rest" : ai?.run ? "binding" : "offline",
 			checks: recent,
@@ -202,6 +217,7 @@ export function aiRoutes(config, getAI) {
 					elapsed: Date.now() - start,
 					source: listing.source,
 					contract: contractKey(profile),
+					...(task === "theme" && (policy.allowActions || policy.allowNight) ? { themePolicy: publicPolicy } : {}),
 				});
 				const controller = new AbortController();
 				let failure;
@@ -234,7 +250,7 @@ export function aiRoutes(config, getAI) {
 				let timedOut = false;
 				try {
 					const issue = await Promise.race([
-						testModel(sample, ctx.input, profile),
+						testModel(sample, ctx.input, profile, policy),
 						new Promise((_, reject) => {
 							timer = setTimeout(() => {
 								timedOut = true;
@@ -296,6 +312,7 @@ export function aiRoutes(config, getAI) {
 							model.name,
 							value.parameters[task],
 							contractKey(model),
+							task === "theme" ? policy : undefined,
 						);
 						if (matches ? !check.passed : model.support === "test")
 							throw new AbilityError("Test the selected model for " + task + " before saving.");

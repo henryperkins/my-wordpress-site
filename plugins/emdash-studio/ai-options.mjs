@@ -71,11 +71,17 @@ export function sameSettings(a, b) {
 	);
 }
 
-export function matchesCheck(check, source, model, parameters, contract) {
+export function matchesCheck(check, source, model, parameters, contract, themePolicy) {
+	const expectedActions = themePolicy?.allowActions === true;
+	const expectedNight = themePolicy?.allowNight === true;
+	const checkedActions = check?.themePolicy?.allowActions === true;
+	const checkedNight = check?.themePolicy?.allowNight === true;
 	return (
 		check?.model === model &&
 		check.source === source &&
 		check.contract === contract &&
+		checkedActions === expectedActions &&
+		checkedNight === expectedNight &&
 		Date.now() - check.at < testLifetime &&
 		sameParameters(check.parameters, parameters)
 	);

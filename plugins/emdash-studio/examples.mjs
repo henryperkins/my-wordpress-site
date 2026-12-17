@@ -1,5 +1,27 @@
+import { resolveThemePolicy } from "./theme.mjs";
+
 export const examples = {
-	theme: { canvas: "#fff9ee", ink: "#34251f", link: "#884016", type: "editorial", space: "generous" },
+	theme: {
+		canvas: "#fff9ee",
+		surface: "#ffffff",
+		sunken: "#f5ebd8",
+		border: "#dbc9ad",
+		ink: "#34251f",
+		muted: "#655249",
+		link: "#884016",
+		type: "editorial",
+		typeScale: "regular",
+		headingWeight: "refined",
+		radius: "subtle",
+		space: "generous",
+	},
+	themeAction: { action: "#e59a3c", actionInk: "#2a1d15" },
+	themeNight: {
+		nightCanvas: "#1e1612",
+		nightSurface: "#2c211b",
+		nightInk: "#f7efe4",
+		nightLink: "#e6a76c",
+	},
 	metadata: {
 		summary: "Learn how to test your contact form on a phone and check that enquiries and replies reach the right inbox.",
 		keywords: "contact form, email delivery, mobile testing, website enquiries",
@@ -30,3 +52,12 @@ export const examples = {
 		],
 	},
 };
+
+export function themeExample(policy) {
+	const resolved = resolveThemePolicy(policy);
+	return {
+		...examples.theme,
+		...(resolved.allowActions ? examples.themeAction : {}),
+		...(resolved.allowNight ? examples.themeNight : {}),
+	};
+}

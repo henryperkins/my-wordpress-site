@@ -10,21 +10,93 @@ import {
 	postSchema,
 	titlesSchema,
 } from "./content.mjs";
-import { colors, contrastProblem, fonts, previewPath, readTheme, spacing, themeCSS } from "./theme.mjs";
+import {
+	actionColors,
+	auditTheme,
+	contrastProblem,
+	coreColors,
+	defaultPreviewPages,
+	defaultThemePolicy,
+	fonts,
+	headingWeights,
+	nightColors,
+	normalizePreviewPath,
+	normalizeTheme,
+	previewPath,
+	radii,
+	resolveStoredTheme,
+	resolveThemePolicy,
+	spacing,
+	surfaceColors,
+	themeCSS,
+	typeScales,
+} from "./theme.mjs";
 
 export const themeKey = "state:theme";
 const hex = z.string().regex(/^#[a-fA-F0-9]{6}$/);
-export const theme = z.strictObject({
-	...Object.fromEntries(Object.keys(colors).map((key) => [key, hex])),
-	type: z.enum(Object.keys(fonts)),
-	space: z.enum(Object.keys(spacing)),
+
+function themeShape(policy = defaultThemePolicy, { partial = false } = {}) {
+	const resolved = resolveThemePolicy(policy);
+	const maybe = (schema) => (partial ? schema.optional() : schema);
+	return {
+		...Object.fromEntries(Object.keys(coreColors).map((key) => [key, hex])),
+		...Object.fromEntries(Object.keys(surfaceColors).map((key) => [key, maybe(hex)])),
+		type: z.enum(Object.keys(fonts)),
+		typeScale: maybe(z.enum(Object.keys(typeScales))),
+		headingWeight: maybe(z.enum(Object.keys(headingWeights))),
+		radius: maybe(z.enum(Object.keys(radii))),
+		space: z.enum(Object.keys(spacing)),
+		...(resolved.allowActions
+			? Object.fromEntries(Object.keys(actionColors).map((key) => [key, maybe(hex)]))
+			: {}),
+		...(resolved.allowNight
+			? Object.fromEntries(Object.keys(nightColors).map((key) => [key, maybe(hex)]))
+			: {}),
+	};
+}
+
+export function themeSchema(policy = defaultThemePolicy, options) {
+	return z.strictObject(themeShape(policy, options));
+}
+
+export const theme = themeSchema();
+
+const themePolicySchema = z.strictObject({
+	allowActions: z.boolean(),
+	allowNight: z.boolean(),
+	nightSelector: z.string(),
 });
+
+const previewPageSchema = z.strictObject({
+	path: z.string(),
+	label: z.string(),
+});
+
+const contrastCheckSchema = z.strictObject({
+	id: z.string(),
+	label: z.string(),
+	fg: hex,
+	bg: hex,
+	ratio: z.number(),
+	required: z.number(),
+	ok: z.boolean(),
+	grade: z.enum(["AAA", "AA", "Fail"]),
+});
+
 const revision = z.string().min(1).max(128).nullable();
 const change = { revision, confirmed: z.literal(true) };
 const read = { readonly: true, idempotent: true };
 const admin = "plugins:manage";
 
 export function studioAbilities(config, { getAI, purge }) {
+	const policy = resolveThemePolicy(config.themePolicy);
+	const fullTheme = themeSchema(policy);
+	const inputTheme = themeSchema(policy, { partial: true });
+	const previewInput = z.strictObject({
+		...themeShape(policy, { partial: true }),
+		page: z.string().max(200).optional(),
+	});
+
 	const registry = createAbilityRegistry();
 	registry.registerCategory({ slug: "content", label: "Content", description: "Generate post and page suggestions for review." });
 	registry.registerCategory({
@@ -46,7 +118,7 @@ export function studioAbilities(config, { getAI, purge }) {
 			mcp: true,
 			annotations: { destructive: true },
 			input: z.strictObject({ prompt: z.string().trim().min(1).max(3000) }),
-			output: kind === "post" ? postSchema : theme,
+			output: kind === "post" ? postSchema : fullTheme,
 			async execute(ctx, { prompt }) {
 				const options = await taskConfig(ctx, config, kind);
 				const ai = await getAI();
@@ -101,7 +173,7 @@ export function studioAbilities(config, { getAI, purge }) {
 		name: "studio/get-theme",
 		label: "Read theme",
 		category: "appearance",
-		description: "Read active overrides, original theme tokens, revision and Workers AI availability.",
+		description: "Read active overrides, original theme tokens, policy, preview pages, revision and Workers AI availability.",
 		permission: "plugins:read",
 		mcp: true,
 		annotations: read,
@@ -109,13 +181,16 @@ export function studioAbilities(config, { getAI, purge }) {
 		output: z.strictObject({
 			model: z.string(),
 			ready: z.boolean(),
-			active: theme.nullable(),
-			base: theme,
+			active: fullTheme.nullable(),
+			base: fullTheme,
 			tokens: z.record(z.string(), z.array(z.string())),
+			policy: themePolicySchema,
+			previewPages: z.array(previewPageSchema),
 			revision,
 		}),
 		async execute(ctx) {
 			const active = await ctx.kv.getVersioned(themeKey);
+			const stored = resolveStoredTheme(active?.value, { base: config.baseTheme, policy });
 			const { value, invalid } = await readPreferences(ctx);
 			const ai = await getAI();
 			return {
@@ -123,7 +198,9 @@ export function studioAbilities(config, { getAI, purge }) {
 				ready: !invalid && value.enabled && typeof ai?.run === "function",
 				base: config.baseTheme,
 				tokens: config.tokens,
-				active: readTheme(active?.value),
+				policy,
+				previewPages: config.previewPages ?? defaultPreviewPages,
+				active: stored?.theme ?? null,
 				revision: active?.revision ?? null,
 			};
 		},
@@ -134,17 +211,29 @@ export function studioAbilities(config, { getAI, purge }) {
 		label: "Preview theme",
 		category: "appearance",
 		description:
-			"Check contrast and return a relative EmDash admin review link and preview CSS. Share the link with the user. Saves nothing.",
+			"Check contrast across surfaces and return a relative EmDash admin review link and preview CSS. Share the link with the user. Saves nothing.",
 		permission: "plugins:read",
 		mcp: true,
 		annotations: read,
-		input: theme,
-		output: z.strictObject({ reviewPath: z.string(), css: z.string(), problem: z.string().nullable() }),
+		input: previewInput,
+		output: z.strictObject({
+			reviewPath: z.string(),
+			css: z.string(),
+			problem: z.string().nullable(),
+			checks: z.array(contrastCheckSchema),
+		}),
 		async execute(ctx, suggestion) {
+			const { page: requestedPage, ...themeInput } = suggestion;
+			const targetPage = requestedPage === undefined ? "/" : normalizePreviewPath(requestedPage);
+			if (!targetPage) throw new AbilityError("Choose a valid public page path to preview.");
+			const normalized = normalizeTheme(themeInput, config.baseTheme, policy);
+			if (!normalized) throw new AbilityError("Choose a valid palette, typography, corners and spacing.");
+			const audit = auditTheme(normalized, policy);
 			return {
-				reviewPath: previewPath(suggestion),
-				css: themeCSS(suggestion, config.tokens),
-				problem: contrastProblem(suggestion),
+				reviewPath: previewPath(normalized, policy, targetPage),
+				css: themeCSS(normalized, config.tokens, policy),
+				problem: audit.problem,
+				checks: audit.checks,
 			};
 		},
 	});
@@ -160,14 +249,19 @@ export function studioAbilities(config, { getAI, purge }) {
 			permission: admin,
 			mcp: false,
 			annotations: { destructive: true },
-			input: z.strictObject(reset ? change : { ...change, theme }),
-			output: z.strictObject({ active: theme.nullable(), revision: z.string(), warning: z.string().optional() }),
+			input: z.strictObject(reset ? change : { ...change, theme: inputTheme }),
+			output: z.strictObject({
+				active: fullTheme.nullable(),
+				revision: z.string(),
+				warning: z.string().optional(),
+			}),
 			async execute(ctx, input) {
-				const next = reset ? null : input.theme;
-				if (next) {
-					const issue = contrastProblem(next);
+				const next = reset ? null : normalizeTheme(input.theme, config.baseTheme, policy);
+				if (!reset) {
+					if (!next) throw new AbilityError("Choose a valid palette, typography, corners and spacing.");
+					const issue = contrastProblem(next, policy);
 					if (issue) throw new AbilityError(issue);
-					themeCSS(next, config.tokens);
+					themeCSS(next, config.tokens, policy);
 				}
 				const result = await ctx.kv.compareAndSet(themeKey, input.revision, next ?? {});
 				if (!result.applied)

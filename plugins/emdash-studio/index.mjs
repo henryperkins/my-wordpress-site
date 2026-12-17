@@ -6,7 +6,15 @@ import { assistantRoutes } from "./assistant.mjs";
 import { studioAbilities, themeKey } from "./abilities.mjs";
 export { createAbilityRegistry, AbilityError } from "./registry.mjs";
 import { defaultModel } from "./generate.mjs";
-import { baseTheme, contrastProblem, defaultTokens, readTheme, themeCSS } from "./theme.mjs";
+import {
+	defaultTokens,
+	legacyThemeCSS,
+	resolveBaseTheme,
+	resolvePreviewPages,
+	resolveStoredTheme,
+	resolveThemePolicy,
+	themeCSS,
+} from "./theme.mjs";
 
 const identity = { id: "model-studio", version: "0.1.0" };
 const adminEntry = "emdash-studio/admin";
@@ -33,15 +41,20 @@ async function workersAI() {
 
 // Runtime services are separate from Astro's serialized, non-secret descriptor options.
 export function createPlugin(options = {}, { getAI = workersAI, purge, registerAbilities, assistant } = {}) {
+	const themePolicy = resolveThemePolicy(options.themePolicy);
+	const resolvedBaseTheme = resolveBaseTheme(options.baseTheme, themePolicy);
+	const previewPages = resolvePreviewPages(options.previewPages);
 	const config = {
 		model: defaultModel,
-		baseTheme,
-		tokens: defaultTokens,
 		collection: "posts",
 		titleField: "title",
 		excerptField: "excerpt",
 		bodyField: "content",
 		...options,
+		tokens: options.tokens ?? defaultTokens,
+		themePolicy,
+		baseTheme: resolvedBaseTheme,
+		previewPages,
 		catalog: catalogService(),
 	};
 	const registry = studioAbilities(config, { getAI, purge });
@@ -71,13 +84,19 @@ export function createPlugin(options = {}, { getAI = workersAI, purge, registerA
 		hooks: {
 			"page:fragments": async (event, ctx) => {
 				if (event.page.path.startsWith("/_emdash/")) return null;
-				const theme = readTheme(await ctx.kv.get(themeKey));
-				if (!theme || contrastProblem(theme)) return null;
+				const stored = resolveStoredTheme(await ctx.kv.get(themeKey), {
+					base: config.baseTheme,
+					policy: config.themePolicy,
+				});
+				if (!stored) return null;
+				const css = stored.legacy
+					? legacyThemeCSS(stored.raw, config.tokens)
+					: themeCSS(stored.theme, config.tokens, config.themePolicy);
 				return {
 					kind: "html",
 					placement: "head",
 					key: "model-studio-theme",
-					html: '<style id="model-studio-theme">' + themeCSS(theme, config.tokens) + "</style>",
+					html: '<style id="model-studio-theme">' + css + "</style>",
 				};
 			},
 		},
