@@ -9,7 +9,7 @@ const words = (text) =>
 		.replace(/[’']/g, "")
 		.match(/[\p{L}\p{N}]+/gu) ?? [];
 const mediaPattern =
-	/\b(images?|photos?|photographs?|pictures?|pics?|uploads?|media|library|thumbnails?|attachments?|screenshots?|galler(?:y|ies)|videos?|files?|previews?|captions?|filenames?|landscape|portrait|alt(?:ernative)?(?:[- ]?text)?|jpe?g|webp|png|gif|avif|svg|assets?|illustrations?|graphics?)\b/i;
+	/\b(images?|photos?|photographs?|pictures?|pics?|uploads?|media|library|thumbnails?|attachments?|screenshots?|galler(?:y|ies)|videos?|files?|captions?|filenames?|landscape|portrait|alt(?:ernative)?(?:[- ]?text)?|jpe?g|webp|png|gif|avif|svg|assets?|illustrations?|graphics?)\b/i;
 const fieldPattern = /\b(fields?|schema|post types?)\b/i;
 const changePattern =
 	/\b(add|use|place|insert|set|make|assign|change|replace|write|generate|upload|edit|crop|delete|remove|update|rename|fix|attach|publish|save|apply|move|create|embed|put)\b/i;
@@ -31,17 +31,18 @@ export function classifyTurn(text, topic = "fields") {
 	// A checked-set size isn't a selection. Deliberately count ambiguous
 	// ordinals here as references, then ask the editor to resolve them.
 	const withoutCount = normalized.replace(/\bfrom (those|these) \d+\b/g, "");
-	const wantsDetail =
-		/\b(details?|inspect|preview)\b/.test(normalized) ||
-		/\b\d+(?:st|nd|rd|th)?\b/.test(withoutCount) ||
-		ordinalWords.some((word) => tokens.includes(word));
+	const ordinalReference =
+		/\b\d+(?:st|nd|rd|th)?\b/.test(withoutCount) || ordinalWords.some((word) => tokens.includes(word));
+	const wantsDetail = /\b(details?|inspect|previews?)\b/.test(normalized) || ordinalReference;
 	const pronoun = /\b(it|its|them|these|those|this|that|one)\b/.test(normalized);
 	const edit = changePattern.test(normalized);
 	if (fieldPattern.test(normalized)) {
+		const selection = /\b(results?|selections?|matches)\b/.test(normalized);
 		return media ||
-			wantsDetail ||
-			/\b(results?|selections?|matches)\b/.test(normalized) ||
-			(pronoun && (topic === "media" || edit))
+			selection ||
+			(pronoun && (topic === "media" || edit)) ||
+			(ordinalReference && /\b(one|them|it)\b/.test(normalized)) ||
+			(wantsDetail && edit)
 			? "clarify"
 			: "fields";
 	}

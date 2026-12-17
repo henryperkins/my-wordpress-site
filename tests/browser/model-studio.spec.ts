@@ -208,6 +208,71 @@ test("mobile assistant keeps denied questions editable and the existing examples
 	await expect(studio.getByLabel("Title")).not.toHaveValue("");
 });
 
+test("production Assistant keeps field copy and topic when image browsing is unavailable", async ({ page }) => {
+	const asks: Request[] = [];
+	await page.route("**/model-studio/assistant**", (route) => {
+		const request = route.request();
+		const path = new URL(request.url()).pathname;
+		if (path.endsWith("/assistant")) {
+			return route.fulfill({
+				json: {
+					success: true,
+					data: { source: "example", mediaSource: null, accessKey: "production", canUseAI: false },
+				},
+			});
+		}
+		if (path.endsWith("/assistant/ask")) {
+			asks.push(request);
+			const { question } = request.postDataJSON();
+			return route.fulfill({
+				json: {
+					success: true,
+					data:
+						question === "Publish the post"
+							? { view: "unsupported" }
+							: {
+									source: "example",
+									collection: "posts",
+									tool: "schema_get_collection",
+									view: "required",
+									fields: [
+										{
+											slug: "title",
+											label: "Title",
+											type: "string",
+											required: true,
+											mapped: "title",
+										},
+									],
+								},
+				},
+			});
+		}
+		return route.continue();
+	});
+	const { studio, button } = await openStudio(page);
+	await button("Assistant").click();
+	await expect(studio.getByText("Example library", { exact: true })).toHaveCount(0);
+	const question = studio.getByRole("textbox", { name: "Question" });
+	const log = studio.getByRole("log");
+	await question.fill("Show post fields and images");
+	await question.press("Enter");
+	await expect(log.getByText(/Ask about post fields only/)).toBeVisible();
+	await expect(log.getByText(/Choose one topic/)).toHaveCount(0);
+	await question.fill("Recent images");
+	await question.press("Enter");
+	await expect(log.getByText(/Image browsing isn’t connected/)).toBeVisible();
+	await expect(studio.getByRole("heading", { name: "Post fields", exact: true })).toBeVisible();
+	await question.fill("Which ones are required?");
+	await question.press("Enter");
+	await expect(log.getByText("Required fields (1)")).toBeVisible();
+	expect(asks).toHaveLength(1);
+	await question.fill("Publish the post");
+	await question.press("Enter");
+	await expect(log.getByText(/I can explain post fields\. I can’t make changes\./)).toBeVisible();
+	await expect(log.getByText(/help find images/)).toHaveCount(0);
+});
+
 test("AI interpretation is opt-in and a disconnected assistant never offers site reads", async ({ page }) => {
 	// Simulate availability and intercept inference before the page loads. No quota is used.
 	await page.route("**/model-studio/abilities/studio/get-theme/run", async (route) => {
@@ -282,12 +347,18 @@ async function mockDashboard(
 		failSecondTest = false,
 		staleRefresh = false,
 		discovery = false,
+		invalid = false,
+		initialValue = initial,
+		catalogOnly = false,
+		failInspectionTimes = 0,
 	} = {},
 ) {
 	let revision = "first";
-	let value = initial;
+	let value = initialValue;
+	let invalidStored = invalid;
 	let checks = {};
 	let tested = 0;
+	let inspectionFailures = failInspectionTimes;
 	const requests: Request[] = [];
 	const capabilities = {
 		format: "named",
@@ -304,7 +375,10 @@ async function mockDashboard(
 		support: ["supported", "supported", "test", "unsupported"][index],
 		requiresPaidAccess: name === candidate,
 		vision: discovery && name === candidate,
-		controls: index < 2 ? ["temperature", "top_p", "max_tokens"] : [],
+		controls:
+			index < 2
+				? ["temperature", "top_p", "frequency_penalty", "presence_penalty", "max_tokens"]
+				: [],
 	}));
 	await page.route("**/model-studio/ai/status", (route) =>
 		route.fulfill({
@@ -335,11 +409,18 @@ async function mockDashboard(
 				stale: staleRefresh && url.searchParams.has("refresh"),
 			});
 		if (action === "/model") {
-			return json(
-				url.searchParams.get("name") === candidate
-					? { controls, ranges, capabilities, schemaFound: true, vision: true }
-					: { controls: [] },
-			);
+			if (url.searchParams.get("name") === candidate) {
+				if (inspectionFailures > 0) {
+					inspectionFailures--;
+					return route.fulfill({
+						status: 503,
+						json: { success: false, error: { message: "Inspection unavailable" } },
+					});
+				}
+				if (catalogOnly) return json({ controls: [], capabilities, schemaFound: false });
+				return json({ controls, ranges, capabilities, schemaFound: true, vision: true });
+			}
+			return json({ controls: [] });
 		}
 		if (action === "/test") {
 			const { model, task, parameters } = request.postDataJSON();
@@ -372,6 +453,7 @@ async function mockDashboard(
 				});
 			value = request.postDataJSON().value;
 			revision = "next";
+			invalidStored = false;
 			return json({ value, revision });
 		}
 		return json({
@@ -381,6 +463,7 @@ async function mockDashboard(
 			checks,
 			canInspect: discovery,
 			source: connected ? "binding" : "offline",
+			...(invalidStored ? { invalid: true } : {}),
 		});
 	});
 	const ui = await openStudio(page);
@@ -536,11 +619,130 @@ test("the dashboard is hidden without the native manage permission", async ({ pa
 	await button("Abilities").click();
 	await expect(studio.locator("details")).toHaveCount(6);
 	await expect(button("Settings")).toHaveCount(0);
+	await button("Theme").click();
+	await expect(button("Apply theme")).toBeDisabled();
+	if (await button("Restore original theme").count())
+		await expect(button("Restore original theme")).toBeDisabled();
 	await button("Post draft").click();
 	await studio.getByLabel("Article brief").fill("An example");
 	await expect(button("Generate post")).toBeDisabled();
 	await expect(studio.getByText(/Generation requires plugin management access/)).toBeVisible();
 	expect(requests).toHaveLength(0);
+});
+
+test("numeric controls preserve decimal and negative keystrokes", async ({ page }) => {
+	const { studio, button, writes } = await mockDashboard(page);
+	await button("Settings").click();
+	const theme = studio.getByRole("region", { name: "Theme suggestions" });
+	await theme.getByText("Advanced controls").click();
+	const temperature = theme.getByLabel("Temperature");
+	await temperature.click();
+	await temperature.pressSequentially("0.05");
+	await expect(temperature).toHaveValue("0.05");
+	const topP = theme.getByLabel("Top-p");
+	await topP.click();
+	await topP.pressSequentially("0.05");
+	await expect(topP).toHaveValue("0.05");
+	const frequency = theme.getByLabel("Frequency penalty");
+	await frequency.click();
+	await frequency.pressSequentially("-0.5");
+	await expect(frequency).toHaveValue("-0.5");
+	const presence = theme.getByLabel("Presence penalty");
+	await presence.click();
+	await presence.pressSequentially("-0.05");
+	await expect(presence).toHaveValue("-0.05");
+	await expect(theme.getByText(/9,007,199,254,740,991/)).toHaveCount(0);
+	await button("Save settings").click();
+	await expect(studio.getByText(/Settings saved/)).toBeVisible();
+	expect(writes().at(-1)?.postDataJSON().value.parameters.theme).toEqual({
+		temperature: 0.05,
+		top_p: 0.05,
+		frequency_penalty: -0.5,
+		presence_penalty: -0.05,
+	});
+});
+
+test("invalid stored settings keep Save available without no-op reset buttons", async ({ page }) => {
+	const { studio, button, writes } = await mockDashboard(page, { invalid: true });
+	await button("Settings").click();
+	await expect(studio.getByRole("alert")).toContainText(/invalid/i);
+	await expect(button("Save settings")).toBeEnabled();
+	await expect(button("Discard")).toBeDisabled();
+	await expect(button("Restore defaults")).toBeDisabled();
+	await button("Save settings").click();
+	await expect(studio.getByText(/Settings saved/)).toBeVisible();
+	expect(writes()[0].postDataJSON()).toEqual({ revision: "first", value: initial });
+});
+
+test("Restore defaults inspects the site model when it was not selected", async ({ page }) => {
+	const { studio, button, requests } = await mockDashboard(page, {
+		discovery: true,
+		initialValue: { ...initial, model: selectedModel },
+	});
+	await button("Settings").click();
+	const siteModelCalls = () =>
+		requests.filter(
+			(request) =>
+				new URL(request.url()).pathname.endsWith("/settings/ai/model") &&
+				new URL(request.url()).searchParams.get("name") === siteModel,
+		);
+	expect(siteModelCalls()).toHaveLength(0);
+	await button("Restore defaults").click();
+	await expect.poll(() => siteModelCalls().length).toBe(1);
+	await expect(studio.getByRole("region", { name: "Default model" })).toContainText(siteModel);
+});
+
+test("catalog-only inspection is shown once without refetching on reselection", async ({ page }) => {
+	const { studio, button, requests } = await mockDashboard(page, {
+		discovery: true,
+		catalogOnly: true,
+	});
+	await button("Settings").click();
+	const assistant = studio.getByRole("region", { name: "Assistant" });
+	const candidateCalls = () =>
+		requests.filter(
+			(request) =>
+				new URL(request.url()).pathname.endsWith("/settings/ai/model") &&
+				new URL(request.url()).searchParams.get("name") === candidate,
+		);
+	const choose = async (name: string) => {
+		await assistant.getByRole("button", { name: "Change" }).click();
+		await page.getByRole("dialog").getByRole("button", { name: "Choose " + name }).click();
+	};
+	await choose(candidate);
+	await expect(assistant).toContainText("Catalog information only");
+	expect(candidateCalls()).toHaveLength(1);
+	await choose(selectedModel);
+	await expect(assistant).toContainText(selectedModel);
+	await choose(candidate);
+	await expect(assistant).toContainText("Catalog information only");
+	expect(candidateCalls()).toHaveLength(1);
+});
+
+test("network inspection failures do not look like catalog-only and retry after a passing test", async ({
+	page,
+}) => {
+	const { studio, button, requests } = await mockDashboard(page, {
+		discovery: true,
+		failInspectionTimes: 1,
+	});
+	await button("Settings").click();
+	const slot = studio.getByRole("region", { name: "Assistant" });
+	await slot.getByRole("button", { name: "Change" }).click();
+	await page.getByRole("dialog").getByRole("button", { name: "Choose " + candidate }).click();
+	await expect(slot).not.toContainText("Catalog information only");
+	const candidateCalls = () =>
+		requests.filter(
+			(request) =>
+				new URL(request.url()).pathname.endsWith("/settings/ai/model") &&
+				new URL(request.url()).searchParams.get("name") === candidate,
+		);
+	expect(candidateCalls()).toHaveLength(1);
+	await slot.getByRole("button", { name: "Test model" }).click();
+	await page.getByRole("dialog").getByRole("button", { name: "Run test" }).click();
+	await expect(slot.getByText(/Sample passed/)).toBeVisible();
+	await expect.poll(() => candidateCalls().length).toBe(2);
+	await expect(slot).toContainText("Named JSON schema");
 });
 
 test("a failed retest or a stale catalog cannot approve a changed assignment", async ({ page }) => {
@@ -921,6 +1123,25 @@ test("media assistant leaves the saved-post sidebar and embedded blocks alone", 
 	]);
 	expect(await draft.evaluate((d) => d.snapshot.content)).toEqual([{ _type: "image", asset: "fixture" }]);
 	check(["recent"]);
+});
+
+test("saved-post sidebar re-reads the revision after a stale patch race", async ({ page }) => {
+	await openStudio(page);
+	const draft = await page.evaluateHandle(
+		async (path) => (await import(path)).mount(),
+		"/tests/browser/fixtures/model-studio-sidebar.jsx",
+	);
+	const panel = page.getByRole("complementary", { name: "Mock saved post" });
+	await panel.getByRole("button", { name: "Try example" }).click();
+	await panel.getByText("Review title", { exact: true }).click();
+	await draft.evaluate((d) => (d.snapshot.staleOnPatch = true));
+	await panel.getByRole("button", { name: "Replace selected" }).click();
+	await expect(panel.getByRole("alert")).toContainText("post changed");
+	expect(await draft.evaluate((d) => d.snapshot.revision)).toBe(2);
+	await panel.getByText("Review title", { exact: true }).click();
+	await panel.getByRole("button", { name: "Replace selected" }).click();
+	await expect(panel.getByRole("status")).toContainText("updated");
+	expect(await draft.evaluate((d) => d.calls[1].options)).toEqual({ expectedRevision: 2 });
 });
 
 test("media assistant separates field context and asks again after the visible order changes", async ({ page }) => {

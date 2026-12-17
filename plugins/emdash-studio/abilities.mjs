@@ -68,11 +68,11 @@ export function studioAbilities(config, { getAI, purge }) {
 		}),
 		async execute(ctx) {
 			const active = await ctx.kv.getVersioned(themeKey);
-			const { value } = await readPreferences(ctx);
+			const { value, invalid } = await readPreferences(ctx);
 			const ai = await getAI();
 			return {
 				model: value.model ?? config.model,
-				ready: value.enabled && typeof ai?.run === "function",
+				ready: !invalid && value.enabled && typeof ai?.run === "function",
 				base: config.baseTheme,
 				tokens: config.tokens,
 				active: readTheme(active?.value),

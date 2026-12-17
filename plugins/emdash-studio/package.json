@@ -3,13 +3,21 @@
   "version": "0.1.0",
   "description": "Review Workers AI post drafts and preview design tokens in EmDash",
   "type": "module",
+  "types": "./index.d.mts",
   "exports": {
-    ".": "./index.mjs",
-    "./admin": "./admin.jsx"
+    ".": {
+      "types": "./index.d.mts",
+      "default": "./index.mjs"
+    },
+    "./admin": {
+      "types": "./admin.d.mts",
+      "default": "./admin.jsx"
+    }
   },
   "files": [
     "*.mjs",
     "index.d.mts",
+    "admin.d.mts",
     "admin.jsx",
     "assistant.jsx",
     "media-results.jsx",

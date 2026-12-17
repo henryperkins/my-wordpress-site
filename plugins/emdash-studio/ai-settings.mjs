@@ -143,10 +143,10 @@ async function checks(ctx) {
 export function aiRoutes(config, getAI) {
 	const catalog = config.catalog ?? catalogService();
 	async function status(ctx) {
-		const [{ value }, ai] = await Promise.all([readPreferences(ctx), getAI()]);
+		const [{ value, invalid }, ai] = await Promise.all([readPreferences(ctx), getAI()]);
 		return {
-			enabled: value.enabled,
-			ready: value.enabled && typeof ai?.run === "function",
+			enabled: !invalid && value.enabled,
+			ready: !invalid && value.enabled && typeof ai?.run === "function",
 			models: resolveModels(config.model, value),
 			canManage: hasPermission(ctx.user, admin.permission),
 		};
@@ -184,7 +184,8 @@ export function aiRoutes(config, getAI) {
 			async handler(ctx) {
 				if (!ctx.user?.id) throw new AbilityError("Sign in to test a model.", 403);
 				const { task, model, parameters } = ctx.input;
-				const { value } = await readPreferences(ctx);
+				const { value, invalid } = await readPreferences(ctx);
+				if (invalid) throw new AbilityError("Invalid Workers AI settings. Check the stored configuration.", 500);
 				if (!value.enabled) throw new AbilityError("Enable Workers AI and save before testing.", 403);
 				const ai = await getAI();
 				if (!ai?.run) throw new AbilityError("Connect Workers AI before testing.", 503);
@@ -230,11 +231,15 @@ export function aiRoutes(config, getAI) {
 					},
 				};
 				let timer;
+				let timedOut = false;
 				try {
 					const issue = await Promise.race([
 						testModel(sample, ctx.input, profile),
 						new Promise((_, reject) => {
-							timer = setTimeout(() => reject(new Error()), 45000);
+							timer = setTimeout(() => {
+								timedOut = true;
+								reject(new Error());
+							}, 45000);
 						}),
 					]);
 					if (issue) {
@@ -242,10 +247,11 @@ export function aiRoutes(config, getAI) {
 						throw failure;
 					}
 				} catch {
+					clearTimeout(timer);
 					controller.abort();
 					// A later failure invalidates a previous pass without changing site preferences.
 					await ctx.kv.set(evidenceKey(ctx, task), outcome(false));
-					if (Date.now() - start >= 45000) throw new AbilityError("Workers AI did not respond in time.", 504);
+					if (timedOut) throw new AbilityError("Workers AI did not respond in time.", 504);
 					throw failure ?? sampleFailure(null, ctx.input, profile);
 				} finally {
 					clearTimeout(timer);
@@ -270,7 +276,11 @@ export function aiRoutes(config, getAI) {
 					(task) => after[task] !== config.model || Object.keys(value.parameters[task] ?? {}).length,
 				);
 				const newDefault = value.model && value.model !== current.value.model;
-				const tuned = value.enabled ? tasks.filter((task) => Object.keys(value.parameters[task] ?? {}).length) : [];
+				// Re-enabling preserves unchanged tuning until the admin edits or tests it.
+				const tuned =
+					value.enabled && current.value.enabled
+						? tasks.filter((task) => Object.keys(value.parameters[task] ?? {}).length)
+						: [];
 				if (changed.length || newDefault || tuned.length) {
 					const ai = await getAI();
 					const listing = await catalog(ai);

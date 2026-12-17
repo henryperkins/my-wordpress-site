@@ -28,13 +28,15 @@ export async function readPreferences(ctx) {
 	const record = await ctx.settings?.getVersioned(settingsKey);
 	if (!record) return { value: defaults, revision: null };
 	const parsed = preferences.safeParse(record.value);
-	if (!parsed.success) throw new AbilityError("Invalid Workers AI settings. Check the stored configuration.", 500);
+	if (!parsed.success)
+		return { value: defaults, revision: record.revision ?? null, invalid: true };
 	return { value: parsed.data, revision: record.revision };
 }
 
 // Resolve on every request, including editor and MCP invocations. Never mutate the descriptor.
 export async function taskConfig(ctx, config, task) {
-	const { value } = await readPreferences(ctx);
+	const { value, invalid } = await readPreferences(ctx);
+	if (invalid) throw new AbilityError("Invalid Workers AI settings. Check the stored configuration.", 500);
 	if (!value.enabled) throw new AbilityError("Workers AI is disabled in Model Studio settings.", 403);
 	return { ...config, model: resolveModels(config.model, value)[task], parameters: value.parameters[task] };
 }

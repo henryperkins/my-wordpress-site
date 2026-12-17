@@ -64,7 +64,8 @@ function ModelDetails({ model, t, params }) {
 		const label = reasoning.mandatory ? t("Reasoning required") : t("Reasoning");
 		summary.push(label + " · " + (level ? t(effortLabels[level]) : t("Provider default")));
 	}
-	if (model.inspected && !model.schemaFound && !model.ranges) summary.push(t("Catalog information only"));
+	if (model.inspected && model.inspected !== "failed" && !model.schemaFound && !model.ranges)
+		summary.push(t("Catalog information only"));
 	return summary.length ? <p className="text-xs text-kumo-subtle">{summary.join(" · ")}</p> : null;
 }
 
@@ -82,20 +83,25 @@ async function request(path, body) {
 	return parseApiResponse(response);
 }
 
-async function inspectSelection(listing, record, choices) {
+async function inspectSelection(listing, record, choices, retry = false) {
 	if (!record.canInspect || listing.stale) return listing;
 	const selected = new Set([
 		choices.model ?? record.siteModel,
 		...Object.values(resolveModels(record.siteModel, choices)),
 	]);
 	const pending = listing.models.filter(
-		(m) => selected.has(m.name) && !m.inspected && ["supported", "test"].includes(m.support),
+		(m) =>
+			selected.has(m.name) &&
+			["supported", "test"].includes(m.support) &&
+			(m.inspected === undefined || (retry && m.inspected === "failed")),
 	);
 	if (!pending.length) return listing;
 	const details = await Promise.all(
 		pending.map(async (m) => {
 			const info = await request("/model?name=" + encodeURIComponent(m.name)).catch(() => null);
-			if (!info || (info.capabilities && info.schemaFound !== true)) return { ...m, inspected: false };
+			if (!info) return { ...m, inspected: "failed" };
+			if (info.capabilities && info.schemaFound !== true)
+				return { ...m, ...info, capabilities: info.capabilities, inspected: "catalog-only" };
 			return {
 				...m,
 				...info,
@@ -220,6 +226,39 @@ function Catalog({ listing, slot, selected, canTest, onChoose, t }) {
 	);
 }
 
+function NumericControl({ label, min, max, step, placeholder, description, value, onChange, t }) {
+	const [text, setText] = React.useState(() => (value == null ? "" : String(value)));
+	const lastValue = React.useRef(value);
+	React.useEffect(() => {
+		if (Object.is(value, lastValue.current)) return;
+		lastValue.current = value;
+		setText((current) => {
+			const parsed = current === "" ? undefined : Number(current);
+			return Object.is(parsed, value) ? current : value == null ? "" : String(value);
+		});
+	}, [value]);
+	return (
+		<Input
+			type="number"
+			label={t(label)}
+			min={min}
+			max={max}
+			step={step}
+			placeholder={placeholder}
+			description={description}
+			value={text}
+			onChange={(event) => {
+				if (event.target.validity?.badInput) return;
+				const next = event.target.value;
+				setText(next);
+				if (next === "") return onChange(undefined);
+				const parsed = Number(next);
+				if (Number.isFinite(parsed)) onChange(parsed);
+			}}
+		/>
+	);
+}
+
 function Parameters({ task, model, value, onChange, t }) {
 	const reasoning = model.capabilities?.reasoning;
 	const canReason = model.controls.includes("reasoning_effort") && reasoning?.choices.length;
@@ -274,18 +313,24 @@ function Parameters({ task, model, value, onChange, t }) {
 								: key === "max_tokens"
 									? tokenLimit(model)
 									: model.capabilities?.defaults?.[key];
+						const description =
+							max === Number.MAX_SAFE_INTEGER
+								? "≥ " + min.toLocaleString()
+								: min === max
+									? min.toLocaleString()
+									: min.toLocaleString() + " – " + max.toLocaleString();
 						return (
-							<Input
+							<NumericControl
 								key={key}
-								type="number"
-								label={t(label)}
+								label={label}
 								min={min}
 								max={max}
 								step={step}
 								placeholder={fallback == null ? t("Default") : String(fallback)}
-								description={min.toLocaleString() + " – " + max.toLocaleString()}
-								value={value[key] ?? ""}
-								onChange={(e) => change(key, e.target.value === "" ? undefined : Number(e.target.value))}
+								description={description}
+								value={value[key]}
+								onChange={(v) => change(key, v)}
+								t={t}
 							/>
 						);
 					})}
@@ -311,7 +356,7 @@ export function AISettings({ onSaved, onDirty, onBusy }) {
 	const [picker, setPicker] = React.useState(null);
 	const [test, setTest] = React.useState(null);
 	const form = React.useRef(null);
-	const dirty = !!draft && !sameSettings(saved.value, draft);
+	const dirty = !!saved && !!draft && (saved.invalid === true || !sameSettings(saved.value, draft));
 	React.useEffect(() => {
 		onDirty(dirty);
 	}, [dirty]);
@@ -362,7 +407,10 @@ export function AISettings({ onSaved, onDirty, onBusy }) {
 		const check = saved.checks[task];
 		const model = find(models[task]);
 		const computed = contractKey(model);
-		const contract = model?.inspected === false || computed === undefined ? (check?.contract ?? computed) : computed;
+		const contract =
+			model?.inspected === "failed" || model?.inspected === "catalog-only" || computed === undefined
+				? (check?.contract ?? computed)
+				: computed;
 		return matchesCheck(check, saved.source, models[task], draft.parameters[task], contract);
 	};
 	const requireListing = changed.filter(
@@ -379,11 +427,20 @@ export function AISettings({ onSaved, onDirty, onBusy }) {
 		const model = find(models[task]);
 		return !!model && !!tuningProblem(model, draft.parameters[task]);
 	};
-	const invalidSettings = tasks.some((task) => (draft.enabled || changed.includes(task)) && invalid(task));
+	const invalidSettings = tasks.some((task) => {
+		if (!invalid(task)) return false;
+		if (draft.enabled && !saved.value.enabled) return changed.includes(task);
+		return draft.enabled || changed.includes(task);
+	});
 	function edit(next) {
 		setError("");
 		setNotice("");
 		setDraft(next);
+	}
+	function restore(next) {
+		edit(next);
+		if (saved.canInspect && listing)
+			perform("inspect", async () => setListing(await inspectSelection(listing, saved, next)));
 	}
 	function select(slot, name) {
 		const next = { ...draft, overrides: { ...draft.overrides }, parameters: { ...draft.parameters } };
@@ -415,8 +472,9 @@ export function AISettings({ onSaved, onDirty, onBusy }) {
 				throw error;
 			}
 			setSaved({ ...saved, checks: { ...saved.checks, [task]: result } });
-			if (saved.canInspect && listing && find(models[task])?.inspected === false)
-				setListing(await inspectSelection(listing, saved, draft));
+			const model = find(models[task]);
+			if (saved.canInspect && listing && (model?.inspected === undefined || model?.inspected === "failed"))
+				setListing(await inspectSelection(listing, saved, draft, true));
 			setNotice(t(labels[task]) + " · " + t("Validated sample output") + " · " + result.elapsed + " ms");
 		});
 	}
@@ -425,7 +483,7 @@ export function AISettings({ onSaved, onDirty, onBusy }) {
 		if (!dirty || busy || pending.length || blocked || invalidSettings) return;
 		perform("save", async () => {
 			const result = await request("/save", { revision: saved.revision, value: draft });
-			setSaved({ ...saved, ...result });
+			setSaved({ ...saved, ...result, invalid: false });
 			setDraft(result.value);
 			onSaved({
 				enabled: result.value.enabled,
@@ -455,6 +513,11 @@ export function AISettings({ onSaved, onDirty, onBusy }) {
 					onCheckedChange={(enabled) => edit({ ...draft, enabled })}
 				/>
 			</div>
+			{saved.invalid && (
+				<p role="alert" className="text-kumo-danger">
+					{t("Stored Workers AI settings were invalid. Save to replace them or restore defaults.")}
+				</p>
+			)}
 			<div className="ms-connection rounded-lg border bg-kumo-base">
 				<div className="ms-row">
 					<span className="ms-icon font-semibold">
@@ -650,7 +713,12 @@ export function AISettings({ onSaved, onDirty, onBusy }) {
 					>
 						{t("Save settings")}
 					</Button>
-					<Button type="button" variant="secondary" disabled={!!busy || !dirty} onClick={() => edit(saved.value)}>
+					<Button
+						type="button"
+						variant="secondary"
+						disabled={!!busy || sameSettings(saved.value, draft)}
+						onClick={() => restore(saved.value)}
+					>
 						{t("Discard")}
 					</Button>
 				</div>
@@ -658,7 +726,7 @@ export function AISettings({ onSaved, onDirty, onBusy }) {
 					type="button"
 					variant="ghost"
 					disabled={!!busy || sameSettings(draft, defaults)}
-					onClick={() => edit(defaults)}
+					onClick={() => restore(defaults)}
 				>
 					{t("Restore defaults")}
 				</Button>

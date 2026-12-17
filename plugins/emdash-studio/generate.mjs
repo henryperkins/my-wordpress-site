@@ -2,7 +2,7 @@ import { requestProfile } from "./ai-catalog.mjs";
 import { AbilityError } from "./registry.mjs";
 import { tokenLimit } from "./ai-options.mjs";
 import { fonts, spacing } from "./theme.mjs";
-import { structuredInput, structuredResponse } from "./ai-compat.mjs";
+import { completionIssue, structuredInput, structuredResponse } from "./ai-compat.mjs";
 export { defaultModel } from "./ai-compat.mjs";
 
 const string = { type: "string" };
@@ -29,6 +29,44 @@ Pick type from site (original), editorial (serif headings), reader (serif body),
 Pick space from compact, regular, generous for section spacing. No CSS or markup.`,
 };
 
+export function completionFailure(issue, parameters, profile) {
+	if (issue === "length") {
+		if (Number.isFinite(parameters?.max_tokens))
+			return new AbilityError(
+				`The response reached your ${parameters.max_tokens}-token limit. Raise or clear Maximum tokens in Advanced controls.`,
+				502,
+			);
+		const limit = tokenLimit(profile, parameters);
+		return new AbilityError(
+			limit == null
+				? "The response reached the model’s token limit before completing its answer. Set Maximum tokens in Advanced controls or choose a different model."
+				: `The response reached the model’s ${limit}-token limit before completing its answer. Raise Maximum tokens in Advanced controls or choose a different model.`,
+			502,
+		);
+	}
+	if (issue === "refusal")
+		return new AbilityError("The model refused this request. Choose a different model.", 502);
+	return new AbilityError("The model returned an incomplete answer. Try again or choose a different model.", 502);
+}
+
+export async function runModel(ai, model, input) {
+	const controller = new AbortController();
+	let timer;
+	try {
+		return await Promise.race([
+			Promise.resolve().then(() => ai.run(model, input, { signal: controller.signal })),
+			new Promise((_, reject) => {
+				timer = setTimeout(() => {
+					controller.abort();
+					reject(new AbilityError("Workers AI did not respond in time.", 504));
+				}, 45000);
+			}),
+		]);
+	} finally {
+		clearTimeout(timer);
+	}
+}
+
 export async function generate(ai, options, kind, prompt) {
 	const properties = schemas[kind];
 	const context = kind === "post" ? options.voice : JSON.stringify(options.baseTheme);
@@ -52,12 +90,17 @@ export async function generate(ai, options, kind, prompt) {
 	};
 	let result;
 	try {
-		result = await ai.run(options.model, structuredInput(options.model, kind, request, profile));
-	} catch {
+		result = await runModel(ai, options.model, structuredInput(options.model, kind, request, profile));
+	} catch (error) {
+		if (error instanceof AbilityError) throw error;
+		if (error?.name === "TimeoutError" || error?.name === "AbortError")
+			throw new AbilityError("Workers AI did not respond in time.", 504);
 		throw new AbilityError(
 			"Workers AI could not generate this suggestion. Check the binding, model and quota, then retry.",
 			502,
 		);
 	}
+	const issue = completionIssue(result);
+	if (issue) throw completionFailure(issue, options.parameters, profile);
 	return structuredResponse(result);
 }

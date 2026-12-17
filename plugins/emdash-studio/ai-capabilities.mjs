@@ -42,10 +42,18 @@ function numericRange(field, key) {
 	const min = Math.max(field.minimum ?? -Infinity, option.minimum ?? -Infinity);
 	const max = Math.min(field.maximum ?? Infinity, option.maximum ?? Infinity);
 	const start = min === -Infinity ? Math.min(0, low) : min;
-	const end = max === Infinity ? high : max;
+	// Clamp before the safe-integer check so uint64/int64 maximums remain usable.
+	const end = max === Infinity ? high : Math.min(max, high);
 	if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || end < low || start > high) return;
 	if (integer && (!Number.isSafeInteger(start) || !Number.isSafeInteger(end))) return;
 	return [start, end];
+}
+
+function numericDefault(field) {
+	if (!field || typeof field !== "object") return;
+	const candidates = [field.default];
+	for (const option of variants(field)) candidates.push(option?.default);
+	return candidates.find((value) => Number.isFinite(value));
 }
 
 function adjustableSwitch(field) {
@@ -142,13 +150,14 @@ export function fromCatalog(metadata, fallback) {
 	return { ...fallback, capabilities: { ...fallback.capabilities, reasoning } };
 }
 
-export function fromSchema(schema, metadata) {
+export function fromSchema(schema, metadata, existing) {
 	const input = schema?.input ?? schema;
 	const options = variants(input);
 	const branch = options.find((x) => x.properties?.messages);
 	// The public sync-input export sometimes contains only the first Prompt
 	// variant. It shares tuning fields with Messages. Never use batch inputs.
-	const props = branch?.properties ?? (schema?.publicPrompt && input?.properties?.prompt ? input.properties : null);
+	const promptOnly = !branch && !!schema?.publicPrompt && !!input?.properties?.prompt;
+	const props = branch?.properties ?? (promptOnly ? input.properties : null);
 	if (!props) {
 		if (options.some((x) => x.properties && Object.keys(x.properties).length))
 			return { controls: [], capabilities: { format: "unsupported" } };
@@ -156,22 +165,35 @@ export function fromSchema(schema, metadata) {
 	}
 	if (!props.max_tokens && !props.max_completion_tokens)
 		return { controls: [], capabilities: { format: "unsupported" } };
-	const format = formatFor(props.response_format);
-	const tokens = props.max_completion_tokens ? "max_completion_tokens" : "max_tokens";
+	const format =
+		promptOnly && !props.response_format && existing?.format
+			? existing.format
+			: formatFor(props.response_format);
+	const tokens = props.max_completion_tokens
+		? "max_completion_tokens"
+		: promptOnly && existing?.tokens
+			? existing.tokens
+			: "max_tokens";
 	const ranges = {};
 	const defaults = {};
 	for (const key of Object.keys(numericControls)) {
-		const field = props[key === "max_tokens" ? tokens : key];
+		const field =
+			key === "max_tokens"
+				? (props[tokens] ?? props.max_tokens ?? props.max_completion_tokens)
+				: props[key];
 		const range = numericRange(field, key);
 		if (!range) continue;
 		ranges[key] = range;
-		if (Number.isFinite(field.default)) defaults[key] = field.default;
+		const value = numericDefault(field);
+		if (value !== undefined) defaults[key] = value;
 	}
 	const controls = Object.keys(ranges);
 	if (!ranges.max_tokens) return { controls: [], capabilities: { format: "unsupported" } };
-	const reasoning = reasoningFor(props, metadata);
+	const reasoning = reasoningFor(props, metadata) ?? (promptOnly ? existing?.reasoning : undefined);
 	if (reasoning?.choices.length) controls.push("reasoning_effort");
 	const capabilities =
-		format || reasoning || tokens !== "max_tokens" ? { format, tokens, reasoning, defaults } : undefined;
+		format || reasoning || tokens !== "max_tokens" || Object.keys(defaults).length
+			? { format, tokens, reasoning, defaults }
+			: undefined;
 	return { controls, ranges, ...(capabilities ? { capabilities } : {}) };
 }

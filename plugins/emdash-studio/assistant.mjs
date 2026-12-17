@@ -6,7 +6,8 @@ import { hasPermission } from "@emdash-cms/auth";
 import { requestProfile } from "./ai-catalog.mjs";
 import { tokenLimit } from "./ai-options.mjs";
 import { taskConfig } from "./ai-preferences.mjs";
-import { structuredInput, structuredResponse } from "./ai-compat.mjs";
+import { completionFailure, runModel } from "./generate.mjs";
+import { completionIssue, structuredInput, structuredResponse } from "./ai-compat.mjs";
 import { AbilityError } from "./registry.mjs";
 
 // Support exactly the EmDash 1.6 read contract. A new required argument or a
@@ -87,7 +88,8 @@ export async function chooseView(getAI, options, tool, question, previousView) {
 	if (!ai?.run) throw new AbilityError("Connect Workers AI to interpret questions.", 503);
 	try {
 		const profile = await requestProfile(ai, options);
-		const result = await ai.run(
+		const result = await runModel(
+			ai,
 			model,
 			structuredInput(
 				model,
@@ -112,9 +114,14 @@ export async function chooseView(getAI, options, tool, question, previousView) {
 				profile,
 			),
 		);
+		const issue = completionIssue(result);
+		if (issue) throw completionFailure(issue, parameters, profile);
 		const value = structuredResponse(result);
 		return z.strictObject({ view: z.enum(choices) }).parse(value).view;
-	} catch {
+	} catch (error) {
+		if (error instanceof AbilityError) throw error;
+		if (error?.name === "TimeoutError" || error?.name === "AbortError")
+			throw new AbilityError("Workers AI did not respond in time.", 504);
 		throw new AbilityError("Workers AI couldn’t interpret that question. Turn off AI to use the examples.", 502);
 	}
 }

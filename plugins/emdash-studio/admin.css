@@ -108,6 +108,11 @@
 /* Public theme rules may also be loaded in the admin shell. */
 .ms-studio :is(h1, h2, a) {
 	font-family: inherit;
+}
+.ms-studio :is(h1, h2) {
+	color: inherit;
+}
+.ms-studio a:not(.text-kumo-link) {
 	color: inherit;
 }
 

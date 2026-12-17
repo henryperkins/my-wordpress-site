@@ -82,9 +82,10 @@ function PostPanel({ editorDraft, mapping }) {
 			: { ok: false, code: "EDITOR_DRAFT_STALE" };
 		if (!result.ok) {
 			if (result.code === "EDITOR_DRAFT_STALE") {
+				const latest = editorDraft.get();
 				setChosen({});
-				setReview({ ...review, revision: current.revision, fields: targets(current, mapping) });
-				return setError(stale);
+				setReview({ ...review, revision: latest.revision, fields: targets(latest, mapping) });
+				return setError(latest.readOnly ? readOnly : stale);
 			}
 			return setError(result.code === "EDITOR_DRAFT_READ_ONLY" ? readOnly : invalid);
 		}

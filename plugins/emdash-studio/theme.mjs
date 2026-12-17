@@ -37,6 +37,20 @@ export function readTheme(value) {
 	return { canvas, ink, link, type, space };
 }
 
+export function sameTheme(a, b) {
+	if (!a || !b) return a === b;
+	return (
+		a.type === b.type &&
+		a.space === b.space &&
+		["canvas", "ink", "link"].every(
+			(key) =>
+				typeof a[key] === "string" &&
+				typeof b[key] === "string" &&
+				a[key].toLowerCase() === b[key].toLowerCase(),
+		)
+	);
+}
+
 function luminance(hex) {
 	const rgb = hex
 		.slice(1)

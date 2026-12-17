@@ -16,7 +16,7 @@ Both models selected **High** under **Automatic**. For DeepSeek, selecting **Max
 | DeepSeek V4.1 Flash | Maximum | Post suggestions | 221 | 3.396 s |
 | DeepSeek V4.1 Flash | Maximum | Theme suggestions | 956 | 6.499 s |
 
-The Inkling Assistant response exceeded the previous 48-token limit. All nine responses fit within the [2,048-token sample limit](../../model-studio-workers-ai.md#task-examples-and-limits). Each row represents one request.
+The Inkling Assistant response exceeded the previous 48-token limit. All nine responses fit within the limits described in [Task examples and limits](../../model-studio-workers-ai.md#task-examples-and-limits). Each row represents one request.
 
 ## Validation and scope
 

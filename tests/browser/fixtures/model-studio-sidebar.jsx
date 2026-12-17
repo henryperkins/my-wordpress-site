@@ -24,6 +24,11 @@ export function mount() {
 		get: () => snapshot,
 		patch(operations, options) {
 			calls.push({ operations, options });
+			if (snapshot.staleOnPatch) {
+				snapshot.staleOnPatch = false;
+				snapshot.revision++;
+				return { ok: false, code: "EDITOR_DRAFT_STALE" };
+			}
 			for (const operation of operations) snapshot[operation.field] = operation.value;
 			return { ok: true };
 		},

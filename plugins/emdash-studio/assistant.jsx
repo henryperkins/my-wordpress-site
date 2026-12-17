@@ -17,9 +17,15 @@ import {
 
 const endpoint = "/_emdash/api/plugins/model-studio/assistant";
 
-function Answer({ result, t }) {
+function Answer({ result, t, media }) {
 	if (result.view === "unsupported") {
-		return <p>{t("I can explain post fields and help find images. I can’t make changes.")}</p>;
+		return (
+			<p>
+				{media
+					? t("I can explain post fields and help find images. I can’t make changes.")
+					: t("I can explain post fields. I can’t make changes.")}
+			</p>
+		);
 	}
 	const headings = {
 		all: t("Blog post fields"),
@@ -107,6 +113,7 @@ export function Assistant({ ready }) {
 	const filters = media && { ...media.filters, terms: media.filters.query.toLowerCase().split(/\s+/).filter(Boolean) };
 	const visible = media ? filterImages(media.items, filters, t) : [];
 	const order = visible.map((item) => item.key).join(",");
+	const library = status?.mediaSource === "example";
 	const examples = [
 		[t("Which fields does a blog post have?"), t("All fields")],
 		[t("Which ones are required?"), t("Required")],
@@ -205,12 +212,18 @@ export function Assistant({ ready }) {
 		setQuestion("");
 		setError("");
 		setRetry(null);
-		setTopic(schema ? "fields" : "media");
+		setTopic(schema || status.mediaSource !== "example" ? "fields" : "media");
 		function record(message, result) {
 			setTurns((items) => [...items.slice(-9), { text, message, result }]);
 		}
 		if (intent === "clarify")
-			return record(t("Choose one topic. Ask about post fields or try an image filter such as “landscape”."));
+			return record(
+				t(
+					library
+						? "Choose one topic. Ask about post fields or try an image filter such as “landscape”."
+						: "Ask about post fields only. Image browsing isn’t connected.",
+				),
+			);
 		if (intent === "handoff")
 			return record(
 				t(
@@ -313,7 +326,6 @@ export function Assistant({ ready }) {
 				<Loader size="sm" /> {t("Checking access…")}
 			</div>
 		);
-	const library = status?.mediaSource === "example";
 	return (
 		<section className="ms-chat text-sm" aria-label={t("Assistant")}>
 			<div className="ms-row">
@@ -349,7 +361,7 @@ export function Assistant({ ready }) {
 						{turns.map(({ text, message, result }, index) => (
 							<div key={index} className="ms-turn">
 								<p className="ms-question rounded-lg bg-kumo-tint">{text}</p>
-								{result ? <Answer result={result} t={t} /> : message && <p>{message}</p>}
+								{result ? <Answer result={result} t={t} media={library} /> : message && <p>{message}</p>}
 								{index === turns.length - 1 && topic === "media" && media && (
 									<MediaResults
 										t={t}

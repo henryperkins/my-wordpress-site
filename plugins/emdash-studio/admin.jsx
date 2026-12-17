@@ -18,7 +18,7 @@ import { examples } from "./examples.mjs";
 import { draftRequest, limits } from "./content.mjs";
 import * as React from "react";
 import { apiFetch, parseApiResponse } from "emdash/plugin-utils";
-import { colors, contrastProblem, fonts, spacing, themeFromLink, themeCSS } from "./theme.mjs";
+import { colors, contrastProblem, fonts, sameTheme, spacing, themeFromLink, themeCSS } from "./theme.mjs";
 import "./admin.css";
 
 const { useState, useRef, useEffect } = React;
@@ -233,7 +233,7 @@ function Studio() {
 	const isPost = tab === "post";
 	const postFields = { title: "Title", ...(target?.excerptField && { excerpt: "Excerpt" }), body: "Body" };
 	const current = site?.active ?? site?.base;
-	const changed = JSON.stringify(current) !== JSON.stringify(theme);
+	const changed = !sameTheme(current, theme);
 	const problem = theme && contrastProblem(theme);
 
 	useEffect(() => {
@@ -469,7 +469,11 @@ function Studio() {
 										</div>
 									)}
 									<div className="ms-actions">
-										<Button variant="primary" disabled={!!problem || !changed} onClick={() => requestTheme(false)}>
+										<Button
+											variant="primary"
+											disabled={!!problem || !changed || !aiStatus?.canManage}
+											onClick={() => requestTheme(false)}
+										>
 											Apply theme
 										</Button>
 										<Button
@@ -484,7 +488,12 @@ function Studio() {
 										</Button>
 									</div>
 									{site.active && (
-										<Button variant="ghost" icon={<ArrowsClockwise />} onClick={() => requestTheme(true)}>
+										<Button
+											variant="ghost"
+											icon={<ArrowsClockwise />}
+											disabled={!aiStatus?.canManage}
+											onClick={() => requestTheme(true)}
+										>
 											Restore original theme
 										</Button>
 									)}
