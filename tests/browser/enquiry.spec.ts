@@ -1,6 +1,7 @@
 import { enquiryPost } from "./fixtures/enquiry";
 import { expect, test, type Locator, type Page, type Request } from "@playwright/test";
 import { ENQUIRY_HONEYPOT } from "../../src/lib/enquiry-data";
+import copy from "../../seed/enquiry-copy.json" with { type: "json" };
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -463,8 +464,8 @@ for (const failure of ["server", "offline", "non-json"] as const) {
 		const done = page.locator("[data-enquiry-done]");
 		await expect(done).toBeVisible();
 		await expect(done).toBeFocused();
-		await expect(done).toContainText("Jordan");
-		await expect(done).toContainText("jordan@example.com");
+		await expect(done).toContainText(copy.confirmations.consultation.success_title);
+		await expect(done).toContainText(copy.confirmations.consultation.success_text);
 		await expect(form).toBeHidden();
 		await expect(done).not.toContainText(/\{name\}|\{email\}/);
 		expect(submittedTokens).toEqual([initialToken, initialToken, initialToken]);
