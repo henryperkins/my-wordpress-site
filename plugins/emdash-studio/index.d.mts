@@ -174,18 +174,67 @@ export interface SiteIntelligencePassage {
 	field?: string;
 	text: string;
 }
+export interface SiteIntelligenceLink {
+	href: string;
+	location: string;
+	field?: string;
+}
 export interface SiteIntelligenceReadResult {
 	excluded?: boolean;
 	passages?: SiteIntelligencePassage[];
+	links?: SiteIntelligenceLink[];
 	skipped?: boolean;
 	skippedDetails?: string[];
 }
 export interface SiteIntelligenceRawEntry {
 	id: string;
+	collection?: string;
 	slug?: string | null;
 	label?: string;
 	version?: string;
 	fields: Record<string, unknown>;
+}
+export interface SiteIntelligenceReferenceRule {
+	id?: string;
+	label?: string;
+	kind?: string;
+	approved?: string;
+	detect?: string[];
+	requires?: string[];
+	contradictions?: string[];
+	note?: string;
+}
+export interface SiteIntelligenceReference {
+	label?: string;
+	version?: string;
+	approvedText?: string;
+	rules?: SiteIntelligenceReferenceRule[];
+	prohibited?: Array<{
+		id?: string;
+		label?: string;
+		patterns?: string[];
+		note?: string;
+	}>;
+}
+export interface SiteIntelligenceLinkCollection {
+	collection: string;
+	noun?: string;
+	label?: string;
+	readEntry(
+		fields: Record<string, unknown>,
+		meta: { id: string; slug: string | null; collection?: string },
+	): SiteIntelligenceReadResult;
+	paths?(meta: { collection?: string | null; id?: string; slug?: string | null }):
+		| string
+		| { path: string; aliases?: string[] };
+}
+export interface StudioSiteIntelligenceLinks {
+	description?: string;
+	noun?: string;
+	excludes?: string;
+	exampleLabel?: string;
+	collections: SiteIntelligenceLinkCollection[];
+	example?(): Awaitable<SiteIntelligenceRawEntry[]>;
 }
 export interface SiteIntelligenceConnectionContext {
 	site?: string;
@@ -201,6 +250,8 @@ export interface StudioSiteIntelligence {
 		fields: Record<string, unknown>,
 		meta: { id: string; slug: string | null },
 	): SiteIntelligenceReadResult;
+	links?: StudioSiteIntelligenceLinks;
+	reference?: SiteIntelligenceReference;
 	liveAvailable?(userId: string, context?: SiteIntelligenceConnectionContext): Awaitable<boolean>;
 	connect?(userId: string, context?: SiteIntelligenceConnectionContext): Awaitable<{
 		userId: string;

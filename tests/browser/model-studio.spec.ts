@@ -2688,11 +2688,20 @@ test("Site intelligence example stacks rows on mobile in dark mode and returns f
 
 test("Site intelligence private routes require authorization and CSRF and keep live disconnected", async ({ request }) => {
 	const validEntry = [{ id: "page-services", fingerprint: "a".repeat(64) }];
+	const validCollectionEntry = [{ collection: "pages", id: "page-services", fingerprint: "a".repeat(64) }];
 	for (const [path, method, data] of [
 		[siteIntelligencePath, "get", undefined],
 		[siteIntelligencePath + "/example", "get", undefined],
 		[siteIntelligencePath + "/check", "post", { phrase: "backups" }],
 		[siteIntelligencePath + "/revalidate", "post", { phrase: "backups", entries: validEntry }],
+		[siteIntelligencePath + "/links/example", "get", undefined],
+		[siteIntelligencePath + "/links/destinations", "post", {}],
+		[siteIntelligencePath + "/links/check", "post", { destination: { collection: "pages", id: "page-hosting" } }],
+		[siteIntelligencePath + "/links/revalidate", "post", { entries: validCollectionEntry }],
+		[siteIntelligencePath + "/consistency/example", "get", undefined],
+		[siteIntelligencePath + "/consistency/check", "post", {}],
+		[siteIntelligencePath + "/consistency/revalidate", "post", { entries: validCollectionEntry }],
+		[root + "assistant/site", "post", { question: "Where do we mention backups?", source: "example" }],
 	] as const) {
 		const response =
 			method === "get"
@@ -2703,12 +2712,23 @@ test("Site intelligence private routes require authorization and CSRF and keep l
 	await request.get("/_emdash/api/auth/dev-bypass");
 	expect((await request.get(siteIntelligencePath)).status()).toBe(403);
 	expect((await request.post(siteIntelligencePath + "/check", { data: { phrase: "backups" } })).status()).toBe(403);
+	expect((await request.get(siteIntelligencePath + "/links/example")).status()).toBe(403);
+	expect((await request.post(siteIntelligencePath + "/consistency/check", { data: {} })).status()).toBe(403);
 
 	const statusResponse = await request.get(siteIntelligencePath, { headers });
 	expect(statusResponse.ok()).toBe(true);
 	expect(statusResponse.headers()["cache-control"]).toMatch(/private,\s*no-store/);
 	const status = (await statusResponse.json()).data;
 	expect(status).toMatchObject({ configured: true, example: true, live: false, collection: "pages", locale: "en" });
+	expect(status.links).toMatchObject({ configured: true, example: true, live: false });
+	expect(status.links.collections.map((item: { collection: string }) => item.collection)).toEqual(["pages", "posts"]);
+	expect(status.consistency).toMatchObject({
+		configured: true,
+		example: true,
+		live: false,
+		label: "Lakefront Digital owner-approved reference",
+		version: "2026-12-18",
+	});
 	expect(status.scope).toMatchObject(siteScope);
 	expect(status.labels.example).toBe("Lakefront Digital sample content");
 	expect(status.fields.map((field: { key: string }) => field.key)).toEqual(["title", "summary", "keywords"]);
@@ -2729,6 +2749,25 @@ test("Site intelligence private routes require authorization and CSRF and keep l
 		"Guides to getting found online",
 	]);
 
+	const linksExampleResponse = await request.get(siteIntelligencePath + "/links/example", { headers });
+	expect(linksExampleResponse.ok()).toBe(true);
+	const linksExample = (await linksExampleResponse.json()).data;
+	expect(linksExample.source).toBe("example");
+	expect(linksExample.entries.map((entry: { collection: string }) => entry.collection)).toContain("posts");
+	expect(linksExample.entries.find((entry: { label: string }) => entry.label === "Home").aliases).toEqual(["/home"]);
+	const consistencyExampleResponse = await request.get(siteIntelligencePath + "/consistency/example", { headers });
+	expect(consistencyExampleResponse.ok()).toBe(true);
+	const consistencyExample = (await consistencyExampleResponse.json()).data;
+	expect(consistencyExample.reference.label).toBe("Lakefront Digital owner-approved reference");
+	expect(consistencyExample.entries).toHaveLength(10);
+
+	const assistantSite = await request.post(root + "assistant/site", {
+		headers,
+		data: { question: "Where do we mention backups?", source: "example" },
+	});
+	expect(assistantSite.ok()).toBe(true);
+	expect((await assistantSite.json()).data).toMatchObject({ kind: "phrase", source: "example" });
+
 	const disconnected = await request.post(siteIntelligencePath + "/check", { headers, data: { phrase: "backups" } });
 	expect(disconnected.status()).toBe(503);
 	expect(JSON.stringify(await disconnected.json())).toContain("Published content isn’t connected");
@@ -2737,6 +2776,15 @@ test("Site intelligence private routes require authorization and CSRF and keep l
 		data: { phrase: "backups", entries: validEntry },
 	});
 	expect(revalidate.status()).toBe(503);
+	for (const [path, data] of [
+		[siteIntelligencePath + "/links/destinations", {}],
+		[siteIntelligencePath + "/links/check", { destination: { collection: "pages", id: "page-hosting" } }],
+		[siteIntelligencePath + "/links/revalidate", { entries: validCollectionEntry }],
+		[siteIntelligencePath + "/consistency/check", {}],
+		[siteIntelligencePath + "/consistency/revalidate", { entries: validCollectionEntry }],
+	] as const) {
+		expect((await request.post(path, { headers, data })).status()).toBe(503);
+	}
 
 	for (const [path, data] of [
 		[siteIntelligencePath + "/check", { phrase: "backups", collection: "posts" }],
@@ -2745,12 +2793,22 @@ test("Site intelligence private routes require authorization and CSRF and keep l
 		[siteIntelligencePath + "/check", { phrase: "a".repeat(81) }],
 		[siteIntelligencePath + "/revalidate", { phrase: "backups", entries: [] }],
 		[siteIntelligencePath + "/revalidate", { phrase: "backups", entries: [{ id: "a", fingerprint: "bad" }] }],
+		[siteIntelligencePath + "/links/check", { destination: { collection: "pages" } }],
+		[siteIntelligencePath + "/links/check", { destination: { collection: "pages", id: "page-hosting" }, userId: "other" }],
+		[siteIntelligencePath + "/links/revalidate", { entries: [] }],
+		[siteIntelligencePath + "/links/revalidate", { entries: [{ collection: "pages", id: "a", fingerprint: "bad" }] }],
+		[siteIntelligencePath + "/consistency/check", { phrase: "backups" }],
+		[siteIntelligencePath + "/consistency/revalidate", { entries: [] }],
+		[root + "assistant/site", { question: "Where do we mention backups?" }],
+		[root + "assistant/site", { question: "Where do we mention backups?", source: "example", userId: "other" }],
 	] as const) {
 		expect((await request.post(path, { headers, data })).status()).toBe(400);
 	}
 
 	const abilities = await request.get(root + "abilities", { headers });
-	expect(JSON.stringify((await abilities.json()).data)).not.toContain("site-intelligence");
+	const abilityList = JSON.stringify((await abilities.json()).data);
+	expect(abilityList).not.toContain("site-intelligence");
+	expect(abilityList).not.toContain("assistant__site");
 });
 
 test("Site intelligence live check shows partial results, incomplete entries and fresh checks", async ({ page }) => {
@@ -3173,4 +3231,221 @@ test("Site intelligence revalidates published versions and clears changed review
 	await expect(studio.getByText(/Services/)).toHaveCount(0);
 	await expect(studio.getByRole("button", { name: /^Inspect / })).toHaveCount(0);
 	await expect(studio.getByText("This page changed since the check.")).toHaveCount(0);
+});
+
+test("Site intelligence internal links example shows destination, suppression and candidate passages", async ({ page }) => {
+	const { studio, button } = await openStudio(page);
+	await button("Site intelligence").click();
+	await studio.getByRole("tab", { name: "Internal links", exact: true }).click();
+	await expect(studio.getByRole("heading", { name: "Internal links", exact: true })).toBeVisible();
+	await expect(studio.getByText("Choose a source to start.")).toBeVisible();
+	await button("Try example").click();
+	await expect(studio.getByRole("heading", { name: /No link suggestions for “Hosting”/ })).toBeVisible({
+		timeout: 20_000,
+	});
+	await expect(studio.getByText(/10 pages and articles checked · 2 already link · 1 destination skipped/)).toBeVisible();
+	await expect(studio.locator(".ms-si-destination")).toContainText("Hosting");
+	await expect(studio.locator(".ms-si-destination")).toContainText("/hosting");
+	const checked = studio.locator(".ms-si-checked");
+	await checked.locator("summary").click();
+	await expect(checked.locator("li").filter({ hasText: "Home" })).toContainText("Already links");
+	await expect(checked.locator("li").filter({ hasText: "Services" })).toContainText("Already links");
+	await expect(checked.locator("li").filter({ hasText: "Hosting" })).toContainText("Destination itself");
+
+	await button("Change destination").click();
+	const destination = studio.getByRole("combobox", { name: "Destination" });
+	await destination.click();
+	await page.getByRole("option", { name: /Keyword research/ }).click();
+	await expect(studio.getByLabel("Topic phrase")).toHaveValue("Keyword research");
+	await button("Check link opportunities").click();
+	await expect(studio.getByRole("heading", { name: /1 entry could link to “Keyword research”/ })).toBeVisible();
+	const candidate = studio.locator(".ms-si-candidate");
+	await expect(candidate).toHaveCount(1);
+	await expect(candidate).toContainText("Guides to getting found online");
+	await expect(candidate).toContainText("Pages");
+	await expect(candidate.locator("mark")).toHaveText(/keyword research/i);
+	await expect(studio.locator(".ms-si-destination")).toContainText("Keyword research");
+	await expect(studio.getByText(/Source: Lakefront Digital sample content/)).toBeVisible();
+
+	await page.setViewportSize({ width: 390, height: 844 });
+	await expect.poll(() => studio.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+test("Site intelligence editorial consistency example compares copy with the approved reference", async ({ page }) => {
+	const { studio, button } = await openStudio(page);
+	await button("Site intelligence").click();
+	await studio.getByRole("tab", { name: "Editorial consistency", exact: true }).click();
+	await expect(studio.getByRole("heading", { name: "Editorial consistency", exact: true })).toBeVisible();
+	await expect(studio.locator(".ms-si-reference")).toContainText("Lakefront Digital owner-approved reference");
+	await expect(studio.locator(".ms-si-reference")).toContainText("2026-12-18");
+	await button("Try example").click();
+	await expect(studio.getByRole("heading", { name: "No contradictions in 10 pages and articles" })).toBeVisible({
+		timeout: 20_000,
+	});
+	await expect(studio.getByText(/10 pages and articles checked · 0 contradictory · 0 missing qualifier/)).toBeVisible();
+	await studio.locator("details.ms-si-reference summary").click();
+	await expect(studio.locator("details.ms-si-reference")).toContainText("Only the first consultation is free");
+	const checked = studio.locator(".ms-si-checked");
+	await checked.locator("summary").click();
+	await expect(checked.locator("li")).toHaveCount(10);
+	await expect(checked.locator("li").filter({ hasText: "Hosting" })).toContainText("No findings");
+});
+
+test("Site intelligence editorial consistency renders cited findings from a live check", async ({ page }) => {
+	const liveStatus = {
+		accessKey: "a".repeat(64),
+		configured: true,
+		example: true,
+		live: true,
+		site: "https://lakefront.example",
+		account: { name: "Editor", email: "editor@example.org" },
+		collection: "pages",
+		locale: "en",
+		fields: siteFields,
+		scope: siteScope,
+		labels: { example: "Lakefront Digital sample content", live: "Published content" },
+		links: { configured: false, example: false, live: false, collections: [] },
+		consistency: {
+			configured: true,
+			example: true,
+			live: true,
+			label: "Owner-approved reference",
+			version: "v1",
+			collections: [
+				{ collection: "pages", noun: "pages", label: "Pages" },
+				{ collection: "posts", noun: "articles", label: "Articles" },
+			],
+		},
+	};
+	const result = {
+		mode: "consistency",
+		reference: {
+			label: "Owner-approved reference",
+			version: "v1",
+			approvedText: "Only the first consultation is free.",
+			rules: [{ id: "free", label: "Only the first consultation is free", kind: "claim", approved: "Only the first consultation is free." }],
+			prohibited: [],
+		},
+		source: "live",
+		sourceLabel: "Published content",
+		scope: {
+			...siteScope,
+			site: "https://lakefront.example",
+			noun: "pages and articles",
+			collections: [
+				{ collection: "pages", noun: "pages", label: "Pages" },
+				{ collection: "posts", noun: "articles", label: "Articles" },
+			],
+		},
+		status: "complete",
+		partialReason: null,
+		startedAt: "2026-12-18T10:00:00.000Z",
+		checkedAt: "2026-12-18T10:00:01.000Z",
+		counts: { checked: 1, skipped: 0, incomplete: 0, findings: 1, contradictions: 0, missingQualifiers: 1, unsupported: 0, consistent: 0, entriesWithFindings: 1 },
+		total: 1,
+		remaining: 0,
+		checked: [
+			{
+				id: "page-services",
+				collection: "pages",
+				path: "/services",
+				label: "Services",
+				slug: "services",
+				fingerprint: "a".repeat(64),
+				incomplete: false,
+				findings: 1,
+				contradictions: 0,
+				missingQualifiers: 1,
+				unsupported: 0,
+			},
+		],
+		findings: [
+			{
+				entry: { id: "page-services", collection: "pages", path: "/services", label: "Services", slug: "services", version: "rev-1" },
+				location: "Block 2 · Services",
+				field: "cards[0].text",
+				status: "missing-qualifier",
+				rule: { id: "free", label: "Only the first consultation is free", approved: "Only the first consultation is free." },
+				term: "free consultation",
+				message: "Add the approved qualifier: first.",
+				text: "Book a free consultation today.",
+				matches: [{ start: 7, end: 24 }],
+			},
+		],
+	};
+	await page.route("**/model-studio/site-intelligence**", (route) => {
+		const request = route.request();
+		const path = new URL(request.url()).pathname;
+		if (path.endsWith("/site-intelligence") && request.method() === "GET")
+			return route.fulfill({ json: { success: true, data: liveStatus } });
+		if (path.endsWith("/site-intelligence/consistency/check") && request.method() === "POST")
+			return route.fulfill({ json: { success: true, data: result } });
+		return route.fallback();
+	});
+	const { studio, button } = await openStudio(page);
+	await button("Site intelligence").click();
+	await studio.getByRole("tab", { name: "Editorial consistency", exact: true }).click();
+	await studio.getByRole("radio", { name: /Published content/ }).check();
+	await button("Check consistency").click();
+	await expect(studio.getByRole("heading", { name: /1 finding in 1 entry/ })).toBeVisible();
+	const finding = studio.locator(".ms-si-finding");
+	await expect(finding).toHaveCount(1);
+	await expect(finding).toContainText("Needs qualifier");
+	await expect(finding).toContainText("Only the first consultation is free");
+	await expect(finding).toContainText("Add the approved qualifier: first.");
+	await expect(finding).toContainText("Services · Pages · Block 2 · Services · cards[0].text");
+	await expect(finding.locator("mark")).toHaveText("free consultation");
+	await expect(finding.getByRole("link", { name: "Open in EmDash" })).toHaveAttribute(
+		"href",
+		"/_emdash/admin/content/pages/page-services",
+	);
+});
+
+test("Assistant answers bounded site questions from the chosen source", async ({ page }) => {
+	await page.route("**/model-studio/assistant", (route) => {
+		const request = route.request();
+		if (request.method() === "GET")
+			return route.fulfill({
+				json: {
+					success: true,
+					data: {
+						source: "example",
+						mediaSource: null,
+						accessKey: "a".repeat(64),
+						canUseAI: false,
+						site: {
+							configured: true,
+							phrase: true,
+							example: true,
+							live: false,
+							links: true,
+							consistency: true,
+							labels: { example: "Lakefront Digital sample content", live: "Published content" },
+						},
+					},
+				},
+			});
+		return route.fallback();
+	});
+	const { studio, button } = await openStudio(page);
+	await button("Assistant").click();
+	const log = studio.getByRole("log");
+	await expect(studio.getByRole("combobox", { name: "Site source" })).toBeVisible();
+	await studio.getByRole("button", { name: "Where do we mention backups?" }).click();
+	await expect(log.getByText("Phrase check", { exact: true })).toBeVisible({ timeout: 20_000 });
+	await expect(log).toContainText("Phrase: “backups”");
+	await expect(log).toContainText("Hosting");
+	await expect(log).toContainText("Services");
+	await expect(log.locator("mark").first()).toHaveText("backups");
+	await expect(log).toContainText("Read only · no AI requests · no content changes.");
+
+	const question = studio.getByRole("textbox", { name: "Question" });
+	await question.fill("Check editorial consistency");
+	await question.press("Enter");
+	await expect(log.getByText("Editorial consistency", { exact: true })).toBeVisible();
+	await expect(log).toContainText("Lakefront Digital owner-approved reference");
+	await question.fill("Add a link to Hosting");
+	await question.press("Enter");
+	await expect(log.getByText(/I can’t make changes\. I can check where a word or phrase appears/)).toBeVisible();
+	await expect(studio.getByRole("button", { name: "Which articles could link to Hosting?" })).toBeVisible();
 });

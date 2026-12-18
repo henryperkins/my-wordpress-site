@@ -76,7 +76,7 @@ export function createPlugin(
 		mcp,
 		routes: {
 			...routes,
-			...assistantRoutes(config, { assistant, getAI }),
+			...assistantRoutes(config, { assistant, getAI, siteIntelligence }),
 			...siteIntelligenceRoutes(config, { siteIntelligence }),
 			...aiRoutes(config, getAI),
 			// Native admin pages receive no descriptor options. Expose only the field mapping.

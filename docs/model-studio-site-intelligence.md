@@ -72,6 +72,8 @@ These are sequencing proposals. Each release depends on evidence from the preced
 
 Keep media access separate until placement context and media permissions are available. Defer automated rewrites, bulk changes, scheduled monitoring and model benchmarking. None is needed to test whether an editor values the evidence.
 
+**Implementation status (18 December 2026):** Releases 0.3, 0.4 and 0.5 are implemented in Model Studio as deterministic, read-only reviews. Internal links reads published pages and articles through the host's link collections and suppresses existing links, self-links, aliases and ambiguous or unpublished entries. Editorial consistency compares passages with the owner-approved reference, distinguishes contradictions and missing qualifiers from absent support, and cites every finding. Assistant answers a bounded set of the same checks with interpreted scope and source entries; unsupported questions return a clear limit. No AI review, background scan, automated rewrite or new MCP tool is included. Expanding the live pilot still depends on the evidence and success criteria below.
+
 ## Pilot and success criteria
 
 Run moderated sessions with the same tasks in ordinary EmDash and in the concept. Alternate the order. Record observations with consent, without storing page text or search phrases in analytics.

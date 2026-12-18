@@ -4,6 +4,7 @@ import { hashPrefixedToken } from "@emdash-cms/auth";
 import { POST } from "emdash/internal/routes/api/mcp";
 import { createPlugin } from "../plugins/emdash-studio/index.mjs";
 import { createLakefrontSiteIntelligence } from "../src/lib/model-studio-site-intelligence.ts";
+import { answerSiteQuestion } from "../plugins/emdash-studio/site-intelligence.mjs";
 import {
 	verifySiteReadToken,
 	type SiteReadTokenDatabase,
@@ -311,4 +312,65 @@ test("Lakefront live adapter stays disconnected without configuration and fails 
 
 	assert.equal(loopbackCalls, 0);
 	assert.equal(external.mock.callCount(), 0);
+});
+
+test("Lakefront example exposes link and consistency reviews without connecting live content", async () => {
+	const adapter = createLakefrontSiteIntelligence({ siteUrl: origin });
+	const plugin = createPlugin({}, { siteIntelligence: adapter });
+	const status = await plugin.routes["site-intelligence"].handler(statusContext());
+	assert.equal(status.configured, true);
+	assert.equal(status.example, true);
+	assert.equal(status.live, false);
+	assert.equal(status.links.configured, true);
+	assert.equal(status.links.example, true);
+	assert.equal(status.links.live, false);
+	assert.equal(status.consistency.configured, true);
+	assert.equal(status.consistency.example, true);
+	assert.equal(status.consistency.label, "Lakefront Digital owner-approved reference");
+
+	const linksExample = await plugin.routes["site-intelligence/links/example"].handler(statusContext());
+	assert.equal(linksExample.source, "example");
+	assert.equal(linksExample.entries.length, 10);
+	const hosting = linksExample.entries.find((entry: { label: string }) => entry.label === "Hosting");
+	assert.equal(hosting.collection, "pages");
+	assert.equal(hosting.path, "/hosting");
+	const home = linksExample.entries.find((entry: { label: string }) => entry.label === "Home");
+	assert.deepEqual(home.aliases, ["/home"]);
+	const article = linksExample.entries.find((entry: { collection: string }) => entry.collection === "posts");
+	assert.equal(article.path, "/blog/" + article.slug);
+	assert.ok(article.links.length > 0);
+
+	await assert.rejects(
+		plugin.routes["site-intelligence/links/check"].handler({
+			user,
+			input: { destination: { collection: "pages", id: hosting.id }, topic: "backups" },
+			request: { url: origin + "/_emdash/api/plugins/model-studio/site-intelligence/links/check" },
+		}),
+		(error: { status?: number }) => error.status === 503,
+	);
+	const answer = await answerSiteQuestion(adapter, {
+		question: "Which articles could link to Hosting?",
+		source: "example",
+		userId: user.id,
+		origin,
+	});
+	assert.equal(answer.kind, "links");
+	assert.equal(answer.destination.label, "Hosting");
+	assert.equal(answer.counts.suppressedExisting, 2);
+	assert.equal(answer.counts.suppressedSelf, 1);
+	assert.equal(answer.counts.skipped, 0);
+	assert.equal(answer.interpreted.topic, "Hosting");
+
+	const consistencyExample = await plugin.routes["site-intelligence/consistency/example"].handler(statusContext());
+	assert.equal(consistencyExample.reference.label, "Lakefront Digital owner-approved reference");
+	assert.equal(consistencyExample.entries.length, 10);
+	assert.equal(consistencyExample.reference.rules[0].detect, undefined);
+	await assert.rejects(
+		plugin.routes["site-intelligence/consistency/check"].handler({
+			user,
+			input: {},
+			request: { url: origin + "/_emdash/api/plugins/model-studio/site-intelligence/consistency/check" },
+		}),
+		(error: { status?: number }) => error.status === 503,
+	);
 });

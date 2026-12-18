@@ -6,6 +6,8 @@ export const MAX_PHRASE_WORDS = 8;
 export const MAX_PASSAGES = 500;
 export const MAX_PASSAGE_TEXT = 20_000;
 export const MAX_ENTRY_TEXT = 120_000;
+export const MAX_LINKS = 500;
+export const MAX_LINK_HREF = 2048;
 
 export function normalizeText(value) {
 	return typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
@@ -111,6 +113,36 @@ export function normalizePassages(value) {
 	return { passages, skipped };
 }
 
+export function normalizeLinks(value) {
+	if (!Array.isArray(value)) return { links: [], skipped: false };
+	const links = [];
+	let skipped = false;
+	for (const [index, item] of value.entries()) {
+		if (index >= MAX_LINKS) {
+			skipped = true;
+			break;
+		}
+		if (!item || typeof item !== "object" || typeof item.href !== "string") {
+			skipped = true;
+			continue;
+		}
+		const href = item.href.trim();
+		const location = normalizeText(item.location);
+		if (!href || href.length > MAX_LINK_HREF || !location) {
+			skipped = true;
+			continue;
+		}
+		links.push({
+			href,
+			location,
+			...(typeof item.field === "string" && normalizeText(item.field)
+				? { field: normalizeText(item.field) }
+				: {}),
+		});
+	}
+	return { links, skipped };
+}
+
 export function makeEntry({
 	id,
 	slug = null,
@@ -118,6 +150,10 @@ export function makeEntry({
 	version = null,
 	fields = {},
 	passages = [],
+	links = [],
+	collection = null,
+	path = null,
+	aliases = [],
 	incomplete = false,
 	skippedDetails = [],
 }) {
@@ -128,14 +164,26 @@ export function makeEntry({
 				.map((item) => item.trim())
 				.slice(0, 20)
 		: [];
+	const normalizedLinks = normalizeLinks(links);
+	if (normalizedLinks.skipped) cleanDetails.push("Some links could not be read.");
+	const cleanAliases = Array.isArray(aliases)
+		? aliases
+				.filter((item) => typeof item === "string" && item.trim())
+				.map((item) => item.trim())
+				.slice(0, 20)
+		: [];
 	return {
 		id,
 		slug: typeof slug === "string" && slug.trim() ? slug.trim() : null,
 		label: normalizeText(label) || title || normalizeText(slug) || id,
 		version: typeof version === "string" && version.trim() ? version.trim() : null,
+		...(typeof collection === "string" && collection.trim() ? { collection: collection.trim() } : {}),
+		...(typeof path === "string" && path.trim() ? { path: path.trim() } : {}),
+		...(cleanAliases.length ? { aliases: cleanAliases } : {}),
 		fields,
 		passages,
-		incomplete: Boolean(incomplete),
+		links: normalizedLinks.links,
+		incomplete: Boolean(incomplete) || normalizedLinks.skipped,
 		skippedDetails: cleanDetails,
 	};
 }
@@ -151,6 +199,9 @@ export async function entryFingerprint(entry) {
 	const canonical = JSON.stringify({
 		id: entry.id,
 		slug: entry.slug ?? null,
+		collection: entry.collection ?? null,
+		path: entry.path ?? null,
+		aliases: entry.aliases ?? [],
 		fields: Object.fromEntries(
 			Object.keys(entry.fields ?? {})
 				.sort()
@@ -161,6 +212,7 @@ export async function entryFingerprint(entry) {
 			passage.field ?? null,
 			passage.text,
 		]),
+		links: (entry.links ?? []).map((link) => [link.href, link.location, link.field ?? null]),
 		incomplete: Boolean(entry.incomplete),
 	});
 	const bytes = new TextEncoder().encode(canonical);

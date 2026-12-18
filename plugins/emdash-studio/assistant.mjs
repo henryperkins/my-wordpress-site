@@ -9,6 +9,7 @@ import { taskConfig } from "./ai-preferences.mjs";
 import { completionFailure, runModel } from "./generate.mjs";
 import { completionIssue, structuredInput, structuredResponse } from "./ai-compat.mjs";
 import { AbilityError } from "./registry.mjs";
+import { answerSiteQuestion, getSiteIntelligenceStatus } from "./site-intelligence.mjs";
 
 // Support exactly the EmDash 1.6 read contract. A new required argument or a
 // constraint we don't understand must fail closed, even on the allowlisted name.
@@ -168,7 +169,54 @@ async function accessKey(user) {
 	return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export function assistantRoutes(config, { assistant, getAI }) {
+const siteQuestionInput = z.strictObject({
+	question: z.string().trim().min(1).max(500),
+	source: z.enum(["example", "live"]),
+});
+
+function siteOrigin(ctx) {
+	try {
+		return new URL(ctx.request?.url).origin;
+	} catch {
+		return "";
+	}
+}
+
+export function assistantRoutes(config, { assistant, getAI, siteIntelligence } = {}) {
+	async function siteStatus(ctx) {
+		if (!siteIntelligence || !hasPermission(ctx.user, "plugins:read")) return { configured: false };
+		try {
+			const status = await getSiteIntelligenceStatus(siteIntelligence, ctx.user, siteOrigin(ctx));
+			const configured = Boolean(
+				status.configured || status.links?.configured || status.consistency?.configured,
+			);
+			if (!configured) return { configured: false };
+			const canReadContent = hasPermission(ctx.user, "content:read");
+			return {
+				configured: true,
+				phrase: Boolean(status.example || status.live),
+				example: Boolean(status.example || status.links?.example || status.consistency?.example),
+				live: Boolean(
+					canReadContent &&
+						status.live &&
+						(status.links?.live || status.consistency?.live || status.configured),
+				),
+				links: Boolean(status.links?.configured),
+				consistency: Boolean(status.consistency?.configured),
+				labels: status.labels,
+				scope: {
+					description: status.links?.configured ? status.links.description : status.scope?.description,
+					noun: status.links?.configured ? status.links.noun : status.scope?.noun,
+				},
+				reference:
+					status.consistency?.configured
+						? { label: status.consistency.label, version: status.consistency.version }
+						: null,
+			};
+		} catch {
+			return { configured: false };
+		}
+	}
 	function ask(withAI) {
 		return {
 			methods: ["POST"],
@@ -225,10 +273,35 @@ export function assistantRoutes(config, { assistant, getAI }) {
 				mediaSource: mediaSource(assistant),
 				accessKey: await accessKey(ctx.user),
 				canUseAI: hasPermission(ctx.user, "plugins:manage"),
+				site: await siteStatus(ctx),
 			}),
 		},
 		"assistant/media": mediaRoute(assistant),
 		"assistant/ask": ask(false),
 		"assistant/ask-ai": ask(true),
+		"assistant/site": {
+			methods: ["POST"],
+			permission: "plugins:read",
+			request: { body: "json", maxBytes: 4096 },
+			input: siteQuestionInput,
+			async handler(ctx) {
+				if (!ctx.user?.id) throw new AbilityError("Sign in to ask the site.", 401);
+				if (!siteIntelligence)
+					throw new AbilityError("Site intelligence isn’t configured for this site.", 503);
+				if (ctx.input.source === "live" && !hasPermission(ctx.user, "content:read"))
+					throw new AbilityError("Site intelligence needs content read access.", 403);
+				try {
+					return await answerSiteQuestion(siteIntelligence, {
+						question: ctx.input.question,
+						source: ctx.input.source,
+						userId: ctx.user.id,
+						origin: siteOrigin(ctx),
+					});
+				} catch (error) {
+					if (error instanceof AbilityError) throw error;
+					throw new AbilityError("Couldn’t check the site. Try again.", 502);
+				}
+			},
+		},
 	};
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { readLakefrontPage, readLakefrontPageIntelligence } from "../src/lib/model-studio-pages.ts";
+import { readLakefrontPage, readLakefrontPageIntelligence, readLakefrontPostIntelligence } from "../src/lib/model-studio-pages.ts";
 import { buildCheck, extractFields, makeEntry } from "../plugins/emdash-studio/site-intelligence-core.mjs";
 import { readPage } from "../plugins/emdash-studio/page-metadata.mjs";
 
@@ -266,3 +266,54 @@ test("the six-page Lakefront example matches the proposal table and evidence", a
 function entrySummary(entry) {
 	return entry.fields.summary.value;
 }
+
+test("site intelligence link readers keep page links and Portable Text article copy and links", () => {
+	const home = seed.content.pages.find((entry) => entry.slug === "home");
+	const report = readLakefrontPageIntelligence(home.data, { slug: "home" });
+	assert.ok(report.links?.some((link) => link.href === "/hosting" && link.field === "primary_cta_url"));
+	const cards = [
+		{ title: "Card", link_url: "/visible", link_label: "Go" },
+		{ title: "No label", link_url: "/hidden-column" },
+	];
+	const columns = readLakefrontPageIntelligence(
+		{ template: "blocks", content: [{ _type: "lf_card_grid", layout: "columns", cards }] },
+		{ slug: "test" },
+	);
+	assert.deepEqual(
+		columns.links?.map((link) => [link.href, link.field]),
+		[["/visible", "cards[0].link_url"]],
+	);
+	const rows = readLakefrontPageIntelligence(
+		{ template: "blocks", content: [{ _type: "lf_card_grid", layout: "rows", cards }] },
+		{ slug: "test" },
+	);
+	assert.deepEqual(
+		rows.links?.map((link) => link.href),
+		["/visible"],
+	);
+	const enquiry = readLakefrontPageIntelligence(
+		{
+			template: "blocks",
+			content: [
+				{ _type: "lf_enquiry", aside: true, aside_items: [{ title: "Contact", url: "/contact" }] },
+				{ _type: "lf_enquiry", aside: false, aside_items: [{ title: "Hidden", url: "/hidden" }] },
+			],
+		},
+		{ slug: "test" },
+	);
+	assert.deepEqual(
+		enquiry.links?.map((link) => [link.href, link.field]),
+		[["/contact", "aside_items[0].url"]],
+	);
+
+	const post = seed.content.posts.find((entry) => entry.slug === "seo-content-strategy");
+	const article = readLakefrontPostIntelligence(post.data, { slug: post.slug });
+	assert.ok(article.passages.some((passage) => passage.location === "Excerpt" && passage.field === "excerpt"));
+	assert.ok(
+		article.passages.some(
+			(passage) => passage.location.startsWith("Paragraph") && passage.text.includes("Keyword research"),
+		),
+	);
+	assert.ok(article.links?.some((link) => link.href === "/blog/keyword-research" && link.field === "content"));
+	assert.ok(article.passages.every((passage) => !passage.text.includes("DRAFT_ONLY")));
+});

@@ -13,6 +13,7 @@ import {
 } from "@phosphor-icons/react";
 import { apiFetch, parseApiResponse } from "emdash/plugin-utils";
 import { buildCheck, findMatches, normalizeLines, parsePhrase } from "./site-intelligence-core.mjs";
+import { ConsistencyIntelligence, LinkIntelligence } from "./site-intelligence-reviews.jsx";
 
 const endpoint = "/_emdash/api/plugins/model-studio/site-intelligence";
 const stateLabels = { present: "Present", absent: "Absent", unknown: "Unknown" };
@@ -144,7 +145,7 @@ function StatusBadge({ state }) {
 	return <Badge variant={variant}>{stateLabels[state] ?? "Unknown"}</Badge>;
 }
 
-export function SiteIntelligence() {
+function PhraseIntelligence() {
 	const [status, setStatus] = React.useState(null);
 	const [checkingAccess, setCheckingAccess] = React.useState(true);
 	const [source, setSource] = React.useState(null);
@@ -1356,5 +1357,40 @@ export function SiteIntelligence() {
 				</div>
 			)}
 		</section>
+	);
+}
+
+const reviewModes = [
+	["phrase", "Check a phrase"],
+	["links", "Internal links"],
+	["consistency", "Editorial consistency"],
+];
+
+export function SiteIntelligence() {
+	const [mode, setMode] = React.useState("phrase");
+	return (
+		<div className="ms-si-shell">
+			<div className="ms-si-tabs" role="tablist" aria-label="Site intelligence review">
+				{reviewModes.map(([value, label]) => (
+					<button
+						key={value}
+						type="button"
+						role="tab"
+						aria-selected={mode === value}
+						className={"ms-si-tab" + (mode === value ? " is-selected" : "")}
+						onClick={() => setMode(value)}
+					>
+						{label}
+					</button>
+				))}
+			</div>
+			{mode === "phrase" ? (
+				<PhraseIntelligence />
+			) : mode === "links" ? (
+				<LinkIntelligence />
+			) : (
+				<ConsistencyIntelligence />
+			)}
+		</div>
 	);
 }

@@ -11,3 +11,6 @@ import "../plugins/emdash-studio/tests/brief-review.test.mjs";
 import "../plugins/emdash-studio/tests/page-metadata.test.mjs";
 import "../plugins/emdash-studio/tests/theme.test.mjs";
 import "../plugins/emdash-studio/tests/site-intelligence.test.mjs";
+import "../plugins/emdash-studio/tests/site-intelligence-links.test.mjs";
+import "../plugins/emdash-studio/tests/site-intelligence-consistency.test.mjs";
+import "../plugins/emdash-studio/tests/site-intelligence-assistant.test.mjs";

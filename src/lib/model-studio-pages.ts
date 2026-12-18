@@ -12,6 +12,12 @@ export interface LakefrontPagePassage {
 	text: string;
 }
 
+export interface LakefrontContentLink {
+	href: string;
+	location: string;
+	field: string;
+}
+
 interface BlockCopyEntry {
 	field: string;
 	value: unknown;
@@ -188,6 +194,97 @@ const copy: Record<PageContentBlock["_type"], CopyFields> = {
 	},
 };
 
+type LinkRule = (block: Record<string, unknown>, prefix: string) => LakefrontContentLink[];
+
+function ctaLink(
+	label: unknown,
+	url: unknown,
+	field: string,
+	location: string,
+): LakefrontContentLink | null {
+	const href = text(url);
+	if (!text(label) || !href) return null;
+	return { href, location, field };
+}
+
+// Mirror the link conditions in each block component so inactive layouts,
+// unlabelled links and hidden panels do not count as existing links.
+const links: Record<PageContentBlock["_type"], LinkRule> = {
+	lf_hero: (block, prefix) =>
+		[
+			ctaLink(block.primary_cta_label, block.primary_cta_url, "primary_cta_url", prefix),
+			ctaLink(block.secondary_cta_label, block.secondary_cta_url, "secondary_cta_url", prefix),
+		].filter((item): item is LakefrontContentLink => Boolean(item)),
+	lf_page_intro: () => [],
+	lf_card_grid: (block, prefix) => {
+		const rows = block.layout === "rows" || block.layout === "columns";
+		const result: LakefrontContentLink[] = [];
+		for (const [index, card] of list(block.cards).filter(isRecord).entries()) {
+			const href = text(card.link_url);
+			if (!href) continue;
+			if (rows && !text(card.link_label)) continue;
+			result.push({
+				href,
+				location: named(prefix, card.title),
+				field: `cards[${index}].link_url`,
+			});
+		}
+		return result;
+	},
+	lf_split: (block, prefix) =>
+		[
+			ctaLink(block.primary_cta_label, block.primary_cta_url, "primary_cta_url", prefix),
+			ctaLink(block.secondary_cta_label, block.secondary_cta_url, "secondary_cta_url", prefix),
+		].filter((item): item is LakefrontContentLink => Boolean(item)),
+	lf_steps: (block, prefix) =>
+		[ctaLink(block.cta_label, block.cta_url, "cta_url", prefix)].filter(
+			(item): item is LakefrontContentLink => Boolean(item),
+		),
+	lf_service_tabs: (block, prefix) => {
+		const result: LakefrontContentLink[] = [];
+		for (const [index, item] of list(block.services).filter(isRecord).entries()) {
+			const location = named(prefix, item.name);
+			for (const [label, url, field] of [
+				[item.primary_cta_label, item.primary_cta_url, `services[${index}].primary_cta_url`],
+				[item.secondary_cta_label, item.secondary_cta_url, `services[${index}].secondary_cta_url`],
+			] as const) {
+				const link = ctaLink(label, url, field, location);
+				if (link) result.push(link);
+			}
+		}
+		return result;
+	},
+	lf_spec_tabs: () => [],
+	lf_offer: (block, prefix) =>
+		[ctaLink(block.cta_label, block.cta_url, "cta_url", prefix)].filter(
+			(item): item is LakefrontContentLink => Boolean(item),
+		),
+	lf_cta_band: (block, prefix) =>
+		[
+			ctaLink(block.cta_label, block.cta_url, "cta_url", prefix),
+			ctaLink(block.secondary_cta_label, block.secondary_cta_url, "secondary_cta_url", prefix),
+		].filter((item): item is LakefrontContentLink => Boolean(item)),
+	lf_product: (block, prefix) =>
+		[
+			ctaLink(block.primary_cta_label, block.primary_cta_url, "primary_cta_url", prefix),
+			ctaLink(block.secondary_cta_label, block.secondary_cta_url, "secondary_cta_url", prefix),
+		].filter((item): item is LakefrontContentLink => Boolean(item)),
+	lf_enquiry: (block, prefix) => {
+		if (!block.aside) return [];
+		const result: LakefrontContentLink[] = [];
+		for (const [index, item] of list(block.aside_items).filter(isRecord).entries()) {
+			const href = text(item.url);
+			if (!href) continue;
+			result.push({
+				href,
+				location: named(prefix, item.title),
+				field: `aside_items[${index}].url`,
+			});
+		}
+		return result;
+	},
+};
+
 function legalHeadings(body: unknown[]) {
 	let level = 1;
 	for (const block of body) {
@@ -269,6 +366,7 @@ export function readLakefrontPageIntelligence(
 	if (legal) return { excluded: true as const };
 
 	const passages: LakefrontPagePassage[] = [];
+	const contentLinks: LakefrontContentLink[] = [];
 	const skippedDetails: string[] = [];
 	const blocks = list(fields.content);
 	for (const [index, block] of blocks.entries()) {
@@ -290,10 +388,72 @@ export function readLakefrontPageIntelligence(
 				text: value,
 			});
 		}
+		const rule = links[block._type as keyof typeof links];
+		if (rule) contentLinks.push(...rule(block, blockPrefix(index, block)));
 	}
 	return {
 		passages,
+		links: contentLinks,
 		skipped: skippedDetails.length > 0,
 		...(skippedDetails.length > 0 ? { skippedDetails } : {}),
+	};
+}
+
+// Article text and actual links for internal-link review. Only Portable Text
+// blocks are read; images, embeds and unknown blocks stay out of evidence.
+export function readLakefrontPostIntelligence(
+	fields: Record<string, unknown>,
+	meta: { slug?: string | null } = {},
+) {
+	const passages: LakefrontPagePassage[] = [];
+	const contentLinks: LakefrontContentLink[] = [];
+	const skippedDetails: string[] = [];
+	const excerpt = text(fields.excerpt);
+	if (excerpt) passages.push({ location: "Excerpt", field: "excerpt", text: excerpt });
+	let section = "Article";
+	let paragraph = 0;
+	for (const block of list(fields.content)) {
+		if (!isRecord(block) || block._type !== "block") continue;
+		const children = list(block.children).filter(isRecord);
+		const value = children
+			.filter((child) => (child._type === "span" || child._type == null) && typeof child.text === "string")
+			.map((child) => child.text)
+			.join("")
+			.replace(/\r?\n+/g, " ")
+			.replace(/[ \t]+/g, " ")
+			.trim();
+		const heading = typeof block.style === "string" && /^h[1-4]$/.test(block.style);
+		if (heading && value) section = value;
+		if (value) {
+			paragraph++;
+			passages.push({
+				location: heading ? "Heading · " + value : "Paragraph " + paragraph + " · " + section,
+				field: "content",
+				text: value,
+			});
+		}
+		const markDefs = list(block.markDefs).filter(isRecord);
+		const usedMarks = new Set(
+			children.flatMap((child) => (Array.isArray(child.marks) ? child.marks.filter((mark): mark is string => typeof mark === "string") : [])),
+		);
+		for (const definition of markDefs) {
+			if (definition._type !== "link") continue;
+			const href = text(definition.href);
+			const key = text(definition._key);
+			if (!href || !key || !usedMarks.has(key)) continue;
+			contentLinks.push({
+				href,
+				location: heading ? "Heading · " + (value || "Untitled") : "Paragraph " + Math.max(1, paragraph) + " · " + section,
+				field: "content",
+			});
+		}
+	}
+	const slug = text(fields.slug) || text(meta.slug);
+	return {
+		passages,
+		links: contentLinks,
+		skipped: skippedDetails.length > 0,
+		...(skippedDetails.length > 0 ? { skippedDetails } : {}),
+		...(slug ? { slug } : {}),
 	};
 }

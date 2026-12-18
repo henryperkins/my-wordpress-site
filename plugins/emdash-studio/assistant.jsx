@@ -1,10 +1,11 @@
 import * as React from "react";
-import { Badge, Button, Input, Loader, Switch } from "@cloudflare/kumo";
+import { Badge, Button, Input, Loader, Select, Switch } from "@cloudflare/kumo";
 import { Images, PaperPlaneTilt, Trash, TextAa } from "@phosphor-icons/react";
 import { useLingui } from "@lingui/react";
 import { apiFetch, parseApiResponse } from "emdash/plugin-utils";
 
 import { LibraryLink, MediaResults } from "./media-results.jsx";
+import { classifySiteQuestion } from "./site-questions.mjs";
 import {
 	appendPage,
 	assistantTranslator,
@@ -17,7 +18,165 @@ import {
 
 const endpoint = "/_emdash/api/plugins/model-studio/assistant";
 
+function SiteHighlight({ text, matches }) {
+	const parts = [];
+	let cursor = 0;
+	for (const [index, match] of (matches ?? []).entries()) {
+		if (match.start > cursor) parts.push(text.slice(cursor, match.start));
+		parts.push(
+			<mark key={index} className="ms-si-mark">
+				{text.slice(match.start, match.end)}
+			</mark>,
+		);
+		cursor = match.end;
+	}
+	if (cursor < text.length) parts.push(text.slice(cursor));
+	return <>{parts}</>;
+}
+
+const siteFindingLabels = {
+	contradictory: "Contradicts reference",
+	"missing-qualifier": "Needs qualifier",
+	unsupported: "Not in reference",
+};
+
+function SiteAnswer({ result, t }) {
+	if (result.kind === "help") {
+		return (
+			<div className="space-y-2">
+				<h3 className="font-semibold">{t("Site checks")}</h3>
+				<p>{result.message}</p>
+				<ul>
+					{(result.examples ?? []).map((example) => (
+						<li key={example}>{example}</li>
+					))}
+				</ul>
+			</div>
+		);
+	}
+	if (result.kind === "unsupported" || !result.kind) return <p>{result.message || t("I can’t answer that question.")}</p>;
+	const scope = result.scope;
+	const sourceLabel = result.sourceLabel || (result.source === "example" ? t("Example data") : t("Published content"));
+	const heading =
+		result.kind === "phrase"
+			? t("Phrase check")
+			: result.kind === "links"
+				? t("Internal link review")
+				: t("Editorial consistency");
+	return (
+		<div className="space-y-2 ms-site-answer">
+			<div className="ms-actions">
+				<h3 className="font-semibold">{heading}</h3>
+				<Badge variant={result.status === "complete" ? "success" : "secondary"}>
+					{result.status === "complete" ? t("Complete") : t("Partial check")}
+				</Badge>
+				<Badge variant="secondary">{sourceLabel}</Badge>
+			</div>
+			{result.kind === "phrase" && (
+				<p>
+					{t("Phrase")}: “{result.interpreted.phrase}” · {scope?.description || ""}
+				</p>
+			)}
+			{result.kind === "links" && (
+				<p>
+					{t("Destination")}: {result.interpreted.destination.label} ({result.interpreted.destination.path}) ·{" "}
+					{t("Topic")}: “{result.interpreted.topic}” · {scope?.description || ""}
+				</p>
+			)}
+			{result.kind === "consistency" && (
+				<p>
+					{t("Reference")}: {result.interpreted.reference.label}
+					{result.interpreted.reference.version ? " · " + result.interpreted.reference.version : ""} ·{" "}
+					{scope?.description || ""}
+				</p>
+			)}
+			<p className="text-xs text-kumo-subtle">
+				{result.counts.checked} {t("checked")} · {result.counts.skipped} {t("skipped")} · {result.counts.incomplete}{" "}
+				{t("incomplete")}
+				{result.kind === "phrase" || result.kind === "links"
+					? " · " + result.counts.matching + " " + t("matching entries")
+					: " · " + result.counts.findings + " " + t("findings")}
+				{result.kind === "links" &&
+					" · " +
+						result.counts.suppressedExisting +
+						" " +
+						t("already link") +
+						" · " +
+						result.counts.suppressedSelf +
+						" " +
+						t("destination skipped")}
+				{result.kind === "consistency" &&
+					" · " +
+						result.counts.contradictions +
+						" " +
+						t("contradictory") +
+						" · " +
+						result.counts.missingQualifiers +
+						" " +
+						t("missing qualifier") +
+						" · " +
+						result.counts.unsupported +
+						" " +
+						t("not in reference")}
+			</p>
+			{result.status === "partial" && (
+				<p className="text-xs text-kumo-subtle">
+					{t("Partial check. Showing confirmed observations with their scope only.")}
+				</p>
+			)}
+			{(result.kind === "phrase" || result.kind === "links") && result.entries?.length > 0 && (
+				<ul className="ms-site-answer-list">
+					{result.entries.map((entry) => (
+						<li key={(entry.collection || "") + ":" + entry.id} className="border-t pt-2">
+							<p className="font-medium">
+								{entry.label}
+								{entry.path ? " · " + entry.path : ""}
+								<span className="text-xs text-kumo-subtle">
+									{" · "}
+									{entry.copyCount} {entry.copyCount === 1 ? t("passage") : t("passages")}
+								</span>
+							</p>
+							{(entry.passages ?? []).map((passage, index) => (
+								<p key={index} className="text-xs text-kumo-subtle">
+									{passage.location}: <SiteHighlight text={passage.text} matches={passage.matches} />
+								</p>
+							))}
+						</li>
+					))}
+				</ul>
+			)}
+			{(result.kind === "phrase" || result.kind === "links") && result.entries?.length === 0 && (
+				<p>{t("No matching entries in the checked scope.")}</p>
+			)}
+			{result.kind === "consistency" && result.findings?.length > 0 && (
+				<ul className="ms-site-answer-list">
+					{result.findings.map((finding, index) => (
+						<li key={index} className="border-t pt-2">
+							<p className="font-medium">
+								{finding.entry.label} · {finding.location} ·{" "}
+								{t(siteFindingLabels[finding.status] || finding.status)}
+							</p>
+							<p className="text-xs">{finding.message}</p>
+							<p className="text-xs text-kumo-subtle">
+								<SiteHighlight text={finding.text} matches={finding.matches} />
+							</p>
+						</li>
+					))}
+				</ul>
+			)}
+			{result.kind === "consistency" && result.findings?.length === 0 && (
+				<p>{t("No contradictions or unsupported claims found in the checked scope.")}</p>
+			)}
+			{result.truncated && <p className="text-xs text-kumo-subtle">{t("Showing the first bounded results.")}</p>}
+			<p className="text-xs text-kumo-subtle">
+				{t("Read only · no AI requests · no content changes.")}
+			</p>
+		</div>
+	);
+}
+
 function Answer({ result, t, media }) {
+	if (result.kind) return <SiteAnswer result={result} t={t} />;
 	if (result.view === "unsupported") {
 		return (
 			<p>
@@ -104,6 +263,7 @@ export function Assistant({ ready }) {
 	const [error, setError] = React.useState("");
 	const [useAI, setUseAI] = React.useState(false);
 	const [topic, setTopic] = React.useState("fields");
+	const [siteSource, setSiteSource] = React.useState(null);
 	const [media, setMedia] = React.useState(null);
 	const [retry, setRetry] = React.useState(null);
 	const log = React.useRef(null);
@@ -133,6 +293,7 @@ export function Assistant({ ready }) {
 		setMedia(null);
 		setTopic("fields");
 		setUseAI(false);
+		setSiteSource(null);
 	}
 
 	React.useEffect(() => {
@@ -154,7 +315,7 @@ export function Assistant({ ready }) {
 			try {
 				const data = await parseApiResponse(await apiFetch(endpoint, { signal }));
 				if (signal.aborted) return;
-				const identity = JSON.stringify([data.accessKey, data.source, data.mediaSource, data.canUseAI]);
+				const identity = JSON.stringify([data.accessKey, data.source, data.mediaSource, data.canUseAI, data.site]);
 				if (session !== identity) reset();
 				session = identity;
 				setStatus(data);
@@ -184,6 +345,10 @@ export function Assistant({ ready }) {
 		if (!pending && (turns.length || error)) form.current?.querySelector("input")?.focus();
 	}, [turns, pending, error]);
 
+	React.useEffect(() => {
+		if (status?.site?.configured && !siteSource) setSiteSource(status.site.live ? "live" : "example");
+	}, [status, siteSource]);
+
 	function filter(next = filtersFor()) {
 		setMedia({ ...media, filters: next, detail: null, preview: null });
 		setRetry(null);
@@ -206,15 +371,51 @@ export function Assistant({ ready }) {
 		const text = value.trim();
 		if (!text || active.current) return;
 		const intent = forced ?? classifyTurn(text, topic);
-		const schema = intent === "fields";
+		const siteTurn = !forced ? classifySiteQuestion(text) : null;
+		const isSite = forced === "site" || Boolean(siteTurn?.site);
+		const schema = !isSite && intent === "fields";
 		const changed = !forced && composedOrder.current !== null && composedOrder.current !== order;
 		composedOrder.current = null;
 		setQuestion("");
 		setError("");
 		setRetry(null);
-		setTopic(schema || status.mediaSource !== "example" ? "fields" : "media");
+		setTopic(isSite ? "site" : schema || status.mediaSource !== "example" ? "fields" : "media");
 		function record(message, result) {
 			setTurns((items) => [...items.slice(-9), { text, message, result }]);
+		}
+		if (isSite) {
+			if (!status?.site?.configured)
+				return record(t("Site checks aren’t configured for this site."));
+			const nextSource = siteSource || (status.site.live ? "live" : "example");
+			if (nextSource === "live" && !status.site.live)
+				return record(t("Published content isn’t connected. Choose Example data or reconnect."));
+			if (nextSource === "example" && !status.site.example)
+				return record(t("Example data isn’t available. Choose Published content."));
+			const controller = new AbortController();
+			active.current = { controller, text };
+			const { signal } = controller;
+			setPending(text);
+			try {
+				const response = await apiFetch(endpoint + "/site", {
+					method: "POST",
+					signal,
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ question: text, source: nextSource }),
+				});
+				const data = await parseApiResponse(response);
+				if (signal.aborted) return;
+				record(null, data);
+			} catch (cause) {
+				if (signal.aborted) return;
+				setQuestion(text);
+				setError(cause.message || t("Couldn’t check the site. Try again."));
+			} finally {
+				if (!signal.aborted) {
+					active.current = null;
+					setPending("");
+				}
+			}
+			return;
 		}
 		if (intent === "clarify")
 			return record(
@@ -330,7 +531,7 @@ export function Assistant({ ready }) {
 		<section className="ms-chat text-sm" aria-label={t("Assistant")}>
 			<div className="ms-row">
 				<div className="ms-actions">
-					<h2 className="text-base font-semibold">{topic === "media" ? t("Images") : t("Post fields")}</h2>
+					<h2 className="text-base font-semibold">{topic === "media" ? t("Images") : topic === "site" ? t("Site checks") : t("Post fields")}</h2>
 					<Badge variant="secondary">{t("Read only")}</Badge>
 					{library && <Badge variant="secondary">{t("Example library")}</Badge>}
 				</div>
@@ -382,7 +583,7 @@ export function Assistant({ ready }) {
 							<div className="ms-turn">
 								<p className="ms-question rounded-lg bg-kumo-tint">{pending}</p>
 								<p className="ms-actions" role="status">
-									<Loader size="sm" /> {topic === "media" ? t("Checking images…") : t("Checking post fields…")}
+									<Loader size="sm" /> {topic === "media" ? t("Checking images…") : topic === "site" ? t("Checking the site…") : t("Checking post fields…")}
 								</p>
 							</div>
 						)}
@@ -417,6 +618,38 @@ export function Assistant({ ready }) {
 									</Button>
 								))}
 						</div>
+						{status.site?.configured && (
+							<div className="ms-actions ms-site-suggestions">
+								<Select
+									label={t("Site source")}
+									value={siteSource || (status.site.live ? "live" : "example")}
+									items={[
+										...(status.site.example
+											? [{ value: "example", label: status.site.labels?.example || t("Example data") }]
+											: []),
+										...(status.site.live
+											? [{ value: "live", label: status.site.labels?.live || t("Published content") }]
+											: []),
+									]}
+									onValueChange={(value) => value && setSiteSource(value)}
+								/>
+								{status.site.phrase && (
+									<Button variant="ghost" disabled={!!pending} onClick={() => send(t("Where do we mention backups?"), "site")}>
+										{t("Where do we mention backups?")}
+									</Button>
+								)}
+								{status.site.links && (
+									<Button variant="ghost" disabled={!!pending} onClick={() => send(t("Which articles could link to Hosting?"), "site")}>
+										{t("Which articles could link to Hosting?")}
+									</Button>
+								)}
+								{status.site.consistency && (
+									<Button variant="ghost" disabled={!!pending} onClick={() => send(t("Check editorial consistency"), "site")}>
+										{t("Check editorial consistency")}
+									</Button>
+								)}
+							</div>
+						)}
 					</div>
 					<form
 						ref={form}
