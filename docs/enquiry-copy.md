@@ -36,9 +36,7 @@ On the `consultation` page, use its `lf_enquiry` block (`consultation-form` in t
 
 Keep **What would you like to cover?**, the same required-fields footnote, `show_phone: true` and `show_website: false`. Leave needs, platform and timeline empty. The request has its own confirmation and [Website Consultation inbox](enquiry-inbox.md).
 
-The service summary says the first consultation is a free conversation about the site and goals, then names website analysis, business planning, recommendations and a growth roadmap as what is quoted. Keep the phrase **Everything after that is quoted**. The secondary button is **Ask about consulting** and opens the project form with consulting selected. Preparation tips follow the form. Their eyebrow is **What helps the conversation**, and each tip is one sentence about that free conversation.
-
-On an existing site, the renderer upgrades the previous summary and button when the wording matches exactly. It upgrades the old tip block only when all five titles are unchanged and in the same order, with no descriptions. These rules do not write to EmDash. Adopt the wording there before removing them.
+The service summary says the first consultation is a free conversation about the site and goals, then names website analysis, business planning, recommendations and a growth roadmap as what is quoted. Keep the phrase **Everything after that is quoted**. The primary button and the form eyebrow say **Request a consultation**. The secondary button is **Ask about consulting** and opens the project form with consulting selected. Preparation tips follow the form. Their eyebrow is **What helps the conversation**, and each tip is one sentence about that free conversation.
 
 ## Fallbacks and review
 

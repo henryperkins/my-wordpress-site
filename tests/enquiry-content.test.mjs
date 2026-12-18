@@ -41,42 +41,6 @@ test("the released presentation retains CMS objects, destinations, illustration 
 	}
 });
 
-test("the previous consultation offer upgrades only while its wording is unchanged", () => {
-	const summary = blocks("consultation").find(row => row._key === "consultation-summary");
-	const tips = blocks("consultation").find(row => row._key === "consultation-tips");
-	const previousSummary = {
-		...summary,
-		intro: "Your first consultation is free. Everything after that is quoted.",
-		primary_cta_label: "Book a consultation",
-		secondary_cta_label: "Ask a question",
-	};
-	const [upgraded] = enquiryBlocks("/consultation", [previousSummary]);
-	assert.equal(upgraded.intro, summary.intro);
-	assert.equal(upgraded.primary_cta_label, copy.consultation);
-	assert.equal(upgraded.secondary_cta_label, "Ask about consulting");
-	const edited = { ...previousSummary, intro: "An editor’s introduction" };
-	assert.equal(enquiryBlocks("/consultation", [edited])[0].intro, edited.intro);
-	const previousTips = {
-		...tips,
-		eyebrow: "Before your consultation",
-		steps: tips.steps.map(({ title }) => ({ title })),
-	};
-	const [prepared] = enquiryBlocks("/consultation", [previousTips]);
-	assert.equal(prepared.eyebrow, "What helps the conversation");
-	assert.deepEqual(prepared.steps.map(step => step.text), tips.steps.map(step => step.text));
-	const [first, second, ...rest] = previousTips.steps;
-	for (const steps of [
-		undefined,
-		[{ ...first, text: "Bring a question." }, second, ...rest],
-		[second, first, ...rest],
-		[first, first, ...rest],
-		[{ title: "constructor" }, second, ...rest],
-	]) {
-		const editedTips = { ...previousTips, steps };
-		assert.equal(enquiryBlocks("/consultation", [editedTips])[0], editedTips);
-	}
-});
-
 test("editorial changes, redirected links, other paths and block versions win over earlier wording", () => {
 	const [hero] = blocks("home");
 	for (const edit of [{ _version: 2 }, { _key: "new" }, { primary_cta_url: "/contact" }]) {

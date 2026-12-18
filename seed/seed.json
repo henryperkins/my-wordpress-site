@@ -2564,7 +2564,7 @@
 									"label": "Growth roadmap"
 								}
 							],
-							"primary_cta_label": "Book a consultation",
+							"primary_cta_label": "Request a consultation",
 							"primary_cta_url": "#enquiry",
 							"secondary_cta_label": "Ask about consulting",
 							"secondary_cta_url": "/contact?service=consulting#enquiry",
@@ -2576,7 +2576,7 @@
 							"_key": "consultation-form",
 							"anchor_id": "enquiry",
 							"subject": "Website consultation request",
-							"eyebrow": "Book a consultation",
+							"eyebrow": "Request a consultation",
 							"headline": "Start with a free first consultation",
 							"lead": "Henry will email you to arrange a time. Sending this form doesn’t reserve a slot.",
 							"show_phone": true,
