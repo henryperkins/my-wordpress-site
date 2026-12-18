@@ -12,7 +12,23 @@
 	// Keep variables set in the dashboard (e.g. EMDASH_SITE_URL) instead of deleting them on deploy
 	"keep_vars": true,
 	// Keep diagnostics without query strings (searches, form recovery and preview links).
-	"observability": { "enabled": true, "head_sampling_rate": 1, "redact_query_string": true },
+	"observability": {
+		"enabled": true,
+		"head_sampling_rate": 1,
+		"redact_query_string": true,
+		"logs": {
+			"enabled": true,
+			"head_sampling_rate": 1,
+			"invocation_logs": true,
+			"persist": true,
+		},
+		"traces": {
+			"enabled": true,
+			"head_sampling_rate": 1,
+			"persist": true,
+		},
+		"issues": { "enabled": true },
+	},
 	// Smart Placement was turned on in the dashboard; a deploy without this key turns it off again.
 	"placement": { "mode": "smart" },
 	"previews": {
