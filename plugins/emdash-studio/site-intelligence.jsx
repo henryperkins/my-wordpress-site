@@ -12,7 +12,7 @@ import {
 	WarningCircle,
 } from "@phosphor-icons/react";
 import { apiFetch, parseApiResponse } from "emdash/plugin-utils";
-import { buildCheck, findMatches, normalizeText, parsePhrase } from "./site-intelligence-core.mjs";
+import { buildCheck, findMatches, normalizeLines, parsePhrase } from "./site-intelligence-core.mjs";
 
 const endpoint = "/_emdash/api/plugins/model-studio/site-intelligence";
 const stateLabels = { present: "Present", absent: "Absent", unknown: "Unknown" };
@@ -92,10 +92,51 @@ function Highlighted({ text, matches, currentIndex = -1 }) {
 }
 
 function FieldValue({ value, phrase }) {
-	const normalized = normalizeText(value);
+	const normalized = normalizeLines(value);
 	const matches = findMatches(phrase, normalized);
 	if (!normalized) return <em>Empty</em>;
 	return <Highlighted text={normalized} matches={matches} />;
+}
+
+function passageLines(text, matches) {
+	if (!text.includes("\n")) return null;
+	if (matches.some((match) => text.slice(match.start, match.end).includes("\n"))) return null;
+	const lines = [];
+	let start = 0;
+	for (const lineText of text.split("\n")) {
+		const end = start + lineText.length;
+		const lineMatches = matches
+			.map((match, index) => ({ ...match, index }))
+			.filter((match) => match.start >= start && match.end <= end)
+			.map((match) => ({ start: match.start - start, end: match.end - start, index: match.index }));
+		lines.push({ text: lineText, matches: lineMatches });
+		start = end + 1;
+	}
+	return lines;
+}
+
+function PassageText({ text, matches, currentIndex }) {
+	const lines = passageLines(text, matches);
+	if (!lines) {
+		return (
+			<p className="ms-si-passage">
+				<Highlighted text={text} matches={matches} currentIndex={currentIndex} />
+			</p>
+		);
+	}
+	return (
+		<ul className="ms-si-passage-list">
+			{lines.map((line, lineIndex) => (
+				<li key={lineIndex} className="ms-si-passage-line">
+					<Highlighted
+						text={line.text}
+						matches={line.matches}
+						currentIndex={line.matches.findIndex((match) => match.index === currentIndex)}
+					/>
+				</li>
+			))}
+		</ul>
+	);
 }
 
 function StatusBadge({ state }) {
@@ -1100,13 +1141,11 @@ export function SiteIntelligence() {
 							<p className="ms-si-location text-xs font-medium text-kumo-subtle">
 								{currentPassage.location}
 							</p>
-							<p className="ms-si-passage">
-								<Highlighted
-									text={currentPassage.text}
-									matches={currentPassage.matches}
-									currentIndex={currentOccurrence.matchIndex}
-								/>
-							</p>
+							<PassageText
+								text={currentPassage.text}
+								matches={currentPassage.matches}
+								currentIndex={currentOccurrence.matchIndex}
+							/>
 							<div className="ms-row">
 								<span className="text-xs text-kumo-subtle">
 									Match {Math.min(occurrence, occurrences.length - 1) + 1} of {occurrences.length} in page copy

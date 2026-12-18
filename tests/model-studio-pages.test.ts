@@ -197,7 +197,6 @@ test("the six-page Lakefront example matches the proposal table and evidence", a
 		excludes: "Excludes legal pages and posts",
 		compareWith: "Title, summary and search keywords",
 	};
-	const labels = { consultation: "Website Consultation", blog: "Blog" };
 	const pages = seed.content.pages.filter((entry) => (entry.data.template ?? "blocks") !== "legal");
 	const entries = pages.map((entry) => {
 		const read = readLakefrontPageIntelligence(entry.data, { slug: entry.slug });
@@ -205,7 +204,7 @@ test("the six-page Lakefront example matches the proposal table and evidence", a
 		return makeEntry({
 			id: entry.id,
 			slug: entry.slug,
-			label: labels[entry.slug] ?? entry.data.title,
+			label: entry.data.title,
 			version: "Starter seed",
 			fields: extractFields(entry.data, scope.fields),
 			passages: read.passages,
@@ -235,11 +234,21 @@ test("the six-page Lakefront example matches the proposal table and evidence", a
 	assert.deepEqual(result.counts, { checked: 6, skipped: 0, incomplete: 0, matching: 3, mentions: 12 });
 	assert.deepEqual(
 		result.checked.filter((item) => !item.matched).map((item) => item.label),
-		["Contact", "Website Consultation", "Blog"],
+		["Contact", "Website Consultation", "Guides to getting found online"],
 	);
 	const services = result.entries.find((item) => item.label === "Services");
 	assert.equal(services.copy.passages[3].location, "Block 5 · More ways we can help · Hosting and ongoing care");
 	assert.match(services.copy.passages[3].text, /backups/);
+	const features = services.copy.passages.find((passage) => passage.field === "services[0].features");
+	assert.equal(
+		features?.text,
+		"Speed | Find slow pages and make them load faster.\nSecurity | Fix security issues and keep software updated.\nMaintenance | Handle updates, backups and troubleshooting.",
+	);
+	const hosting = result.entries.find((item) => item.label === "Hosting");
+	assert.equal(
+		hosting?.copy.passages[0].text,
+		"99.9% | Uptime target, WordPress hosting\n24/7 | New Relic alerts, WordPress hosting\nDaily | Jetpack backups, WordPress sites",
+	);
 	// The blog summary is checked only in its own field, not counted as page copy.
 	const blog = entries.find((item) => item.id === "page-blog");
 	assert.ok(!blog.passages.some((passage) => passage.text.includes(entrySummary(blog))));

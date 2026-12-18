@@ -15,9 +15,11 @@ Imagine the owner wants people searching for **backups** to find the right servi
 | Home | 4 | Absent | Absent | Absent |
 | Services | 4 | Absent | Absent | Absent |
 | Hosting | 4 | Absent | Present | Present |
-| Contact, Website Consultation and Blog | 0 each | Absent | Absent | Absent |
+| Contact, Website Consultation and Guides to getting found online | 0 each | Absent | Absent | Absent |
 
 **Services** is the interesting result. Its “Hosting and ongoing care” card mentions backups. **Hosting** already covers the term in both its summary and keywords. The owner might prefer a single detailed destination.
+
+The sixth page is the draft `blog` entry, titled **Guides to getting found online** in EmDash. The example includes it, without editing the draft, so both tools cover the same six block pages.
 
 A later link check should inspect the whole source page. Two cards mentioning backups point to `/hosting` and `/hosting#specs`. A third card about apps points to `/hosting#apps` without using the word “backups”. Show all three placements under one destination. Preserve the section names so the editor can judge which link helps a reader.
 
@@ -37,7 +39,7 @@ On narrow screens, stack the field labels and values under each entry. Open evid
 
 - **One check has one scope.** Bind it to the requester, site, locale, collection, phrase and read time. Use stable entry IDs for editor links. Tie evidence to the published revision or a fingerprint of the checked fields. Revalidate on return. A change invalidates the affected result and review decision.
 - **Use a predictable match.** Normalize case and whitespace, then match whole words in order within one field or text passage. Keep word forms distinct. “Backups” and “backup” are separate checks. A year is a reference to inspect, never proof that a page is outdated.
-- **Count only supported text.** Reuse the active-layout rules and preserve block, repeater and field locations before flattening the copy. Count a summary used as the blog intro only in its own field. Exclude inactive variants, URLs, form settings, private notes and metadata outside the stated fields. Distinguish an empty field from an unavailable one.
+- **Count only supported text.** Reuse the active-layout rules and preserve block, repeater and field locations before flattening the copy. Keep list and structured-field lines separate in evidence so editors can read each item. Count a summary used as the blog intro only in its own field. Exclude inactive variants, URLs, form settings, private notes and metadata outside the stated fields. Distinguish an empty field from an unavailable one.
 - **Respect the host’s schema.** For Lakefront block pages, compare copy with title, summary and search keywords. Verify the running field mappings first. Legal bodies and article bodies have different search behavior. Give them separate rules before adding them. A field comparison makes no live search requests.
 
 ## Access and recovery

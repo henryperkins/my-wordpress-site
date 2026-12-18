@@ -11,6 +11,17 @@ export function normalizeText(value) {
 	return typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
 }
 
+// Keep list and structured-field lines readable in evidence while collapsing
+// horizontal whitespace inside each line. Matching treats newlines as spaces.
+export function normalizeLines(value) {
+	if (typeof value !== "string") return "";
+	return value
+		.split(/\r\n?|\n/)
+		.map((line) => line.replace(/\s+/g, " ").trim())
+		.filter(Boolean)
+		.join("\n");
+}
+
 export function parsePhrase(value) {
 	if (typeof value !== "string") return { ok: false, message: "Enter a word, phrase or year." };
 	const phrase = normalizeText(value);
@@ -77,7 +88,7 @@ export function normalizePassages(value) {
 			skipped = true;
 			continue;
 		}
-		const text = normalizeText(item.text);
+		const text = normalizeLines(item.text);
 		if (!text) continue;
 		if (text.length > MAX_PASSAGE_TEXT || total + text.length > MAX_ENTRY_TEXT) {
 			skipped = true;
@@ -173,7 +184,7 @@ export async function entryFingerprint(entry) {
 
 function fieldState(field, phrase) {
 	if (!field || field.available !== true) return { state: "unknown", value: "" };
-	const value = typeof field.value === "string" ? field.value.trim() : "";
+	const value = typeof field.value === "string" ? normalizeLines(field.value) : "";
 	const state = findMatches(phrase, normalizeText(value)).length ? "present" : "absent";
 	return { state, value };
 }
@@ -205,7 +216,7 @@ export async function buildCheck({
 		const copyPassages = [];
 		let copyCount = 0;
 		for (const passage of entry.passages ?? []) {
-			const text = normalizeText(passage.text);
+			const text = normalizeLines(passage.text);
 			const matches = findMatches(cleanPhrase, text);
 			if (!matches.length) continue;
 			copyCount += matches.length;

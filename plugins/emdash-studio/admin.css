@@ -689,11 +689,29 @@
 .ms-studio .ms-si-location {
 	margin: 0;
 }
-.ms-studio .ms-si-passage {
+.ms-studio .ms-si-passage,
+.ms-studio .ms-si-passage-list {
 	margin: 0;
 	font-size: 14px;
 	line-height: 1.6;
 	overflow-wrap: anywhere;
+}
+.ms-studio .ms-si-passage,
+.ms-studio .ms-si-passage-line,
+.ms-studio .ms-si-field-row dd {
+	white-space: pre-line;
+}
+.ms-studio .ms-si-passage-list {
+	padding-left: 1.2em;
+	display: grid;
+	gap: 4px;
+	min-width: 0;
+}
+.ms-studio .ms-si-passage-list .ms-si-passage-line {
+	padding-left: 2px;
+}
+.ms-studio .ms-si-passage-list .ms-si-passage-line::marker {
+	color: color-mix(in srgb, currentColor 55%, transparent);
 }
 .ms-studio .ms-si-fields {
 	display: grid;

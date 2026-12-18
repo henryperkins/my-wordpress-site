@@ -204,6 +204,40 @@ test("phrases normalize case and whitespace, match whole words in order and keep
 	assert.deepEqual(findMatches("backups", "backupses"), []);
 });
 
+test("passages keep list and structured-field lines and match across them", async () => {
+	const multiline = entry("hosting", "Hosting", [
+		"99.9% | Uptime target, WordPress hosting\n  24/7 | New Relic alerts, WordPress hosting\nDaily | Jetpack backups, WordPress sites",
+	]);
+	const result = await buildCheck({
+		phrase: "jetpack backups",
+		entries: [multiline],
+		source: "example",
+		sourceLabel: "Sample content",
+		scope,
+		startedAt: "2026-12-18T10:00:00.000Z",
+		checkedAt: "2026-12-18T10:00:01.000Z",
+		total: 1,
+	});
+	const passage = result.entries[0].copy.passages[0];
+	assert.equal(
+		passage.text,
+		"99.9% | Uptime target, WordPress hosting\n24/7 | New Relic alerts, WordPress hosting\nDaily | Jetpack backups, WordPress sites",
+	);
+	assert.equal(result.entries[0].copy.count, 1);
+	assert.equal(passage.text.slice(passage.matches[0].start, passage.matches[0].end), "Jetpack backups");
+
+	const crossLine = await buildCheck({
+		phrase: "hosting 24/7",
+		entries: [multiline],
+		source: "example",
+		sourceLabel: "Sample content",
+		scope,
+		startedAt: "2026-12-18T10:00:00.000Z",
+		total: 1,
+	});
+	assert.equal(crossLine.entries[0].copy.count, 1);
+});
+
 test("checks count copy mentions, compare search fields, sort copy-only matches first and keep zero matches", async () => {
 	const entries = [
 		entry("hosting", "Hosting", ["Daily backups."], {
@@ -357,7 +391,10 @@ test("example route normalizes starter entries, marks skipped blocks and never t
 				title: "Services",
 				summary: "Managed hosting.",
 				keywords: "hosting",
-				passages: ["WordPress hosting, updates, backups and monitoring."],
+				passages: [
+					"WordPress hosting, updates, backups and monitoring.",
+					"Speed | Fast\n  Security |  Reviewed",
+				],
 			},
 		},
 		{
@@ -388,6 +425,7 @@ test("example route normalizes starter entries, marks skipped blocks and never t
 	);
 	assert.equal(example.entries[0].fields.title.value, "Services");
 	assert.equal(example.entries[0].passages[0].text, "WordPress hosting, updates, backups and monitoring.");
+	assert.equal(example.entries[0].passages[1].text, "Speed | Fast\nSecurity | Reviewed");
 	assert.equal(example.entries[1].incomplete, true);
 	assert.match(example.entries[1].skippedDetails.join(" "), /unsupported content/);
 	assert.deepEqual(connections, []);

@@ -1,15 +1,6 @@
 import seed from "../../seed/seed.json" with { type: "json" };
 import { readLakefrontPageIntelligence } from "./model-studio-pages";
 
-const pageLabels: Record<string, string> = {
-	home: "Home",
-	services: "Services",
-	hosting: "Hosting",
-	contact: "Contact",
-	consultation: "Website Consultation",
-	blog: "Blog",
-};
-
 export const lakefrontSiteIntelligenceScope = {
 	collection: "pages",
 	locale: "en",
@@ -33,7 +24,7 @@ export async function lakefrontSiteIntelligenceExample() {
 		.map((entry) => ({
 			id: entry.id ?? "page-" + entry.slug,
 			slug: entry.slug,
-			label: pageLabels[entry.slug] ?? entry.data.title ?? entry.slug,
+			label: entry.data.title ?? entry.slug,
 			version: "Starter seed",
 			fields: entry.data,
 		}));

@@ -2488,7 +2488,7 @@ test("Site intelligence example compares starter pages, inspects evidence and su
 		"Present",
 		"Present",
 	]);
-	await expect(studio.getByText("No match in Contact, Website Consultation or Blog.")).toBeVisible();
+	await expect(studio.getByText("No match in Contact, Website Consultation or Guides to getting found online.")).toBeVisible();
 	await expect(studio.getByText(/Only Hosting includes “backups” in its search fields/)).toBeVisible();
 
 	const checkedPages = studio.locator(".ms-si-checked");
@@ -2503,6 +2503,13 @@ test("Site intelligence example compares starter pages, inspects evidence and su
 	await expect(studio.getByText("Match 1 of 4 in page copy")).toBeVisible();
 	await expect(studio.getByText("Block 2 · Where are you starting from? · An existing WordPress site")).toBeVisible();
 	await studio.getByRole("button", { name: "Next match" }).click();
+	await expect(studio.getByText("Match 2 of 4 in page copy")).toBeVisible();
+	const serviceFeatureLines = studio.locator(".ms-si-passage-list li");
+	await expect(serviceFeatureLines).toHaveCount(3);
+	await expect(serviceFeatureLines.nth(2)).toContainText(
+		"Maintenance | Handle updates, backups and troubleshooting.",
+	);
+	await expect(studio.locator(".ms-si-mark.is-current")).toHaveText("backups");
 	await studio.getByRole("button", { name: "Next match" }).click();
 	await studio.getByRole("button", { name: "Next match" }).click();
 	await expect(studio.getByText("Match 4 of 4 in page copy")).toBeVisible();
@@ -2560,7 +2567,9 @@ test("Site intelligence example compares starter pages, inspects evidence and su
 	await expect(studio.locator(".ms-si-table tbody tr")).toHaveCount(1);
 	await expect(studio.locator(".ms-si-table tbody tr").first()).toContainText("Hosting");
 	await expect(studio.locator(".ms-si-table tbody tr").first()).not.toContainText("Services");
-	await expect(studio.getByText("No match in Home, Services, Contact, Website Consultation or Blog.")).toBeVisible();
+	await expect(
+		studio.getByText("No match in Home, Services, Contact, Website Consultation or Guides to getting found online."),
+	).toBeVisible();
 
 	await button("New check").click();
 	await expect(phraseInput).toBeFocused();
@@ -2578,7 +2587,9 @@ test("Site intelligence example compares starter pages, inspects evidence and su
 	await button("Check pages").click();
 	await expect(studio.getByRole("heading", { name: "2 pages match “migration”" })).toBeVisible();
 	await expect(studio.getByText(/6 block pages checked · 0 skipped · 0 incomplete · 0 mentions in page copy/)).toBeVisible();
-	await expect(studio.getByText("No match in Home, Services, Website Consultation or Blog.")).toBeVisible();
+	await expect(
+		studio.getByText("No match in Home, Services, Website Consultation or Guides to getting found online."),
+	).toBeVisible();
 	const migrationRows = studio.locator(".ms-si-table tbody tr");
 	await expect(migrationRows).toHaveCount(2);
 	expect(await migrationRows.nth(0).locator("th, td").allTextContents()).toEqual([
@@ -2600,6 +2611,32 @@ test("Site intelligence example compares starter pages, inspects evidence and su
 	await expect(migrationChecked.locator("li").filter({ hasText: "Hosting" })).toContainText("Search fields only");
 	await expect(migrationChecked.locator("li").filter({ hasText: "Contact" })).not.toContainText("No match");
 	await expect(migrationChecked.locator("li").filter({ hasText: "Home" })).toContainText("No match");
+});
+
+test("Site intelligence keeps structured field lines readable and aligned with EmDash", async ({ page }) => {
+	const { studio, button } = await openStudio(page);
+	await button("Site intelligence").click();
+	await button("Try example").click();
+	await expect(studio.getByRole("heading", { name: /3 pages mention “backups”/ })).toBeVisible({
+		timeout: 20_000,
+	});
+	await studio.getByRole("button", { name: "Inspect Hosting" }).click();
+	await expect(studio.getByText("Block 1 · Hosting and care for your website or app")).toBeVisible();
+	const hostingLines = studio.locator(".ms-si-passage-list li");
+	await expect(hostingLines).toHaveCount(3);
+	await expect(hostingLines.nth(0)).toHaveText("99.9% | Uptime target, WordPress hosting");
+	await expect(hostingLines.nth(1)).toHaveText("24/7 | New Relic alerts, WordPress hosting");
+	await expect(hostingLines.nth(2)).toHaveText("Daily | Jetpack backups, WordPress sites");
+	await expect(hostingLines.nth(2).locator("mark.is-current")).toHaveText("backups");
+	await expect(hostingLines.nth(2).locator("mark.is-current")).toBeVisible();
+	await studio.getByRole("button", { name: "Next match" }).click();
+	await expect(studio.getByText("Match 2 of 4 in page copy")).toBeVisible();
+	await expect(studio.getByText("Block 3 · What our WordPress hosting includes · Security and backups")).toBeVisible();
+	await expect(studio.locator(".ms-si-mark.is-current")).toHaveText("backups");
+	await button("Back to results").click();
+	const checkedPages = studio.locator(".ms-si-checked");
+	await checkedPages.locator("summary").click();
+	await expect(checkedPages.locator("li").filter({ hasText: "Guides to getting found online" })).toContainText("No match");
 });
 
 test("Site intelligence example stacks rows on mobile in dark mode and returns focus", async ({ page }) => {
@@ -2689,7 +2726,7 @@ test("Site intelligence private routes require authorization and CSRF and keep l
 		"Hosting",
 		"Contact",
 		"Website Consultation",
-		"Blog",
+		"Guides to getting found online",
 	]);
 
 	const disconnected = await request.post(siteIntelligencePath + "/check", { headers, data: { phrase: "backups" } });
