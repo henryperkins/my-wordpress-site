@@ -246,10 +246,12 @@ if (full) test.describe("staged contact routes", () => {
 		const email = page.locator("[data-enquiry] input[name=email]");
 		await email.fill(brief.email);
 		await expect(page.locator(".lfw-contact__intro")).toContainText("doesn’t reserve a slot");
+		await expect(page.locator("[data-invite=availability]")).toContainText("You’ll hear the open times and confirm before anything is booked.");
 		expect(requests).toHaveLength(0);
 		await page.getByRole("link", { name: "Check availability with Alex" }).click();
 		const region = page.locator("#talk-with-alex");
 		await expect(region).toContainText("time zone");
+		await expect(region).toContainText("30-minute video consultation");
 		await expect(region).toContainText("Cal.com after you confirm");
 		await region.getByRole("link", { name: "Arrange a time by email" }).click();
 		await expect(email).toHaveValue(brief.email);

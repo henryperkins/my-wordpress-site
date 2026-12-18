@@ -100,11 +100,11 @@ for (const [query, expected] of [
 
 test("consultation requests an email reply with optional topic and phone only", async ({ page }) => {
 	const form = await openEnquiry(page, "/consultation#enquiry");
-	await expect(page.locator("#enquiry .lfw-lead")).toHaveText("We’ll email you to arrange a time. Your first consultation is free.");
+	await expect(page.locator("#enquiry .lfw-lead")).toHaveText("Henry will email you to arrange a time. Sending this form doesn’t reserve a slot.");
 	await expect(form.locator("details, [name=website], [name=needs], [name=timeline], [name=platform]")).toHaveCount(0);
 	await expect(form.getByLabel(/Phone.*Optional/)).toBeVisible();
 	await expect(form.getByLabel(/What would you like to cover.*Optional/)).toBeVisible();
-	await expect(form.getByRole("button", { name: "Request consultation" })).toBeVisible();
+	await expect(form.getByRole("button", { name: "Request a time by email" })).toBeVisible();
 });
 
 test("editing a preset preserves a collapsed brief across validation, failure and retry, then resets", async ({ page }) => {
@@ -275,7 +275,7 @@ test("enquiry actions and timeline options fit at 320px with doubled browser tex
 		await page.evaluate(() => document.fonts.ready);
 		await expect(page.locator("html")).toHaveCSS("font-size", "32px");
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-		const submit = form.getByRole("button", { name: /send request|request consultation/i });
+		const submit = form.getByRole("button", { name: /send request|request a time by email/i });
 		const button = (await submit.boundingBox())!;
 		const footer = (await submit.locator("..").boundingBox())!;
 		expect(button.x).toBeGreaterThanOrEqual(footer.x - 1);

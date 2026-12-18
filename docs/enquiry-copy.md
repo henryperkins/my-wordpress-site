@@ -26,14 +26,19 @@ Keep the **Book a consultation** item pointing to `/consultation#enquiry` and th
 
 ## Website Consultation
 
-On the `consultation` page, use its `lf_enquiry` block (`consultation-form` in the seed). Leave the service summary and preparation tips alone.
+On the `consultation` page, use its `lf_enquiry` block (`consultation-form` in the seed). The email form asks Henry to arrange a time and does not reserve a slot. The Alex invitation under that form is a separate path: the visitor hears the open times and confirms before anything is booked.
 
-| Field | Proposed value |
+| Field | Value |
 | --- | --- |
-| Lead (`lead`) | We’ll email you to arrange a time. Your first consultation is free. |
+| Lead (`lead`) | Henry will email you to arrange a time. Sending this form doesn’t reserve a slot. |
+| Submit (`submit_label`) | Request a time by email |
 | Notes placeholder (`notes_placeholder`) | For example, reaching more local customers. |
 
-Keep **What would you like to cover?**, **Request consultation**, the same required-fields footnote, `show_phone: true` and `show_website: false`. Leave needs, platform and timeline empty. The request has its own confirmation and [Website Consultation inbox](enquiry-inbox.md).
+Keep **What would you like to cover?**, the same required-fields footnote, `show_phone: true` and `show_website: false`. Leave needs, platform and timeline empty. The request has its own confirmation and [Website Consultation inbox](enquiry-inbox.md).
+
+The service summary says the first consultation is a free conversation about the site and goals, then names website analysis, business planning, recommendations and a growth roadmap as what is quoted. Keep the phrase **Everything after that is quoted.** The secondary button is **Ask about consulting** and opens the project form with consulting selected. Preparation tips follow the form. Their eyebrow is **What helps the conversation**, and each tip is one sentence about that free conversation.
+
+On an existing site, the renderer still upgrades that previous summary, button and tip block when the wording matches exactly. An edited introduction, label or tip wins. Adopting the wording in EmDash lets those rules be removed.
 
 ## Fallbacks and review
 

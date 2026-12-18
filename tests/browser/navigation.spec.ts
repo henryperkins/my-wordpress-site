@@ -373,6 +373,10 @@ test("consultation explanation precedes its photo and preparation follows the fo
 	const photo = await page.locator(".lfw-product__media").boundingBox();
 	expect(summary!.y).toBeLessThan(photo!.y);
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText("Website Consultation");
+	await expect(page.locator(".lfw-product__intro")).toContainText("Everything after that is quoted");
+	await expect(page.getByRole("link", { name: "Ask about consulting" })).toHaveAttribute("href", "/contact?service=consulting#enquiry");
+	await expect(page.getByText("Decide what you want the site to do.")).toBeVisible();
+	expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
 	const form = await page.locator("#enquiry").boundingBox();
 	const prep = await page.getByRole("heading", { name: /Preparation tips/i }).boundingBox();
 	expect(form!.y).toBeLessThan(prep!.y);

@@ -6,6 +6,16 @@ import revisions from "../../seed/enquiry-journey.json" with { type: "json" };
 // Keep EmDash objects immutable. A renamed label, edited paragraph, new block
 // version or redirected link always takes precedence over its old variant.
 const meeting = "/consultation#enquiry";
+const consulting = "/contact?service=consulting#enquiry";
+const previousIntro = "Your first consultation is free. Everything after that is quoted.";
+const quotedIntro = "Your first consultation is a free conversation about your site and goals. Everything after that is quoted: website analysis, business planning, recommendations for your goals and a growth roadmap.";
+const tipCopy: Record<string, string> = {
+	"Identify goals": "Decide what you want the site to do.",
+	"Gather data": "Have your current website address ready, if you have one.",
+	"Know your audience": "Know who you want the site to reach.",
+	"Prepare questions": "Bring one question you want answered.",
+	"Review competitors": "Pick one or two sites you think do this well.",
+};
 const app = "/contact?service=hosting&context=app#enquiry";
 const previous = copy.previous;
 const hero = revisions.home.home["home-hero"];
@@ -70,9 +80,23 @@ export function enquiryBlocks(pathname: string, blocks: PageContentBlock[]): Pag
 				aside_items: block.aside_items?.map(item => ({ ...item, title: request(item.title, item.url) ?? item.title })),
 			};
 		}
-		if (path === "/consultation" && block._type === "lf_product" && key === "consultation-summary"
-			&& block.primary_cta_url === "#enquiry" && block.primary_cta_label === previous.consultation) {
-			return { ...block, primary_cta_label: copy.consultation };
+		if (path === "/consultation" && block._type === "lf_product" && key === "consultation-summary") {
+			const primary = block.primary_cta_url === "#enquiry" && block.primary_cta_label === previous.consultation
+				? copy.consultation : block.primary_cta_label;
+			const secondary = block.secondary_cta_label === "Ask a question" && block.secondary_cta_url === consulting
+				? "Ask about consulting" : block.secondary_cta_label;
+			const intro = block.intro === previousIntro ? quotedIntro : block.intro;
+			if (primary === block.primary_cta_label && secondary === block.secondary_cta_label && intro === block.intro) return block;
+			return { ...block, primary_cta_label: primary, secondary_cta_label: secondary, intro };
+		}
+		if (path === "/consultation" && block._type === "lf_steps" && key === "consultation-tips"
+			&& block.eyebrow === "Before your consultation" && block.headline === "Preparation tips"
+			&& block.steps.length === 5 && block.steps.every((step) => !step.text && step.title in tipCopy)) {
+			return {
+				...block,
+				eyebrow: "What helps the conversation",
+				steps: block.steps.map((step) => ({ ...step, text: tipCopy[step.title] })),
+			};
 		}
 		if (path === "/consultation" && block._type === "lf_enquiry" && key === "consultation-form") {
 			return { ...block, ...confirmation(block, false), eyebrow: block.eyebrow === previous.consultation ? copy.consultation : block.eyebrow };
