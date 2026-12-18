@@ -378,6 +378,17 @@ test("private Site intelligence routes expose no MCP tools and require permissio
 	assert.equal(bareStatus.configured, false);
 	assert.equal(bareStatus.example, false);
 	assert.equal(bareStatus.live, false);
+
+	const unavailable = adapterFor([]);
+	unavailable.adapter.liveAvailable = async (userId) => userId !== user.id;
+	const unavailableStatus = await fixture(unavailable.adapter).call("site-intelligence", {});
+	assert.equal(unavailableStatus.configured, true);
+	assert.equal(unavailableStatus.live, false);
+	const throwing = adapterFor([]);
+	throwing.adapter.liveAvailable = async () => {
+		throw new Error("unavailable");
+	};
+	assert.equal((await fixture(throwing.adapter).call("site-intelligence", {})).live, false);
 });
 
 test("example route normalizes starter entries, marks skipped blocks and never touches a live connection", async () => {

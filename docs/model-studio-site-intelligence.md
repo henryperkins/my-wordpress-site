@@ -44,7 +44,7 @@ On narrow screens, stack the field labels and values under each entry. Open evid
 
 ## Access and recovery
 
-The [current Assistant](../plugins/emdash-studio/README.md#read-only-assistant) has an example adapter in development. [Lakefront’s production adapter](../src/lib/model-studio.ts) supplies no live connection. The proposed pilot needs a separately authorized, user-bound read path. No live connection or inference is part of this design review.
+The [current Assistant](../plugins/emdash-studio/README.md#read-only-assistant) has an example adapter in development. [Lakefront’s adapter](../src/lib/model-studio-site-intelligence.ts) keeps live checks disconnected unless `STUDIO_SITE_TOKEN` is configured with a dedicated EmDash personal access token containing only `content:read`. The adapter verifies the token hash, owner, scope, role and expiry against D1, then uses only the same Worker’s MCP loopback endpoint without forwarding the admin cookie or calling an external network. No live connection or inference is part of the default deployment.
 
 | Situation | What the editor sees | Required behavior |
 | --- | --- | --- |
@@ -55,7 +55,7 @@ The [current Assistant](../plugins/emdash-studio/README.md#read-only-assistant) 
 | Complete, no match | “No matches in the 6 pages checked.” | Show the phrase and exclusions. Offer a new phrase. |
 | Published version changed | “This page changed since the check.” | Invalidate the old comparison and offer **Check again**. |
 
-For a live pilot, use an authenticated private route and a [user-scoped EmDash grant](https://docs.emdashcms.com/guides/ai-tools/#permissions) restricted to content reads. Verify the caller and grant owner, permit only compatible read-only tools and construct their arguments on the server. In installed EmDash 1.8, a single-item read can overlay a pending draft for an editor. Prove the published version before extracting or returning any evidence, including the public slug. Skip ambiguous entries. Test this with a published entry carrying an unpublished rewrite and a scheduled revision.
+For the live pilot, use an authenticated private route and a [user-scoped EmDash grant](https://docs.emdashcms.com/guides/ai-tools/#permissions) restricted to content reads. Verify the caller and grant owner, permit only compatible read-only tools and construct their arguments on the server. In installed EmDash 1.8, a single-item read can overlay a pending draft for an editor. Prove the published version before extracting or returning any evidence, including the public slug. Skip ambiguous entries. Test this with a published entry carrying an unpublished rewrite and a scheduled revision. Lakefront’s token-backed adapter implements this boundary behind the off-by-default `STUDIO_SITE_TOKEN` secret.
 
 Bound pagination, detect repeated cursors and report truncation. Keep results in memory for the active review. Clear on exit or identity change. No shared admin credentials, external crawling, background scans, stored page text, prompts in logs or model calls in the first release. Preserve the [public search safeguards](plugin-ai-search.md).
 

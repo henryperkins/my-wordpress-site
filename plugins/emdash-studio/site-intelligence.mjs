@@ -293,7 +293,7 @@ async function discoverContentTools(client) {
 	return { list: list.data, get: get.data };
 }
 
-async function openContentSession(adapter, userId) {
+async function openContentSession(adapter, userId, site) {
 	if (!adapter?.connect)
 		throw new AbilityError(
 			"Published content isn’t connected. Ask the site owner to enable access and grant your account.",
@@ -301,7 +301,7 @@ async function openContentSession(adapter, userId) {
 		);
 	let session;
 	try {
-		session = await withTimeout(adapter.connect(userId), adapter.liveTimeoutMs ?? DEFAULT_TIMEOUT);
+		session = await withTimeout(adapter.connect(userId, { site }), adapter.liveTimeoutMs ?? DEFAULT_TIMEOUT);
 	} catch (error) {
 		if (isAccessError(error)) throw accessLost(accessStatus(error.status ?? error.code));
 		if (error instanceof AbilityError) throw error;
@@ -477,7 +477,7 @@ async function runLiveCheck(adapter, scope, userId, phrase, origin) {
 	const now = Date.now();
 	const startedAt = new Date(now).toISOString();
 	const timeoutMs = adapter.liveTimeoutMs ?? DEFAULT_TIMEOUT;
-	const session = await openContentSession(adapter, userId);
+	const session = await openContentSession(adapter, userId, origin);
 	try {
 		const tools = await discoverContentTools(session.client);
 		const listed = await listPublished(session.client, tools.list, scope, timeoutMs);
@@ -554,10 +554,10 @@ async function runLiveCheck(adapter, scope, userId, phrase, origin) {
 	}
 }
 
-async function runRevalidate(adapter, scope, userId, phrase, previous) {
+async function runRevalidate(adapter, scope, userId, phrase, previous, origin) {
 	const now = Date.now();
 	const timeoutMs = adapter.liveTimeoutMs ?? DEFAULT_TIMEOUT;
-	const session = await openContentSession(adapter, userId);
+	const session = await openContentSession(adapter, userId, origin);
 	try {
 		const tools = await discoverContentTools(session.client);
 		const changedIds = [];
@@ -647,10 +647,18 @@ export function siteIntelligenceRoutes(config, { siteIntelligence: adapter } = {
 				if (!ctx.user?.id) throw new AbilityError("Sign in to use Site intelligence.", 401);
 				const hasReader = typeof adapter?.readEntry === "function";
 				const example = hasReader && typeof adapter?.example === "function";
-				const live = hasReader && typeof adapter?.connect === "function";
+				const hasLive = hasReader && typeof adapter?.connect === "function";
+				let live = hasLive;
+				if (live && typeof adapter?.liveAvailable === "function") {
+					try {
+						live = Boolean(await adapter.liveAvailable(ctx.user.id, { site: originOf(ctx) }));
+					} catch {
+						live = false;
+					}
+				}
 				return {
 					accessKey: await accessKey(ctx.user),
-					configured: example || live,
+					configured: example || hasLive,
 					example,
 					live,
 					site: originOf(ctx),
@@ -733,7 +741,14 @@ export function siteIntelligenceRoutes(config, { siteIntelligence: adapter } = {
 						"Published content isn’t connected. Ask the site owner to enable access and grant your account.",
 						503,
 					);
-				return await runRevalidate(adapter, scope, ctx.user.id, parsed.phrase, ctx.input.entries);
+				return await runRevalidate(
+					adapter,
+					scope,
+					ctx.user.id,
+					parsed.phrase,
+					ctx.input.entries,
+					originOf(ctx),
+				);
 			},
 		},
 	};

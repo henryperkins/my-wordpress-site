@@ -1,6 +1,7 @@
 import { env, exports as workers } from "cloudflare:workers";
 import { createPlugin as studio } from "emdash-studio";
-import { lakefrontSiteIntelligence } from "./model-studio-site-intelligence";
+import { createLakefrontSiteIntelligence } from "./model-studio-site-intelligence";
+import type { LoopbackBinding, SiteReadTokenDatabase } from "./model-studio-site-intelligence-live";
 
 // Local development keeps remoteBindings off, including the production AI Search namespace.
 // Opt into real inference independently with dedicated Workers AI credentials in .dev.vars.
@@ -46,6 +47,11 @@ function localAI() {
 }
 
 export function createPlugin(options = {}) {
+	const bindings = env as Env & {
+		STUDIO_SITE_TOKEN?: string;
+		EMDASH_SITE_URL?: string;
+	};
+	const loopback = (workers as unknown as { default?: LoopbackBinding }).default;
 	return studio(options, {
 		getAI: import.meta.env.DEV ? localAI : undefined,
 		assistant: import.meta.env.DEV
@@ -58,7 +64,12 @@ export function createPlugin(options = {}) {
 					},
 				}
 			: undefined,
-		siteIntelligence: lakefrontSiteIntelligence,
+		siteIntelligence: createLakefrontSiteIntelligence({
+			token: bindings.STUDIO_SITE_TOKEN,
+			db: bindings.DB as unknown as SiteReadTokenDatabase,
+			loopback: loopback && typeof loopback.fetch === "function" ? loopback : undefined,
+			siteUrl: bindings.EMDASH_SITE_URL,
+		}),
 		async purge() {
 			await workers.PublicPages?.purgeTags(["model-studio-theme"]);
 		},

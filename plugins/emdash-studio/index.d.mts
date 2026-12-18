@@ -187,6 +187,9 @@ export interface SiteIntelligenceRawEntry {
 	version?: string;
 	fields: Record<string, unknown>;
 }
+export interface SiteIntelligenceConnectionContext {
+	site?: string;
+}
 /** A host reader and optional user-bound read connection for Site intelligence. */
 export interface StudioSiteIntelligence {
 	scope?: SiteIntelligenceScopeOptions;
@@ -198,7 +201,8 @@ export interface StudioSiteIntelligence {
 		fields: Record<string, unknown>,
 		meta: { id: string; slug: string | null },
 	): SiteIntelligenceReadResult;
-	connect?(userId: string): Awaitable<{
+	liveAvailable?(userId: string, context?: SiteIntelligenceConnectionContext): Awaitable<boolean>;
+	connect?(userId: string, context?: SiteIntelligenceConnectionContext): Awaitable<{
 		userId: string;
 		client: {
 			listTools(params?: { cursor?: string }): Promise<{ tools: unknown[]; nextCursor?: string }>;
