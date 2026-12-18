@@ -2545,7 +2545,7 @@
 							"_key": "consultation-summary",
 							"eyebrow": "",
 							"headline": "Website Consultation",
-							"intro": "Your first consultation is free. Everything after that is quoted.",
+							"intro": "Your first consultation is a free conversation about your site and goals. Everything after that is quoted: website analysis, business planning, recommendations for your goals and a growth roadmap.",
 							"items": [
 								{
 									"icon": "scan-search",
@@ -2566,7 +2566,7 @@
 							],
 							"primary_cta_label": "Book a consultation",
 							"primary_cta_url": "#enquiry",
-							"secondary_cta_label": "Ask a question",
+							"secondary_cta_label": "Ask about consulting",
 							"secondary_cta_url": "/contact?service=consulting#enquiry",
 							"photo": "window"
 						},
@@ -2578,38 +2578,43 @@
 							"subject": "Website consultation request",
 							"eyebrow": "Book a consultation",
 							"headline": "Start with a free first consultation",
-							"lead": "We’ll email you to arrange a time. Your first consultation is free.",
+							"lead": "Henry will email you to arrange a time. Sending this form doesn’t reserve a slot.",
 							"show_phone": true,
 							"show_website": false,
 							"notes_label": "What would you like to cover?",
 							"notes_placeholder": "For example, reaching more local customers.",
-							"submit_label": "Request consultation",
+							"submit_label": "Request a time by email",
 							"footnote": "Only your name and email are required.",
-							"success_title": "Thanks, {name}. We're on it.",
-							"success_text": "We’ll reply to {email} to schedule your free first consultation.",
+							"success_title": "Your consultation request has been sent.",
+							"success_text": "Henry will email you to arrange a time. Your request doesn’t reserve a place on his calendar.",
 							"aside": false
 						},
 						{
 							"_type": "lf_steps",
 							"_version": 1,
 							"_key": "consultation-tips",
-							"eyebrow": "Before your consultation",
+							"eyebrow": "What helps the conversation",
 							"headline": "Preparation tips",
 							"steps": [
 								{
-									"title": "Identify goals"
+									"title": "Identify goals",
+									"text": "Decide what you want the site to do."
 								},
 								{
-									"title": "Gather data"
+									"title": "Gather data",
+									"text": "Have your current website address ready, if you have one."
 								},
 								{
-									"title": "Know your audience"
+									"title": "Know your audience",
+									"text": "Know who you want the site to reach."
 								},
 								{
-									"title": "Prepare questions"
+									"title": "Prepare questions",
+									"text": "Bring one question you want answered."
 								},
 								{
-									"title": "Review competitors"
+									"title": "Review competitors",
+									"text": "Pick one or two sites you think do this well."
 								}
 							]
 						}
