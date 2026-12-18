@@ -10,3 +10,4 @@ import "../plugins/emdash-studio/tests/draft-editing.test.mjs";
 import "../plugins/emdash-studio/tests/brief-review.test.mjs";
 import "../plugins/emdash-studio/tests/page-metadata.test.mjs";
 import "../plugins/emdash-studio/tests/theme.test.mjs";
+import "../plugins/emdash-studio/tests/site-intelligence.test.mjs";

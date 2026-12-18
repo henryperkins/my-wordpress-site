@@ -10,12 +10,14 @@ import {
 	DeviceMobile,
 	FloppyDisk,
 	MagicWand,
+	MagnifyingGlass,
 	Palette,
 	Article,
 	Plugs,
 } from "@phosphor-icons/react";
 import { AISettings } from "./settings.jsx";
 import { Assistant } from "./assistant.jsx";
+import { SiteIntelligence } from "./site-intelligence.jsx";
 import { examples, themeExample } from "./examples.mjs";
 import { draftRequest, limits } from "./content.mjs";
 import * as React from "react";
@@ -48,6 +50,7 @@ const tabs = {
 	theme: ["Theme", Palette],
 	post: ["Post draft", Article],
 	assistant: ["Assistant", ChatCircleText],
+	site: ["Site intelligence", MagnifyingGlass],
 	abilities: ["Abilities", Plugs],
 };
 const blank = { title: "", excerpt: "", body: "" };
@@ -739,6 +742,8 @@ function Studio() {
 					/>
 				) : tab === "assistant" ? (
 					<Assistant ready={site.ready} />
+				) : tab === "site" ? (
+					<SiteIntelligence />
 				) : tab === "abilities" ? (
 					<Abilities items={items} />
 				) : (

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { readLakefrontPage } from "../src/lib/model-studio-pages.ts";
+import { readLakefrontPage, readLakefrontPageIntelligence } from "../src/lib/model-studio-pages.ts";
+import { buildCheck, extractFields, makeEntry } from "../plugins/emdash-studio/site-intelligence-core.mjs";
 import { readPage } from "../plugins/emdash-studio/page-metadata.mjs";
 
 const seed = JSON.parse(readFileSync(new URL("../seed/seed.json", import.meta.url), "utf8"));
@@ -131,3 +132,128 @@ test("legal pages read only their Portable Text body and flag headings that disr
 	assert.match(draft([heading("h2"), heading("h4")]).headingIssue, /level/);
 	assert.equal(draft([]).draft.body, "");
 });
+
+
+test("site intelligence keeps block, repeater and field locations and active layout copy only", () => {
+	const services = seed.content.pages.find((entry) => entry.slug === "services");
+	const report = readLakefrontPageIntelligence(services.data, { slug: "services" });
+	const match = report.passages.find((passage) => passage.text.includes("WordPress hosting, updates, backups"));
+	assert.equal(match.location, "Block 5 · More ways we can help · Hosting and ongoing care");
+	assert.equal(match.field, "cards[1].text");
+	assert.equal(report.skipped, false);
+
+	const cards = [{ title: "Card", text: "Visible", benefit: "Shorter waits" }];
+	const split = { _type: "lf_split", headline: "About", no_photo: true, panel_title: "Status", panel_rows: "Ready" };
+	const steps = { _type: "lf_steps", headline: "Steps", note: "First", list_title: "Tasks", steps: [{ title: "Check", text: "Now" }] };
+	const tabs = { _type: "lf_service_tabs", label: "Services", services: [{ name: "Care", features: "Speed | Fast" }] };
+	const spec = { group: "Hosting", title: "Backup", text: "Daily copy", tags: "Jetpack", tip_label: "Info", tip_text: "Restore a copy" };
+	const content = [
+		{ _type: "lf_hero", headline: "Start", note: "Inactive CTA note" },
+		{ _type: "lf_card_grid", layout: "columns", cards },
+		{ _type: "lf_card_grid", layout: "rows", cards },
+		split,
+		steps,
+		tabs,
+		{ _type: "lf_spec_tabs", specs: [spec] },
+		{ _type: "unknown", headline: "Hidden" },
+	];
+	const hidden = readLakefrontPageIntelligence({ template: "blocks", content }, { slug: "test" });
+	const texts = hidden.passages.map((passage) => passage.text);
+	assert.deepEqual(texts, ["Start", "Card", "Visible", "Card", "Visible", "About", "Steps", "Check", "Now", "Care", "Speed | Fast", "Backup", "Daily copy", "Jetpack", "Restore a copy"]);
+	assert.equal(hidden.skipped, true);
+	assert.match(hidden.skippedDetails.join(" "), /Block 8/);
+	const visible = readLakefrontPageIntelligence(
+		{
+			template: "blocks",
+			content: [
+				{ ...cards[0] && { _type: "lf_card_grid", cards }, _version: 1 },
+				{ ...split, night: true },
+				{ ...steps, layout: "split" },
+				{ ...tabs, services: [...tabs.services, { name: "Build" }] },
+				{ _type: "lf_spec_tabs", specs: [{ ...spec, group: "Hosting" }, { group: "Care", title: "Other" }] },
+			],
+		},
+		{ slug: "test" },
+	);
+	const shown = visible.passages.map((passage) => passage.text);
+	for (const value of ["Shorter waits", "Status", "Ready", "First", "Tasks", "Services", "Restore a copy"])
+		assert.ok(shown.includes(value), value);
+	assert.deepEqual(readLakefrontPageIntelligence({ template: "legal", body: [] }, { slug: "terms" }), {
+		excluded: true,
+	});
+});
+
+test("the six-page Lakefront example matches the proposal table and evidence", async () => {
+	const scope = {
+		collection: "pages",
+		locale: "en",
+		fields: [
+			{ key: "title", slug: "title", label: "Title", detailLabel: "Title" },
+			{ key: "summary", slug: "summary", label: "Summary", detailLabel: "Summary" },
+			{ key: "keywords", slug: "keywords", label: "Keywords", detailLabel: "Search keywords" },
+		],
+		description: "block pages in English",
+		noun: "block pages",
+		excludes: "Excludes legal pages and posts",
+		compareWith: "Title, summary and search keywords",
+	};
+	const labels = { consultation: "Website Consultation", blog: "Blog" };
+	const pages = seed.content.pages.filter((entry) => (entry.data.template ?? "blocks") !== "legal");
+	const entries = pages.map((entry) => {
+		const read = readLakefrontPageIntelligence(entry.data, { slug: entry.slug });
+		assert.ok(!read.excluded);
+		return makeEntry({
+			id: entry.id,
+			slug: entry.slug,
+			label: labels[entry.slug] ?? entry.data.title,
+			version: "Starter seed",
+			fields: extractFields(entry.data, scope.fields),
+			passages: read.passages,
+			incomplete: read.skipped,
+			skippedDetails: read.skippedDetails,
+		});
+	});
+	const result = await buildCheck({
+		phrase: "backups",
+		entries,
+		source: "example",
+		sourceLabel: "Lakefront Digital sample content",
+		scope,
+		startedAt: "2026-12-18T00:00:00.000Z",
+		checkedAt: "2026-12-18T00:00:01.000Z",
+		total: entries.length,
+	});
+	assert.equal(entries.length, 6);
+	assert.deepEqual(
+		result.entries.map((item) => [item.label, item.copy.count, item.fields.title.state, item.fields.summary.state, item.fields.keywords.state]),
+		[
+			["Home", 4, "absent", "absent", "absent"],
+			["Services", 4, "absent", "absent", "absent"],
+			["Hosting", 4, "absent", "present", "present"],
+		],
+	);
+	assert.deepEqual(result.counts, { checked: 6, skipped: 0, incomplete: 0, matching: 3, mentions: 12 });
+	assert.deepEqual(
+		result.checked.filter((item) => !item.matched).map((item) => item.label),
+		["Contact", "Website Consultation", "Blog"],
+	);
+	const services = result.entries.find((item) => item.label === "Services");
+	assert.equal(services.copy.passages[3].location, "Block 5 · More ways we can help · Hosting and ongoing care");
+	assert.match(services.copy.passages[3].text, /backups/);
+	// The blog summary is checked only in its own field, not counted as page copy.
+	const blog = entries.find((item) => item.id === "page-blog");
+	assert.ok(!blog.passages.some((passage) => passage.text.includes(entrySummary(blog))));
+	// Word forms stay distinct.
+	const singular = await buildCheck({
+		phrase: "backup",
+		entries,
+		source: "example",
+		scope,
+		startedAt: "2026-12-18T00:00:00.000Z",
+	});
+	assert.ok(!singular.entries.some((item) => item.label === "Home"));
+});
+
+function entrySummary(entry) {
+	return entry.fields.summary.value;
+}

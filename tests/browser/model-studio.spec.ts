@@ -47,7 +47,9 @@ async function openStudio(page: Page, query = "") {
 	const studio = page.locator(".ms-studio");
 	const button = (name: string) =>
 		studio.getByRole(
-			["Post draft", "Theme", "Mobile", "Assistant", "Abilities", "Settings"].includes(name) ? "tab" : "button",
+			["Post draft", "Theme", "Mobile", "Assistant", "Site intelligence", "Abilities", "Settings"].includes(name)
+				? "tab"
+				: "button",
 			{
 				name,
 				exact: true,
@@ -2272,4 +2274,866 @@ test("invalid previewPage query parameters fail closed and keep the preview on t
 	const { studio } = await openStudio(page, "?previewPage=%2F_emdash%2Fadmin");
 	await expect(studio.getByRole("alert")).toContainText("Invalid preview page link");
 	await expect(studio.locator('iframe[title="Homepage preview"]')).toHaveAttribute("src", "/");
+});
+
+const siteIntelligencePath = root + "site-intelligence";
+const siteFields = [
+	{ key: "title", slug: "title", label: "Title", detailLabel: "Title" },
+	{ key: "summary", slug: "summary", label: "Summary", detailLabel: "Summary" },
+	{ key: "keywords", slug: "keywords", label: "Keywords", detailLabel: "Search keywords" },
+];
+const siteScope = {
+	description: "block pages in English",
+	noun: "block pages",
+	excludes: "Excludes legal pages and posts",
+	compareWith: "Title, summary and search keywords",
+	exampleCount: 6,
+};
+const liveSiteScope = {
+	...siteScope,
+	collection: "pages",
+	locale: "en",
+	fields: siteFields,
+	site: "https://lakefront.example",
+};
+const liveSiteStatus = {
+	accessKey: "a".repeat(64),
+	configured: true,
+	example: true,
+	live: true,
+	site: "https://lakefront.example",
+	account: { name: "Editor", email: "editor@example.org" },
+	collection: "pages",
+	locale: "en",
+	fields: siteFields,
+	scope: siteScope,
+	labels: { example: "Lakefront Digital sample content", live: "Published content" },
+};
+
+function sitePassage(text: string, phrase: string, location: string, field = "text") {
+	const lower = text.toLowerCase();
+	const needle = phrase.toLowerCase();
+	const matches = [];
+	let index = lower.indexOf(needle);
+	while (index !== -1) {
+		const before = index > 0 ? text[index - 1] : "";
+		const after = text[index + needle.length] ?? "";
+		if (!/[A-Za-z0-9]/.test(before) && !/[A-Za-z0-9]/.test(after))
+			matches.push({ start: index, end: index + needle.length });
+		index = lower.indexOf(needle, index + needle.length);
+	}
+	return { location, field, text, matches };
+}
+
+function liveEntry(overrides: Record<string, unknown> = {}) {
+	return {
+		id: "page-services",
+		label: "Services",
+		slug: "services",
+		version: "rev-1",
+		fingerprint: "a".repeat(64),
+		checkedAt: "2026-12-18T10:00:00.000Z",
+		incomplete: false,
+		skippedDetails: [],
+		copy: { count: 0, passages: [] },
+		fields: {
+			title: { state: "absent", value: "Services" },
+			summary: { state: "absent", value: "Summary for Services" },
+			keywords: { state: "absent", value: "hosting, services" },
+		},
+		searchFields: [],
+		copyOnly: true,
+		matched: true,
+		...overrides,
+	};
+}
+
+function liveCheckedEntry(overrides: Record<string, unknown> = {}) {
+	return {
+		id: "page-services",
+		label: "Services",
+		slug: "services",
+		copyCount: 0,
+		matched: false,
+		incomplete: false,
+		fingerprint: "a".repeat(64),
+		...overrides,
+	};
+}
+
+function liveCheckResult(overrides: Record<string, unknown> = {}) {
+	return {
+		phrase: "backups",
+		source: "live",
+		sourceLabel: "Published content",
+		scope: liveSiteScope,
+		status: "complete",
+		partialReason: null,
+		startedAt: "2026-12-18T10:00:00.000Z",
+		checkedAt: "2026-12-18T10:00:01.000Z",
+		counts: { checked: 0, skipped: 0, incomplete: 0, matching: 0, mentions: 0 },
+		total: 0,
+		remaining: 0,
+		entries: [],
+		checked: [],
+		...overrides,
+	};
+}
+
+const partialLiveCheck = liveCheckResult({
+	status: "partial",
+	partialReason: "connection",
+	counts: { checked: 4, skipped: 1, incomplete: 1, matching: 2, mentions: 2 },
+	total: 6,
+	remaining: 2,
+	entries: [
+		liveEntry({
+			incomplete: true,
+			skippedDetails: ["Block 7 uses unsupported content"],
+			copy: {
+				count: 1,
+				passages: [
+					sitePassage(
+						"WordPress hosting, updates, backups and monitoring.",
+						"backups",
+						"Block 5 · More ways we can help · Hosting and ongoing care",
+						"cards[1].text",
+					),
+				],
+			},
+			fields: {
+				title: { state: "absent", value: "Services" },
+				summary: { state: "absent", value: "Websites and stores for small businesses." },
+				keywords: { state: "absent", value: "hosting, apps" },
+			},
+		}),
+		liveEntry({
+			id: "page-hosting",
+			label: "Hosting",
+			slug: "hosting",
+			version: "rev-hosting",
+			fingerprint: "b".repeat(64),
+			copyOnly: false,
+			searchFields: ["summary", "keywords"],
+			copy: {
+				count: 1,
+				passages: [
+					sitePassage(
+						"Jetpack runs daily backups and Cloudflare blocks attacks.",
+						"backups",
+						"Block 3 · What our WordPress hosting includes · Security and backups",
+						"specs[2].text",
+					),
+				],
+			},
+			fields: {
+				title: { state: "absent", value: "Hosting" },
+				summary: { state: "present", value: "Managed hosting with daily backups" },
+				keywords: { state: "unknown", value: "" },
+			},
+		}),
+	],
+	checked: [
+		liveCheckedEntry({ copyCount: 1, matched: true, incomplete: true }),
+		liveCheckedEntry({
+			id: "page-hosting",
+			label: "Hosting",
+			slug: "hosting",
+			copyCount: 1,
+			matched: true,
+			fingerprint: "b".repeat(64),
+		}),
+		liveCheckedEntry({
+			id: "page-contact",
+			label: "Contact",
+			slug: "contact",
+			fingerprint: "c".repeat(64),
+		}),
+		liveCheckedEntry({ id: "page-blog", label: "Blog", slug: "blog", fingerprint: "d".repeat(64) }),
+	],
+});
+
+test("Site intelligence example compares starter pages, inspects evidence and supports review", async ({ page }) => {
+	const { studio, button } = await openStudio(page);
+	await button("Site intelligence").click();
+	await expect(studio.getByRole("heading", { name: "Check a phrase" })).toBeVisible();
+	await expect(studio.getByText("Choose a source to start.")).toBeVisible();
+	await expect(studio.getByRole("radio", { name: /Lakefront Digital sample content/ })).toBeEnabled();
+	await expect(studio.getByRole("radio", { name: /Published content/ })).toBeDisabled();
+	await expect(studio.getByText("Not connected", { exact: true })).toBeVisible();
+	await expect(button("Check pages")).toBeDisabled();
+
+	await button("Try example").click();
+	await expect(studio.getByRole("heading", { name: /3 pages mention “backups”/ })).toBeVisible({
+		timeout: 20_000,
+	});
+	await expect(studio.getByText("Complete", { exact: true })).toBeVisible();
+	await expect(studio.getByText(/6 block pages checked · 0 skipped · 0 incomplete · 12 mentions in page copy/)).toBeVisible();
+	await expect(studio.getByText(/Source: Lakefront Digital sample content/)).toBeVisible();
+
+	const rows = studio.locator(".ms-si-table tbody tr");
+	await expect(rows).toHaveCount(3);
+	expect(await rows.nth(0).locator("th, td").allTextContents()).toEqual(["Home", "4", "Absent", "Absent", "Absent"]);
+	expect(await rows.nth(1).locator("th, td").allTextContents()).toEqual([
+		"Services",
+		"4",
+		"Absent",
+		"Absent",
+		"Absent",
+	]);
+	expect(await rows.nth(2).locator("th, td").allTextContents()).toEqual([
+		"Hosting",
+		"4",
+		"Absent",
+		"Present",
+		"Present",
+	]);
+	await expect(studio.getByText("No match in Contact, Website Consultation or Blog.")).toBeVisible();
+	await expect(studio.getByText(/Only Hosting includes “backups” in its search fields/)).toBeVisible();
+
+	const checkedPages = studio.locator(".ms-si-checked");
+	await checkedPages.locator("summary").click();
+	await expect(checkedPages.locator("li")).toHaveCount(6);
+	await expect(checkedPages.locator("li").filter({ hasText: "Contact" })).toContainText("No match");
+
+	await studio.getByRole("button", { name: "Inspect Services" }).click();
+	const inspectHeading = studio.getByRole("heading", { name: "Services", exact: true });
+	await expect(inspectHeading).toBeFocused();
+	await expect(studio.getByText("Page copy only", { exact: true })).toBeVisible();
+	await expect(studio.getByText("Match 1 of 4 in page copy")).toBeVisible();
+	await expect(studio.getByText("Block 2 · Where are you starting from? · An existing WordPress site")).toBeVisible();
+	await studio.getByRole("button", { name: "Next match" }).click();
+	await studio.getByRole("button", { name: "Next match" }).click();
+	await studio.getByRole("button", { name: "Next match" }).click();
+	await expect(studio.getByText("Match 4 of 4 in page copy")).toBeVisible();
+	await expect(studio.getByText("Block 5 · More ways we can help · Hosting and ongoing care")).toBeVisible();
+	await expect(studio.locator(".ms-si-mark.is-current")).toHaveText("backups");
+	await expect(studio.getByText(/WordPress hosting, updates, backups and monitoring\. App hosting is scoped/)).toBeVisible();
+	await studio.getByRole("button", { name: "Previous match" }).click();
+	await expect(studio.getByText("Match 3 of 4 in page copy")).toBeVisible();
+	await studio.getByRole("button", { name: "Next match" }).click();
+	await expect(studio.getByText("Match 4 of 4 in page copy")).toBeVisible();
+
+	const fields = studio.locator(".ms-si-fields");
+	await expect(fields.locator(".ms-si-field-row").nth(0)).toContainText("Title");
+	await expect(fields.locator(".ms-si-field-row").nth(0)).toContainText("Services");
+	await expect(fields.locator(".ms-si-field-row").nth(1)).toContainText("Summary");
+	await expect(fields.locator(".ms-si-field-row").nth(1)).toContainText("Websites and stores");
+	await expect(fields.locator(".ms-si-field-row").nth(2)).toContainText("Search keywords");
+	await expect(fields.locator(".ms-si-field-row").nth(2)).toContainText("ongoing care");
+	await expect(studio.getByText("Search preview (illustration)")).toBeVisible();
+	await expect(studio.getByText("Illustration of how the title and summary could appear. Not an actual search result.")).toBeVisible();
+	await expect(studio.getByText(/Source version: Starter seed/)).toBeVisible();
+
+	await button("Keep as is").click();
+	await expect(studio.getByText("Review “backups” · 1 of 3 reviewed")).toBeVisible();
+	await expect(studio.getByText("Services marked reviewed. No content changed.")).toBeVisible();
+	await expect(rows.nth(1).getByText("Reviewed", { exact: true })).toBeVisible();
+	await expect(studio.getByRole("button", { name: "Inspect Services" })).toBeFocused();
+	await button("Undo").click();
+	await expect(studio.getByText("Review “backups” · 1 of 3 reviewed")).toHaveCount(0);
+	await expect(rows.nth(1).getByText("Reviewed", { exact: true })).toHaveCount(0);
+
+	const initialUrl = page.url();
+	await studio.getByRole("button", { name: "Inspect Services" }).click();
+	await button("Open in EmDash").click();
+	await expect(studio.getByText("Simulated handoff", { exact: true })).toBeVisible();
+	await expect(studio.getByText("Draft example", { exact: true })).toBeVisible();
+	await expect(studio.getByText("EmDash / pages / Services")).toBeVisible();
+	await expect(studio.getByText("Published check")).toBeVisible();
+	await expect(studio.getByText(/Opening the entry may show newer unpublished changes/)).toBeVisible();
+	expect(page.url()).toBe(initialUrl);
+	await studio.getByRole("button", { name: "Back to evidence" }).first().click();
+	await expect(studio.getByRole("heading", { name: "Services", exact: true })).toBeFocused();
+	await button("Back to results").click();
+	await expect(studio.getByRole("button", { name: "Inspect Services" })).toBeFocused();
+
+	await button("Change phrase").click();
+	const phraseInput = studio.getByLabel("Word, phrase or year");
+	await expect(phraseInput).toBeFocused();
+	await expect(phraseInput).toHaveValue("backups");
+	await expect(studio.getByText("Last completed check")).toBeVisible();
+	await phraseInput.fill("backup");
+	await button("Check pages").click();
+	await expect(studio.getByRole("heading", { name: /1 page mentions “backup”/ })).toBeVisible();
+	await expect(studio.getByText(/6 block pages checked · 0 skipped · 0 incomplete · 1 mention in page copy/)).toBeVisible();
+	await expect(studio.locator(".ms-si-table tbody tr")).toHaveCount(1);
+	await expect(studio.locator(".ms-si-table tbody tr").first()).toContainText("Hosting");
+	await expect(studio.locator(".ms-si-table tbody tr").first()).not.toContainText("Services");
+	await expect(studio.getByText("No match in Home, Services, Contact, Website Consultation or Blog.")).toBeVisible();
+
+	await button("New check").click();
+	await expect(phraseInput).toBeFocused();
+	await phraseInput.fill("sasquatch");
+	await button("Check pages").click();
+	await expect(studio.getByRole("heading", { name: "No matches in the 6 block pages checked." })).toBeVisible();
+	await expect(studio.getByText(/6 block pages checked · 0 skipped · 0 incomplete · 0 mentions in page copy/)).toBeVisible();
+	await expect(studio.getByText(/Phrase: “sasquatch” · block pages in English · Excludes legal pages and posts/)).toBeVisible();
+	await expect(studio.locator(".ms-si-table")).toHaveCount(0);
+	await expect(studio.getByText(/No match in/)).toHaveCount(0);
+	await button("Check another phrase").click();
+	await expect(phraseInput).toBeFocused();
+
+	await phraseInput.fill("migration");
+	await button("Check pages").click();
+	await expect(studio.getByRole("heading", { name: "2 pages match “migration”" })).toBeVisible();
+	await expect(studio.getByText(/6 block pages checked · 0 skipped · 0 incomplete · 0 mentions in page copy/)).toBeVisible();
+	await expect(studio.getByText("No match in Home, Services, Website Consultation or Blog.")).toBeVisible();
+	const migrationRows = studio.locator(".ms-si-table tbody tr");
+	await expect(migrationRows).toHaveCount(2);
+	expect(await migrationRows.nth(0).locator("th, td").allTextContents()).toEqual([
+		"Contact",
+		"0",
+		"Absent",
+		"Absent",
+		"Present",
+	]);
+	expect(await migrationRows.nth(1).locator("th, td").allTextContents()).toEqual([
+		"Hosting",
+		"0",
+		"Absent",
+		"Absent",
+		"Present",
+	]);
+	const migrationChecked = studio.locator(".ms-si-checked");
+	await expect(migrationChecked.locator("li").filter({ hasText: "Contact" })).toContainText("Search fields only");
+	await expect(migrationChecked.locator("li").filter({ hasText: "Hosting" })).toContainText("Search fields only");
+	await expect(migrationChecked.locator("li").filter({ hasText: "Contact" })).not.toContainText("No match");
+	await expect(migrationChecked.locator("li").filter({ hasText: "Home" })).toContainText("No match");
+});
+
+test("Site intelligence example stacks rows on mobile in dark mode and returns focus", async ({ page }) => {
+	const { studio, button } = await openStudio(page);
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" });
+	await button("Site intelligence").click();
+	await expect(button("Site intelligence")).toBeInViewport();
+	await expect(button("Abilities")).toBeInViewport();
+	await button("Try example").click();
+	await expect(studio.getByRole("heading", { name: /3 pages mention “backups”/ })).toBeVisible({
+		timeout: 20_000,
+	});
+	await expect(studio.getByText(/Scope: block pages in English/)).toBeVisible();
+	await expect.poll(() => studio.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+
+	const firstRow = studio.locator(".ms-si-table tbody tr").first();
+	expect(await firstRow.evaluate((el) => getComputedStyle(el).display)).toBe("block");
+	expect(await studio.locator(".ms-si-table thead").evaluate((el) => getComputedStyle(el).position)).toBe("absolute");
+	const pageLabel = await firstRow
+		.locator("th")
+		.first()
+		.evaluate((el) => getComputedStyle(el, "::before").content);
+	const mentionsLabel = await firstRow
+		.locator("td")
+		.first()
+		.evaluate((el) => getComputedStyle(el, "::before").content);
+	expect(pageLabel).toContain("Page");
+	expect(mentionsLabel).toContain("Mentions");
+
+	const inspect = studio.getByRole("button", { name: "Inspect Services" });
+	await inspect.focus();
+	await page.keyboard.press("Enter");
+	await expect(studio.getByRole("heading", { name: "Services", exact: true })).toBeFocused();
+	await expect(studio.locator(".ms-si-mark").first()).toBeVisible();
+	await expect
+		.poll(() =>
+			studio
+				.locator(".ms-si-mark")
+				.first()
+				.evaluate((el) => getComputedStyle(el).backgroundColor),
+		)
+		.not.toBe("rgba(0, 0, 0, 0)");
+	await expect.poll(() => studio.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+	await studio.getByRole("button", { name: "Back to results" }).click();
+	await expect(studio.getByRole("button", { name: "Inspect Services" })).toBeFocused();
+	await expect.poll(() => studio.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+test("Site intelligence private routes require authorization and CSRF and keep live disconnected", async ({ request }) => {
+	const validEntry = [{ id: "page-services", fingerprint: "a".repeat(64) }];
+	for (const [path, method, data] of [
+		[siteIntelligencePath, "get", undefined],
+		[siteIntelligencePath + "/example", "get", undefined],
+		[siteIntelligencePath + "/check", "post", { phrase: "backups" }],
+		[siteIntelligencePath + "/revalidate", "post", { phrase: "backups", entries: validEntry }],
+	] as const) {
+		const response =
+			method === "get"
+				? await request.get(path, { headers })
+				: await request.post(path, { data, headers });
+		expect([401, 403]).toContain(response.status());
+	}
+	await request.get("/_emdash/api/auth/dev-bypass");
+	expect((await request.get(siteIntelligencePath)).status()).toBe(403);
+	expect((await request.post(siteIntelligencePath + "/check", { data: { phrase: "backups" } })).status()).toBe(403);
+
+	const statusResponse = await request.get(siteIntelligencePath, { headers });
+	expect(statusResponse.ok()).toBe(true);
+	expect(statusResponse.headers()["cache-control"]).toMatch(/private,\s*no-store/);
+	const status = (await statusResponse.json()).data;
+	expect(status).toMatchObject({ configured: true, example: true, live: false, collection: "pages", locale: "en" });
+	expect(status.scope).toMatchObject(siteScope);
+	expect(status.labels.example).toBe("Lakefront Digital sample content");
+	expect(status.fields.map((field: { key: string }) => field.key)).toEqual(["title", "summary", "keywords"]);
+	expect(status.accessKey).toMatch(/^[a-f0-9]{64}$/);
+	expect(status.account.email).toBeTruthy();
+
+	const exampleResponse = await request.get(siteIntelligencePath + "/example", { headers });
+	expect(exampleResponse.ok()).toBe(true);
+	expect(exampleResponse.headers()["cache-control"]).toMatch(/private,\s*no-store/);
+	const example = (await exampleResponse.json()).data;
+	expect(example.source).toBe("example");
+	expect(example.entries.map((entry: { label: string }) => entry.label)).toEqual([
+		"Home",
+		"Services",
+		"Hosting",
+		"Contact",
+		"Website Consultation",
+		"Blog",
+	]);
+
+	const disconnected = await request.post(siteIntelligencePath + "/check", { headers, data: { phrase: "backups" } });
+	expect(disconnected.status()).toBe(503);
+	expect(JSON.stringify(await disconnected.json())).toContain("Published content isn’t connected");
+	const revalidate = await request.post(siteIntelligencePath + "/revalidate", {
+		headers,
+		data: { phrase: "backups", entries: validEntry },
+	});
+	expect(revalidate.status()).toBe(503);
+
+	for (const [path, data] of [
+		[siteIntelligencePath + "/check", { phrase: "backups", collection: "posts" }],
+		[siteIntelligencePath + "/check", { phrase: "backups", userId: "other" }],
+		[siteIntelligencePath + "/check", { phrase: "!!!" }],
+		[siteIntelligencePath + "/check", { phrase: "a".repeat(81) }],
+		[siteIntelligencePath + "/revalidate", { phrase: "backups", entries: [] }],
+		[siteIntelligencePath + "/revalidate", { phrase: "backups", entries: [{ id: "a", fingerprint: "bad" }] }],
+	] as const) {
+		expect((await request.post(path, { headers, data })).status()).toBe(400);
+	}
+
+	const abilities = await request.get(root + "abilities", { headers });
+	expect(JSON.stringify((await abilities.json()).data)).not.toContain("site-intelligence");
+});
+
+test("Site intelligence live check shows partial results, incomplete entries and fresh checks", async ({ page }) => {
+	let checkCalls = 0;
+	const checkRequests: Request[] = [];
+	const liveScopeChecks: Request[] = [];
+	await page.route("**/model-studio/site-intelligence**", (route) => {
+		const request = route.request();
+		const path = new URL(request.url()).pathname;
+		if (path.endsWith("/site-intelligence") && request.method() === "GET") {
+			return route.fulfill({ json: { success: true, data: liveSiteStatus } });
+		}
+		if (path.endsWith("/site-intelligence/check") && request.method() === "POST") {
+			checkCalls++;
+			checkRequests.push(request);
+			if (checkCalls === 1) return route.fulfill({ json: { success: true, data: partialLiveCheck } });
+			const fresh = liveCheckResult({
+				counts: { checked: 6, skipped: 0, incomplete: 0, matching: 1, mentions: 1 },
+				total: 6,
+				entries: [
+					liveEntry({
+						copy: {
+							count: 1,
+							passages: [
+								sitePassage(
+									"WordPress hosting, updates, backups and monitoring.",
+									"backups",
+									"Block 5 · More ways we can help · Hosting and ongoing care",
+									"cards[1].text",
+								),
+							],
+						},
+					}),
+				],
+				checked: [
+					liveCheckedEntry({ copyCount: 1, matched: true }),
+					liveCheckedEntry({
+						id: "page-hosting",
+						label: "Hosting",
+						slug: "hosting",
+						fingerprint: "b".repeat(64),
+					}),
+					liveCheckedEntry({
+						id: "page-contact",
+						label: "Contact",
+						slug: "contact",
+						fingerprint: "c".repeat(64),
+					}),
+					liveCheckedEntry({
+						id: "page-consultation",
+						label: "Website Consultation",
+						slug: "consultation",
+						fingerprint: "d".repeat(64),
+					}),
+					liveCheckedEntry({ id: "page-blog", label: "Blog", slug: "blog", fingerprint: "e".repeat(64) }),
+					liveCheckedEntry({ id: "page-home", label: "Home", slug: "home", fingerprint: "f".repeat(64) }),
+				],
+			});
+			return route.fulfill({ json: { success: true, data: fresh } });
+		}
+		if (!path.endsWith("/site-intelligence") && request.method() !== "GET") liveScopeChecks.push(request);
+		return route.fallback();
+	});
+	const { studio, button } = await openStudio(page);
+	await button("Site intelligence").click();
+	await expect(studio.getByRole("radio", { name: /Published content/ })).toBeEnabled();
+	await studio.getByRole("radio", { name: /Published content/ }).check();
+	const access = studio.locator(".ms-si-access");
+	await expect(access).toContainText("https://lakefront.example");
+	await expect(access).toContainText("editor@example.org");
+	await expect(access).toContainText("Published block pages in English in pages");
+	await expect(access).toContainText("Title, summary and search keywords");
+	await expect(access).toContainText("Read only · only after you start the check");
+
+	const phrase = studio.getByLabel("Word, phrase or year");
+	await phrase.fill("backups");
+	await button("Check pages").click();
+	await expect(studio.getByText("Partial check", { exact: true })).toBeVisible();
+	await expect(studio.getByText("Partial check. 4 block pages checked.")).toBeVisible();
+	await expect(studio.getByText(/The connection stopped\. Showing confirmed observations with their scope only\./)).toBeVisible();
+	await expect(studio.getByText(/4 of 6 block pages checked · 1 skipped · 1 incomplete · 2 mentions in page copy/)).toBeVisible();
+	await expect(studio.getByText("Some text was skipped. Counts cover readable page copy only.")).toBeVisible();
+	await expect(studio.getByText(/No match in/)).toHaveCount(0);
+	await expect(studio.getByText(/No matches in/)).toHaveCount(0);
+	await expect(button("Start a fresh check")).toBeVisible();
+
+	const rows = studio.locator(".ms-si-table tbody tr");
+	await expect(rows).toHaveCount(2);
+	await expect(rows.nth(0)).toContainText("Services");
+	await expect(rows.nth(0).getByText("Incomplete", { exact: true })).toBeVisible();
+	await expect(rows.nth(1)).toContainText("Hosting");
+	await expect(rows.nth(1)).toContainText("Present");
+	await expect(rows.nth(1)).toContainText("Unknown");
+
+	await studio.locator(".ms-si-table").getByRole("button", { name: "Inspect Services" }).click();
+	await expect(studio.getByRole("heading", { name: "Services", exact: true })).toBeFocused();
+	await expect(studio.getByText("Incomplete", { exact: true })).toBeVisible();
+	await expect(studio.getByText(/Some text was skipped\. Counts cover readable copy only\. Block 7 uses unsupported content\./)).toBeVisible();
+	await expect(studio.getByText("Block 5 · More ways we can help · Hosting and ongoing care")).toBeVisible();
+	await expect(studio.locator(".ms-si-mark.is-current")).toHaveText("backups");
+	const openEntry = studio.getByRole("link", { name: "Open in EmDash" });
+	await expect(openEntry).toHaveAttribute("href", "/_emdash/admin/content/pages/page-services");
+	await expect(openEntry).toHaveAttribute("target", "_blank");
+	await expect(openEntry).toHaveAttribute("rel", "noopener noreferrer");
+	await expect(studio.getByText(/Source version: rev-1/)).toBeVisible();
+
+	await button("Back to results").click();
+	await studio.locator(".ms-si-table").getByRole("button", { name: "Inspect Hosting" }).click();
+	await expect(studio.getByText("Also in search fields", { exact: true })).toBeVisible();
+	await expect(studio.locator(".ms-si-fields")).toContainText("Search keywords");
+	await expect(studio.locator(".ms-si-fields")).toContainText("Unavailable");
+	await expect(studio.getByText("Search preview (illustration)")).toBeVisible();
+	await expect(studio.locator(".ms-si-preview")).toContainText("Hosting");
+	await expect(studio.locator(".ms-si-preview")).toContainText("Managed hosting with daily backups");
+	await button("Back to results").click();
+
+	await button("Start a fresh check").click();
+	await expect(studio.getByRole("heading", { name: /1 page mentions “backups”/ })).toBeVisible({ timeout: 20_000 });
+	await expect(studio.getByText("Complete", { exact: true })).toBeVisible();
+	await expect(studio.locator(".ms-si-partial")).toHaveCount(0);
+	await expect(studio.getByText(/6 block pages checked · 0 skipped · 0 incomplete · 1 mention in page copy/)).toBeVisible();
+	await expect(studio.getByText("No match in Hosting, Contact, Website Consultation, Blog or Home.")).toBeVisible();
+	expect(checkCalls).toBe(2);
+	expect(checkRequests.map((request) => request.postDataJSON())).toEqual([{ phrase: "backups" }, { phrase: "backups" }]);
+	for (const request of checkRequests) {
+		expect(request.headers()["x-emdash-request"]).toBe("1");
+		expect(request.headers().authorization).toBeUndefined();
+	}
+	expect(liveScopeChecks).toHaveLength(0);
+});
+
+test("Site intelligence live checks stop on request, fail closed on access loss and discard late results", async ({ page }) => {
+	let mode: "hold" | "deny" | "success" = "hold";
+	let holdStarted!: () => void;
+	let releaseHold!: () => void;
+	const started = new Promise<void>((resolve) => {
+		holdStarted = resolve;
+	});
+	const held = new Promise<void>((resolve) => {
+		releaseHold = resolve;
+	});
+	const paths: string[] = [];
+	const lateResult = liveCheckResult({
+		counts: { checked: 1, skipped: 0, incomplete: 0, matching: 1, mentions: 1 },
+		total: 1,
+		entries: [
+			liveEntry({
+				label: "Late page",
+				copy: {
+					count: 1,
+					passages: [sitePassage("Late backups passage.", "backups", "Block 1 · Late page")],
+				},
+			}),
+		],
+		checked: [liveCheckedEntry({ label: "Late page", copyCount: 1, matched: true })],
+	});
+	const successResult = liveCheckResult({
+		counts: { checked: 1, skipped: 0, incomplete: 0, matching: 1, mentions: 1 },
+		total: 1,
+		entries: [
+			liveEntry({
+				copy: {
+					count: 1,
+					passages: [sitePassage("Daily backups.", "backups", "Block 1 · Services")],
+				},
+			}),
+		],
+		checked: [liveCheckedEntry({ copyCount: 1, matched: true })],
+	});
+	await page.route("**/model-studio/site-intelligence**", async (route) => {
+		const request = route.request();
+		const path = new URL(request.url()).pathname;
+		paths.push(path);
+		if (path.endsWith("/site-intelligence") && request.method() === "GET") {
+			return route.fulfill({ json: { success: true, data: liveSiteStatus } });
+		}
+		if (path.endsWith("/site-intelligence/check") && request.method() === "POST") {
+			if (mode === "hold") {
+				holdStarted();
+				await held;
+				return route.fulfill({ json: { success: true, data: lateResult } }).catch(() => {});
+			}
+			if (mode === "deny") {
+				return route.fulfill({ status: 403, json: { success: false, error: { message: "Access denied" } } });
+			}
+			return route.fulfill({ json: { success: true, data: successResult } });
+		}
+		return route.fallback();
+	});
+	const { studio, button } = await openStudio(page);
+	await button("Site intelligence").click();
+	await studio.getByRole("radio", { name: /Published content/ }).check();
+	const phrase = studio.getByLabel("Word, phrase or year");
+	await phrase.fill("backups");
+	await button("Check pages").click();
+	await started;
+	await expect(studio.getByText(/Checking published pages for “backups”…/)).toBeVisible();
+	await button("Stop").click();
+	await expect(studio.getByText("Check stopped.")).toBeVisible();
+	releaseHold();
+	await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+	await expect(studio.locator(".ms-si-table")).toHaveCount(0);
+	await expect(studio.getByText("Late page")).toHaveCount(0);
+	await expect(studio.getByRole("radio", { name: /Published content/ })).toBeChecked();
+	await expect(phrase).toHaveValue("backups");
+
+	mode = "deny";
+	await button("Check pages").click();
+	await expect(studio.getByRole("alert")).toContainText("Access changed. Reconnect to check again.");
+	await expect(studio.locator(".ms-si-table")).toHaveCount(0);
+	await expect(studio.getByText("Late page")).toHaveCount(0);
+	await expect(studio.getByText("Services", { exact: true })).toHaveCount(0);
+	await expect(studio.getByRole("button", { name: /^Inspect / })).toHaveCount(0);
+	await expect(studio.getByRole("radio", { name: /Published content/ })).toBeChecked();
+	await expect(phrase).toHaveValue("backups");
+
+	mode = "success";
+	await button("Check pages").click();
+	await expect(studio.getByRole("heading", { name: /1 page mentions “backups”/ })).toBeVisible({ timeout: 20_000 });
+	await expect(studio.getByRole("alert")).toHaveCount(0);
+	await expect(studio.locator(".ms-si-table tbody tr")).toHaveCount(1);
+	expect(paths.filter((path) => path.endsWith("/site-intelligence/example"))).toHaveLength(0);
+});
+
+test("Site intelligence revalidates published versions and clears changed reviews", async ({ page }) => {
+	let checkCalls = 0;
+	let revalidateCalls = 0;
+	let revalidateMode: "same" | "changed" | "deny" = "same";
+	const revalidateBodies: unknown[] = [];
+	const revalidateRequests: Request[] = [];
+	const initialResult = liveCheckResult({
+		counts: { checked: 3, skipped: 0, incomplete: 0, matching: 2, mentions: 2 },
+		total: 3,
+		entries: [
+			liveEntry({
+				copy: {
+					count: 1,
+					passages: [
+						sitePassage(
+							"WordPress hosting, updates, backups and monitoring.",
+							"backups",
+							"Block 5 · More ways we can help · Hosting and ongoing care",
+							"cards[1].text",
+						),
+					],
+				},
+			}),
+			liveEntry({
+				id: "page-hosting",
+				label: "Hosting",
+				slug: "hosting",
+				version: "rev-hosting",
+				fingerprint: "b".repeat(64),
+				copyOnly: false,
+				searchFields: ["summary", "keywords"],
+				copy: {
+					count: 1,
+					passages: [
+						sitePassage(
+							"Jetpack runs daily backups and Cloudflare blocks attacks.",
+							"backups",
+							"Block 3 · What our WordPress hosting includes · Security and backups",
+							"specs[2].text",
+						),
+					],
+				},
+				fields: {
+					title: { state: "absent", value: "Hosting" },
+					summary: { state: "present", value: "Managed hosting with daily backups" },
+					keywords: { state: "present", value: "hosting, backups" },
+				},
+			}),
+		],
+		checked: [
+			liveCheckedEntry({ copyCount: 1, matched: true }),
+			liveCheckedEntry({
+				id: "page-hosting",
+				label: "Hosting",
+				slug: "hosting",
+				copyCount: 1,
+				matched: true,
+				fingerprint: "b".repeat(64),
+			}),
+			liveCheckedEntry({
+				id: "page-contact",
+				label: "Contact",
+				slug: "contact",
+				fingerprint: "c".repeat(64),
+			}),
+		],
+	});
+	const freshResult = liveCheckResult({
+		counts: { checked: 3, skipped: 0, incomplete: 0, matching: 1, mentions: 1 },
+		total: 3,
+		entries: [
+			liveEntry({
+				version: "rev-2",
+				fingerprint: "e".repeat(64),
+				copy: {
+					count: 1,
+					passages: [
+						sitePassage(
+							"WordPress hosting, updates, backups and monitoring.",
+							"backups",
+							"Block 5 · More ways we can help · Hosting and ongoing care",
+							"cards[1].text",
+						),
+					],
+				},
+			}),
+		],
+		checked: [
+			liveCheckedEntry({ copyCount: 1, matched: true, fingerprint: "e".repeat(64) }),
+			liveCheckedEntry({
+				id: "page-hosting",
+				label: "Hosting",
+				slug: "hosting",
+				fingerprint: "f".repeat(64),
+			}),
+			liveCheckedEntry({
+				id: "page-contact",
+				label: "Contact",
+				slug: "contact",
+				fingerprint: "c".repeat(64),
+			}),
+		],
+	});
+	await page.route("**/model-studio/site-intelligence**", (route) => {
+		const request = route.request();
+		const path = new URL(request.url()).pathname;
+		if (path.endsWith("/site-intelligence") && request.method() === "GET") {
+			return route.fulfill({ json: { success: true, data: liveSiteStatus } });
+		}
+		if (path.endsWith("/site-intelligence/check") && request.method() === "POST") {
+			checkCalls++;
+			return route.fulfill({ json: { success: true, data: checkCalls === 1 ? initialResult : freshResult } });
+		}
+		if (path.endsWith("/site-intelligence/revalidate") && request.method() === "POST") {
+			revalidateCalls++;
+			revalidateBodies.push(request.postDataJSON());
+			revalidateRequests.push(request);
+			if (revalidateMode === "deny") {
+				return route.fulfill({ status: 403, json: { success: false, error: { message: "Access denied" } } });
+			}
+			if (revalidateMode === "changed") {
+				return route.fulfill({
+					json: {
+						success: true,
+						data: {
+							changed: true,
+							changedIds: ["page-services"],
+							unverified: false,
+							checkedAt: "2026-12-18T10:05:00.000Z",
+						},
+					},
+				});
+			}
+			return route.fulfill({
+				json: {
+					success: true,
+					data: {
+						changed: false,
+						changedIds: [],
+						unverified: false,
+						checkedAt: "2026-12-18T10:05:00.000Z",
+					},
+				},
+			});
+		}
+		return route.fallback();
+	});
+	const { studio, button } = await openStudio(page);
+	await button("Site intelligence").click();
+	await studio.getByRole("radio", { name: /Published content/ }).check();
+	await studio.getByLabel("Word, phrase or year").fill("backups");
+	await button("Check pages").click();
+	await expect(studio.getByRole("heading", { name: /2 pages mention “backups”/ })).toBeVisible({ timeout: 20_000 });
+	await studio.locator(".ms-si-table").getByRole("button", { name: "Inspect Services" }).click();
+	await button("Keep as is").click();
+	await expect(studio.getByText("Review “backups” · 1 of 2 reviewed")).toBeVisible();
+	await expect(studio.locator(".ms-si-table tbody tr").nth(0)).toContainText("Reviewed");
+
+	await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+	await expect.poll(() => revalidateCalls).toBe(1);
+	await expect(studio.getByRole("heading", { name: /2 pages mention “backups”/ })).toBeVisible();
+	await expect(studio.getByText("Review “backups” · 1 of 2 reviewed")).toBeVisible();
+	expect(revalidateBodies[0]).toEqual({
+		phrase: "backups",
+		entries: [
+			{ id: "page-services", fingerprint: "a".repeat(64) },
+			{ id: "page-hosting", fingerprint: "b".repeat(64) },
+			{ id: "page-contact", fingerprint: "c".repeat(64) },
+		],
+	});
+	expect(revalidateRequests[0].headers()["x-emdash-request"]).toBe("1");
+	expect(revalidateRequests[0].headers().authorization).toBeUndefined();
+
+	revalidateMode = "changed";
+	await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+	await expect.poll(() => revalidateCalls).toBe(2);
+	await expect(studio.getByText("This page changed since the check.")).toBeVisible();
+	await expect(studio.locator(".ms-si-table")).toHaveCount(0);
+	await expect(studio.getByText(/Review “backups”/)).toHaveCount(0);
+	await expect(studio.getByRole("button", { name: /^Inspect / })).toHaveCount(0);
+	await expect(studio.getByRole("radio", { name: /Published content/ })).toBeChecked();
+	await expect(studio.getByLabel("Word, phrase or year")).toHaveValue("backups");
+	await expect(studio.locator(".ms-si-stale").getByRole("button", { name: "Check again" })).toBeVisible();
+
+	await studio.locator(".ms-si-stale").getByRole("button", { name: "Check again" }).click();
+	await expect(studio.getByRole("heading", { name: /1 page mentions “backups”/ })).toBeVisible({ timeout: 20_000 });
+	await expect(studio.getByText("This page changed since the check.")).toHaveCount(0);
+	await expect(studio.locator(".ms-si-table tbody tr")).toHaveCount(1);
+	expect(checkCalls).toBe(2);
+
+	revalidateMode = "deny";
+	await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+	await expect.poll(() => revalidateCalls).toBe(3);
+	await expect(studio.getByRole("alert")).toContainText("Access changed. Reconnect to check again.");
+	await expect(studio.locator(".ms-si-table")).toHaveCount(0);
+	await expect(studio.getByText(/Services/)).toHaveCount(0);
+	await expect(studio.getByRole("button", { name: /^Inspect / })).toHaveCount(0);
+	await expect(studio.getByText("This page changed since the check.")).toHaveCount(0);
 });

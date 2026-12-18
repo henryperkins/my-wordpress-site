@@ -3,6 +3,7 @@ import { nativeAI } from "./ai-binding.mjs";
 import { catalogService } from "./ai-catalog.mjs";
 import { aiRoutes } from "./ai-settings.mjs";
 import { assistantRoutes } from "./assistant.mjs";
+import { siteIntelligenceRoutes } from "./site-intelligence.mjs";
 import { studioAbilities, themeKey } from "./abilities.mjs";
 export { createAbilityRegistry, AbilityError } from "./registry.mjs";
 import { defaultModel } from "./generate.mjs";
@@ -40,7 +41,10 @@ async function workersAI() {
 }
 
 // Runtime services are separate from Astro's serialized, non-secret descriptor options.
-export function createPlugin(options = {}, { getAI = workersAI, purge, registerAbilities, assistant } = {}) {
+export function createPlugin(
+	options = {},
+	{ getAI = workersAI, purge, registerAbilities, assistant, siteIntelligence } = {},
+) {
 	const themePolicy = resolveThemePolicy(options.themePolicy);
 	const resolvedBaseTheme = resolveBaseTheme(options.baseTheme, themePolicy);
 	const previewPages = resolvePreviewPages(options.previewPages);
@@ -73,6 +77,7 @@ export function createPlugin(options = {}, { getAI = workersAI, purge, registerA
 		routes: {
 			...routes,
 			...assistantRoutes(config, { assistant, getAI }),
+			...siteIntelligenceRoutes(config, { siteIntelligence }),
 			...aiRoutes(config, getAI),
 			// Native admin pages receive no descriptor options. Expose only the field mapping.
 			"post-target": {

@@ -26,7 +26,10 @@
     "settings.jsx",
     "admin.css",
     "tests",
-    "editor.jsx"
+    "editor.jsx",
+    "site-intelligence-core.mjs",
+    "site-intelligence.mjs",
+    "site-intelligence.jsx"
   ],
   "dependencies": {
     "@emdash-cms/auth": "^1.6.0",

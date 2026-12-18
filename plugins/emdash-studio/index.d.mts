@@ -153,10 +153,66 @@ export interface StudioAssistant {
 		};
 	} | null>;
 }
+export interface SiteIntelligenceScopeOptions {
+	collection?: string;
+	locale?: string;
+	titleField?: string;
+	summaryField?: string | null;
+	keywordsField?: string | null;
+	titleLabel?: string;
+	summaryLabel?: string;
+	keywordsLabel?: string;
+	keywordsDetailLabel?: string;
+	description?: string;
+	noun?: string;
+	excludes?: string;
+	compareWith?: string;
+	exampleCount?: number;
+}
+export interface SiteIntelligencePassage {
+	location: string;
+	field?: string;
+	text: string;
+}
+export interface SiteIntelligenceReadResult {
+	excluded?: boolean;
+	passages?: SiteIntelligencePassage[];
+	skipped?: boolean;
+	skippedDetails?: string[];
+}
+export interface SiteIntelligenceRawEntry {
+	id: string;
+	slug?: string | null;
+	label?: string;
+	version?: string;
+	fields: Record<string, unknown>;
+}
+/** A host reader and optional user-bound read connection for Site intelligence. */
+export interface StudioSiteIntelligence {
+	scope?: SiteIntelligenceScopeOptions;
+	exampleLabel?: string;
+	liveLabel?: string;
+	liveTimeoutMs?: number;
+	example?(): Awaitable<SiteIntelligenceRawEntry[]>;
+	readEntry(
+		fields: Record<string, unknown>,
+		meta: { id: string; slug: string | null },
+	): SiteIntelligenceReadResult;
+	connect?(userId: string): Awaitable<{
+		userId: string;
+		client: {
+			listTools(params?: { cursor?: string }): Promise<{ tools: unknown[]; nextCursor?: string }>;
+			callTool(params: { name: string; arguments: Record<string, unknown> }): Promise<unknown>;
+			close(): Promise<void>;
+		};
+	} | null>;
+}
+
 export function createPlugin(
 	options?: StudioOptions,
 	services?: {
 		assistant?: StudioAssistant;
+		siteIntelligence?: StudioSiteIntelligence;
 		getAI?(): Awaitable<
 			| {
 					source?: "rest" | "binding";

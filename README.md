@@ -52,6 +52,8 @@ In local development, open **Model Studio → Assistant** and ask “Which field
 
 **Assistant → Recent images** opens a read-only example with 15 fictional records. Ask “Which have blank alt text?” and “Show landscape images about the lake from those 12.” Inspect the second match, then choose **Preview** for an optional local illustration. **More images** checks the remaining three. Searches use metadata only, with no AI requests or access to site media. [See the demo and its limits](docs/model-studio-workers-ai.md#review-example-images).
 
+**Site intelligence** compares a phrase across supported page copy and the Title, Summary and Keywords search fields. **Try example** uses the six starter block pages with no live access, edits or model calls. Inspect highlighted passages with block locations, mark an entry reviewed with **Undo**, or open its EmDash editor. Live published checks stay disconnected in Lakefront; [see the adapter and recovery rules](plugins/emdash-studio/README.md#site-intelligence).
+
 In the sidebar of a saved post, choose **Draft from brief** to [review changes](plugins/emdash-studio/README.md#review-a-saved-post) and add a section. Check **Content** and select **Append to body** to keep existing images, links and formatting. **Write an excerpt** and **Suggest titles** require approval before sending draft text to Workers AI.
 
 On a saved page, open **Model Studio → Check page** for a [local pre-publish checklist](plugins/emdash-studio/README.md#check-a-saved-page). Review the text extracted from the active layout before approving a request for a summary and search keywords. **Try example** works offline. Only checked fields change. EmDash's separate SEO settings and the page blocks stay untouched.

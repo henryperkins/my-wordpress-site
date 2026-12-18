@@ -1,5 +1,6 @@
 import { env, exports as workers } from "cloudflare:workers";
 import { createPlugin as studio } from "emdash-studio";
+import { lakefrontSiteIntelligence } from "./model-studio-site-intelligence";
 
 // Local development keeps remoteBindings off, including the production AI Search namespace.
 // Opt into real inference independently with dedicated Workers AI credentials in .dev.vars.
@@ -57,6 +58,7 @@ export function createPlugin(options = {}) {
 					},
 				}
 			: undefined,
+		siteIntelligence: lakefrontSiteIntelligence,
 		async purge() {
 			await workers.PublicPages?.purgeTags(["model-studio-theme"]);
 		},

@@ -11,6 +11,7 @@ Start the site with `pnpm dev`. Sign in to EmDash and open **Model Studio** at `
 - **Post draft** — Try the example, type your own copy or generate a suggestion. Review the facts and edit the title, excerpt and body. Put each paragraph on its own line. Start a line with `## ` for a heading, `### ` for a subheading, `- ` for a bullet or `1. ` for a numbered item. **Save as draft** sends the reviewed fields to EmDash as a new, unpublished post. Follow **Open saved draft** to continue in the native editor. Publish separately there.
 - **Theme** — Try the example or describe a look, such as “Use warm ivory, soft parchment panels, forest green links, editorial serif headings, subtle corners and generous spacing.” Adjust core colors, surfaces and borders, typography (font pairing, type scale and heading weight), corner radii and section spacing. Use **Match surfaces** to derive harmonious card, panel, border and muted text colors from your core palette, and expand **Contrast check** to inspect live WCAG AA/AAA ratios before confirming. Switch pages in the preview toolbar to check desktop and mobile layouts across your site, and copy the **Review link** to share a non-destructive preview URL with another admin. Confirming a change applies it across the site. Restoring the original theme removes the overrides.
 - **Assistant** — Ask “Which fields does a blog post have?” Check the field names, types and required flags. Follow up with “Which ones are required?” or “And the others?” Choose **Draft fields** to see the configured title, excerpt and body mappings. Lakefront development uses an example schema, which may differ from the running site.
+- **Site intelligence** — Check where a word, phrase or year appears across published page copy and the fields used for site search. **Try example** checks the six starter block pages with no live connection, edits or AI requests. Compare mentions and Title/Summary/Keywords presence, inspect highlighted passages with block locations, step through occurrences, and mark entries **Keep as is** with **Undo**. **Open in EmDash** leaves every field untouched. Lakefront’s live connection stays disconnected until the owner enables it and the user grants read-only content access.
 - **Abilities** — Inspect each operation’s input, output, required permission and MCP availability.
 - **Settings** — Choose and test Workers AI models for each task, then save the reviewed preferences. Only users with `plugins:manage` see this tab.
 
@@ -39,6 +40,34 @@ Open a saved page as an administrator and expand **Model Studio** in the editor 
 4. Compare and edit the suggestions. Check **Summary**, **Search keywords** or both and choose **Apply selected**. Studio allows 240 characters for a summary and 500 for comma-separated keywords, or the field's smaller limit. If the draft changes, Studio refreshes the current values, keeps your suggestions and clears the selections. **Discard** leaves the draft unchanged.
 
 EmDash autosaves selected collection fields together. Studio leaves blocks, legal body, title, slug and native SEO settings alone. Publishing remains a separate action. The summary can also appear as public copy on the blog index, legal pages and pages without blocks.
+
+### Site intelligence
+
+**Site intelligence → Check a phrase** compares supported page copy with the configured search fields. Choose a source before checking. The example reads the starter seed through a private route and matches phrases in the browser; it stays separate from the running site’s content. Live checks run only on request. Results stay in memory for the active review and clear when you leave the tab, change identity or lose access. Studio stores no page text, calls no model and makes no content edits. **Keep as is** marks an entry reviewed for that check only; **Undo** clears the marker. **Open in EmDash** links to the native editor in a separate tab without copying or applying text.
+
+A check binds its requester, site, locale, collection, phrase and read time. It normalizes case and whitespace, matches whole words in order within one passage or field, and keeps word forms distinct. Copy counts use the same active-layout rules as **Check a saved page** and preserve block, repeater and field locations. The blog summary counts only in its own field. Legal bodies and posts stay out of the 0.2 scope. Empty fields are **Absent**; unavailable or unreadable fields are **Unknown** and mark the entry **Incomplete**.
+
+| Situation | What the editor sees |
+| --- | --- |
+| No source chosen | “Choose a source to start.” Examples stay clearly labeled; a failed live read never switches to example data |
+| Permission lost | “Access changed. Reconnect to check again.” Results, links and pending responses are cleared |
+| Interrupted or truncated check | “Partial check. N pages checked.” Confirmed observations keep their scope; site-wide absence claims are suppressed and a fresh check is offered |
+| Unsupported block or field | “Some text was skipped.” The entry is marked incomplete and unreadable evidence shows **Unknown** |
+| Complete, no match | “No matches in the N pages checked.” Shows the phrase and exclusions |
+| Published version changed | “This page changed since the check.” Invalidates the comparison and offers **Check again** |
+
+The optional runtime `siteIntelligence` service describes the host without adding MCP tools. Its `scope` sets the collection, locale, labels and field mappings; `example()` returns raw starter entries; `readEntry(fields, meta)` returns `{ passages: [{ location, field, text }], skipped?, skippedDetails? }` or `{ excluded: true }`. Omitting `connect(userId)` leaves published checks disconnected. Lakefront supplies only the scope, six-page example and reader, so **Published content** shows **Not connected**.
+
+When a host supplies `connect(userId)`, it returns `{ userId, client }` or `null` for a verified, user-bound grant. The plugin passes only the signed-in user’s ID, checks the returned owner and closes the client after each request. Discovery requires one compatible read-only `content_list` and `content_get` tool; Studio constructs every tool argument on the server. Live reads list published entries in the configured locale with bounded pagination, detect repeated cursors, treat a returned count that disagrees with the declared total as partial, skip entries outside the locale, future-dated entries and entries whose published version is ambiguous, and use `liveData` when EmDash 1.8 overlays a pending draft on `data`. Scheduled revisions keep their published `liveData`. Permission errors fail closed; other tool or transport failures return partial results. Revalidation compares published fingerprints without returning page text. No shared admin credentials, external crawling, background scans, prompts or model calls are used.
+
+Private routes use EmDash session authentication and CSRF protection, add no MCP tools, and keep responses private:
+
+| Request | Permission | Result |
+| --- | --- | --- |
+| `GET /site-intelligence` | `plugins:read` | Connection flags, scope, labels, site, account and access key |
+| `GET /site-intelligence/example` | `plugins:read` | Normalized example entries; never touches a live connection |
+| `POST /site-intelligence/check` | `plugins:read`, `content:read` | Live phrase check for `{ phrase }` |
+| `POST /site-intelligence/revalidate` | `plugins:read`, `content:read` | Compare `{ phrase, entries: [{ id, fingerprint }] }` with the published versions |
 
 ## Configure Workers AI
 
@@ -184,6 +213,8 @@ export const contentEditorPanels = createEditorPanels({
 To add the page sidebar, pass `page: { readContent }` to `createEditorPanels` in that module. The reader receives the local draft fields and returns `{ body, headingIssue?, notice? }`. Choose only the active layout’s visible copy for `body`, as a string or Portable Text array. Use an explicit list of supported fields and versions. See the [Lakefront admin entry](../../src/lib/model-studio-admin.ts) and [page reader](../../src/lib/model-studio-pages.ts).
 
 The optional page mapping defaults to `collection: "pages"`, `titleField: "title"`, `summaryField: "summary"` and `keywordsField: "keywords"`. Set a search field to `null` to omit it. Only distinct text or string fields are eligible. No extra plugin capabilities, settings migration or search indexing changes are needed.
+
+For Site intelligence, pass an optional runtime `siteIntelligence` service to the host’s `createPlugin` wrapper, alongside `registerAbilities`, `getAI` and `purge`. See [StudioSiteIntelligence](index.d.mts). Supply `scope`, `example`, `exampleLabel`, `readEntry` and optionally `connect` and `liveLabel`. Keep the service out of serialized descriptor options and never include tokens in returned entries. See the [Lakefront adapter](../../src/lib/model-studio-site-intelligence.ts) for an example-only reader.
 
 ## Discover and run abilities
 

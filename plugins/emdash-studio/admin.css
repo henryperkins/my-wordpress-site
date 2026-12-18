@@ -534,3 +534,285 @@
 		gap: 10px;
 	}
 }
+
+/* Site intelligence */
+.ms-studio .ms-si,
+.ms-studio .ms-si-form,
+.ms-studio .ms-si-results,
+.ms-studio .ms-si-inspect,
+.ms-studio .ms-si-handoff {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 16px;
+	min-width: 0;
+}
+.ms-studio .ms-si-banner,
+.ms-studio .ms-si-progress,
+.ms-studio .ms-si-stale,
+.ms-studio .ms-si-partial,
+.ms-studio .ms-si-review {
+	display: grid;
+	gap: 8px;
+	min-width: 0;
+}
+.ms-studio .ms-si-sources {
+	border: 0;
+	margin: 0;
+	padding: 0;
+	display: grid;
+	gap: 8px;
+	min-width: 0;
+}
+.ms-studio .ms-si-source-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px;
+}
+.ms-studio .ms-si-source {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: 10px;
+	align-items: start;
+	min-width: 0;
+	cursor: pointer;
+}
+.ms-studio .ms-si-source.is-selected {
+	border-color: currentColor;
+	box-shadow: inset 0 0 0 1px currentColor;
+}
+.ms-studio .ms-si-source:has(input:disabled) {
+	cursor: not-allowed;
+	opacity: 0.72;
+}
+.ms-studio .ms-si-source input {
+	margin-top: 3px;
+	accent-color: currentColor;
+}
+.ms-studio .ms-si-source-body {
+	display: grid;
+	gap: 4px;
+	min-width: 0;
+}
+.ms-studio .ms-si-source:focus-within {
+	outline: 2px solid currentColor;
+	outline-offset: 2px;
+}
+.ms-studio .ms-si-access-list {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: 4px 12px;
+	margin: 8px 0;
+}
+.ms-studio .ms-si-access-list dt {
+	font-weight: 600;
+}
+.ms-studio .ms-si-access-list dd {
+	margin: 0;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.ms-studio .ms-si-scope {
+	display: grid;
+	gap: 3px;
+}
+.ms-studio .ms-si-scope strong {
+	font-weight: 600;
+}
+.ms-studio .ms-si-meta,
+.ms-studio .ms-si-note,
+.ms-studio .ms-si-insight,
+.ms-studio .ms-si-nomatch {
+	margin: 0;
+}
+.ms-studio .ms-si-table-wrap {
+	overflow-x: auto;
+	min-width: 0;
+}
+.ms-studio .ms-si-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 13px;
+}
+.ms-studio .ms-si-table th,
+.ms-studio .ms-si-table td {
+	text-align: left;
+	padding: 10px 12px;
+	vertical-align: top;
+	border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+}
+.ms-studio .ms-si-table thead th {
+	border-top: 0;
+	font-weight: 600;
+}
+.ms-studio .ms-si-table tbody th {
+	font-weight: 600;
+}
+.ms-studio .ms-si-page-button {
+	appearance: none;
+	background: none;
+	border: 0;
+	padding: 0;
+	font: inherit;
+	font-weight: 600;
+	color: inherit;
+	text-align: left;
+	text-decoration: underline;
+	text-underline-offset: 2px;
+	cursor: pointer;
+	overflow-wrap: anywhere;
+}
+.ms-studio .ms-si-page-button:hover {
+	text-decoration-thickness: 2px;
+}
+.ms-studio .ms-si-page-button:focus-visible,
+.ms-studio .ms-si summary:focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 2px;
+}
+.ms-studio .ms-si-mark {
+	background: color-mix(in srgb, currentColor 18%, transparent);
+	color: inherit;
+	border-radius: 2px;
+	padding-inline: 1px;
+	font-weight: 600;
+}
+.ms-studio .ms-si-mark.is-current {
+	background: color-mix(in srgb, currentColor 30%, transparent);
+	outline: 2px solid currentColor;
+	outline-offset: 1px;
+}
+.ms-studio .ms-si-evidence {
+	display: grid;
+	gap: 10px;
+	min-width: 0;
+}
+.ms-studio .ms-si-location {
+	margin: 0;
+}
+.ms-studio .ms-si-passage {
+	margin: 0;
+	font-size: 14px;
+	line-height: 1.6;
+	overflow-wrap: anywhere;
+}
+.ms-studio .ms-si-fields {
+	display: grid;
+	gap: 6px;
+	min-width: 0;
+}
+.ms-studio .ms-si-field-list {
+	display: grid;
+	gap: 10px;
+	margin: 0;
+	min-width: 0;
+}
+.ms-studio .ms-si-field-row {
+	display: grid;
+	grid-template-columns: minmax(120px, 22%) minmax(0, 1fr);
+	gap: 12px;
+	border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+	padding-top: 8px;
+	min-width: 0;
+}
+.ms-studio .ms-si-field-row dt {
+	font-weight: 600;
+}
+.ms-studio .ms-si-field-row dd {
+	margin: 0;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.ms-studio .ms-si-preview,
+.ms-studio .ms-si-handoff-card,
+.ms-studio .ms-si-handoff-note {
+	display: grid;
+	gap: 6px;
+	min-width: 0;
+}
+.ms-studio .ms-si-preview-title {
+	font-weight: 600;
+}
+.ms-studio .ms-si-checked summary {
+	cursor: pointer;
+	font-weight: 600;
+	padding-block: 4px;
+}
+.ms-studio .ms-si-checked ul {
+	list-style: none;
+	padding: 0;
+	margin: 8px 0 0;
+	display: grid;
+	gap: 4px;
+}
+.ms-studio .ms-si-checked li {
+	display: flex;
+	justify-content: space-between;
+	gap: 4px 12px;
+	flex-wrap: wrap;
+	padding-block: 4px;
+	border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+}
+.ms-studio .ms-si :is(h3, h4):focus {
+	outline: none;
+}
+.ms-studio .ms-si :is(h3, h4):focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 2px;
+}
+
+@container (max-width: 700px) {
+	.ms-studio .ms-si-source-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.ms-studio .ms-si-table thead {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
+	}
+	.ms-studio .ms-si-table,
+	.ms-studio .ms-si-table tbody,
+	.ms-studio .ms-si-table tr,
+	.ms-studio .ms-si-table th,
+	.ms-studio .ms-si-table td {
+		display: block;
+		width: auto;
+	}
+	.ms-studio .ms-si-table tr {
+		padding: 10px 12px;
+		border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+	}
+	.ms-studio .ms-si-table tr:first-child {
+		border-top: 0;
+	}
+	.ms-studio .ms-si-table th,
+	.ms-studio .ms-si-table td {
+		border-top: 0;
+		padding: 4px 0;
+		display: grid;
+		grid-template-columns: minmax(88px, 34%) minmax(0, 1fr);
+		gap: 8px;
+		align-items: baseline;
+	}
+	.ms-studio .ms-si-table th::before,
+	.ms-studio .ms-si-table td::before {
+		content: attr(data-label);
+		font-weight: 600;
+		font-size: 12px;
+	}
+	.ms-studio .ms-si-table tbody th .ms-actions {
+		align-items: baseline;
+	}
+	.ms-studio .ms-si-field-row {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 2px;
+	}
+}
+@container (max-width: 640px) {
+	.ms-studio .ms-tabs {
+		flex-wrap: wrap;
+		row-gap: 2px;
+	}
+}
