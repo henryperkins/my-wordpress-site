@@ -23,6 +23,7 @@ colors:
   night-success-fg: "#9FD3BA"
   teal-50: "#E6F1F4"
   teal-200: "#A3CAD4"
+  teal-600: "#1B7880"
   navy-950: "#05202C"
   navy-800: "#0E394C"
   night-text-body: "#E3EEF1"
@@ -294,6 +295,28 @@ components:
   photo-panel:
     backgroundColor: "{colors.teal-50}"
     rounded: "{rounded.2xl}"
+  alex-band:
+    backgroundColor: "{colors.teal-50}"
+    textColor: "{colors.lake-navy}"
+    padding: "48px 0"
+  invite-voice:
+    backgroundColor: "{colors.teal-50}"
+    textColor: "{colors.lake-navy}"
+    rounded: "{rounded.lg}"
+    padding: "16px 20px"
+  selection-summary:
+    backgroundColor: "{colors.teal-50}"
+    textColor: "{colors.deep-water}"
+    typography: "{typography.body-sm}"
+    rounded: "{rounded.md}"
+    padding: "8px 16px"
+  disclosure-summary:
+    textColor: "{colors.deep-water}"
+    typography: "{typography.label}"
+    height: "48px"
+  mobile-contact-bar:
+    backgroundColor: "{colors.foam-white}"
+    padding: "12px"
 ---
 
 # Design System: Lakefront Digital
@@ -340,6 +363,10 @@ The palette follows a water-texture progression, from Lake Navy through Deep Wat
   - Eyebrow rules, and the current-page and tab underline ink.
   - Check marks, legal section numbers (20px bold, which counts as large text) and prose bullet dashes.
   - The focus ring and the input focus border.
+- **Teal 600** (#1B7880): a deeper teal for drawn emphasis, at 4.9:1 on Foam White.
+  - The highlighted headline words on the illustrated home cover, and the websites cover's title.
+  - The phone menu's current-link underline, and the Menu button's border on hover.
+  - Accent strokes in the header's link drawings.
 - **Foam Aqua** (#73AFBC): Current Teal's night-water counterpart.
   - On navy it carries links, eyebrows, tab ink, check marks and the focus ring, and footer links turn to it on hover.
   - The same value is the hover border for tags and choice cards.
@@ -358,8 +385,10 @@ The palette follows a water-texture progression, from Lake Navy through Deep Wat
 - **Seafoam Green** (#79B89C): success.
   - Seafoam 700 (#2B7355) text on Seafoam 100 (#E2F1EA): the enquiry thank-you tile and success badges.
   - On navy the text lifts to #9FD3BA, as in the "Online" badge on the hosting status card.
+  - Seafoam 100 is also the WordPress cover's paper, with Seafoam 700 in its title.
 - **Harbor Gold** (#D5A33A): warnings and notes.
   - Gold 700 (#8A6414) on Gold 100 (#F7EDD6) for inline notes and the sample-content banner.
+  - The same pair colours the growth cover's paper and title.
   - Gold is a status colour, never an action.
 - **Coral 700** (#B8392B): errors.
   - Coral 700 on Coral 100 (#FDE7E3) for field errors and the form error banner.
@@ -373,6 +402,7 @@ The palette follows a water-texture progression, from Lake Navy through Deep Wat
   - The offer card and the article help card.
   - The related-posts band and the segmented-tab tray.
   - The current item in a dropdown.
+  - The Assistant Band, the Alex invitation box and the enquiry form's selection summary.
 - **Teal 200** (#A3CAD4): the border an interactive card takes on hover.
 - **Ink 500** (#5B707A): muted text, at 4.9:1 on Foam White.
   - Leads, card text and captions.
@@ -407,7 +437,7 @@ The palette follows a water-texture progression, from Lake Navy through Deep Wat
 **Character:** Manrope is the engineered voice. It's geometric and contemporary, tightly tracked at display sizes, and used for everything that names, directs or acts. Source Sans 3 is the service voice. It's plain and readable, and used for everything a visitor reads or types.
 
 ### Hierarchy
-- **Display** (800, clamp(38px, calc(3.2vw + 26px), 76px), 1.03, -0.03em): the home hero headline, and the 404's title. Its highlighted words can switch to Current Teal as the brand highlight. Article titles are H1.
+- **Display** (800, clamp(38px, calc(3.2vw + 26px), 76px), 1.03, -0.03em): the home hero headline, and the 404's title. Its highlighted words can switch to Current Teal as the brand highlight, or to Teal 600 on the illustrated cover. Article titles are H1.
 - **H1** (800, clamp(34px, calc(2.6vw + 22px), 60px), 1.06, -0.022em): page intros, service-summary titles and article titles.
 - **H2** (800, clamp(30px, calc(2.2vw + 20px), 52px), 1.08, -0.018em): section headlines, service-tab titles and the CTA band headline.
 - **H3** (700, 26px, 1.2): the offer headline, and h2 inside article prose.
@@ -445,6 +475,7 @@ The page is a single 1200px column, padded clamp(20px, 4vw, 40px) at the sides. 
 - **About split:** 1.1fr copy beside a 0.9fr photo, with a 64px gap. When the photo leads, it moves to the left, but only while the two sit side by side. It stacks at 960px with the copy and its button first, then the photo in a 4:5 frame up to 400px wide, sized for the founder's portrait. Its paragraphs cap at 65ch, so the stacked copy keeps a readable measure. An uploaded photo crops around its upper centre, where a face sits.
 - **Service tabs:** 1.05fr copy beside a 1fr photo, with a 56px gap. At 760px and below, a labelled native service selector replaces the tab strip.
 - **Consultation summary:** the explanation and action precede the photo in reading order. At 900px and below the photo follows the summary at 240px tall; the form comes before preparation material.
+- **Enquiry:** one centred column up to 720px: the intro, the form card 24px below it (16px on phones), and the aside 40px below the card. Nothing sits beside the form (see Enquiry Form).
 - **Legal pages:** a 260px sticky table of contents beside a 720px body, with a 64px gap. They go to one column at 900px.
 
 **Rhythm:**
@@ -460,13 +491,13 @@ The page is a single 1200px column, padded clamp(20px, 4vw, 40px) at the sides. 
 - On screens up to 480px tall the header normally scrolls with the page. From 136px to 480px tall, the open menu keeps the bar visible and lets its links scroll. Escape keeps the focused Menu button in view. Once keyboard focus leaves the button, the header scrolls with the page again.
 - At 1080px, or whenever its menu would overflow, the links collapse into a menu button, and the coral header button and the assistant's button leave the bar.
 - When text size or spacing changes, the header checks the actual width of each control. If the current control moves into the menu, focus goes to the toggle. When the full bar returns, keyboard focus from the open menu returns to the current section or first link. Without JavaScript, enlarged desktop links and actions can take a second row and the header scrolls with the page.
-- Enquiry fields stack when their form is narrower than 26em. The timeline, contact choices, article help and action labels use smaller insets where large text needs more room. On phones up to 375px wide, the legal contact card gives the published address extra space.
-- The collapsed bar keeps the full logo and a labelled Menu button. Booking and the assistant sit together below a divider in the menu.
+- The enquiry card's padding drops to 16px when its column is narrower than 26em. The timeline, the selection summary, contact choices, article help and action labels use smaller insets where large text needs more room. On phones up to 375px wide, the legal contact card gives the published address extra space.
+- The collapsed bar keeps the full logo and a labelled Menu button. The consultation link and the assistant sit together below a divider in the menu.
 - Without JavaScript the menu panel is always open, so the header scrolls with the page instead of pinning it.
 
-**Breakpoints in use:** 1080px, 1000px (the wave hero's button pair, and the accountability band's curl), 960px, 900px, 760px, 700px, 600px and 480px (full-width button pairs).
+**Breakpoints in use:** 1100px (tighter header links), 1080px, 1000px (the wave hero's button pair, and the accountability band's curl), 960px, 900px, 800px (the Assistant Band stacks), 760px (the mobile contact bar, on screens taller than 480px), 700px, 600px and 480px (full-width button pairs).
 
-**Stacking order:** header 100, dropdown 500, overlay 1000, toast 1100, tooltip 1200.
+**Stacking order:** mobile contact bar 99, header 100, dropdown 500, overlay 1000, toast 1100, tooltip 1200.
 
 ### Named Rules
 **The Collapsing Margin Rule.** Light sections are spaced with vertical margins (96px, or 64px on phones), which collapse, so any two blocks stack cleanly without doubling up. Only night sections use padding, inside their own navy background.
@@ -540,7 +571,7 @@ The system is structured and softly rounded, and the corner radius grows with th
 
 Components are engineered and plainly labelled. Every control looks built rather than decorated, and says exactly what it does.
 
-**The Say What Happens Rule.** Labels name the outcome: "Book a consultation", "Request consultation", "View hosting details". Primary actions carry a trailing arrow, or a send icon on a form submit.
+**The Say What Happens Rule.** Labels name the outcome: "Send Henry a message", "Request a consultation", "View hosting details". Primary actions carry a trailing arrow, or a send icon on a form submit.
 
 ### Buttons
 - **Shape:** gently squared corners (8px, or 6px on small buttons).
@@ -557,22 +588,22 @@ Components are engineered and plainly labelled. Every control looks built rather
 - **Secondary:** Lake Navy with a Foam White label, turning Deep Water on hover.
   - It's the side action in a section head.
   - On night-water it inverts: Foam White with a navy label.
-- **Outline:** transparent, with a 1.5px Deep Water border and label (Foam White on night-water), and a teal wash on hover. It's the partner to a primary button on light grounds, and on night-water in the closing invitation.
+- **Outline:** transparent, with a 1.5px Deep Water border and label (Foam White on night-water), and a teal wash on hover. It's the partner to a primary button on light grounds, and on night-water in the closing invitation. With the phone icon, it marks every entry point to Alex.
 - **Ghost:** transparent, with Deep Water text (Foam Aqua on night). It's the secondary action in night sections over a photograph, including the photo CTA band.
 - **Link:** a label with a 1.5px underline at 35% opacity that fills in on hover, plus a trailing arrow. It's used for "Learn more" on cards.
   - Stretched over a route row or a card, it doesn't drop 1px when pressed. The drop is a transform, which would shrink the stretched target to the link itself in the middle of a click.
 - **Go link:** a text action for the home concept. A Manrope 700 label at 16px in the link colour, underlined by a 1.5px rule in its own colour, with an 18px trailing arrow 10px away.
   - It darkens on hover (Deep Water to Lake Navy, or Foam Aqua to Foam White on night-water) while the arrow moves 3px. Under reduced motion the arrow stays put.
   - Its focus ring takes 2px corners.
-  - It's the secondary action beside a coral button in the hosting band, the accountability band's link, and each route column's action, where it stretches over its route.
+  - It's the secondary action beside a coral button in the hosting band, the accountability band's link, the home cover's consultation link, and each route column's action, where it stretches over its route.
 - **Icon buttons:** 40px squares with 8px corners, transparent, with a teal wash on hover.
   - The outline version adds a Lake Mist border. The mobile menu button is 44px tall and wide enough for both the label and icon.
-- **Pairs on phones:** at 480px and below, a stacked primary and its partner run full width, so the two read as one decision. In the CTA band this starts at 560px, because a ghost partner that wraps under its coral button would sit indented by its own padding. The hero's pair also stacks full width from 901 to 1080px, where its copy column is too narrow for both large buttons side by side. The wave hero's pair stacks from 901 to 1000px instead.
+- **Pairs on phones:** at 480px and below, a stacked primary and its partner run full width, so the two read as one decision. In the CTA band this starts at 560px, because a ghost partner that wraps under its coral button would sit indented by its own padding. The hero's pair also stacks full width from 901 to 1080px, where its copy column is too narrow for both large buttons side by side. The wave hero's pair stacks from 901 to 1000px instead, as do the home cover's actions (see Illustrated home page).
 - **Long labels:** a label too long for its line wraps inside its button, centred, and the button grows from its 44px or 52px minimum. This holds at any width for button pairs and the button beside a section heading. Link-style actions in route rows and cards wrap the same way, with the arrow at the end.
 - **Note under a pair:** a line or two that answers the question before the click, such as "Not sure what you need? Your first consultation is free. Either way, we reply by email."
   - Body small (15px) in Ink 500, or Text inverse muted on night-water, capped at 52ch.
   - It takes its own line 12px under the buttons, inside the same group.
-  - Use it where the decision happens, such as the home hero, not under every button.
+  - Use it where the decision happens, not under every button.
 - **Touch targets:** on touch screens, and at 1080px and below, the header and footer controls answer a 44px target, and so do these:
   - Controls that stay small by design keep their look and grow only their hit area: spec tips, search suggestions and breadcrumb links.
   - Segmented tabs, the Print button and the 404's quick links grow to 44px tall.
@@ -607,7 +638,7 @@ Components are engineered and plainly labelled. Every control looks built rather
   - An H4 title.
   - Text in Ink 500 at 16px.
   - Either a "Benefit" micro label above a Border Subtle rule, or a link-style "Learn more →".
-- **The whole card is the target:** a linked card is a container, not a link. Its link-style action stretches over the card, so a tap anywhere follows it while its accessible name stays the short destination ("Book a consultation"). A linked card without an action label links its title instead.
+- **The whole card is the target:** a linked card is a container, not a link. Its link-style action stretches over the card, so a tap anywhere follows it while its accessible name stays the short destination ("Request a consultation"). A linked card without an action label links its title instead.
   - On hover the card lifts as the Flat Until Touched Rule sets out, the action's underline fills in and its arrow slides 3px. Keyboard focus rings the whole card, once.
 - **On phones** (600px and below), the tile sits beside the title, in a 48px column with a 16px gap, and everything else runs full width below. A card with a badge keeps the stacked anatomy. "Learn more →" stays: on touch it's the only sign that the whole card is a link.
 
@@ -630,6 +661,22 @@ Components are engineered and plainly labelled. Every control looks built rather
   - Choice grids take as many columns as fit, up to three, or four for short options such as the platform choice. A card never narrows below 168px (120px for short options), so the longest word in a label fits beside its box; on phones the needs list runs as a single column.
   - Switches are 40 × 24px pill tracks.
 
+### Enquiry Form
+The two written routes: the project form on /contact and the consultation form on /consultation. One column, plainly labelled, complete without JavaScript.
+- **Column:** centred and up to 720px wide: the intro, the form card 24px below it (16px on phones), then the optional aside 40px below the card.
+- **Intro:** the section head, then an optional footnote in body small, then an Alex invitation (see Alex Invitations). On /contact the heading and lead follow the chosen service, such as "What’s slowing your website down?" for performance. Otherwise the block's own heading and lead show.
+- **Card:** a White card with a Lake Mist border, 14px corners and 32px padding (16px when the column is narrower than 26em). Fields sit 20px apart (16px on phones).
+- **Order:** the selection summary, name, email, phone (where the page asks for it, as on the consultation form), notes, the project details (on the project form), then the submit button. Name and email are required; every other field says "Optional".
+- **Selection summary:** when a service link preselects a need, the form opens with a Teal 50 box (8px corners, 8px × 16px padding): "Initial selection (edit in project details below)" in body small Deep Water, the chosen services in 16px semibold Lake Navy, and a link-style "Change" button, 44px tall, that opens the details.
+- **Project details:** a disclosure between 1px Lake Mist rules. Its summary, "Add project details (optional)", is a row at least 48px tall in the label type and link colour, with an 18px chevron that turns 180° when open. It darkens on hover, and keyboard focus rings it with 6px corners. Inside, 8px below the summary and 24px above the lower rule: the current website (with a globe icon), the timeline, the needs as choice cards and the platform as radio cards. It opens by itself when a returned draft holds details or errors.
+- **Submit:** a large coral button with a send icon: "Send request", or the editor's label, such as "Request a time by email" on the consultation form. It runs full width at 600px and below.
+- **Errors:** the form banner opens the form (Coral 700 on Coral 100, 8px corners, 12px × 14px padding, with a circle-alert icon), and each field's message sits under it, as in Inputs / Fields. A failed send adds an "Email us directly" link.
+- **Sent:** the form gives way to a confirmation: a 48px Seafoam tile with a check, an H3, one paragraph and a ghost "Send another request" button. The copy promises an email reply and nothing more, as in "Your consultation request has been sent." over "Henry will email you to arrange a time. Your request doesn’t reserve a place on his calendar."
+- **Alex's draft:** when Alex fills the form, a status line opens it in the same Teal 50 box, with 12px × 16px padding: "Review your details before sending. Nothing has been submitted yet." Alex fills only blank fields, or fields it filled earlier in the same call, and opens the details when a field there changes. When it leaves something as it was, the line says so. Focus moves to the name field. The visitor sends the form; Alex never does.
+- **Aside:** optional, under the card: an eyebrow with its rule, the contact list in as many columns as fit (each at least 15em) with 18px Deep Water icons and 44px links, then a 180px photo with 20px corners.
+- **Large text:** a label keeps "Optional" on its right while its field is at least 14em wide. Below 12em the heading and eyebrow step down, and below 18em the selection summary's insets tighten.
+- **Without JavaScript** the form posts normally and returns with `?enquiry=sent`, `invalid` or `failed`; the service heading switches with CSS `:has()`.
+
 ### Navigation
 
 > The owner approved the wave-and-sun identity, compact artwork, keyboard behaviour,
@@ -637,13 +684,13 @@ Components are engineered and plainly labelled. Every control looks built rather
 > records the previous proposals. Release and live theme changes require separate approval.
 - **Header:**
   - A sticky 76px bar with a lightly textured paper background and a fine teal rule along the bottom.
-  - A 40px wave and sun sits 9px from the 23.5px wordmark. The links follow the logo, then the coral consultation button and the assistant's button.
+  - A 40px wave and sun sits 9px from the 23.5px wordmark. The links follow the logo, then the coral "Request a consultation" button and the assistant's button.
   - The 44px “Talk with Alex” button has a pale teal fill, a fine outline and a 16px phone icon. It jumps to the assistant band above the footer and asks for the assistant to load (see Assistant Band).
   - There's no search button (owner's choice, 2026-11-05): Cmd/Ctrl+K opens search from anywhere, and the footer links to /search.
   - Signed-in editors also get an admin icon before the coral button.
   - The logo takes the bar's free space, so whatever follows it keeps to the right edge: the links and the button, the admin icon, or the menu button.
 - **Links:**
-  - The four primary links use Manrope 700 at 15px and 22px decorative illustrations. Each link has 14px side padding and 8px corners with a teal wash on hover. At 1081–1199px the illustrations shrink to 18px with 10px side padding. Longer menus can collapse earlier.
+  - The four primary links use Manrope 700 at 15px and 22px decorative illustrations. Each link has 14px side padding and 8px corners with a teal wash on hover. At 1081–1199px the illustrations shrink to 18px with 10px side padding, and below 1100px the padding drops to 8px. Longer menus can collapse earlier.
   - The current page shows Deep Water text over a 2px Current Teal bar, sitting 2px above the bottom and inset 14px.
   - With motion enabled, the bar follows the pointer or keyboard focus in 220ms. It returns to the current link on exit. Hover never changes the active page or section. Forced colours and reduced motion keep the static underline.
   - A matching section link such as Growth (*/services#growth*) or About (*/#about*) takes the underline and `aria-current="location"`. Following a link to an unlisted section, such as the SEO tab, restores the page marker. Without JavaScript the server can only mark the page.
@@ -691,16 +738,22 @@ Components are engineered and plainly labelled. Every control looks built rather
   - **Content:** menus and Site Settings supply every link and line; "Back to top" is the only fixed label. Print hides the footer.
 
 ### Assistant Band
-The band above the footer, on every page, where a visitor can talk with Alex, Lakefront's AI assistant (an ElevenLabs voice agent). The header's button and the menu's link lead to it. The owner set its place, label and loading on 2026-11-23.
-- **Band:** a full-width Teal 50 band between 1px Lake Mist rules, with 24px of padding above and below, inside the 1200px container. It sits outside the page's main content, before the footer.
-- **Copy:** an H4 title, "Talk with Alex", over one sentence in body ink that says Alex is an AI assistant and links to the contact form. The sentence is the disclosure: keep it wherever the band's wording changes.
-- **Slot:** 266 × 118px, the size of the vendor's compact widget, to the right of the copy. At 700px and below it sits under the copy, left-aligned. It holds an outline button with a phone icon, "Talk with Alex", centred in its height.
-- **Loading on request:** nothing loads from ElevenLabs until a visitor presses the band's button, the header's button or the menu's link. The widget then takes the button's place inside the slot, so neither the band nor the footer moves.
+The band above the footer, on every page, where a visitor can talk with Alex, Lakefront's AI assistant (an ElevenLabs voice agent). The header's button, the menu's link, the Alex invitations and the mobile contact bar all lead to it. The owner set its place, label and loading on 2026-11-23, and the guided layout below shipped with the enquiry journey on 16 December 2026.
+- **Band:** a full-width Teal 50 band between 1px Lake Mist rules, inside the 1200px container, with 48px of padding above and below (32px at 800px and below). It sits outside the page's main content, before the footer.
+- **Columns:** `minmax(0, 1fr)` and `minmax(0, 0.9fr)`, 48px apart and aligned to the top. They stack at 800px and below, with 12px under the guide.
+  - **Guide**, on the left: an eyebrow with its leading rule ("Talk with Alex"), then the H2 ("Not sure where to start?"), 12px below the eyebrow and 16px above one sentence: "Ask Alex, then edit the draft before it goes to Henry."
+  - **Disclosure**, on the right, in body small under a 1px Lake Mist rule with 12px between them. The first sentence says Alex is Lakefront Digital's AI assistant and that ElevenLabs records and transcribes the call, and links to the written route ("send Henry a message"). The second says what a booking shares with Cal.com, and links to arranging a time by email and to the privacy policy. The sentence is the disclosure: keep it wherever the band's wording changes.
+  - **Slot**, under the disclosure: left-aligned and at least 118px tall, the height of the vendor's compact widget. It holds an outline button with a phone icon, "Talk with Alex".
+- **Context:** the band follows where the visitor came from. On website or hosting topics the start button says so ("Talk through your website idea with Alex", "Ask Alex about hosting and ongoing care"), and the written link carries the same service to the form. On /consultation the guide becomes "Find a time with Henry" and asks for a time zone and a day, and the written link leaves the disclosure, because the form is on the page.
+- **Two steps to a call:** nothing loads from ElevenLabs until a visitor presses a "Talk with Alex" control: here, in the header, in the menu, in an invitation or in the mobile bar. That loads the call controls, which take the button's place inside the slot, so neither the band nor the footer moves. The call starts only when the visitor presses the widget's own "Start voice call".
 - **States:**
   - Loading: the button reads "Loading Alex…" at 72% opacity with a progress cursor, and screen readers hear the same.
-  - Ready: the widget replaces the button. A visitor who asked from the keyboard lands on the widget's own start button.
-  - Slow: after ten seconds, "Alex is taking longer than usual to load." appears under the sentence.
-  - Failed: "Alex is temporarily unavailable." appears under the sentence and the button returns, so the visitor can try again or use the contact form.
+  - Ready: the widget replaces the button, and screen readers hear "Call controls loaded." A visitor who asked from the keyboard lands on the widget's own start button.
+  - Slow: after ten seconds, "Alex is taking longer than usual to load." appears under the disclosure.
+  - Failed: "Alex is temporarily unavailable." appears and the button returns, so the visitor can try again or use the form.
+  - Microphone blocked: "Microphone access is blocked." appears with the written link, renamed "Continue with the enquiry form". Checking the permission never prompts.
+- **Draft hand-off:** when Alex offers a form, a link appears under the disclosure: "Review project enquiry", "Review consultation request" or "Review follow-up request". It's a 44px White tile with a 1px Lake Mist border, 8px corners, 12px sides and a bold label. On another page it opens the form in a new tab and says "(new tab)", so the call keeps running; a later draft reuses that tab and says "(review tab)". The link lapses after five minutes. Alex never submits the form (see Enquiry Form).
+- **Text chat:** a typed version (`AlexText.astro`) runs only with its own draft-only text agent. The public site has none, so it's off.
 - **The vendor's widget:** its palette is set in ElevenLabs by `scripts/elevenlabs-widget.mjs`: a Foam White box with a Lake Mist border, a coral start button with a Lake Navy label and 8px corners, and a Deep Water focus ring. Inside it the site also:
   - sets buttons in Manrope 700 and other text in Source Sans 3, following the Two Voices Rule;
   - removes the vendor's floating shadow, following the Flat Until Touched Rule;
@@ -709,6 +762,28 @@ The band above the footer, on every page, where a visitor can talk with Alex, La
   - stills the avatar's pulse under reduced motion.
 - **Rank:** the assistant is a third way to get in touch, after the two forms. Its entry points are outline buttons and plain links, never coral; coral appears only on the vendor's start button, once a visitor has asked for the assistant.
 - **Without JavaScript** the band isn't shown, and print hides it.
+
+### Alex Invitations
+Short offers of Alex, placed where a visitor is already deciding. Each loads Alex's call controls in the Assistant Band and moves there; the visitor still chooses "Start voice call". Every invitation sits beside a written route, and the written route comes first.
+- **Voice box:** a Teal 50 box with 14px corners and 16px × 20px padding (16px all round on phones), holding an outline button with the phone icon. The button runs full width on phones.
+  - Under the project form's intro on /contact: "Draft a message with Alex".
+  - Under the consultation form's intro on /consultation: "Prefer to pick a time now?", then "Check availability with Alex".
+  - 32px under the home page's four starting points: "I’m not sure what I need yet." in the label type on its own line, "Start with a question for our AI assistant.", then "Ask Alex where to start".
+- **Beside a link:** in the Growth section of /services, a go link ("Write about your goals") and an outline "Explore growth options with Alex". The hosting page's E-commerce panel offers the go link alone ("Tell us about your store").
+- **In an action pair:** a secondary action that points at `#talk-with-alex` becomes an outline Alex trigger with the phone icon, such as the performance tab's "Talk through the slowdown with Alex".
+- **Anatomy:** a wrapping row, 12px between rows and 24px across. A sentence, when there is one, is body small and takes at least 32ch before the button wraps under it. Buttons and go links keep a 44px target, and long labels wrap inside the button.
+- **Labels** say what Alex will help with, in sentence case, ending "with Alex" where they can.
+- **Rank:** outline buttons with the phone icon, never coral. Coral stays with the written route.
+- **Hidden** without JavaScript (the voice box), after the form is sent, while an Alex draft is under review, and in print.
+
+### Mobile Contact Bar
+Two contact actions fixed to the bottom of a phone's screen, for long reading stretches away from other contact actions. It runs on /services, /hosting, the home page and blog articles, and never for signed-in editors.
+- **Bar:** a `nav` labelled "Contact options", on Foam White with a 1px Lake Mist rule along its top and 12px padding plus the safe-area insets. It sits just under the header in the stacking order (99).
+- **Actions:** two equal columns, 8px apart: a small coral "Message Henry" with a trailing arrow, and a small outline "Talk with Alex" with the phone icon. Each is at least 44px tall with 8px padding; a long label wraps, centred and balanced, and the button grows.
+- **When it shows:** only at 760px wide and below, on screens taller than 480px, once the page intro has scrolled under the header. It hides while another contact action, a form, the Assistant Band or the footer is in view; while a field has focus or the page is zoomed; while the menu, search or a dialog is open; during a call or chat; and whenever it would take more than a quarter of the screen.
+- **Context:** "Message Henry" links to `/contact?service=…#enquiry` for the cover, section or panel most in view. A growth section or cover selects marketing; the hosting page's E-commerce panel selects WordPress with the store hint; an apps section or cover selects hosting with the app hint; a blog article selects its own service. "Talk with Alex" carries the same service to Alex.
+- **Focus:** while keyboard focus is on a control elsewhere on the screen, the bar stays hidden, so it never covers the focused control. Once focus is inside the bar, the bar stays put.
+- **Without JavaScript** it stays hidden; the page's links and both written forms remain. Scrolling never loads Alex.
 
 ### Search
 Cmd/Ctrl+K opens search in a modal over the page. When it closes, focus returns to whatever had it. If nothing did, or that control is now hidden, focus goes to a visible header control: the menu button while the menu is collapsed, otherwise the logo's home link. It's Cloudflare's search component, restyled from inside (see `docs/plugin-ai-search.md`). Without JavaScript, the footer's Search link leads to /search.
@@ -740,11 +815,18 @@ The system's signature wayfinding: short uppercase labels above headlines.
 The front page pairs a daytime view of the Chicago skyline with an evening view of the harbor light. Both are decorative. Titles, service links and contact actions remain visible as text. The art uses Lake Navy and the teal scale, with Harbor Gold for sunlight. Coral retains its role on primary actions.
 
 - **Cover.** On `/`, a leading wave hero using the bundled `ripple` photo renders `LakePrint.astro`. The lake is a crop of that responsive image. SVG supplies the shoreline, sailboat and chart markings. A fine paper texture spans the cover. The headline uses the display face at 1.06 leading with Teal 600 emphasis. The following section starts 64px below the cover, or 40px on stacked screens.
+- **Actions.** The cover's copy ends in three actions, the written route first: a large coral "Send Henry a message" to the project form, a large outline "Talk with Alex" with the phone icon, and, on a line of its own, a go link to the free consultation ("Request a free consultation with Henry") in body small with a 44px target. The buttons sit 16px apart and the rows 8px apart. From 901 to 1000px, and at 480px and below, the buttons stack full width; at 480px and below the link centres under them. The note joins the end of the lead, because it introduces Alex, and it's hidden without JavaScript, where Alex isn't offered. The cover needs both destinations, `/contact#enquiry` and `/consultation#enquiry`; with any other links it keeps the ordinary button pair and note.
 - **Sky and windows.** WebKit draws the sky dots in one SVG image and clips the window strokes to the existing building outlines. This keeps small repeating patterns consistent between paints. The other tested browsers use the original SVG tiles. The colors, positions, lake photo and day/night controls stay the same.
-- **Reading order.** Copy and both actions come first in the document. At 900px and below the drawing stacks above the copy, unless the screen is at most 740px tall, when it follows the offer. The artwork scales down on short phones and tablets to keep both buttons visible. On compact screens with the art above the copy, the gaps shrink by up to 24px in total to keep both actions in view. At 390 × 844px it retains the original spacing and 31svh width. A different photo or an uploaded image restores the wave layout described below.
+- **Reading order.** Copy and its actions come first in the document. At 900px and below the drawing stacks above the copy, unless the screen is at most 740px tall, when it follows the offer. The artwork scales down on short phones and tablets to keep the actions visible, consultation link included. On compact screens with the art above the copy, the gaps shrink by up to 24px in total to keep the actions in view. At 390 × 844px it retains the original spacing and 31svh width. A different photo or an uploaded image restores the wave layout described below.
 - **Day and night.** At 901px and wider the boat enters once over 640ms, the wake over 480ms and the compass ring over 360ms. Stacked artwork starts at rest. A mouse or pen turns the compass needle and shifts the boat and clouds. Tapping the print or pressing Enter or Space on its button changes the light over Chicago. The skyline lights up over 820ms and returns to day in 640ms. The choice is local to this illustration. Without JavaScript, the day print stands alone.
 - **Scrolling.** The sailboat and wake cross the water while the clouds, birds and compass move with the page. Scrolling back reverses the movement. The day and night switch retains its own state.
-- **Starting points.** The home `services` columns pair each service glyph with a small illustration. A new glyph gets the plain dotted disc. All four links remain direct and keyboard accessible. Hover or focus separates the windows, turns the orbit, spreads the stack or raises the growth arrow. The links stay put. The drawings assemble as they enter view. With the four standard services present, selecting a drawing opens its [illustrated cover](docs/illustration-motion.md). **All four** or Escape returns focus to the drawing.
+- **Starting points.** The home `services` columns pair each service glyph with a small illustration. A new glyph gets the plain dotted disc. All four links remain direct and keyboard accessible. Hover or focus separates the windows, turns the orbit, spreads the stack or raises the growth arrow. The links stay put. The drawings assemble as they enter view. With the four standard services present, selecting a drawing opens its [illustrated cover](docs/illustration-motion.md). **All four** or Escape returns focus to the drawing. The routes are phrased as the visitor's own questions, such as "Who can look after my app?", and an Alex invitation follows them (see Alex Invitations).
+- **Service covers.** Each starting point opens a cover that fills the screen under the header on its own paper: Teal 50 for websites, Seafoam 100 for WordPress, Lake Navy for apps and Gold 100 for growth. Its title, in Manrope 800 at clamp(44px, min(5vw, 8svh), 76px) with 1.06 leading and −0.048em tracking, sets its first line in the cover's ink and the rest in its emphasis colour: Teal 600, Seafoam 700, Foam Aqua or Gold 700. Up to 32ch of Source Sans 3 at clamp(19px, 1.6vw, 24px) follows, then the starting point's own action as a large coral button. The drawing sits beside the copy in a square plate on a compass dial.
+  - A head row carries the index ("Service 01 / 04", uppercase at 13px after a 34px rule) and **All four**. A foot row carries shortcuts to Hosting and the consultation, a "Next · …" caption, and the previous and next buttons: 46px circles, the next one filled with the ink. Both rows are ruled off in the cover's line colour.
+  - Focus is a 3px outline in the cover's ink, 4px out.
+  - At 760px and below the drawing moves above the copy, the title drops to clamp(34px, 9.5vw, 50px), the copy drops to 18px and the caption beside the buttons goes.
+  - From 1081 × 700px, with a fine pointer that hovers, the sheets pin under the header and stack as the page scrolls. Keyboard focus unpins them, so a focused control never sits under the next sheet. Touch, reduced motion and forced colours keep them in normal flow.
+  - The covers are built by script. Without JavaScript, and in print, the four starting points stand as they are.
 - **Founder.** The light, photo-free home `about` block uses `HarborLight.astro` alongside the founder's introduction. Its beam and reflection move together as the page scrolls past. At 900px and below the smaller illustration follows the text. Other light splits retain the curl.
 - **Closing waves.** Nine lines draw in from the right as the closing band enters view.
 - **Reduced motion.** Keep the full day and night drawings, switch labels, menu states and focus indicators. Changes are immediate. Omit the pointer effects, entrance, scroll effects, cover transitions and stacking.
@@ -931,6 +1013,7 @@ The starting-points form of a card grid (its "columns" layout), such as the home
 - **Icons:** Lucide line glyphs.
   - A 2px stroke with round caps and joins, drawn in the current text colour.
   - 20px by default: 16px on small buttons, 18px on standard buttons, and 22–24px inside tiles.
+  - The phone glyph marks every way to reach Alex, and the send glyph a form's submit.
 - **Wave drawings** (`src/waves/`): the hero photo's edge (vertical, or horizontal once stacked), the accountability band's curl and the closing band's lines. They were drawn for the home concept and stand in until a designer redraws one canonical wave from the logo crest. They're inlined without their provenance metadata, hidden from assistive technology, and never sit behind text.
 - **The logo** uses a horizontal wave and sun with a larger wordmark in the light header. The footer keeps the illustrated crest, vertical rule and wordmark.
   - The mark is 40px in the header and 44px in the footer.
@@ -952,7 +1035,8 @@ The starting-points form of a card grid (its "columns" layout), such as the home
   - 220ms for lifts and panels;
   - 360ms for panel entrances with an 8px rise: a tab switch, an opened dropdown or tip. Pages themselves don't fade in; the first screen, with the hero as its largest paint, shows at once.
   Honour reduced motion.
-- **Do** keep every no-JavaScript path working: tabs stack, forms post, dropdowns open on hover or focus, and the legal table of contents is a plain list.
+- **Do** keep every no-JavaScript path working: tabs stack, forms post, dropdowns open on hover or focus, the legal table of contents is a plain list, and Alex's invitations and the mobile contact bar give way to the written routes.
+- **Do** put the written route first wherever Alex is offered: the coral action writes to Henry, and Alex's entry points are outline buttons with the phone icon, or plain links.
 
 ### Don't:
 - **Don't** add a second action colour, or use coral for surfaces, borders or body text. Never put a white label on coral.

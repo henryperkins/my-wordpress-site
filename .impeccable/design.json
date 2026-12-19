@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-09-29T18:01:53.478Z",
+  "generatedAt": "2026-12-19T20:29:25.146Z",
   "title": "Design System: Lakefront Digital",
   "extensions": {
     "colorMeta": {
@@ -214,7 +214,7 @@
       },
       "gold-700": {
         "role": "tertiary",
-        "displayName": "Gold 700 (warning text)",
+        "displayName": "Gold 700 (warning text, growth cover title)",
         "canonical": "#8A6414",
         "oklch": "oklch(52.9% 0.102 80.4)",
         "tonalRamp": [
@@ -230,7 +230,7 @@
       },
       "gold-100": {
         "role": "tertiary",
-        "displayName": "Gold 100 (warning wash)",
+        "displayName": "Gold 100 (warning wash, growth cover paper)",
         "canonical": "#F7EDD6",
         "oklch": "oklch(94.8% 0.032 87.3)",
         "tonalRamp": [
@@ -262,7 +262,7 @@
       },
       "seafoam-700": {
         "role": "tertiary",
-        "displayName": "Seafoam 700 (success text)",
+        "displayName": "Seafoam 700 (success text, WordPress cover title)",
         "canonical": "#2B7355",
         "oklch": "oklch(50.1% 0.087 162.8)",
         "tonalRamp": [
@@ -278,7 +278,7 @@
       },
       "seafoam-100": {
         "role": "tertiary",
-        "displayName": "Seafoam 100 (success wash)",
+        "displayName": "Seafoam 100 (success wash, WordPress cover paper)",
         "canonical": "#E2F1EA",
         "oklch": "oklch(94.5% 0.018 166.4)",
         "tonalRamp": [
@@ -329,6 +329,22 @@
         "displayName": "Teal 200 (card hover border)",
         "canonical": "#A3CAD4",
         "oklch": "oklch(81.4% 0.044 215.1)",
+        "tonalRamp": [
+          "#075459",
+          "#1B7880",
+          "#278891",
+          "#4E9DA8",
+          "#73AFBC",
+          "#A3CAD4",
+          "#C1DCE4",
+          "#E6F1F4"
+        ]
+      },
+      "teal-600": {
+        "role": "primary",
+        "displayName": "Teal 600 (drawn emphasis)",
+        "canonical": "#1B7880",
+        "oklch": "oklch(52.5% 0.082 203.8)",
         "tonalRamp": [
           "#075459",
           "#1B7880",
@@ -520,7 +536,7 @@
     "typographyMeta": {
       "display": {
         "displayName": "Display",
-        "purpose": "The home hero headline only; closing words may switch to Current Teal."
+        "purpose": "The home hero headline and the 404's title; highlighted words may switch to Current Teal, or to Teal 600 on the illustrated cover."
       },
       "h1": {
         "displayName": "H1",
@@ -569,6 +585,42 @@
       "eyebrow": {
         "displayName": "Eyebrow",
         "purpose": "Uppercase section wayfinding; lists tighten to 0.16em, micro labels drop to 11–12px."
+      },
+      "lead-sm": {
+        "displayName": "Lead small",
+        "purpose": "The lead's phone step (600px and below): 18px at 1.5."
+      },
+      "card-text": {
+        "displayName": "Card text",
+        "purpose": "Card, list, feature and step text in Ink 500."
+      },
+      "field": {
+        "displayName": "Field",
+        "purpose": "Text typed into inputs, selects and textareas."
+      },
+      "hint": {
+        "displayName": "Hint",
+        "purpose": "Field hints and error messages."
+      },
+      "label-sm": {
+        "displayName": "Label small",
+        "purpose": "Field labels and table-of-contents links."
+      },
+      "button-sm": {
+        "displayName": "Button small",
+        "purpose": "Small buttons, such as the mobile contact bar's actions."
+      },
+      "button-lg": {
+        "displayName": "Button large",
+        "purpose": "Large buttons: the home cover, service covers, offers and form submits."
+      },
+      "micro-lg": {
+        "displayName": "Micro large",
+        "purpose": "Uppercase micro labels, the larger step (12px)."
+      },
+      "micro": {
+        "displayName": "Micro",
+        "purpose": "Uppercase micro labels, the smaller step (11px), and the eyebrow on a very narrow enquiry form."
       }
     },
     "shadows": [
@@ -614,8 +666,8 @@
       },
       {
         "name": "protect-full",
-        "value": "rgba(8,42,58,.72)",
-        "purpose": "The same protection on phones (700px and below)."
+        "value": "rgba(8,42,58,.88)",
+        "purpose": "The flat scrim behind text on photographs on phones; a 13px Foam Aqua eyebrow needs about 88% navy over a bright photo."
       }
     ],
     "motion": [
@@ -652,18 +704,26 @@
       {
         "name": "dur-slow",
         "value": "360ms",
-        "purpose": "Page and tab-panel entrances (fade plus 8px rise); tab ink slides."
+        "purpose": "Panel entrances with an 8px rise (a tab switch, an opened dropdown or tip) and the tab ink slide. Pages don't fade in."
       },
       {
         "name": "dur-tide",
         "value": "640ms",
-        "purpose": "Photo zoom (to 1.03) inside hovered cards."
+        "purpose": "Photo zoom (to 1.03) in hovered cards, and the home cover's boat entrance and change of light."
       }
     ],
     "breakpoints": [
       {
+        "name": "header-tight",
+        "value": "1100px"
+      },
+      {
         "name": "nav-collapse",
         "value": "1080px"
+      },
+      {
+        "name": "wave-pair-stack",
+        "value": "1000px"
       },
       {
         "name": "grid-3-to-2",
@@ -674,20 +734,24 @@
         "value": "900px"
       },
       {
-        "name": "footer-2-col",
-        "value": "860px"
+        "name": "alex-band-stack",
+        "value": "800px"
       },
       {
         "name": "section-rhythm-sm",
         "value": "760px"
       },
       {
-        "name": "photo-scrim-full",
+        "name": "photo-strip",
         "value": "700px"
       },
       {
         "name": "single-column",
         "value": "600px"
+      },
+      {
+        "name": "pair-stack",
+        "value": "480px"
       }
     ]
   },
@@ -696,65 +760,41 @@
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "The one coral action: Lake Navy label, trailing arrow that slides 3px on hover. Every primary action on the site.",
-      "html": "<a class=\"ds-btn-primary\" href=\"#\">Book a consultation<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"></path><path d=\"m12 5 7 7-7 7\"></path></svg></a>",
-      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 20px;border:1.5px solid transparent;border-radius:var(--radius-md,8px);font:700 15px/1 var(--font-display,Manrope,ui-sans-serif,system-ui,sans-serif);letter-spacing:.005em;white-space:nowrap;text-decoration:none;cursor:pointer;transition:background-color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),border-color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),box-shadow var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),transform var(--dur-instant,80ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} .ds-btn-primary svg{flex:none;transition:transform var(--dur-base,220ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} .ds-btn-primary:hover svg{transform:translateX(3px)} .ds-btn-primary:active{transform:translateY(1px)} .ds-btn-primary:focus-visible{outline:none;box-shadow:0 0 0 2px var(--surface-canvas,#F7FAF9),0 0 0 4px var(--focus-ring-color,#278891)} .ds-btn-primary{background:var(--action-primary-bg,#F26B5B);color:var(--action-primary-fg,#082A3A)} .ds-btn-primary:hover{background:var(--action-primary-bg-hover,#EE5E4D);color:var(--action-primary-fg,#082A3A)}"
-    },
-    {
-      "name": "Secondary Button",
-      "kind": "button",
-      "refersTo": "button-secondary",
-      "description": "Lake Navy with a Foam White label; the side action in a section head. Inverts to Foam White on night-water.",
-      "html": "<a class=\"ds-btn-secondary\" href=\"#\">Book a consultation<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"></path><path d=\"m12 5 7 7-7 7\"></path></svg></a>",
-      "css": ".ds-btn-secondary{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 20px;border:1.5px solid transparent;border-radius:var(--radius-md,8px);font:700 15px/1 var(--font-display,Manrope,ui-sans-serif,system-ui,sans-serif);letter-spacing:.005em;white-space:nowrap;text-decoration:none;cursor:pointer;transition:background-color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),border-color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),box-shadow var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),transform var(--dur-instant,80ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} .ds-btn-secondary svg{flex:none;transition:transform var(--dur-base,220ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} .ds-btn-secondary:hover svg{transform:translateX(3px)} .ds-btn-secondary:active{transform:translateY(1px)} .ds-btn-secondary:focus-visible{outline:none;box-shadow:0 0 0 2px var(--surface-canvas,#F7FAF9),0 0 0 4px var(--focus-ring-color,#278891)} .ds-btn-secondary{background:var(--action-secondary-bg,#082A3A);color:var(--action-secondary-fg,#F7FAF9)} .ds-btn-secondary:hover{background:var(--action-secondary-bg-hover,#075459);color:var(--action-secondary-fg,#F7FAF9)}"
+      "description": "The one coral action, with a Lake Navy label and a trailing arrow that slides 3px on hover. It always writes to Henry or requests the consultation, never Alex.",
+      "html": "<div class=\"ds-row\"><a class=\"ds-btn-primary\" href=\"#enquiry\">Send Henry a message<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg></a><a class=\"ds-btn-primary ds-btn-primary--lg\" href=\"#enquiry\">Request a consultation<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg></a></div>",
+      "css": ".ds-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px} .ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;min-height:44px;padding:0 20px;border-radius:var(--radius-md,8px);font:700 15px/1 var(--font-display,Manrope,ui-sans-serif,system-ui,sans-serif);letter-spacing:.005em;border:1.5px solid transparent;text-decoration:none;text-align:center;white-space:nowrap;cursor:pointer;transition:background-color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),border-color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),box-shadow var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),transform var(--dur-instant,80ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} .ds-btn-primary svg{flex:none;transition:transform var(--dur-base,220ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} .ds-btn-primary:active{transform:translateY(1px)} .ds-btn-primary:focus-visible{outline:2px solid transparent;box-shadow:0 0 0 2px var(--surface-canvas,#F7FAF9),0 0 0 4px var(--focus-ring-color,#278891)} .ds-btn-primary{background:var(--action-primary-bg,#F26B5B);color:var(--action-primary-fg,#082A3A)} .ds-btn-primary:hover{background:var(--action-primary-bg-hover,#EE5E4D)} .ds-btn-primary:hover svg:last-child{transform:translateX(3px)} .ds-btn-primary--lg{min-height:52px;padding:0 26px;font-size:16px} @media (prefers-reduced-motion:reduce){.ds-btn-primary,.ds-btn-primary svg{transition:none!important;transform:none!important}}"
     },
     {
       "name": "Outline Button",
       "kind": "button",
       "refersTo": "button-outline",
-      "description": "Transparent with a 1.5px Lake Navy border; the partner to a primary button on light grounds.",
-      "html": "<a class=\"ds-btn-outline\" href=\"#\">View services</a>",
-      "css": ".ds-btn-outline{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 20px;border:1.5px solid transparent;border-radius:var(--radius-md,8px);font:700 15px/1 var(--font-display,Manrope,ui-sans-serif,system-ui,sans-serif);letter-spacing:.005em;white-space:nowrap;text-decoration:none;cursor:pointer;transition:background-color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),border-color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),box-shadow var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),transform var(--dur-instant,80ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} .ds-btn-outline svg{flex:none;transition:transform var(--dur-base,220ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} .ds-btn-outline:hover svg{transform:translateX(3px)} .ds-btn-outline:active{transform:translateY(1px)} .ds-btn-outline:focus-visible{outline:none;box-shadow:0 0 0 2px var(--surface-canvas,#F7FAF9),0 0 0 4px var(--focus-ring-color,#278891)} .ds-btn-outline{background:transparent;color:var(--text-strong,#082A3A);border-color:var(--text-strong,#082A3A)} .ds-btn-outline:hover{background:var(--action-ghost-bg-hover,rgba(39,136,145,.10));color:var(--text-strong,#082A3A)}"
-    },
-    {
-      "name": "Text Field",
-      "kind": "input",
-      "refersTo": "input",
-      "description": "Label above in Manrope 600, 'Optional' on the right, 44px white field with an Ink 400 border; focus turns the border Current Teal with a 3px teal glow.",
-      "html": "<div class=\"ds-field\"><label class=\"ds-field__label\" for=\"ds-phone\"><span>Phone</span><span class=\"ds-field__optional\">Optional</span></label><div class=\"ds-field__control\"><span class=\"ds-field__icon\"><svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384\"></path></svg></span><input class=\"ds-input\" id=\"ds-phone\" type=\"tel\" placeholder=\"(312) 555-0142\"></div></div>",
-      "css": ".ds-field{display:flex;flex-direction:column;gap:6px;max-width:360px} .ds-field__label{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font:600 14px/1.2 var(--font-display,Manrope,ui-sans-serif,system-ui,sans-serif);color:var(--text-strong,#082A3A)} .ds-field__optional{font:400 13px/1.4 var(--font-body,'Source Sans 3',ui-sans-serif,system-ui,sans-serif);color:var(--text-muted,#5B707A)} .ds-field__control{position:relative;display:flex;align-items:center} .ds-field__icon{position:absolute;left:14px;display:inline-flex;color:var(--text-muted,#5B707A);pointer-events:none} .ds-input{display:block;width:100%;box-sizing:border-box;height:44px;margin:0;padding:0 14px 0 42px;border:1px solid var(--border-strong,#7A8E98);border-radius:var(--radius-md,8px);background:var(--surface-field,#FFFFFF);color:var(--text-strong,#082A3A);font:400 16px/1.3 var(--font-body,'Source Sans 3',ui-sans-serif,system-ui,sans-serif);transition:border-color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),box-shadow var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} .ds-input::placeholder{color:var(--text-muted,#5B707A);opacity:1} .ds-input:hover{border-color:var(--ink-600,#4A6370)} .ds-input:focus,.ds-input:focus-visible{outline:none;border-color:var(--current-teal,#278891);box-shadow:0 0 0 3px rgba(39,136,145,.22)}"
+      "description": "Transparent with a 1.5px Deep Water border and label, and a teal wash on hover. It partners a coral button, and with the phone icon it marks every entry point to Alex.",
+      "html": "<div class=\"ds-row\"><a class=\"ds-btn-outline\" href=\"#talk-with-alex\"><svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384\"/></svg>Talk with Alex</a><a class=\"ds-btn-outline\" href=\"#\">View hosting details</a></div>",
+      "css": ".ds-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px} .ds-btn-outline{display:inline-flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;min-height:44px;padding:0 20px;border-radius:var(--radius-md,8px);font:700 15px/1 var(--font-display,Manrope,ui-sans-serif,system-ui,sans-serif);letter-spacing:.005em;border:1.5px solid transparent;text-decoration:none;text-align:center;white-space:nowrap;cursor:pointer;transition:background-color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),border-color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),box-shadow var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),transform var(--dur-instant,80ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} .ds-btn-outline svg{flex:none;transition:transform var(--dur-base,220ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} .ds-btn-outline:active{transform:translateY(1px)} .ds-btn-outline:focus-visible{outline:2px solid transparent;box-shadow:0 0 0 2px var(--surface-canvas,#F7FAF9),0 0 0 4px var(--focus-ring-color,#278891)} .ds-btn-outline{background:transparent;color:var(--action-outline-fg,#075459);border-color:currentColor} .ds-btn-outline:hover{background:var(--action-ghost-bg-hover,rgba(39,136,145,.10))} @media (prefers-reduced-motion:reduce){.ds-btn-outline,.ds-btn-outline svg{transition:none!important;transform:none!important}}"
     },
     {
       "name": "Header Navigation",
       "kind": "nav",
       "refersTo": "nav-link",
-      "description": "Manrope 600 links with a teal wash on hover; the current page gets Deep Water text over a 2px Current Teal bar. Search icon, then the coral header button.",
-      "html": "<nav class=\"ds-nav\" aria-label=\"Primary\"><a href=\"#\" aria-current=\"page\">Services</a><a href=\"#\">Hosting</a><a class=\"ds-nav__icon\" href=\"#\" aria-label=\"Search\"><svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m21 21-4.34-4.34\"></path><circle cx=\"11\" cy=\"11\" r=\"8\"></circle></svg></a><a class=\"ds-nav__cta\" href=\"#\">Book a consultation<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"></path><path d=\"m12 5 7 7-7 7\"></path></svg></a></nav>",
-      "css": ".ds-nav{display:flex;align-items:center;gap:4px;padding:18px 20px;background:rgba(247,250,249,.9);border-bottom:1px solid var(--border-default,#C1DCE4)} .ds-nav>a:not(.ds-nav__cta){position:relative;display:inline-flex;align-items:center;justify-content:center;height:40px;padding:0 14px;border-radius:var(--radius-md,8px);font:600 15px/1 var(--font-display,Manrope,ui-sans-serif,system-ui,sans-serif);color:var(--text-strong,#082A3A);text-decoration:none;transition:background-color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} .ds-nav>a:not(.ds-nav__cta):hover{background:var(--action-ghost-bg-hover,rgba(39,136,145,.10))} .ds-nav>a:focus-visible{outline:none;box-shadow:0 0 0 2px var(--surface-canvas,#F7FAF9),0 0 0 4px var(--focus-ring-color,#278891)} .ds-nav>a[aria-current=\"page\"]{color:var(--deep-water,#075459)} .ds-nav>a[aria-current=\"page\"]::after{content:\"\";position:absolute;left:14px;right:14px;bottom:2px;height:2px;border-radius:2px;background:var(--current-teal,#278891)} .ds-nav__icon{width:40px;padding:0!important;margin-left:8px} .ds-nav__cta{display:inline-flex;align-items:center;gap:8px;height:44px;margin-left:8px;padding:0 20px;border-radius:var(--radius-md,8px);background:var(--action-primary-bg,#F26B5B);color:var(--action-primary-fg,#082A3A);font:700 15px/1 var(--font-display,Manrope,ui-sans-serif,system-ui,sans-serif);text-decoration:none;white-space:nowrap;transition:background-color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} .ds-nav__cta:hover{background:var(--action-primary-bg-hover,#EE5E4D)} .ds-nav__cta svg{transition:transform var(--dur-base,220ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} .ds-nav__cta:hover svg{transform:translateX(3px)}"
-    },
-    {
-      "name": "Tool Tags",
-      "kind": "chip",
-      "refersTo": "tag",
-      "description": "White pills with a Lake Mist border that name the real tools (Source Sans 3, 600). Linked tags take a Foam Aqua border and Teal 50 fill on hover; a selected tag fills Lake Navy.",
-      "html": "<div class=\"ds-tags\"><span class=\"ds-tag\">AWS</span><span class=\"ds-tag\">Cloudflare</span><span class=\"ds-tag\">Jetpack</span><a class=\"ds-tag\" href=\"#\">WooCommerce</a><span class=\"ds-tag is-selected\">WordPress</span></div>",
-      "css": ".ds-tags{display:flex;flex-wrap:wrap;gap:8px} .ds-tag{display:inline-flex;align-items:center;gap:6px;box-sizing:border-box;height:32px;padding:0 12px;border:1px solid var(--border-default,#C1DCE4);border-radius:var(--radius-full,999px);background:var(--surface-card,#FFFFFF);color:var(--text-strong,#082A3A);font:600 14px/1 var(--font-body,'Source Sans 3',ui-sans-serif,system-ui,sans-serif);white-space:nowrap;text-decoration:none;transition:background-color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),border-color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} a.ds-tag:hover{border-color:var(--teal-300,#73AFBC);background:var(--surface-sunken,#E6F1F4)} a.ds-tag:focus-visible{outline:none;box-shadow:0 0 0 2px var(--surface-canvas,#F7FAF9),0 0 0 4px var(--focus-ring-color,#278891)} .ds-tag.is-selected{background:var(--action-secondary-bg,#082A3A);border-color:var(--action-secondary-bg,#082A3A);color:var(--action-secondary-fg,#F7FAF9)}"
-    },
-    {
-      "name": "Service Card",
-      "kind": "card",
-      "refersTo": "card",
-      "description": "Flat white card, 1px Lake Mist border, 14px corners; icon tile, H4 title, muted text and a link-style 'Learn more'. Interactive cards rise 2px with the lg shadow and a Teal 200 border.",
-      "html": "<a class=\"ds-card\" href=\"#\"><span class=\"ds-card__tile\"><svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m12 14 4-4\"></path><path d=\"M3.34 19a10 10 0 1 1 17.32 0\"></path></svg></span><span class=\"ds-card__title\">Website Performance Optimization</span><span class=\"ds-card__text\">Improve user experience, SEO rankings, and minimize security risks.</span><span class=\"ds-card__link\"><span>Learn more</span><svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"></path><path d=\"m12 5 7 7-7 7\"></path></svg></span></a>",
-      "css": ".ds-card{display:flex;flex-direction:column;align-items:flex-start;gap:12px;box-sizing:border-box;max-width:360px;padding:24px;border:1px solid var(--border-default,#C1DCE4);border-radius:var(--radius-lg,14px);background:var(--surface-card,#FFFFFF);color:var(--text-body,#082A3A);text-decoration:none;transition:transform var(--dur-base,220ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),box-shadow var(--dur-base,220ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),border-color var(--dur-base,220ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} .ds-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-lg,0 4px 10px rgba(8,42,58,.06),0 24px 48px rgba(8,42,58,.14));border-color:var(--teal-200,#A3CAD4)} .ds-card:focus-visible{outline:none;box-shadow:0 0 0 2px var(--surface-canvas,#F7FAF9),0 0 0 4px var(--focus-ring-color,#278891)} .ds-card__tile{display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:12px;background:var(--surface-sunken,#E6F1F4);color:var(--deep-water,#075459)} .ds-card__title{margin-top:4px;font:700 20px/1.3 var(--font-display,Manrope,ui-sans-serif,system-ui,sans-serif);letter-spacing:-.01em;color:var(--text-strong,#082A3A)} .ds-card__text{font:400 16px/1.55 var(--font-body,'Source Sans 3',ui-sans-serif,system-ui,sans-serif);color:var(--text-muted,#5B707A)} .ds-card__link{display:inline-flex;align-items:center;gap:6px;font:700 14px/1 var(--font-display,Manrope,ui-sans-serif,system-ui,sans-serif);color:var(--text-link,#075459)} .ds-card__link span{text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:.28em;text-decoration-color:color-mix(in srgb,currentColor 35%,transparent)} .ds-card__link svg{transition:transform var(--dur-base,220ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} .ds-card:hover .ds-card__link svg{transform:translateX(3px)} .ds-card:hover .ds-card__link span{text-decoration-color:currentColor}"
+      "description": "The 76px paper bar: Manrope 700 links with a teal wash on hover, the current page in Deep Water over a 2px Current Teal bar, then the coral \"Request a consultation\" and the pale teal \"Talk with Alex\". The 22px link drawings and the logo are left out of the preview.",
+      "html": "<header class=\"ds-header\"><nav class=\"ds-nav\" aria-label=\"Primary\"><a href=\"#\">Services</a><a href=\"#\" aria-current=\"page\">Hosting</a><a href=\"#\">Growth</a><a href=\"#\">About</a></nav><div class=\"ds-header__actions\"><a class=\"ds-header__cta\" href=\"#\">Request a consultation<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg></a><a class=\"ds-header__alex\" href=\"#\"><svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384\"/></svg>Talk with Alex</a></div></header>",
+      "css": ".ds-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;box-sizing:border-box;min-height:76px;padding:8px 20px;background:#F8FBFA;border-bottom:1px solid #A7C7C9} .ds-nav{display:flex;align-items:center;flex-wrap:wrap;gap:2px} .ds-nav a{position:relative;display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:var(--radius-md,8px);font:700 15px/1 var(--font-display,Manrope,ui-sans-serif,system-ui,sans-serif);color:var(--text-strong,#082A3A);text-decoration:none;transition:background-color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} .ds-nav a:hover{background:var(--action-ghost-bg-hover,rgba(39,136,145,.10))} .ds-nav a:active{transform:translateY(1px)} .ds-nav a:focus-visible{outline:2px solid transparent;box-shadow:0 0 0 2px var(--surface-canvas,#F7FAF9),0 0 0 4px var(--focus-ring-color,#278891)} .ds-nav a[aria-current=\"page\"]{color:var(--deep-water,#075459)} .ds-nav a[aria-current=\"page\"]::after{content:\"\";position:absolute;left:14px;right:14px;bottom:2px;height:2px;border-radius:2px;background:var(--current-teal,#278891)} .ds-header__actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px} .ds-header__cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;min-height:44px;padding:0 20px;border-radius:var(--radius-md,8px);font:700 15px/1 var(--font-display,Manrope,ui-sans-serif,system-ui,sans-serif);letter-spacing:.005em;border:1.5px solid transparent;text-decoration:none;text-align:center;white-space:nowrap;cursor:pointer;transition:background-color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),border-color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),box-shadow var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),transform var(--dur-instant,80ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} .ds-header__cta svg{flex:none;transition:transform var(--dur-base,220ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} .ds-header__cta:active{transform:translateY(1px)} .ds-header__cta:focus-visible{outline:2px solid transparent;box-shadow:0 0 0 2px var(--surface-canvas,#F7FAF9),0 0 0 4px var(--focus-ring-color,#278891)} .ds-header__cta{background:var(--action-primary-bg,#F26B5B);color:var(--action-primary-fg,#082A3A)} .ds-header__cta:hover{background:var(--action-primary-bg-hover,#EE5E4D)} .ds-header__cta:hover svg:last-child{transform:translateX(3px)} .ds-header__alex{display:inline-flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;min-height:44px;padding:0 20px;border-radius:var(--radius-md,8px);font:700 15px/1 var(--font-display,Manrope,ui-sans-serif,system-ui,sans-serif);letter-spacing:.005em;border:1.5px solid transparent;text-decoration:none;text-align:center;white-space:nowrap;cursor:pointer;transition:background-color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),border-color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),box-shadow var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),transform var(--dur-instant,80ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} .ds-header__alex svg{flex:none;transition:transform var(--dur-base,220ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} .ds-header__alex:active{transform:translateY(1px)} .ds-header__alex:focus-visible{outline:2px solid transparent;box-shadow:0 0 0 2px var(--surface-canvas,#F7FAF9),0 0 0 4px var(--focus-ring-color,#278891)} .ds-header__alex{min-height:44px;padding:0 14px;font-size:14px;color:var(--deep-water,#075459);background:var(--teal-50,#E6F1F4);border-color:var(--teal-200,#A3CAD4)} .ds-header__alex:hover{background:var(--teal-100,#C1DCE4)} @media (prefers-reduced-motion:reduce){.ds-nav a,.ds-header__cta,.ds-header__cta svg,.ds-header__alex{transition:none!important;transform:none!important}}"
     },
     {
       "name": "Eyebrow",
       "kind": "custom",
       "refersTo": "eyebrow",
       "description": "The signature wayfinding label: Manrope 700, 13px, 0.24em, uppercase, Deep Water. A single eyebrow leads with a 28px teal rule; a list separates items with 5px coral dots.",
-      "html": "<div class=\"ds-eyebrows\"><p class=\"ds-eyebrow\"><span class=\"ds-eyebrow__rule\"></span>Services overview</p><p class=\"ds-eyebrow ds-eyebrow--list\"><span>Chicago</span><span class=\"ds-eyebrow__dot\"></span><span>Websites</span><span class=\"ds-eyebrow__dot\"></span><span>Hosting</span><span class=\"ds-eyebrow__dot\"></span><span>Growth</span></p></div>",
-      "css": ".ds-eyebrows{display:flex;flex-direction:column;gap:18px} .ds-eyebrow{display:inline-flex;align-items:center;flex-wrap:wrap;gap:14px;margin:0;font:700 13px/1.2 var(--font-display,Manrope,ui-sans-serif,system-ui,sans-serif);letter-spacing:.24em;text-transform:uppercase;color:var(--text-eyebrow,#075459)} .ds-eyebrow--list{gap:.2em .75em;letter-spacing:.16em} .ds-eyebrow__rule{display:block;flex:none;width:28px;height:2px;border-radius:2px;background:var(--rule-brand,#278891)} .ds-eyebrow__dot{display:block;flex:none;width:5px;height:5px;border-radius:50%;background:var(--sunset-coral,#F26B5B)}"
+      "html": "<div class=\"ds-eyebrows\"><p class=\"ds-eyebrow\"><span class=\"ds-eyebrow__rule\"></span>Project enquiry</p><p class=\"ds-eyebrow ds-eyebrow--list\"><span>Chicago</span><span class=\"ds-eyebrow__dot\"></span><span>Websites</span><span class=\"ds-eyebrow__dot\"></span><span>Hosting</span><span class=\"ds-eyebrow__dot\"></span><span>Growth</span></p></div>",
+      "css": ".ds-eyebrows{display:flex;flex-direction:column;gap:18px} .ds-eyebrow{display:inline-flex;align-items:center;flex-wrap:wrap;gap:14px;margin:0;font:700 13px/1.2 var(--font-display,Manrope,ui-sans-serif,system-ui,sans-serif);letter-spacing:.24em;text-transform:uppercase;color:var(--text-eyebrow,#075459)} .ds-eyebrow__rule{display:block;flex:none;width:28px;height:2px;border-radius:2px;background:var(--rule-brand,#278891)} .ds-eyebrow--list{gap:.2em .75em;letter-spacing:.16em} .ds-eyebrow__dot{display:block;flex:none;width:5px;height:5px;border-radius:50%;background:var(--sunset-coral,#F26B5B)}"
+    },
+    {
+      "name": "Service Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "A flat White card with a Lake Mist border and 14px corners: icon tile, H4 title, Ink 500 text and a link-style action stretched over the card. On hover it rises 2px with the lg shadow and a Teal 200 border; keyboard focus rings the whole card.",
+      "html": "<article class=\"ds-card\"><span class=\"ds-card__tile\"><svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5\"/><path d=\"M9 18h6\"/><path d=\"M10 22h4\"/></svg></span><h3 class=\"ds-card__title\">Tech consulting</h3><p class=\"ds-card__text\">Help with platform choices and technical decisions. The first consultation is free; further work is quoted.</p><a class=\"ds-card__link\" href=\"#\">Request a consultation<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg></a></article>",
+      "css": ".ds-card{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:12px;box-sizing:border-box;max-width:380px;padding:24px;border:1px solid var(--border-default,#C1DCE4);border-radius:var(--radius-lg,14px);background:var(--surface-card,#FFFFFF);transition:transform var(--dur-base,220ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),box-shadow var(--dur-base,220ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),border-color var(--dur-base,220ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} .ds-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-lg,0 4px 10px rgba(8,42,58,.06),0 24px 48px rgba(8,42,58,.14));border-color:var(--teal-200,#A3CAD4)} .ds-card:has(.ds-card__link:focus-visible){box-shadow:0 0 0 2px var(--surface-canvas,#F7FAF9),0 0 0 4px var(--focus-ring-color,#278891)} .ds-card__tile{display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:var(--radius-tile,12px);background:var(--surface-sunken,#E6F1F4);color:var(--deep-water,#075459)} .ds-card__title{margin:4px 0 0;font:700 20px/1.3 var(--font-display,Manrope,ui-sans-serif,system-ui,sans-serif);letter-spacing:-.01em;color:var(--text-strong,#082A3A)} .ds-card__text{margin:0;font:400 16px/1.55 var(--font-body,'Source Sans 3',ui-sans-serif,system-ui,sans-serif);color:var(--text-muted,#5B707A)} .ds-card__link{display:inline-flex;align-items:center;gap:8px;margin-top:4px;font:700 15px/1.3 var(--font-display,Manrope,ui-sans-serif,system-ui,sans-serif);color:var(--text-link,#075459);text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:4px;text-decoration-color:color-mix(in srgb,currentColor 35%,transparent);transition:text-decoration-color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} .ds-card__link::after{content:\"\";position:absolute;inset:0;border-radius:inherit} .ds-card__link:focus-visible{outline:none} .ds-card:hover .ds-card__link{text-decoration-color:currentColor} .ds-card__link svg{flex:none;transition:transform var(--dur-base,220ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} .ds-card:hover .ds-card__link svg{transform:translateX(3px)} .ds-card:active{transform:translateY(-1px)} @media (prefers-reduced-motion:reduce){.ds-card,.ds-card__link svg{transition:none!important;transform:none!important}}"
     },
     {
       "name": "Night Status Card",
@@ -763,6 +803,38 @@
       "description": "Night-water signature: a Navy 800 card floating on the navy canvas with the xl shadow; a head row with a success badge, then label and value rows split by translucent rules.",
       "html": "<div class=\"ds-night\"><div class=\"ds-status\"><div class=\"ds-status__head\"><span>yourbusiness.com</span><span class=\"ds-status__badge\"><span class=\"ds-status__dot\"></span>Online</span></div><dl class=\"ds-status__rows\"><div><dt>Uptime target</dt><dd>99.9%</dd></div><div><dt>SSL</dt><dd>Let's Encrypt</dd></div><div><dt>CDN and DDoS protection</dt><dd>Cloudflare</dd></div><div><dt>Monitoring</dt><dd>New Relic · 24/7</dd></div></dl></div></div>",
       "css": ".ds-night{padding:28px;border-radius:var(--radius-2xl,28px);background:var(--lake-navy,#082A3A)} .ds-status{box-sizing:border-box;max-width:420px;padding:24px;border:1px solid rgba(193,220,228,.16);border-radius:var(--radius-lg,14px);background:var(--navy-800,#0E394C);color:#E3EEF1;box-shadow:var(--shadow-xl,0 8px 16px rgba(8,42,58,.08),0 40px 80px rgba(8,42,58,.20))} .ds-status__head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;font:700 17px/1.35 var(--font-display,Manrope,ui-sans-serif,system-ui,sans-serif);color:var(--foam-white,#F7FAF9)} .ds-status__badge{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 9px;border-radius:var(--radius-full,999px);background:rgba(121,184,156,.16);color:#9FD3BA;font:800 11px/1 var(--font-display,Manrope,ui-sans-serif,system-ui,sans-serif);letter-spacing:.08em;text-transform:uppercase} .ds-status__dot{width:6px;height:6px;border-radius:50%;background:currentColor} .ds-status__rows{margin:0} .ds-status__rows>div{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid rgba(193,220,228,.16);font:400 15px/1.5 var(--font-body,'Source Sans 3',ui-sans-serif,system-ui,sans-serif);color:#A7C3CC} .ds-status__rows>div:last-child{border-bottom:0;padding-bottom:0} .ds-status__rows dt{flex:none} .ds-status__rows dd{margin:0;font:600 15px/1.35 var(--font-body,'Source Sans 3',ui-sans-serif,system-ui,sans-serif);color:var(--foam-white,#F7FAF9);text-align:right}"
+    },
+    {
+      "name": "Enquiry Form",
+      "kind": "card",
+      "refersTo": "selection-summary",
+      "description": "The project form on /contact: a centred column with its intro, then a White card holding the selection summary, the contact fields, the project-details disclosure and a large coral submit with the send icon.",
+      "html": "<div class=\"ds-enquiry\"><div class=\"ds-enquiry__intro\"><p class=\"ds-eyebrow\"><span class=\"ds-eyebrow__rule\"></span>Project enquiry</p><h2 class=\"ds-enquiry__title\">Tell Henry what you need</h2><p class=\"ds-enquiry__lead\">A sentence is enough to get started. Henry will review your message and reply by email.</p></div><form class=\"ds-enquiry__card\" method=\"dialog\"><div class=\"ds-selection\"><div><span>Initial selection (edit in project details below)</span><strong>WordPress</strong></div><button type=\"button\" class=\"ds-selection__change\" aria-label=\"Change selected services\">Change</button></div><div class=\"ds-field\"><label for=\"ds-name\">Your name</label><input id=\"ds-name\" class=\"ds-input\" autocomplete=\"name\" required></div><div class=\"ds-field\"><label for=\"ds-email\">Email address</label><input id=\"ds-email\" class=\"ds-input\" type=\"email\" autocomplete=\"email\" required></div><div class=\"ds-field\"><label for=\"ds-notes\"><span>What would you like help with?</span><span class=\"ds-field__optional\">Optional</span></label><textarea id=\"ds-notes\" class=\"ds-input\" rows=\"3\"></textarea></div><details class=\"ds-details\"><summary>Add project details (optional)<svg class=\"ds-details__chevron\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m6 9 6 6 6-6\"/></svg></summary><div class=\"ds-details__fields\"><div class=\"ds-field\"><label for=\"ds-site\"><span>Current website</span><span class=\"ds-field__optional\">Optional</span></label><input id=\"ds-site\" class=\"ds-input\" type=\"url\" placeholder=\"example.com\"></div></div></details><button type=\"submit\" class=\"ds-submit\">Send request<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z\"/><path d=\"m21.854 2.147-10.94 10.939\"/></svg></button></form></div>",
+      "css": ".ds-enquiry{container:ds-enquiry / inline-size;max-width:720px;margin-inline:auto;color:var(--text-body,#082A3A)} .ds-enquiry__intro{display:flex;flex-direction:column;align-items:flex-start;gap:16px;margin-bottom:24px} .ds-eyebrow{display:inline-flex;align-items:center;flex-wrap:wrap;gap:14px;margin:0;font:700 13px/1.2 var(--font-display,Manrope,ui-sans-serif,system-ui,sans-serif);letter-spacing:.24em;text-transform:uppercase;color:var(--text-eyebrow,#075459)} .ds-eyebrow__rule{display:block;flex:none;width:28px;height:2px;border-radius:2px;background:var(--rule-brand,#278891)} .ds-enquiry__title{margin:0;font:800 clamp(30px,calc(2.2vw + 20px),52px)/1.08 var(--font-display,Manrope,ui-sans-serif,system-ui,sans-serif);letter-spacing:-.018em;color:var(--text-strong,#082A3A)} .ds-enquiry__lead{margin:0;max-width:60ch;font:400 20px/1.55 var(--font-body,'Source Sans 3',ui-sans-serif,system-ui,sans-serif);color:var(--text-muted,#5B707A)} .ds-enquiry__card{display:flex;flex-direction:column;gap:20px;box-sizing:border-box;padding:32px;border:1px solid var(--border-default,#C1DCE4);border-radius:var(--radius-lg,14px);background:var(--surface-card,#FFFFFF)} .ds-selection{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 12px;padding:8px 16px;border-radius:var(--radius-md,8px);background:var(--surface-sunken,#E6F1F4);color:var(--text-link,#075459);font:400 15px/1.5 var(--font-body,'Source Sans 3',ui-sans-serif,system-ui,sans-serif)} .ds-selection>div{flex:1 1 8em} .ds-selection strong{display:block;font-weight:600;font-size:16px;color:var(--text-strong,#082A3A)} .ds-selection__change{min-height:44px;padding:0 4px;border:0;background:none;font:700 15px/1 var(--font-display,Manrope,ui-sans-serif,system-ui,sans-serif);color:var(--text-link,#075459);text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:4px;text-decoration-color:color-mix(in srgb,currentColor 35%,transparent);cursor:pointer} .ds-selection__change:hover{text-decoration-color:currentColor} .ds-selection__change:focus-visible{outline:2px solid transparent;box-shadow:0 0 0 2px var(--surface-canvas,#F7FAF9),0 0 0 4px var(--focus-ring-color,#278891);border-radius:var(--radius-xs,4px)} .ds-field{display:flex;flex-direction:column;gap:6px} .ds-field label{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font:600 14px/1.2 var(--font-display,Manrope,ui-sans-serif,system-ui,sans-serif);color:var(--text-strong,#082A3A)} .ds-field__optional{font:400 13px/1.4 var(--font-body,'Source Sans 3',ui-sans-serif,system-ui,sans-serif);color:var(--text-muted,#5B707A)} .ds-input{display:block;width:100%;box-sizing:border-box;min-height:44px;margin:0;padding:0 14px;border:1px solid var(--border-strong,#7A8E98);border-radius:var(--radius-md,8px);background:var(--surface-field,#FFFFFF);color:var(--text-strong,#082A3A);font:400 16px/1.5 var(--font-body,'Source Sans 3',ui-sans-serif,system-ui,sans-serif);transition:border-color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),box-shadow var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} .ds-input:hover{border-color:var(--ink-600,#4A6370)} .ds-input:focus{outline:2px solid transparent;border-color:var(--current-teal,#278891);box-shadow:0 0 0 3px rgba(39,136,145,.22)} textarea.ds-input{min-height:112px;padding-block:10px;resize:vertical} .ds-details{border-block:1px solid var(--border-default,#C1DCE4)} .ds-details summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;box-sizing:border-box;padding-block:8px;list-style:none;cursor:pointer;font:600 15px/1.2 var(--font-display,Manrope,ui-sans-serif,system-ui,sans-serif);color:var(--text-link,#075459);transition:color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} .ds-details summary::-webkit-details-marker{display:none} .ds-details summary:hover{color:var(--text-link-hover,#082A3A)} .ds-details summary:focus-visible{outline:2px solid transparent;box-shadow:0 0 0 2px var(--surface-canvas,#F7FAF9),0 0 0 4px var(--focus-ring-color,#278891);border-radius:var(--radius-sm,6px)} .ds-details__chevron{flex:none;transition:transform var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} .ds-details[open] .ds-details__chevron{transform:rotate(180deg)} .ds-details__fields{display:flex;flex-direction:column;gap:20px;padding-block:8px 24px} .ds-submit{display:inline-flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;min-height:52px;padding:0 26px;border-radius:var(--radius-md,8px);font:700 16px/1 var(--font-display,Manrope,ui-sans-serif,system-ui,sans-serif);letter-spacing:.005em;border:1.5px solid transparent;text-decoration:none;text-align:center;white-space:nowrap;cursor:pointer;transition:background-color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),border-color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),box-shadow var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),transform var(--dur-instant,80ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} .ds-submit svg{flex:none;transition:transform var(--dur-base,220ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} .ds-submit:active{transform:translateY(1px)} .ds-submit:focus-visible{outline:2px solid transparent;box-shadow:0 0 0 2px var(--surface-canvas,#F7FAF9),0 0 0 4px var(--focus-ring-color,#278891)} .ds-submit{background:var(--action-primary-bg,#F26B5B);color:var(--action-primary-fg,#082A3A)} .ds-submit:hover{background:var(--action-primary-bg-hover,#EE5E4D)} .ds-submit:hover svg:last-child{transform:translateX(3px)} .ds-submit{align-self:flex-start} @container ds-enquiry (width < 26em){.ds-enquiry__card{padding:16px}} @media (max-width:600px){.ds-enquiry__card{gap:16px}.ds-enquiry__intro{margin-bottom:16px}.ds-submit{align-self:stretch}} @media (prefers-reduced-motion:reduce){.ds-submit,.ds-submit svg,.ds-details__chevron,.ds-input{transition:none!important;transform:none!important}}"
+    },
+    {
+      "name": "Alex Invitation",
+      "kind": "custom",
+      "refersTo": "invite-voice",
+      "description": "A Teal 50 box with 14px corners that offers Alex beside a written route: a body-small sentence and an outline button with the phone icon. It loads Alex's call controls; the visitor still chooses \"Start voice call\". Never coral.",
+      "html": "<div class=\"ds-invite\"><p><strong>I’m not sure what I need yet.</strong> Start with a question for our AI assistant.</p><a class=\"ds-invite__btn\" href=\"#talk-with-alex\"><svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384\"/></svg>Ask Alex where to start</a></div>",
+      "css": ".ds-invite{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;box-sizing:border-box;max-width:720px;padding:16px 20px;border-radius:var(--radius-lg,14px);background:var(--surface-sunken,#E6F1F4);color:var(--text-body,#082A3A)} .ds-invite p{flex:1 1 32ch;margin:0;font:400 15px/1.5 var(--font-body,'Source Sans 3',ui-sans-serif,system-ui,sans-serif)} .ds-invite strong{display:block;margin-bottom:4px;font:600 15px/1.2 var(--font-display,Manrope,ui-sans-serif,system-ui,sans-serif);color:var(--text-strong,#082A3A)} .ds-invite__btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;min-height:44px;padding:0 20px;border-radius:var(--radius-md,8px);font:700 15px/1 var(--font-display,Manrope,ui-sans-serif,system-ui,sans-serif);letter-spacing:.005em;border:1.5px solid transparent;text-decoration:none;text-align:center;white-space:nowrap;cursor:pointer;transition:background-color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),border-color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),box-shadow var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),transform var(--dur-instant,80ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} .ds-invite__btn svg{flex:none;transition:transform var(--dur-base,220ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} .ds-invite__btn:active{transform:translateY(1px)} .ds-invite__btn:focus-visible{outline:2px solid transparent;box-shadow:0 0 0 2px var(--surface-canvas,#F7FAF9),0 0 0 4px var(--focus-ring-color,#278891)} .ds-invite__btn{background:transparent;color:var(--action-outline-fg,#075459);border-color:currentColor} .ds-invite__btn:hover{background:var(--action-ghost-bg-hover,rgba(39,136,145,.10))} @media (max-width:600px){.ds-invite{padding:16px}.ds-invite__btn{width:100%}} @media (prefers-reduced-motion:reduce){.ds-invite__btn{transition:none!important;transform:none!important}}"
+    },
+    {
+      "name": "Mobile Contact Bar",
+      "kind": "nav",
+      "refersTo": "mobile-contact-bar",
+      "description": "Two actions fixed to the bottom of a phone screen (760px and below) during long reading stretches: a small coral \"Message Henry\" and a small outline \"Talk with Alex\", in equal columns on Foam White under a Lake Mist rule. Shown here in flow, at phone width.",
+      "html": "<div class=\"ds-phone\"><nav class=\"ds-mobile-bar\" aria-label=\"Contact options\"><a class=\"ds-mbtn ds-mbtn--write\" href=\"#\">Message Henry<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg></a><a class=\"ds-mbtn ds-mbtn--alex\" href=\"#talk-with-alex\"><svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384\"/></svg>Talk with Alex</a></nav></div>",
+      "css": ".ds-phone{max-width:390px} .ds-mobile-bar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px;background:var(--surface-canvas,#F7FAF9);border-top:1px solid var(--border-default,#C1DCE4)} .ds-mbtn{display:inline-flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;min-height:36px;padding:0 14px;border-radius:var(--radius-sm,6px);font:700 14px/1 var(--font-display,Manrope,ui-sans-serif,system-ui,sans-serif);letter-spacing:.005em;border:1.5px solid transparent;text-decoration:none;text-align:center;white-space:nowrap;cursor:pointer;transition:background-color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),border-color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),box-shadow var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),transform var(--dur-instant,80ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} .ds-mbtn svg{flex:none;transition:transform var(--dur-base,220ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} .ds-mbtn:active{transform:translateY(1px)} .ds-mbtn:focus-visible{outline:2px solid transparent;box-shadow:0 0 0 2px var(--surface-canvas,#F7FAF9),0 0 0 4px var(--focus-ring-color,#278891)} .ds-mbtn{min-height:44px;height:auto;max-width:100%;padding:8px;gap:4px;line-height:1.25;white-space:normal;overflow-wrap:anywhere;text-wrap:balance} .ds-mbtn--write{background:var(--action-primary-bg,#F26B5B);color:var(--action-primary-fg,#082A3A)} .ds-mbtn--write:hover{background:var(--action-primary-bg-hover,#EE5E4D)} .ds-mbtn--write:hover svg:last-child{transform:translateX(3px)} .ds-mbtn--alex{background:transparent;color:var(--action-outline-fg,#075459);border-color:currentColor} .ds-mbtn--alex:hover{background:var(--action-ghost-bg-hover,rgba(39,136,145,.10))} @media (prefers-reduced-motion:reduce){.ds-mbtn,.ds-mbtn svg{transition:none!important;transform:none!important}}"
+    },
+    {
+      "name": "Service Cover",
+      "kind": "custom",
+      "refersTo": "card-sunken",
+      "description": "The illustrated cover a home starting point opens, here the websites cover on Teal 50: an index row, a title whose first line is Lake Navy and the rest Teal 600, the starting point's own coral action, a compass plate and a foot row with shortcuts and the next button. The service drawing inside the plate is left out of the preview.",
+      "html": "<div class=\"ds-covers\"><article class=\"ds-cover\" aria-labelledby=\"ds-cover-title\"><div class=\"ds-cover__head\"><span class=\"ds-cover__index\">Service <span>01 / 04</span></span><button type=\"button\" class=\"ds-cover__return\"><svg aria-hidden=\"true\" width=\"17\" height=\"17\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"><path d=\"M2 2h6v6H2zm10 0h6v6h-6zM2 12h6v6H2zm10 0h6v6h-6z\"/></svg>All four</button></div><div class=\"ds-cover__body\"><div class=\"ds-cover__copy\"><h2 id=\"ds-cover-title\">I have an idea. What might it cost?</h2><p>Tell us what you want your website or store to do. A rough idea is enough.</p><a class=\"ds-cover__btn\" href=\"#\">Tell us about your idea<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg></a></div><div class=\"ds-cover__plate\"><svg class=\"ds-cover__chart\" viewBox=\"0 0 520 520\" fill=\"none\" stroke=\"currentColor\" aria-hidden=\"true\"><circle cx=\"260\" cy=\"260\" r=\"225\" class=\"ds-cover__sky\"/><circle cx=\"260\" cy=\"260\" r=\"201\" stroke-dasharray=\"1 6\" stroke-width=\"2\"/><path d=\"M19 260h482M260 26v472\" stroke-dasharray=\"5 7\"/><path d=\"M48 139h424M48 381h424\" opacity=\".4\"/><g class=\"ds-cover__orbit\"><ellipse cx=\"260\" cy=\"260\" rx=\"250\" ry=\"127\" stroke-width=\"1.5\"/><circle cx=\"10\" cy=\"260\" r=\"5\" fill=\"currentColor\"/></g><path class=\"ds-cover__north\" d=\"M260 1l-8 24 8-4 8 4Z\"/><path d=\"M18 260h57m370 0h57M260 458v46M95 90h14m-7-7v14m311 318h14m-7-7v14\" stroke-width=\"2\"/><g class=\"ds-cover__dial\"><circle cx=\"260\" cy=\"260\" r=\"244\" stroke-dasharray=\"1.5 11.2758\" stroke-width=\"6\"/><circle cx=\"260\" cy=\"260\" r=\"244\" stroke-dasharray=\"2 61.879\" stroke-width=\"15\"/><circle cx=\"260\" cy=\"35\" r=\"10\" fill=\"#D5A33A\" stroke=\"#082A3A\" stroke-width=\"2\"/><path d=\"M260 17v36m-18-18h36\" stroke=\"#082A3A\" stroke-width=\"1.6\"/></g></svg></div></div><div class=\"ds-cover__foot\"><div class=\"ds-cover__shortcuts\"><a href=\"#\">Hosting</a><a href=\"#\">Consultation</a></div><div class=\"ds-cover__directions\"><span class=\"ds-cover__neighbor\" aria-hidden=\"true\">Next · Someone built my site. Who can maintain it?</span><button type=\"button\" class=\"ds-cover__next\" aria-label=\"Next service, Someone built my site. Who can maintain it?\"><svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m5 12 7-7 7 7\"/><path d=\"M12 19V5\"/></svg></button></div></div></article></div>",
+      "css": ".ds-covers{container-type:inline-size} .ds-cover{--paper:var(--teal-50,#E6F1F4);--ink:var(--lake-navy,#082A3A);--detail:var(--deep-water,#075459);--emphasis:var(--teal-600,#1B7880);--line:var(--teal-200,#A3CAD4);--body:var(--ink-700,#34505D);display:grid;grid-template-rows:auto 1fr auto;box-sizing:border-box;padding-inline:clamp(20px,4vw,40px);background:var(--paper);color:var(--ink);font:700 15px/1.35 var(--font-display,Manrope,ui-sans-serif,system-ui,sans-serif)} .ds-cover__head,.ds-cover__foot{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding-block:16px} .ds-cover__head{border-bottom:1px solid var(--line)} .ds-cover__foot{border-top:1px solid var(--line)} .ds-cover__index{display:flex;align-items:center;gap:12px;font-size:13px;text-transform:uppercase;letter-spacing:.12em;color:var(--detail)} .ds-cover__index::before{content:\"\";width:34px;height:2px;background:var(--detail)} .ds-cover__index span{font-variant-numeric:tabular-nums;letter-spacing:.075em} .ds-cover__return{display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer} .ds-cover__return:is(:hover,:focus-visible){text-decoration:underline;text-underline-offset:.25em} .ds-cover__body{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4%;align-items:center;padding-block:48px} .ds-cover__copy{display:grid;justify-items:start;gap:28px;overflow-wrap:anywhere} .ds-cover__copy h2{margin:0;color:var(--emphasis);font:800 clamp(2.75rem,5vw,4.75rem)/1.06 var(--font-display,Manrope,ui-sans-serif,system-ui,sans-serif);letter-spacing:-.048em;text-wrap:balance} .ds-cover__copy h2::first-line{color:var(--ink)} .ds-cover__copy p{margin:0;max-width:32ch;color:var(--body);font:400 clamp(1.1875rem,1.6vw,1.5rem)/1.5 var(--font-body,'Source Sans 3',ui-sans-serif,system-ui,sans-serif);text-wrap:pretty} .ds-cover__btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;min-height:52px;padding:0 26px;border-radius:var(--radius-md,8px);font:700 16px/1 var(--font-display,Manrope,ui-sans-serif,system-ui,sans-serif);letter-spacing:.005em;border:1.5px solid transparent;text-decoration:none;text-align:center;white-space:nowrap;cursor:pointer;transition:background-color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),border-color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),box-shadow var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),transform var(--dur-instant,80ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} .ds-cover__btn svg{flex:none;transition:transform var(--dur-base,220ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} .ds-cover__btn:active{transform:translateY(1px)} .ds-cover__btn:focus-visible{outline:2px solid transparent;box-shadow:0 0 0 2px var(--surface-canvas,#F7FAF9),0 0 0 4px var(--focus-ring-color,#278891)} .ds-cover__btn{background:var(--action-primary-bg,#F26B5B);color:var(--action-primary-fg,#082A3A)} .ds-cover__btn:hover{background:var(--action-primary-bg-hover,#EE5E4D)} .ds-cover__btn:hover svg:last-child{transform:translateX(3px)} .ds-cover__btn{max-width:100%;height:auto;white-space:normal;padding-block:12px} .ds-cover__plate{justify-self:center;width:min(100%,420px);aspect-ratio:1;color:var(--detail)} .ds-cover__chart{display:block;width:100%;height:100%} .ds-cover__sky{fill:color-mix(in srgb,var(--detail) 9%,var(--paper))} .ds-cover__north{fill:var(--ink)} .ds-cover__orbit{transform-origin:260px 260px;rotate:-43deg;opacity:.65} .ds-cover__dial{transform-origin:260px 260px;rotate:60deg} .ds-cover__shortcuts{display:flex;flex-wrap:wrap;gap:0 24px} .ds-cover__shortcuts a{display:inline-flex;align-items:center;min-height:44px;color:var(--ink)} .ds-cover__directions{display:flex;align-items:center;gap:12px;max-width:100%} .ds-cover__neighbor{margin-inline-end:8px;font-size:14px;font-weight:600;color:var(--body)} .ds-cover__next{flex:none;display:grid;place-items:center;width:46px;height:46px;border:1px solid var(--ink);border-radius:50%;background:var(--ink);color:var(--paper);cursor:pointer;transition:background-color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1)),color var(--dur-fast,140ms) var(--ease-current,cubic-bezier(.22,.61,.36,1))} .ds-cover__next svg{transform:rotate(180deg)} .ds-cover__next:hover{background:var(--detail);border-color:var(--detail)} .ds-cover__next:active{translate:0 1px} .ds-cover :is(a,button,h2):focus-visible{outline:3px solid var(--ink);outline-offset:4px;box-shadow:none} @container (max-width:760px){.ds-cover__body{grid-template-columns:minmax(0,1fr);gap:24px;padding-block:24px}.ds-cover__plate{grid-row:1;width:min(80%,352px)}.ds-cover__copy{gap:16px}.ds-cover__copy h2{font-size:clamp(2.125rem,9.5cqi,3.125rem)}.ds-cover__copy p{font-size:18px}.ds-cover__neighbor{display:none}} @media (prefers-reduced-motion:reduce){.ds-cover__btn,.ds-cover__btn svg,.ds-cover__next{transition:none!important;transform:none!important}}"
     }
   ],
   "narrative": {
@@ -810,7 +882,7 @@
       },
       {
         "name": "The Night Pacing Rule",
-        "body": "A night-water section (`data-theme=\"night\"`) is a pacing device. Use one wherever a long page needs a change of pace, whatever the topic. The footer is always night.",
+        "body": "A night-water section (`data-theme=\"night\"`) is a pacing device. Use one wherever a long page needs a change of pace, whatever the topic. The footer is light (owner's choice, 2026-11-05), so a navy band that closes a page stays a band of its own above it.",
         "section": "layout"
       },
       {
@@ -825,32 +897,33 @@
       },
       {
         "name": "The Tall Panel Rule",
-        "body": "Photographs are tall panels that crop to fill: **Heights:** the hero is clamp(420px, 44vw, 580px); about 560px; service summary 600px; tab panels 520px; night media 500px. **Corners:** 28px at page scale, and 20px inside tabs and asides. **Full bleed:** only on night moments under navy protection, such as the 404 page and case-study results.",
+        "body": "Photographs are tall panels that crop to fill: **Heights:** the hero is clamp(420px, 44vw, 580px); about 560px, or a 4:5 frame up to 400px wide when stacked; service summary 600px; tab panels 520px; night media 500px, or a 260px strip when stacked (200px on phones). **Corners:** 28px at page scale, and 20px inside tabs and asides. **Full bleed:** only on night moments under navy protection, such as the 404 page and case-study results.",
         "section": "shapes"
       },
       {
         "name": "The Say What Happens Rule",
-        "body": "Labels name the outcome: \"Book a consultation\", \"Request consultation\", \"View hosting details\". Primary actions carry a trailing arrow, or a send icon on a form submit. The one exception is the phone header button, which drops its arrow to fit.",
+        "body": "Labels name the outcome: \"Send Henry a message\", \"Request a consultation\", \"View hosting details\". Primary actions carry a trailing arrow, or a send icon on a form submit.",
         "section": "components"
       }
     ],
     "dos": [
-      "Do put every primary action on Sunset Coral with a Lake Navy label and a trailing arrow. Pair it with an outline button on light grounds, or a ghost button on night-water.",
+      "Do put every primary action on Sunset Coral with a Lake Navy label and a trailing arrow. Pair it with an outline button (Foam White on night-water, as in the closing invitation), or with a ghost button over a photograph.",
       "Do open sections with the eyebrow, headline, lead stack: an eyebrow with a 28px teal rule, then an H2, then a 20px Ink 500 lead no wider than 60ch.",
       "Do name the machinery. Use spec cards with tool tags, label-and-value status rows, numbered steps and stat figures, set crisply and labelled plainly.",
-      "Do use a night-water section wherever a long page needs a change of pace, whatever the topic. The footer is always night.",
+      "Do use a night-water section wherever a long page needs a change of pace, whatever the topic.",
       "Do choose photography from three subjects: lake-water textures, Chicago architecture, and real work. Real work means people working and, on /work, real client sites shown as screenshots.",
       "Do space light sections with the collapsing 96px/64px margins, and pad only night sections.",
       "Do tint every shadow and scrim Lake Navy, and keep cards flat unless they're interactive and hovered.",
-      "Do keep motion on the water curve, cubic-bezier(.22,.61,.36,1): 140ms for hovers; 220ms for lifts and panels; 360ms for page and panel entrances with an 8px rise. Honour reduced motion.",
-      "Do keep every no-JavaScript path working: tabs stack, forms post, dropdowns open on hover or focus, and the legal table of contents is a plain list."
+      "Do keep motion on the water curve, cubic-bezier(.22,.61,.36,1): 140ms for hovers; 220ms for lifts and panels; 360ms for panel entrances with an 8px rise: a tab switch, an opened dropdown or tip. Pages themselves don't fade in; the first screen, with the hero as its largest paint, shows at once. Honour reduced motion.",
+      "Do keep every no-JavaScript path working: tabs stack, forms post, dropdowns open on hover or focus, the legal table of contents is a plain list, and Alex's invitations and the mobile contact bar give way to the written routes.",
+      "Do put the written route first wherever Alex is offered: the coral action writes to Henry, and Alex's entry points are outline buttons with the phone icon, or plain links."
     ],
     "donts": [
       "Don't add a second action colour, or use coral for surfaces, borders or body text. Never put a white label on coral.",
       "Don't set Current Teal text at body or label size. Use Deep Water.",
       "Don't use the crest's artwork colours (#012A53, #178F96, #FEBE38) in UI.",
       "Don't let it look like a stock WordPress theme: no template layouts, stock handshake photos, walls of icons or sliders.",
-      "Don't add startup SaaS gloss: no purple gradients, glowing blobs, frosted-glass cards or dashboard screenshots as the hero. The sticky header's light blur is the only translucent surface.",
+      "Avoid purple gradients, glowing blobs, frosted-glass cards and dashboard screenshots as the hero. The sticky header uses opaque paper.",
       "Don't reach for big-agency spectacle: no oversized type stunts, scroll-jacking, heavy or bouncy motion, or theatrical case-study reveals.",
       "Don't use grey or black shadows, or coloured glows.",
       "Don't present generated or stock images as client work. Client sites appear only as real screenshots, used with permission.",
