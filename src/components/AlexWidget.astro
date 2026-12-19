@@ -32,7 +32,7 @@ const messageLink = guide && !schedule ? guide.written : undefined;
 		)}
 		<div class="lfw-alex__info">
 			{!guided && <h2 id="lfw-alex-title" class="lfw-card-title">Talk with Alex</h2>}
-			<p class="lfw-p" id={guided ? "lfw-alex-notice" : undefined}>Alex is Lakefront Digital’s AI assistant. <span id={guided ? undefined : "lfw-alex-notice"}>ElevenLabs records and transcribes this call. You can <a href={formHref} data-alex-written={messageLink ? "" : undefined}>{messageLink ?? "use the enquiry form"}</a> instead.</span></p>
+			<p class="lfw-p" id={guided ? "lfw-alex-notice" : undefined}>Alex is Lakefront Digital’s AI assistant. <span id={guided ? undefined : "lfw-alex-notice"}>ElevenLabs records and transcribes this call.{!schedule && <> You can <a href={formHref} data-alex-written={messageLink ? "" : undefined}>{messageLink ?? "use the enquiry form"}</a> instead.</>}</span></p>
 			{guided ? <p class="lfw-p">A booking shares your name, email and time with Cal.com after you confirm. <a href={schedule ? "#enquiry" : "/consultation#enquiry"}>Arrange a time by email</a> or read our <a href="/privacy">privacy policy</a>.</p>
 				: <p class="lfw-p">For a free 30-minute video consultation with Henry, Alex can share your name, email and chosen time with Cal.com after you confirm. You can also <a href="/consultation#enquiry">arrange a time by email</a> or read our <a href="/privacy">privacy policy</a>.</p>}
 			<p role="status" class="lfw-alex-status lfw-vh" data-alex-status></p>
@@ -131,7 +131,7 @@ const messageLink = guide && !schedule ? guide.written : undefined;
 						return;
 					}
 					say("Microphone access is blocked. ", true);
-					const link = notice.querySelector("a")?.cloneNode(true);
+					const link = (notice.querySelector("a") ?? section.querySelector('a[href="#enquiry"]'))?.cloneNode(true);
 					if (link instanceof HTMLAnchorElement) {
 						link.textContent = "Continue with the enquiry form";
 						status.appendChild(link);

@@ -62,6 +62,21 @@ export function enquiryBlocks(pathname: string, blocks: PageContentBlock[]): Pag
 			return { ...block, cards: block.cards.map(card => card.icon === "lightbulb"
 				? { ...card, link_label: request(card.link_label, card.link_url) } : card) };
 		}
+		if (path === "/consultation" && block._type === "lf_product" && key === "consultation-summary"
+			&& block.intro === "Your first consultation is a free conversation about your site and goals. Everything after that is quoted: website analysis, business planning, recommendations for your goals and a growth roadmap.") {
+			return { ...block, intro: "Your first consultation is a free conversation about your site and goals. Everything after that is quoted." };
+		}
+		if (path === "/consultation" && block._type === "lf_enquiry" && key === "consultation-form"
+			&& block.headline === "Start with a free first consultation") {
+			return { ...block, headline: "Start with a conversation about your site." };
+		}
+		if (path === "/consultation" && block._type === "lf_steps" && key === "consultation-tips") {
+			const eyebrow = block.eyebrow === "What helps the conversation" ? "" : block.eyebrow;
+			const steps = block.steps.map((step) => step.title === "Know your audience" && step.text === "Know who you want the site to reach."
+				? { ...step, text: "Name the people you want to reach." } : step);
+			if (eyebrow === block.eyebrow && steps.every((step, index) => step === block.steps[index])) return block;
+			return { ...block, eyebrow, steps };
+		}
 		if (path === "/contact" && block._type === "lf_enquiry" && key === "contact-form") {
 			return {
 				...block,

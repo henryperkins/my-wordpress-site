@@ -41,6 +41,30 @@ test("the released presentation retains CMS objects, destinations, illustration 
 	}
 });
 
+test("the longer consultation lines shorten only while that wording is unchanged", () => {
+	const summary = blocks("consultation").find(row => row._key === "consultation-summary");
+	const form = blocks("consultation").find(row => row._key === "consultation-form");
+	const tips = blocks("consultation").find(row => row._key === "consultation-tips");
+	const previousSummary = { ...summary, intro: "Your first consultation is a free conversation about your site and goals. Everything after that is quoted: website analysis, business planning, recommendations for your goals and a growth roadmap." };
+	assert.equal(enquiryBlocks("/consultation", [previousSummary])[0].intro, summary.intro);
+	const editedSummary = { ...previousSummary, intro: "An editor’s introduction" };
+	assert.equal(enquiryBlocks("/consultation", [editedSummary])[0].intro, editedSummary.intro);
+	const previousForm = { ...form, headline: "Start with a free first consultation" };
+	assert.equal(enquiryBlocks("/consultation", [previousForm])[0].headline, form.headline);
+	const editedForm = { ...previousForm, headline: "An editor’s heading" };
+	assert.equal(enquiryBlocks("/consultation", [editedForm])[0].headline, editedForm.headline);
+	const previousTips = {
+		...tips,
+		eyebrow: "What helps the conversation",
+		steps: tips.steps.map(step => step.title === "Know your audience" ? { ...step, text: "Know who you want the site to reach." } : step),
+	};
+	const [shortTips] = enquiryBlocks("/consultation", [previousTips]);
+	assert.equal(shortTips.eyebrow, "");
+	assert.equal(shortTips.steps.find(step => step.title === "Know your audience").text, "Name the people you want to reach.");
+	const editedTips = { ...previousTips, eyebrow: "Bring these notes", steps: previousTips.steps.map(step => step.title === "Know your audience" ? { ...step, text: "Who buys from you." } : step) };
+	assert.deepEqual(enquiryBlocks("/consultation", [editedTips])[0], editedTips);
+});
+
 test("editorial changes, redirected links, other paths and block versions win over earlier wording", () => {
 	const [hero] = blocks("home");
 	for (const edit of [{ _version: 2 }, { _key: "new" }, { primary_cta_url: "/contact" }]) {
