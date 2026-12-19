@@ -4,6 +4,7 @@ import type { FormDefinition } from "@emdash-cms/plugin-forms";
 import { sendEnquiry } from "./enquiry";
 import { ENQUIRY_PLUGIN_ID, ENQUIRY_SUBMISSION_INDEXES } from "./enquiry-forms";
 import type { EnquiryInbox, StoredEnquiry } from "./enquiry-inbox";
+import { ENQUIRY_GUARD_COLLECTION, type EnquiryGuard } from "./enquiry-spam";
 
 /** Both web forms and authenticated voice intake use the same request-scoped inbox. */
 export async function openEnquiryInbox(locals: App.Locals, origin: string): Promise<EnquiryInbox> {
@@ -15,6 +16,7 @@ export async function openEnquiryInbox(locals: App.Locals, origin: string): Prom
 	return {
 		forms: new PluginStorageRepository<FormDefinition>(db, ENQUIRY_PLUGIN_ID, "forms", ["status", "createdAt", "slug"]),
 		submissions: new PluginStorageRepository<StoredEnquiry>(db, ENQUIRY_PLUGIN_ID, "submissions", ENQUIRY_SUBMISSION_INDEXES),
+		guards: new PluginStorageRepository<EnquiryGuard>(db, ENQUIRY_PLUGIN_ID, ENQUIRY_GUARD_COLLECTION, []),
 		send: (enquiry) => sendEnquiry(enquiry, origin),
 		logError: (message) => console.error("[enquiry]", message),
 	};

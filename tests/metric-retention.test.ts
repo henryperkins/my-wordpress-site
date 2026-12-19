@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
+import { ENQUIRY_PLUGIN_ID } from "../src/lib/enquiry-forms.ts";
+import { ENQUIRY_GUARD_COLLECTION, ENQUIRY_GUARD_RETENTION_MS, expireEnquiryGuards } from "../src/lib/enquiry-spam.ts";
 import { expireCounts } from "../src/lib/metric-store.ts";
 
 const schema = readFileSync(new URL("../scripts/measurement/schema.sql", import.meta.url), "utf8");
@@ -61,5 +63,44 @@ test("a failed purge is reported without leaking database details or blocking ma
 	const log = t.mock.method(console, "error", () => {});
 	const broken = { prepare() { throw new Error("sensitive input"); } } as unknown as D1Database;
 	await expireCounts(broken, Date.now());
-	assert.deepEqual(log.mock.calls.map(c => c.arguments), [["[enquiry metrics] retention cleanup unavailable"]]);
+	await expireEnquiryGuards(broken, Date.now());
+	assert.deepEqual(log.mock.calls.map(c => c.arguments), [
+		["[enquiry metrics] retention cleanup unavailable"],
+		["[enquiry] guard cleanup unavailable"],
+	]);
+});
+
+test("hourly guard cleanup removes only expired enquiry_guards rows while keeping daily totals and Forms records", async () => {
+	const db = new DatabaseSync(":memory:");
+	db.exec(schema);
+	db.exec(`CREATE TABLE _plugin_storage (
+		plugin_id TEXT NOT NULL,
+		collection TEXT NOT NULL,
+		id TEXT NOT NULL,
+		data TEXT NOT NULL,
+		created_at TEXT,
+		updated_at TEXT
+	)`);
+	const d1 = localDB(db);
+	const now = Date.parse("2026-12-18T12:00:00.000Z");
+	const expired = new Date(now - ENQUIRY_GUARD_RETENTION_MS).toISOString();
+	const active = new Date(now - ENQUIRY_GUARD_RETENTION_MS + 1).toISOString();
+	db.prepare("INSERT INTO lf_enquiry_daily VALUES('2026-12-18', 'form_saved', 'contact', 'server', 'write', 'unknown', 1)").run();
+	const insert = db.prepare("INSERT INTO _plugin_storage VALUES (?, ?, ?, ?, ?, ?)");
+	insert.run(ENQUIRY_PLUGIN_ID, ENQUIRY_GUARD_COLLECTION, "enquiry-guard:expired", '{"entries":[]}', expired, expired);
+	insert.run(ENQUIRY_PLUGIN_ID, ENQUIRY_GUARD_COLLECTION, "enquiry-guard:active", '{"entries":[]}', expired, active);
+	insert.run(ENQUIRY_PLUGIN_ID, "submissions", "enquiry-1", "{}", expired, expired);
+
+	await expireCounts(d1, now);
+	await expireEnquiryGuards(d1, now);
+
+	assert.equal(db.prepare("SELECT count(*) AS n FROM lf_enquiry_daily").get()?.n, 1);
+	assert.deepEqual(
+		db.prepare("SELECT collection, id FROM _plugin_storage ORDER BY collection, id").all().map((row) => [row.collection, row.id]),
+		[
+			[ENQUIRY_GUARD_COLLECTION, "enquiry-guard:active"],
+			["submissions", "enquiry-1"],
+		],
+	);
+	db.close();
 });

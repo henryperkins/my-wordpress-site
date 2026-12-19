@@ -108,6 +108,44 @@ test("consultation requests an email reply with optional topic and phone only", 
 	await expect(form.getByRole("button", { name: "Request a time by email" })).toBeVisible();
 });
 
+test("public forms keep only the existing fields, required attributes and zero third-party challenge scripts", async ({ page }) => {
+	const allowedHidden = new Set(["subject", "page", "anchor", "enquiry_token", "lf_measure"]);
+	for (const [path, expectedFields] of [
+		["/contact", ["email", ENQUIRY_HONEYPOT, "name", "needs", "notes", "platform", "timeline", "website"]],
+		["/consultation", ["email", ENQUIRY_HONEYPOT, "name", "notes", "phone"]],
+	] as const) {
+		const form = await openEnquiry(page, path);
+		const summary = await form.evaluate((element: HTMLFormElement) => {
+			const hidden = Array.from(element.querySelectorAll<HTMLInputElement>('input[type="hidden"]'), (input) => input.name);
+			const controls = Array.from(
+				new Set(
+					Array.from(
+						element.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("input:not([type=hidden]), textarea, select"),
+						(field) => field.name,
+					),
+				),
+			).sort();
+			const required = Array.from(
+				element.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("[required]"),
+				(field) => field.name,
+			).sort();
+			return { hidden, controls, required };
+		});
+		expect(summary.hidden.every((name) => allowedHidden.has(name))).toBe(true);
+		expect(summary.hidden).toEqual(expect.arrayContaining(["subject", "page", "anchor", "enquiry_token"]));
+		expect(summary.controls).toEqual([...expectedFields].sort());
+		expect(summary.required).toEqual(["email", "name"]);
+
+		const thirdParty = await page.evaluate(() => ({
+			iframes: document.querySelectorAll("iframe").length,
+			externalScripts: Array.from(document.querySelectorAll<HTMLScriptElement>("script[src]"), (script) => script.src)
+				.filter((src) => new URL(src, location.href).origin !== location.origin),
+		}));
+		expect(thirdParty.iframes).toBe(0);
+		expect(thirdParty.externalScripts).toEqual([]);
+	}
+});
+
 test("editing a preset preserves a collapsed brief across validation, failure and retry, then resets", async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: "reduce" });
 	const sends: Request[] = [];

@@ -3,6 +3,16 @@ import type { FormDefinition, Submission } from "@emdash-cms/plugin-forms";
 import type { StorageCollection } from "emdash";
 import type { Enquiry } from "./enquiry-data.ts";
 import { ENQUIRY_FORM_IDS } from "./enquiry-forms.ts";
+import {
+	assessPublicEnquiryContent,
+	claimPublicEnquirySlot,
+	enquiryGuardKey,
+	type EnquiryGuard,
+	type EnquiryGuardEntry,
+	type EnquiryGuardStorage,
+} from "./enquiry-spam.ts";
+
+export type { EnquiryGuard, EnquiryGuardEntry, EnquiryGuardStorage };
 
 export interface StoredEnquiry extends Submission {
 	deliveryState: "sending" | "failed" | "sent" | "suppressed";
@@ -11,8 +21,10 @@ export interface StoredEnquiry extends Submission {
 export interface EnquiryInbox {
 	forms: Pick<StorageCollection<FormDefinition>, "getVersioned" | "compareAndSet">;
 	submissions: Pick<StorageCollection<StoredEnquiry>, "getVersioned" | "compareAndSet" | "count">;
+	guards?: EnquiryGuardStorage;
 	send: (enquiry: Enquiry) => Promise<void>;
 	logError?: (message: string) => void;
+	now?: () => number;
 }
 
 /** Owner triage must not write an old delivery state over a newly acknowledged send. */
@@ -61,8 +73,10 @@ export async function deliverEnquiry(
 	if (!form) throw new Error("The enquiry form is unavailable");
 	if (form.value.status !== "active") throw new Error("The enquiry form is paused");
 	const id = await enquirySubmissionId(token, enquiry);
+	const isPublic = typeof token === "string";
 	let claimed = false;
 	let inserted = false;
+	let held: boolean | undefined;
 	for (let attempt = 0; attempt < 5; attempt++) {
 		const existing = await inbox.submissions.getVersioned(id);
 		if (existing && typeof token === "object") {
@@ -76,14 +90,31 @@ export async function deliverEnquiry(
 		// A saved web request is confirmed even if its notification is still in flight.
 		// Only a known failure can be retried, and never on a flagged request.
 		if (existing && (suspectedSpam || existing.value.deliveryState !== "failed")) return id;
+		if (!existing && held === undefined) {
+			if (!isPublic || suspectedSpam) {
+				held = suspectedSpam;
+			} else {
+				const contentHeld = assessPublicEnquiryContent(enquiry).held;
+				let slot: "allow" | "hold" | "unavailable" = "unavailable";
+				try {
+					const key = await enquiryGuardKey(enquiry.email, formId);
+					slot = await claimPublicEnquirySlot(inbox.guards, { id, key, now: inbox.now?.() });
+				} catch {
+					slot = "unavailable";
+				}
+				if (slot === "unavailable") inbox.logError?.("spam guard unavailable");
+				held = contentHeld || slot === "hold";
+			}
+		}
+		const suppress = !existing && Boolean(held);
 		const submission: StoredEnquiry = existing ? {
 			...existing.value,
 			data: { ...existing.value.data, email_notification: "Sending" },
 			deliveryState: "sending",
 		} : {
-			formId, data: { ...enquiry, email_notification: suspectedSpam ? "Suppressed (spam check)" : "Sending" },
-			status: suspectedSpam ? "archived" : "new", starred: false, createdAt: new Date().toISOString(),
-			deliveryState: suspectedSpam ? "suppressed" : "sending",
+			formId, data: { ...enquiry, email_notification: suppress ? "Suppressed (spam check)" : "Sending" },
+			status: suppress ? "archived" : "new", starred: false, createdAt: new Date().toISOString(),
+			deliveryState: suppress ? "suppressed" : "sending",
 			// Enquiries do not need additional visitor tracking metadata.
 			meta: { ip: null, userAgent: null, referer: null, country: null },
 		};
@@ -96,11 +127,12 @@ export async function deliverEnquiry(
 	}
 	if (!claimed) throw new Error("The enquiry could not be claimed for delivery");
 
+	const suppress = inserted && Boolean(held);
 	const destination = formId === ENQUIRY_FORM_IDS.consultation ? "consultation" : "contact";
 	// A direct Alex tool call has no browser privacy signals. Only a new written
 	// submission can count, including one the visitor reviewed in their browser.
 	const route = destination === "consultation" ? "meet" : "write";
-	const measure = inserted && !suspectedSpam && typeof token === "string" ? count : undefined;
+	const measure = inserted && !suppress && isPublic ? count : undefined;
 	if (measure) {
 		recordOutcome(measure, [reviewed ? "review_saved" : "form_saved", destination, "server", route, "unknown"]);
 	}
@@ -121,7 +153,7 @@ export async function deliverEnquiry(
 		}
 	}
 
-	if (suspectedSpam) return id;
+	if (suppress) return id;
 	try {
 		await inbox.send(enquiry);
 	} catch (error) {

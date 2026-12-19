@@ -1,4 +1,5 @@
 import { execFileSync, fork, spawn } from "node:child_process";
+import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -48,6 +49,14 @@ async function runSite(dir, args) {
 		]) {
 			await cp(join(root, name), join(dir, name), { recursive: true });
 		}
+		// Only the disposable measurement runner exercises /api/alex/enquiry locally,
+		// using a fresh ephemeral bearer token whose verifier never enters the repo.
+		let alexToken;
+		if (measurement) {
+			alexToken = randomBytes(32).toString("hex");
+			const alexVerifier = createHash("sha256").update(alexToken).digest("hex");
+			await writeFile(join(dir, "src/lib/alex-verifier.ts"), `export const verifier = ${JSON.stringify(alexVerifier)};\n`);
+		}
 		const seedPath = join(dir, "seed/seed.json");
 		const baseline = JSON.parse(await readFile(seedPath, "utf8"));
 		const seed = candidate ? (await import("./journey/content.mjs")).prepareJourney(baseline, phase).data : baseline;
@@ -70,7 +79,7 @@ async function runSite(dir, args) {
 		if (!home.ok || !(await home.text()).includes("data-header")) throw new Error("Local homepage failed to render");
 		if (measurement) {
 			const { checkLocalCounters } = await import("./measurement/check-local.mjs");
-			await checkLocalCounters(dir, origin);
+			await checkLocalCounters(dir, origin, alexToken);
 		}
 		if (stop.signal.aborted) return;
 		if (serve) {
