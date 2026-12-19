@@ -2545,7 +2545,7 @@
 							"_key": "consultation-summary",
 							"eyebrow": "",
 							"headline": "Website Consultation",
-							"intro": "Your first consultation is a free conversation about your site and goals. Everything after that is quoted: website analysis, business planning, recommendations for your goals and a growth roadmap.",
+							"intro": "Your first consultation is a free conversation about your site and goals. Everything after that is quoted.",
 							"items": [
 								{
 									"icon": "scan-search",
@@ -2577,7 +2577,7 @@
 							"anchor_id": "enquiry",
 							"subject": "Website consultation request",
 							"eyebrow": "Request a consultation",
-							"headline": "Start with a free first consultation",
+							"headline": "Start with a conversation about your site.",
 							"lead": "Henry will email you to arrange a time. Sending this form doesn’t reserve a slot.",
 							"show_phone": true,
 							"show_website": false,
@@ -2593,7 +2593,7 @@
 							"_type": "lf_steps",
 							"_version": 1,
 							"_key": "consultation-tips",
-							"eyebrow": "What helps the conversation",
+							"eyebrow": "",
 							"headline": "Preparation tips",
 							"steps": [
 								{
@@ -2606,7 +2606,7 @@
 								},
 								{
 									"title": "Know your audience",
-									"text": "Know who you want the site to reach."
+									"text": "Name the people you want to reach."
 								},
 								{
 									"title": "Prepare questions",
