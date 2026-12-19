@@ -123,6 +123,7 @@ test("the report marks direct Alex outcomes as unmeasured and counts reviewed fo
 	assert.equal(row.first_alert_failures, 0);
 	assert.equal(row.alex_opened, 1);
 	assert.equal(row.days_with_activity, 3);
+	assert.equal("conversions" in row, false);
 	assert.deepEqual(db.prepare(placements).all().map(r => Object.values(r)), [["home", "hero", "write", "mobile", 17, 3]]);
 	db.close();
 });

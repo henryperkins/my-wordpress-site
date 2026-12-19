@@ -9,6 +9,7 @@ import type { FormDefinition } from "@emdash-cms/plugin-forms";
 import type { ConditionalWriteResult, StorageCollection, VersionedValue } from "emdash";
 import { parseEnquiry, type Enquiry } from "../src/lib/enquiry-data.ts";
 import { ENQUIRY_FORM_IDS, initialEnquiryForms } from "../src/lib/enquiry-forms.ts";
+import { ENQUIRY_GUARD_WINDOW_MS, enquiryGuardKey, type EnquiryGuard } from "../src/lib/enquiry-spam.ts";
 import { deliverEnquiry, enquirySubmissionId, updateEnquiryTriage, type EnquiryInbox, type StoredEnquiry } from "../src/lib/enquiry-inbox.ts";
 
 const token = "9d2c3b54-b94d-4fc8-b655-44df7aad5f9f";
@@ -56,9 +57,13 @@ function fixture(send: EnquiryInbox["send"] = async () => {}) {
 	const forms = new MemoryStorage<FormDefinition>();
 	for (const { id, form } of initialEnquiryForms("2026-10-07T12:00:00Z")) forms.seed(id, form);
 	const submissions = new MemoryStorage<StoredEnquiry>();
+	const guards = new MemoryStorage<EnquiryGuard>();
+	const clock = { now: Date.parse("2026-12-18T12:00:00Z") };
 	const errors: string[] = [];
-	const inbox: EnquiryInbox = { forms, submissions, send, logError: (message) => errors.push(message) };
-	return { forms, submissions, errors, inbox };
+	const inbox: EnquiryInbox = {
+		forms, submissions, guards, send, logError: (message) => errors.push(message), now: () => clock.now,
+	};
+	return { forms, submissions, guards, clock, errors, inbox };
 }
 
 function deferred() {
@@ -683,4 +688,288 @@ test("a counter failure cannot turn a saved request or a verified appointment in
 	assert.equal(await submit(inbox, {}, credential, unavailable), "submitted");
 	const { invoke } = bookingFixture(unavailable);
 	assert.equal((await invoke()).data?.status, "accepted");
+});
+
+const syntheticSpamNotes = "READ THE NEWS AND XPRESS CONFIDENCE IN $50,000,000 PER MONTH https://example.invalid/promo";
+
+test("a second new public submission from the same normalized sender and form inside 10 minutes is held without mail or counts", async () => {
+	const totals: OutcomeCount[] = [];
+	const count: CountOutcome = (row) => totals.push(row);
+	let sends = 0;
+	const state = fixture(async () => { sends++; });
+
+	const firstId = await deliverEnquiry(enquiry, crypto.randomUUID(), state.inbox, false, count);
+	state.clock.now += 60_000;
+	const repeatToken = crypto.randomUUID();
+	const repeatEnquiry = { ...enquiry, email: "  JORDAN@Example.COM ", timeline: "Just exploring" };
+	const secondId = await deliverEnquiry(repeatEnquiry, repeatToken, state.inbox, false, count, true);
+
+	assert.notEqual(secondId, firstId);
+	assert.equal(sends, 1);
+	assert.deepEqual(totals, [["form_saved", "contact", "server", "write", "unknown"]]);
+
+	const first = state.submissions.rows.get(firstId)!.value;
+	const second = state.submissions.rows.get(secondId)!.value;
+	assert.equal(first.status, "new");
+	assert.equal(first.deliveryState, "sent");
+	assert.equal(second.status, "archived");
+	assert.equal(second.deliveryState, "suppressed");
+	assert.equal(second.data.email_notification, "Suppressed (spam check)");
+	assert.deepEqual(second.meta, { ip: null, userAgent: null, referer: null, country: null });
+	assert.equal(state.forms.rows.get(ENQUIRY_FORM_IDS.project)!.value.submissionCount, 2);
+
+	// Triage and retries of the held record never resend or restore delivery or emit counts.
+	const triaged = await updateEnquiryTriage(secondId, { status: "read", starred: true, notes: "Checked" }, state.submissions);
+	assert.equal(triaged.deliveryState, "suppressed");
+	assert.equal(await deliverEnquiry(repeatEnquiry, repeatToken, state.inbox, false, count, true), secondId);
+	assert.equal(sends, 1);
+	assert.deepEqual(totals, [["form_saved", "contact", "server", "write", "unknown"]]);
+
+	// Guard storage contains only opaque keys/submission ids and injected clock timestamps.
+	const key = await enquiryGuardKey(enquiry.email, ENQUIRY_FORM_IDS.project);
+	const guard = state.guards.rows.get(key)!.value;
+	assert.deepEqual(guard.entries, [{ id: firstId, at: Date.parse("2026-12-18T12:00:00Z") }]);
+	assert.equal(JSON.stringify([...state.guards.rows]).includes("@"), false);
+});
+
+test("burst quota isolates forms, distinct senders, plus/dot addresses and resets at the 10-minute boundary", async () => {
+	const totals: OutcomeCount[] = [];
+	const count: CountOutcome = (row) => totals.push(row);
+	let sends = 0;
+	const state = fixture(async () => { sends++; });
+
+	await deliverEnquiry(enquiry, crypto.randomUUID(), state.inbox, false, count);
+	// Same sender on the other form (/consultation) is allowed inside the window.
+	await deliverEnquiry({ ...enquiry, page: "/consultation", subject: "Website Consultation" }, crypto.randomUUID(), state.inbox, false, count);
+	// Distinct sender, plus alias and dot variant on /contact remain independent.
+	for (const email of ["other@example.com", "jordan+sales@example.com", "j.ordan@example.com"]) {
+		await deliverEnquiry({ ...enquiry, email }, crypto.randomUUID(), state.inbox, false, count);
+	}
+	assert.equal(sends, 5);
+
+	// 1ms before window expiry is still held; at the exact boundary the sender is allowed again.
+	state.clock.now += ENQUIRY_GUARD_WINDOW_MS - 1;
+	const stillHeldId = await deliverEnquiry(enquiry, crypto.randomUUID(), state.inbox, false, count);
+	assert.equal(state.submissions.rows.get(stillHeldId)!.value.deliveryState, "suppressed");
+	assert.equal(sends, 5);
+
+	state.clock.now += 1;
+	const allowedAfterId = await deliverEnquiry(enquiry, crypto.randomUUID(), state.inbox, false, count);
+	assert.equal(state.submissions.rows.get(allowedAfterId)!.value.deliveryState, "sent");
+	assert.equal(sends, 6);
+	const key = await enquiryGuardKey(enquiry.email, ENQUIRY_FORM_IDS.project);
+	assert.deepEqual(state.guards.rows.get(key)!.value.entries, [{ id: allowedAfterId, at: state.clock.now }]);
+	assert.equal(totals.length, 6);
+});
+
+test("same-id retries after insert or send failure pass the guard, while a changed payload with the same token is quota-checked", async () => {
+	const totals: OutcomeCount[] = [];
+	const count: CountOutcome = (row) => totals.push(row);
+	let sends = 0;
+	let failInsert = true;
+	let failFirstSend = true;
+	const state = fixture(async () => {
+		sends++;
+		if (failFirstSend) {
+			failFirstSend = false;
+			throw new Error("Transient provider failure");
+		}
+	});
+	state.submissions.beforeWrite = (_id, expectedRevision) => {
+		if (failInsert && expectedRevision === null) throw new Error("Transient insert failure");
+	};
+
+	// Insert fails after claiming the guard slot; same-id retry still succeeds.
+	await assert.rejects(deliverEnquiry(enquiry, token, state.inbox, false, count), /Transient insert failure/);
+	assert.equal(sends, 0);
+	assert.deepEqual(totals, []);
+
+	failInsert = false;
+	const savedId = await deliverEnquiry(enquiry, token, state.inbox, false, count);
+	assert.equal(state.submissions.rows.get(savedId)!.value.deliveryState, "failed");
+	assert.deepEqual(totals, [
+		["form_saved", "contact", "server", "write", "unknown"],
+		["alert_failed", "contact", "server", "write", "unknown"],
+	]);
+
+	// Retry of the failed notification succeeds without touching the quota or counting again.
+	assert.equal(await deliverEnquiry(enquiry, token, state.inbox, false, count), savedId);
+	assert.equal(state.submissions.rows.get(savedId)!.value.deliveryState, "sent");
+	assert.equal(sends, 2);
+
+	// Duplicate POST after sent returns the saved id without sending or counting.
+	assert.equal(await deliverEnquiry(enquiry, token, state.inbox, false, count), savedId);
+	assert.equal(sends, 2);
+
+	// Changing the payload (e.g. rotating timeline) with the same token creates a new id and is held by the quota.
+	const rotated = { ...enquiry, timeline: "In 3–6 months" };
+	const rotatedId = await deliverEnquiry(rotated, token, state.inbox, false, count);
+	assert.notEqual(rotatedId, savedId);
+	assert.equal(state.submissions.rows.get(rotatedId)!.value.deliveryState, "suppressed");
+	assert.equal(state.submissions.rows.get(rotatedId)!.value.status, "archived");
+	assert.equal(sends, 2);
+	assert.equal(totals.length, 2);
+});
+
+test("a content-held spam burst consumes the sender quota so follow-up clean messages are also held without mail or counts", async () => {
+	const totals: OutcomeCount[] = [];
+	const count: CountOutcome = (row) => totals.push(row);
+	let sends = 0;
+	const state = fixture(async () => { sends++; });
+
+	const burst: Array<[string, string]> = [
+		["In 3–6 months", syntheticSpamNotes],
+		["Just exploring", ""],
+		["In 1–3 months", ""],
+		["In 1–3 months", syntheticSpamNotes],
+		["In 3–6 months", ""],
+	];
+	for (const [timeline, notes] of burst) {
+		const id = await deliverEnquiry(
+			{ ...enquiry, name: "Synthetic Sender", email: "burst@example.invalid", timeline, notes },
+			crypto.randomUUID(),
+			state.inbox,
+			false,
+			count,
+		);
+		const saved = state.submissions.rows.get(id)!.value;
+		assert.equal(saved.status, "archived");
+		assert.equal(saved.deliveryState, "suppressed");
+		assert.equal(saved.data.email_notification, "Suppressed (spam check)");
+	}
+	assert.equal(sends, 0);
+	assert.deepEqual(totals, []);
+	assert.equal(state.submissions.rows.size, 5);
+	assert.equal(state.forms.rows.get(ENQUIRY_FORM_IDS.project)!.value.submissionCount, 5);
+});
+
+test("a honeypot hit does not consume the sender quota for a later genuine submission", async () => {
+	const totals: OutcomeCount[] = [];
+	const count: CountOutcome = (row) => totals.push(row);
+	let sends = 0;
+	const state = fixture(async () => { sends++; });
+
+	const trapId = await deliverEnquiry(enquiry, crypto.randomUUID(), state.inbox, true, count);
+	assert.equal(state.submissions.rows.get(trapId)!.value.deliveryState, "suppressed");
+	assert.equal(state.guards.rows.size, 0);
+
+	const genuineId = await deliverEnquiry(enquiry, crypto.randomUUID(), state.inbox, false, count);
+	assert.equal(state.submissions.rows.get(genuineId)!.value.deliveryState, "sent");
+	assert.equal(state.submissions.rows.get(genuineId)!.value.status, "new");
+	assert.equal(sends, 1);
+	assert.deepEqual(totals, [["form_saved", "contact", "server", "write", "unknown"]]);
+});
+
+test("concurrent different-token submissions for the same sender allow one and hold the other under guard CAS conflicts", { timeout: 2000 }, async () => {
+	const totals: OutcomeCount[] = [];
+	const count: CountOutcome = (row) => totals.push(row);
+	let sends = 0;
+	const state = fixture(async () => { sends++; });
+	const bothRead = deferred();
+	let emptyReads = 0;
+	state.guards.beforeReadReturn = async (_id, value) => {
+		if (value !== undefined) return;
+		if (++emptyReads === 2) bothRead.resolve();
+		await bothRead.promise;
+	};
+
+	const [idA, idB] = await Promise.all([
+		deliverEnquiry({ ...enquiry, timeline: "This month" }, crypto.randomUUID(), state.inbox, false, count),
+		deliverEnquiry({ ...enquiry, timeline: "Just exploring" }, crypto.randomUUID(), state.inbox, false, count),
+	]);
+	assert.equal(emptyReads, 2);
+	const states = [
+		state.submissions.rows.get(idA)!.value.deliveryState,
+		state.submissions.rows.get(idB)!.value.deliveryState,
+	].sort();
+	assert.deepEqual(states, ["sent", "suppressed"]);
+	assert.equal(sends, 1);
+	assert.deepEqual(totals, [["form_saved", "contact", "server", "write", "unknown"]]);
+});
+
+test("missing, throwing or conflicted guard storage fails open for genuine leads, still holds content spam, and logs sanitized text", async () => {
+	const scenarios: Array<[string, EnquiryInbox["guards"]]> = [
+		["missing", undefined],
+		["throwing", {
+			getVersioned: async () => { throw new Error("PRIVATE_DB_DETAIL jordan@example.com"); },
+			compareAndSet: async () => { throw new Error("PRIVATE_DB_DETAIL"); },
+		}],
+		["conflicted", {
+			getVersioned: async () => null,
+			compareAndSet: async () => ({ applied: false }),
+		}],
+	];
+
+	for (const [label, guards] of scenarios) {
+		const totals: OutcomeCount[] = [];
+		const count: CountOutcome = (row) => totals.push(row);
+		let sends = 0;
+		const state = fixture(async () => { sends++; });
+		state.inbox.guards = guards;
+
+		const genuineId = await deliverEnquiry(enquiry, crypto.randomUUID(), state.inbox, false, count);
+		assert.equal(state.submissions.rows.get(genuineId)!.value.deliveryState, "sent", label);
+		assert.equal(sends, 1, label);
+		assert.deepEqual(totals, [["form_saved", "contact", "server", "write", "unknown"]], label);
+
+		const spamId = await deliverEnquiry({ ...enquiry, notes: syntheticSpamNotes }, crypto.randomUUID(), state.inbox, false, count);
+		assert.equal(state.submissions.rows.get(spamId)!.value.deliveryState, "suppressed", label);
+		assert.equal(state.submissions.rows.get(spamId)!.value.status, "archived", label);
+		assert.equal(sends, 1, label);
+		assert.equal(totals.length, 1, label);
+
+		assert.deepEqual(state.errors, ["spam guard unavailable", "spam guard unavailable"], label);
+		for (const message of state.errors) {
+			assert.doesNotMatch(message, /PRIVATE_DB_DETAIL|jordan@example\.com|example\.invalid/);
+		}
+	}
+});
+
+test("direct Alex bypasses content screening and burst quota without counts, while reviewed web saves screen normally", async () => {
+	const totals: OutcomeCount[] = [];
+	const count: CountOutcome = (row) => totals.push(row);
+	let sends = 0;
+	const state = fixture(async () => { sends++; });
+
+	// Two rapid direct Alex conversations from the same email with spam-shaped notes both deliver normally.
+	assert.equal(await submit(state.inbox, {
+		intent: "project",
+		conversation_id: "conv_synthetic_spam_01",
+		notes: syntheticSpamNotes,
+	}, credential, count), "submitted");
+	assert.equal(await submit(state.inbox, {
+		intent: "project",
+		conversation_id: "conv_synthetic_spam_02",
+		notes: "Check https://one.example.invalid and https://two.example.invalid",
+	}, credential, count), "submitted");
+	assert.equal(sends, 2);
+	assert.equal(state.guards.rows.size, 0);
+	assert.deepEqual(totals, []);
+	for (const { value } of state.submissions.rows.values()) {
+		assert.equal(value.status, "new");
+		assert.equal(value.deliveryState, "sent");
+	}
+
+	// Alex-reviewed web submission with genuine content counts once as review_saved; held content emits nothing.
+	const reviewedSpamId = await deliverEnquiry(
+		{ ...enquiry, email: "reviewed-spam@example.invalid", notes: syntheticSpamNotes },
+		crypto.randomUUID(),
+		state.inbox,
+		false,
+		count,
+		true,
+	);
+	assert.equal(state.submissions.rows.get(reviewedSpamId)!.value.deliveryState, "suppressed");
+	assert.deepEqual(totals, []);
+
+	const reviewedOkId = await deliverEnquiry(
+		{ ...enquiry, email: "reviewed-ok@example.invalid", notes: "Discussed hosting for https://example.invalid/site." },
+		crypto.randomUUID(),
+		state.inbox,
+		false,
+		count,
+		true,
+	);
+	assert.equal(state.submissions.rows.get(reviewedOkId)!.value.deliveryState, "sent");
+	assert.deepEqual(totals, [["review_saved", "contact", "server", "write", "unknown"]]);
 });

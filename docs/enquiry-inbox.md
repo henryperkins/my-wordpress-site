@@ -16,8 +16,8 @@ They post to `POST /api/enquiry`, which:
 1. Normalizes and validates the visible fields, including on a spam-check hit.
 2. Uses the request-scoped database, including EmDash's anonymous middleware path.
 3. Checks that Forms and the destination inbox are active.
-4. Saves the submission in its form’s inbox. A filled `lf_check` field sends it to **Archived** for review. Other valid enquiries enter **New** and notify the owner through `ENQUIRY_EMAIL`.
-5. Returns the existing JSON response or ordinary form-post 303 redirect.
+4. Saves the submission in its form’s inbox. Public web submissions are screened by three server-side layers with no CAPTCHA or extra fields: the `lf_check` honeypot, a pure content screen over `notes` (combining links, shouting/ALL-CAPS prose and recurring money-promise wording; never fetching links or scoring `website`), and an atomic per-sender burst quota (`enquiry_guards` in EmDash plugin storage, allowing one new public submission per normalized email and form every 10 minutes). Held submissions enter **Archived** as `Suppressed (spam check)` without emailing the owner or recording conversion counts. Other valid enquiries enter **New** and notify the owner through `ENQUIRY_EMAIL`.
+5. Returns the existing JSON response or ordinary form-post 303 redirect without revealing whether a submission was held.
 
 The native adapter removes Forms' stock public `submit` and `definition` routes,
 its Portable Text block and its Astro component registration. There is no second
@@ -35,9 +35,28 @@ validation, honeypot, sender, recipient and visitor Reply-To.
 Review **Archived** under each form’s **Submissions**. A record marked
 `Suppressed (spam check)` contains the visitor’s normalized fields. The owner
 can reply directly if it is a genuine enquiry. Triage changes and duplicate POSTs
-do not send a notification for a held record. Older open forms may submit
+do not send a notification for a held record, and held records are excluded from
+optional conversion counts (do not fold a held record later judged genuine into
+automatic totals; note it separately if needed). Older open forms may submit
 `company_site` with a company name from browser autofill. The endpoint ignores
 that legacy field. A failed inbox write follows the ordinary delivery-error path.
+
+### Spam guard privacy and retention
+
+The burst quota uses a separate `enquiry_guards` collection in `_plugin_storage`
+(invisible to Forms admin lists, exports and submission counts, with no new D1
+table, migration, plugin capability or Cloudflare binding). Each key is a
+SHA-256 hash of normalized `email.trim().toLowerCase()` plus destination form ID
+(prefixed `enquiry-guard:`), keeping `/contact` and `/consultation` independent
+without stripping plus aliases or dots. Stored values contain only opaque
+submission IDs and numeric timestamps — never raw email addresses, names, notes,
+URLs, IPs, user agents, referers or countries.
+
+- Honeypot hits bypass the quota so an autofill false positive cannot consume a genuine sender’s slot.
+- A content-held first submission consumes the sender’s slot so a burst cannot slip a later clean-looking message through.
+- Same-ID retries and duplicate POSTs bypass the quota and preserve idempotency; direct `/api/alex/enquiry` submissions use an object token and bypass both the content screen and the quota.
+- If guard storage is absent, throws or exhausts compare-and-set retries, delivery logs `[enquiry] spam guard unavailable` (with no contact or database details) and fails open so genuine leads are never lost while honeypot and content screening still run.
+- Expired entries are pruned lazily on the next claim, and the hourly maintenance schedule removes `enquiry_guards` rows older than 24 hours (`[enquiry] guard cleanup unavailable` on failure). The published Privacy Policy (effective 18 December 2026) discloses this short-lived hashed sender anti-abuse storage and 24-hour deletion.
 
 An opaque UUID and a hash of the normalized enquiry identify a submission.
 Enhanced forms retain the UUID through retries and rotate it for a new enquiry.

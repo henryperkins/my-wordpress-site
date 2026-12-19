@@ -3193,8 +3193,8 @@
 					"template": "legal",
 					"eyebrow": "Legal",
 					"summary": "How Lakefront Digital collects, uses, and protects personal information when you use our website and services.",
-					"keywords": "privacy, personal information, cookies, Cloudflare, Google Tag Manager, enquiry measurement, Global Privacy Control, Do Not Track, Alex, ElevenLabs, Cal.com, data retention, security, your rights",
-					"effective_date": "2026-12-15T00:00:00.000Z",
+					"keywords": "privacy, personal information, cookies, Cloudflare, Google Tag Manager, enquiry measurement, Global Privacy Control, Do Not Track, Alex, ElevenLabs, Cal.com, anti-abuse, spam, data retention, security, your rights",
+					"effective_date": "2026-12-18T00:00:00.000Z",
 					"body": [
 						{
 							"_type": "block",
@@ -3332,6 +3332,30 @@
 						},
 						{
 							"_type": "block",
+							"_key": "bSpamCollect",
+							"style": "normal",
+							"markDefs": [],
+							"children": [
+								{
+									"_type": "span",
+									"_key": "sSpamCollectLabel",
+									"text": "Anti-abuse record:",
+									"marks": [
+										"strong"
+									]
+								},
+								{
+									"_type": "span",
+									"_key": "sSpamCollectText",
+									"text": " when you submit a public enquiry form, we store a short-lived record to limit repeated submissions and filter spam. It contains a SHA-256 hash of your normalized email address (trimmed and lowercased) together with the form ID, an opaque submission ID, and a timestamp. It does not contain your raw email address, form answers, links, cookies, IP address, or browser or device details.",
+									"marks": []
+								}
+							],
+							"listItem": "bullet",
+							"level": 1
+						},
+						{
+							"_type": "block",
 							"_key": "b2m",
 							"style": "normal",
 							"markDefs": [],
@@ -3440,6 +3464,22 @@
 									"_type": "span",
 									"_key": "sq",
 									"text": "Keep our site, and the sites we host, secure",
+									"marks": []
+								}
+							],
+							"listItem": "bullet",
+							"level": 1
+						},
+						{
+							"_type": "block",
+							"_key": "bSpamUse",
+							"style": "normal",
+							"markDefs": [],
+							"children": [
+								{
+									"_type": "span",
+									"_key": "sSpamUse",
+									"text": "Limit spam and abuse on our enquiry forms",
 									"marks": []
 								}
 							],
@@ -3812,6 +3852,20 @@
 									"_type": "span",
 									"_key": "sRetention",
 									"text": "If we enable enquiry measurement, we’ll keep daily totals for up to 90 days. We automatically delete older totals from the reporting table. This limit applies only to the counters. It doesn’t change how long we keep enquiries, calendar records or calls with Alex.",
+									"marks": []
+								}
+							]
+						},
+						{
+							"_type": "block",
+							"_key": "bSpamRetention",
+							"style": "normal",
+							"markDefs": [],
+							"children": [
+								{
+									"_type": "span",
+									"_key": "sSpamRetention",
+									"text": "We automatically delete anti-abuse records within 24 hours.",
 									"marks": []
 								}
 							]
