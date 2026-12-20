@@ -134,6 +134,8 @@ if (full) test.describe("staged contact routes", () => {
 		await expect(page.locator("[data-alex-start]")).toHaveText(copy.alex.invitations.hosting);
 		await page.goto("/contact");
 		await expect(page.locator('aside a[href="/consultation#enquiry"]')).toHaveText(copy.consultation);
+		await expect(page.locator("[data-invite=project]")).toHaveCount(0);
+		await page.goto("/contact?service=hosting#enquiry");
 		await expect(page.locator("[data-invite=project] a")).toHaveText(copy.alex.invitations.project);
 		await page.goto("/consultation");
 		await expect(page.locator('[data-header] .lfw-header__cta')).toHaveAttribute("href", "#enquiry");
@@ -223,8 +225,9 @@ if (full) test.describe("staged contact routes", () => {
 	});
 
 	test("the contact chooser keeps opening, calling, reviewing and sending separate", async ({ page }) => {
-		const { requests, saves } = await fixture(page);
+		const { requests, saves, counts } = await fixture(page);
 		await page.goto("/contact");
+		await expect(page.locator("[data-invite=project]")).toHaveCount(0);
 		await page.getByRole("radio", { name: /Talk with Alex/ }).check();
 		await expect(page.locator("#reply-alex")).toContainText("ElevenLabs records and transcribes this call.");
 		expect(requests).toEqual([]);
@@ -243,6 +246,10 @@ if (full) test.describe("staged contact routes", () => {
 		await form.locator("[type=submit]").click();
 		await expect(page.locator("[data-enquiry-done]")).toBeVisible();
 		expect(saves.map(url => new URL(url).pathname)).toEqual(["/api/enquiry"]);
+		if (measured) {
+			await expect.poll(() => counts.some(row => row[0] === "draft_filled" && row[2] === "chooser")).toBe(true);
+			expect(counts.filter(row => row[0] === "call_started" && row[2] === "chooser")).toHaveLength(1);
+		}
 	});
 
 	test("a visitor can correct or abandon an on-page draft without saving", async ({ page }) => {

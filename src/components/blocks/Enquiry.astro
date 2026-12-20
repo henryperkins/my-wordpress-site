@@ -109,7 +109,7 @@ const emailHref = contactMenu?.items.map((item) => href(item.url)).find((url) =>
 					</div>
 				</noscript>}
 				{value.footnote && <p>{value.footnote}</p>}
-				{journey("alex") && page.replace(/\/$/, "") === "/contact" && <EnquiryInvite kind="project" service={serviceKey(preset?.key)} />}
+				{journey("alex") && page.replace(/\/$/, "") === "/contact" && !Astro.locals.enquiryChooser && <EnquiryInvite kind="project" service={serviceKey(preset?.key)} />}
 				{journey("availability") && page.replace(/\/$/, "") === "/consultation" && <EnquiryInvite kind="availability" />}
 			</div>
 			<div class="lf-card lf-card--pad-lg">

@@ -141,6 +141,7 @@ function destination(el: Element): Route | undefined {
 function placement(el: Element): Placement {
 	if (el.closest("[data-mobile-enquiry]")) return "mobile_bar";
 	if (el.closest('[data-invite="unsure"]')) return "unsure";
+	if (el.closest(".lfw-chooser")) return "chooser";
 	if (el.closest("#growth")) return "growth";
 	if (el.closest("#e-commerce")) return "ecommerce";
 	if (el.closest("[data-mobile-nav]")) return "menu";
@@ -162,7 +163,7 @@ function placement(el: Element): Placement {
 		}
 	}
 	if (el.closest("#apps")) return "apps";
-	if (el.closest(".lfw-offer") && pageGroup(location.pathname) === "hosting") return "hosting";
+	if (el.closest(".lfw-care") || (el.closest(".lfw-offer") && pageGroup(location.pathname) === "hosting")) return "hosting";
 	const panel = el.closest(".lfw-panel, #hosting, #about, #consultation");
 	if (panel) return placements.find(key => key === panel.id) ?? "service";
 	if (el.closest(".lfw-offer, .lfw-route, .lf-card")) return "service";

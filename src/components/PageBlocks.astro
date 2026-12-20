@@ -35,6 +35,8 @@ const chooser = hasEnquiryChooser(Astro.url.pathname, presentation);
 // Presets, retries and form confirmations already have a destination. Ordinary
 // #enquiry links jump to the same server-rendered form below the chooser.
 const direct = chooser && published && ["service", "context", "enquiry", "enquiry_token"].some(key => Astro.url.searchParams.has(key));
+const showChooser = chooser && !direct;
+if (!embedded) Astro.locals.enquiryChooser = showChooser;
 const blocks = direct ? presentation.slice(1) : presentation;
 
 const motion = homeMotion(Astro.url.pathname);
@@ -56,7 +58,7 @@ const components = defineBlockComponents<PageContentBlock>({
 
 // Only add the page title for screen readers when the first block has no h1.
 const titled = ["lf_hero", "lf_page_intro", "lf_product"].includes(blocks[0]?._type ?? "")
-	|| isHostingIntro(Astro.url.pathname, blocks[0]) || (chooser && !direct);
+	|| isHostingIntro(Astro.url.pathname, blocks[0]) || showChooser;
 ---
 
 {

@@ -771,7 +771,7 @@ The band above the footer, on every page, where a visitor can talk with Alex, La
 ### Alex Invitations
 Short offers of Alex, placed where a visitor is already deciding. Each loads Alex's call controls in the Assistant Band and moves there; the visitor still chooses "Start voice call". Every invitation sits beside a written route, and the written route comes first.
 - **Voice box:** a Teal 50 box with 14px corners and 16px × 20px padding (16px all round on phones), holding an outline button with the phone icon. The button runs full width on phones.
-  - Under the project form's intro on /contact: "Draft a message with Alex".
+  - Under the project form's intro on /contact: "Draft a message with Alex" (omitted while the Enquiry chooser is shown above the form; shown on direct links and pages without the chooser).
   - Under the consultation form's intro on /consultation: "Prefer to pick a time now?", then "Check availability with Alex".
   - 32px under the home page's four starting points: "I’m not sure what I need yet." in the label type on its own line, "Start with a question for our AI assistant.", then "Ask Alex where to start".
 - **Beside a link:** in the Growth section of /services, a go link ("Write about your goals") and an outline "Explore growth options with Alex". The hosting page's E-commerce panel offers the go link alone ("Tell us about your store").

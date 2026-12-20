@@ -2344,7 +2344,7 @@
 					"title": "Hosting",
 					"template": "blocks",
 					"summary": "Managed hosting and ongoing care for WordPress sites, WooCommerce stores and apps. WordPress care includes updates, daily backups and monitoring; app hosting is scoped to your app.",
-					"keywords": "hosting, AWS, Cloudflare, CDN, DDoS, NGINX, SSL, Let's Encrypt, backups, Jetpack, New Relic, monitoring, uptime, WP Rocket, ManageWP, Zendesk, support, WooCommerce, e-commerce, PayPal, Stripe, inventory, storefront, apps, app hosting, platforms, non-WordPress, deployment, migration, assessment, maintenance",
+					"keywords": "hosting, managed hosting, WordPress updates, updates, AWS, Cloudflare, CDN, DDoS, NGINX, SSL, Let's Encrypt, backups, Jetpack, New Relic, monitoring, uptime, WP Rocket, ManageWP, Zendesk, support, WooCommerce, e-commerce, PayPal, Stripe, inventory, storefront, apps, app hosting, platforms, non-WordPress, deployment, migration, assessment, maintenance",
 					"content": [
 						{
 							"_type": "lf_steps",
@@ -2506,7 +2506,7 @@
 					"title": "Contact",
 					"template": "blocks",
 					"summary": "Start a project for a new website, an existing WordPress site, an app or growth services. Only your name and email are required; we reply by email and quote after reviewing it.",
-					"keywords": "contact, start a project, quote, estimate, email, phone, WordPress, hosting, SEO, apps, app hosting, growth, migration, new website",
+					"keywords": "contact, start a project, consultation, Alex, AI assistant, quote, estimate, email, phone, WordPress, hosting, SEO, apps, app hosting, growth, migration, new website",
 					"content": [
 						{
 							"_type": "lf_service_tabs",
