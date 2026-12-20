@@ -284,6 +284,42 @@ if (full) test.describe("staged contact routes", () => {
 		}
 	});
 
+	test("the Growth cover keeps Alex optional and carries marketing to the written form", async ({ page }) => {
+		const { requests, saves } = await fixture(page);
+		await page.goto("/#cover-growth");
+		const action = page.locator('[data-cover="cover-growth"] .lf-btn');
+		await expect(action).toHaveAttribute("href", "#talk-with-alex");
+		await expect(action).toHaveAttribute("data-service", "marketing");
+		expect(requests).toEqual([]);
+		await action.click();
+		await expect(page.getByRole("button", { name: "Start voice call" })).toBeVisible();
+		const write = page.locator("#lfw-alex-notice a");
+		await expect(write).toHaveAttribute("href", "/contact?service=marketing#enquiry");
+		await write.click();
+		await expect(page.locator("[data-service-key=marketing]")).toBeChecked();
+		expect(saves).toEqual([]);
+	});
+
+	test.describe("short phones", () => {
+		test.use({ viewport: { width: 320, height: 568 }, hasTouch: true });
+
+		test("a tap opens each service with its whole action clear of the contact bar", async ({ page }) => {
+			const { requests } = await fixture(page);
+			await page.goto("/");
+			await page.evaluate(() => document.fonts.ready);
+			for (const service of ["websites", "wordpress", "apps", "growth"]) {
+				await page.locator("#cover-" + service + " .cover-open").tap();
+				const cover = page.locator('[data-cover="cover-' + service + '"]');
+				await expect(cover.locator("h2")).toBeFocused();
+				await expect(cover.locator(".lf-btn")).toBeInViewport({ ratio: 1 });
+				await expect(page.locator("[data-mobile-enquiry]")).toHaveAttribute("hidden", "");
+				await cover.locator(".cover-return").tap();
+				await expect(page.locator(".service-covers")).toBeHidden();
+			}
+			expect(requests).toEqual([]);
+		});
+	});
+
 	test("the mobile bar follows service changes and hides near actions, menus, search and active calls", async ({ page }) => {
 		const { requests, counts } = await fixture(page);
 		await page.setViewportSize({ width: 390, height: 760 });

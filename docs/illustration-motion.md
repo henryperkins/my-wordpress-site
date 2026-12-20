@@ -1,6 +1,6 @@
 # Illustrated homepage
 
-The public homepage follows native scrolling. Visitors can select a service drawing to see a larger version, or use the text link to go straight to the service. EmDash edit mode keeps the original editable blocks. No CMS migration, stored preference or request parameter is required.
+The public homepage follows native scrolling. Visitors can open a simplified service cover from its compact drawing or follow the text link directly. EmDash edit mode keeps the original editable blocks. No CMS migration, stored preference or request parameter is required.
 
 | `PUBLIC_LAKEFRONT_MOTION` at build time | Home page |
 | --- | --- |
@@ -18,18 +18,22 @@ Scroll a little way down Chicago, switch to night and scroll back. The sailboat,
 
 On the way to the services grid, watch each drawing come together. The text link keeps its original destination. With covers enabled, activating the drawing opens an illustrated version of that same CMS card. Choose **All four** or press Escape to return to the original button. The controls for previous and next replace the selected fragment in the same history entry. Back closes the sequence and Forward reopens it. Ordinary scrolling never writes to history.
 
-| Direct fragment | Drawing |
-| --- | --- |
-| `/#cover-websites` | Website windows |
-| `/#cover-wordpress` | Hosting ring |
-| `/#cover-apps` | App layers |
-| `/#cover-growth` | Growth chart |
+| Direct fragment | Compact drawing | Expanded cover |
+| --- | --- | --- |
+| `/#cover-websites` | Stacked windows | [Browser and phone with a shared wave](../src/covers/cover-websites.svg) |
+| `/#cover-wordpress` | Ring and gear | [Life ring with one check](../src/covers/cover-wordpress.svg) |
+| `/#cover-apps` | Stacked tiles | [Code symbol on three layers](../src/covers/cover-apps.svg) |
+| `/#cover-growth` | Chart glyph and steps | [Three rising bars and one arrow](../src/covers/cover-growth.svg) |
 
-The IDs follow the service glyph across a reorder. The original website glyph is recognized too. Without scripts, fragments target the cards. A fresh cover link waits for the initial document fragment to resolve before focusing its heading. This protects keyboard focus if another module loads later. A missing title, missing destination, unfamiliar glyph, duplicate or change in count keeps the ordinary grid. The expanded views read the existing links and text and reuse the same drawing. Only the opener buttons are added on startup. The four large views are built on demand.
+The [fragment IDs](../src/lib/home-motion.ts) follow the service glyph across a reorder and match the SVG filenames. The original website glyph is recognized too. Without scripts, fragments target the cards. A fresh cover link waits for the initial document fragment to resolve before focusing its heading. This protects keyboard focus if another module loads later. A missing title, missing destination, unfamiliar glyph, duplicate or change in count keeps the ordinary grid.
+
+[RoutePrint](../src/components/RoutePrint.astro) supplies the compact drawings. Only the opener buttons are added on startup. The first open builds all four covers from the existing card text, destinations and assistant context. The opening transition moves the full plate from the compact drawing's bounds. The return transition moves the compact drawing back into place.
 
 Desktop sheets can overlap if every sheet fits below the header, the viewport is at least 1081 by 700 CSS pixels and the primary pointer is fine and supports hover. Cards unpin when their text needs more room or keyboard focus moves through the controls. Phones use solid color and normal flow. On short upright screens, the illustration and intervening space contract to keep the primary service action visible at 320 × 568. Text and buttons retain their size. Longer CMS copy can extend the page normally. The header, direct actions, hosting and consultation remain available throughout.
 
-The dial has its own SVG so its ticks can rotate without repainting the illustration and chart. On stacked WebKit layouts the sky, clouds, city and foreground occupy separate SVG surfaces. They reuse the original paths, retain the horizon marks above the compass and leave the wide entrance alone.
+Each supplied SVG fills its square plate. Its nested symbol already includes the intended inset. [The cover builder](../src/scripts/service-covers.ts) preserves the paint order by placing the disc behind the 24 ticks and keeping the north pointer and symbol above them. The ticks have their own SVG surface (`.cover-dial`). Only this layer turns with scroll distance. The pointer, sun and service symbol stay upright.
+
+On stacked WebKit layouts the sky, clouds, city and foreground occupy separate SVG surfaces. They reuse the original paths, retain the horizon marks above the compass and leave the wide entrance alone.
 
 The harbor light and its reflection follow scrolling in both directions. The nine closing strokes start at the entering edge. Each dash uses the rendered path length because the SVG stretches independently in each direction.
 

@@ -1,5 +1,23 @@
 type Origin = { id: string; y: number; width: number; height: number; hash: string };
 
+// Filenames match the stable home-motion fragments, independent of CMS order.
+const prints = import.meta.glob<string>("../covers/cover-*.svg", { query: "?raw", import: "default", eager: true });
+
+function drawPlate(plate: HTMLElement, id: string) {
+	const source = prints["../covers/" + id + ".svg"];
+	const art = new DOMParser().parseFromString(source, "image/svg+xml").querySelector("svg")!;
+	// Keep the supplied paint order. Give the ticks their own SVG surface so
+	// WebKit can turn them without repainting the disc, pointer or symbol.
+	const disc = art.cloneNode(false) as SVGSVGElement;
+	const dial = art.cloneNode(false) as SVGSVGElement;
+	disc.appendChild(art.querySelector(":scope > circle")!);
+	dial.appendChild(art.querySelector(":scope > g")!);
+	dial.classList.add("cover-dial");
+	plate.appendChild(disc);
+	plate.appendChild(dial);
+	plate.appendChild(art);
+}
+
 export function enableCovers(pattern: HTMLTemplateElement) {
 	const section = pattern.closest<HTMLElement>(".lfw-section--paths");
 	const overview = section?.querySelector<HTMLElement>(".lfw-container");
@@ -46,8 +64,8 @@ export function enableCovers(pattern: HTMLTemplateElement) {
 				action.dataset.service = link.dataset.service;
 			}
 			action.querySelector(".lf-btn__label")!.textContent = link.textContent!.trim();
-			const print = art.cloneNode(true) as HTMLElement;
-			page.querySelector(".cover-plate")!.appendChild(print);
+			const print = page.querySelector<HTMLElement>(".cover-plate")!;
+			drawPlate(print, card.id);
 
 			for (const [href, label] of [["/hosting", "Hosting"], ["/consultation#enquiry", "Consultation"]]) {
 				if (!document.querySelector('a[href="' + href + '"]')) continue;
@@ -99,7 +117,7 @@ export function enableCovers(pattern: HTMLTemplateElement) {
 		scrollTo({ top: position(index), behavior });
 	}
 
-	// Move the same drawing between the two sizes. The surrounding page
+	// Carry the incoming print from the outgoing drawing's bounds. The page
 	// and all targets are already at their final positions, including when
 	// an animation is interrupted or unsupported.
 	let flight: Animation | undefined;

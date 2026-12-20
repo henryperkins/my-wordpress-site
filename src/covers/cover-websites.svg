@@ -1,0 +1,14 @@
+<svg width="520" height="520" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 520" fill="none">
+ <title>Websites</title>
+ <circle cx="260" cy="260" r="225" fill="#D2E3E5"/>
+ <g stroke="#075459" stroke-width="3" opacity=".62"><path d="M260 15v23" transform="rotate(0 260 260)"/><path d="M260 15v10" transform="rotate(15 260 260)"/><path d="M260 15v10" transform="rotate(30 260 260)"/><path d="M260 15v10" transform="rotate(45 260 260)"/><path d="M260 15v10" transform="rotate(60 260 260)"/><path d="M260 15v10" transform="rotate(75 260 260)"/><path d="M260 15v23" transform="rotate(90 260 260)"/><path d="M260 15v10" transform="rotate(105 260 260)"/><path d="M260 15v10" transform="rotate(120 260 260)"/><path d="M260 15v10" transform="rotate(135 260 260)"/><path d="M260 15v10" transform="rotate(150 260 260)"/><path d="M260 15v10" transform="rotate(165 260 260)"/><path d="M260 15v23" transform="rotate(180 260 260)"/><path d="M260 15v10" transform="rotate(195 260 260)"/><path d="M260 15v10" transform="rotate(210 260 260)"/><path d="M260 15v10" transform="rotate(225 260 260)"/><path d="M260 15v10" transform="rotate(240 260 260)"/><path d="M260 15v10" transform="rotate(255 260 260)"/><path d="M260 15v23" transform="rotate(270 260 260)"/><path d="M260 15v10" transform="rotate(285 260 260)"/><path d="M260 15v10" transform="rotate(300 260 260)"/><path d="M260 15v10" transform="rotate(315 260 260)"/><path d="M260 15v10" transform="rotate(330 260 260)"/><path d="M260 15v10" transform="rotate(345 260 260)"/></g>
+ <path d="M260 6l-10 31 10-6 10 6Z" fill="#082A3A"/>
+ <svg x="57.2" y="57.2" width="405.6" height="405.6" viewBox="0 0 256 256" stroke="#082A3A" stroke-linecap="round" stroke-linejoin="round" stroke-width="4.8" fill="none"><circle cx="176" cy="58" r="37" fill="#D5A33A" stroke="none"/>
+<rect x="24" y="56" width="180" height="132" rx="7" fill="#F7FAF9"/>
+<path d="M24 85V63a7 7 0 0 1 7-7h166a7 7 0 0 1 7 7v22Z" fill="#278891"/>
+<path d="M40 70h33" stroke="#F7FAF9" stroke-width="6" stroke-linecap="butt" stroke-dasharray="6 6"/>
+<rect x="46" y="107" width="94" height="57" rx="2" fill="#C1DCE4" stroke="none"/>
+<path d="M46 132Q67 121 93 135T140 134V164H46Z" fill="#278891" stroke="none"/>
+<rect x="162" y="103" width="69" height="115" rx="10" fill="#F7FAF9" stroke-width="6"/>
+<path d="M174 122h45v59h-45Z" stroke="none" fill="#C1DCE4"/><path d="M174 147q10-9 23 0t22 0v34h-45Z" fill="#278891" stroke="none"/>
+<path d="M186 204h21" stroke-width="5"/></svg></svg>

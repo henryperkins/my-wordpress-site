@@ -18,7 +18,7 @@ export function mobileEnquiry(bar: HTMLElement) {
 		? "#main :is(#growth, #hosting, #apps, #cover-apps, [data-cover], [data-tabs])"
 		: "#main :is(#growth, #hosting, [data-tabs])");
 	const identifyActions = () => document.querySelectorAll([
-		"#main :is(.lfw-hero__ctas, .lfw-offer .lf-btn, .lfw-invite, .lfw-help, .lfw-closing, form)",
+		"#main :is(.lfw-hero__ctas, .lfw-offer .lf-btn, .cover-copy .lf-btn, .lfw-invite, .lfw-help, .lfw-closing, form)",
 		'#main :is(a[href^="/contact"], a[href^="/consultation#enquiry"], [data-alex-trigger])',
 		"#talk-with-alex", "footer",
 	].join(", "));

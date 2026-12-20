@@ -1,6 +1,12 @@
 import { test, expect, type Page } from "@playwright/test";
 
-const ids = ["cover-websites", "cover-wordpress", "cover-apps", "cover-growth"];
+const drawings = [
+	["cover-websites", "layout-template", ".window-back", "Websites", 'rect[width="69"][height="115"]'],
+	["cover-wordpress", "settings", ".orbit", "WordPress care", 'path[d="m102 129 18 18 35-39"]'],
+	["cover-apps", "code-xml", ".stack-base", "App hosting", 'path[d^="m105 80-16 12"]'],
+	["cover-growth", "chart-column", ".growth-arrow", "Growth", 'path[d="M156 205V93h57v112z"]'],
+];
+const ids = drawings.map(([id]) => id);
 
 test.beforeEach(async ({ page, baseURL }) => {
 	await page.route("**/*", route => {
@@ -133,11 +139,86 @@ for (const [width, height] of [[1440, 940], [390, 844]]) {
 	});
 }
 
+test("reordered cards keep their compact prints and open the matching single compass", async ({ page }) => {
+	// Reorder the server-rendered list before the deferred modules see it.
+	await page.addInitScript(() => {
+		document.addEventListener("readystatechange", () => {
+			if (document.readyState !== "interactive") return;
+			const list = document.querySelector(".lfw-paths--prints")!;
+			list.replaceChildren(...Array.from(list.children).reverse());
+		});
+	});
+	await home(page);
+	const compact = page.locator(".lfw-paths--prints .route-print");
+	const markup = () => compact.evaluateAll(nodes => nodes.map(node => node.innerHTML));
+	const before = await markup();
+	expect(before).toHaveLength(4);
+	await expect(page.locator(".cover-plate, .cover-dial")).toHaveCount(0);
+	for (const [id, glyph, detail] of drawings) {
+		const print = page.locator("#" + id + " .route-print");
+		await expect(print.locator('svg[viewBox="0 0 128 128"] ' + detail)).toBeVisible();
+		await expect(print.locator('.route-print__glyph[data-icon="' + glyph + '"]')).toBeVisible();
+	}
+	await page.locator("#cover-growth .cover-open").press("Enter");
+	await expect(page.locator(".service-cover h2").first()).toBeFocused();
+	expect(await page.locator(".service-cover").evaluateAll(nodes => nodes.map(n => n.getAttribute("data-cover"))))
+		.toEqual([...ids].reverse());
+	for (const [id, , , title, detail] of drawings) {
+		const sheet = page.locator('[data-cover="' + id + '"]');
+		const plate = sheet.locator(".cover-plate");
+		await expect(plate).toHaveAttribute("aria-hidden", "true");
+		await expect(plate.locator("title")).toHaveText(title);
+		await expect(plate.locator("svg.cover-dial")).toBeVisible();
+		await expect(plate.locator(".cover-dial path")).toHaveCount(24);
+		await expect(plate.locator('path[d^="M260 6l"]')).toHaveCount(1);
+		await expect(plate.locator('circle[fill="#D5A33A"]')).toHaveCount(1);
+		await expect(plate.locator('svg[viewBox="0 0 256 256"] ' + detail)).toBeVisible();
+		await expect(plate.locator(".cover-chart, .cover-orbit, .route-print, .route-print__glyph")).toHaveCount(0);
+		await expect(sheet.locator(".lf-btn")).toHaveAttribute("href", (await page.locator("#" + id + " .lfw-path__go").getAttribute("href"))!);
+	}
+	await page.locator('[data-cover="cover-growth"] .cover-next').click();
+	await expect(page.locator('[data-cover="cover-apps"] h2')).toBeFocused();
+	// Focus moves immediately. Let native scrolling reveal the footer before
+	// Playwright tries to scroll the previous button into view itself.
+	const previous = page.locator('[data-cover="cover-apps"] .cover-prev');
+	await expect(previous).toBeInViewport({ ratio: 1 });
+	await previous.click();
+	await expect(page).toHaveURL(/#cover-growth$/);
+	await page.keyboard.press("Escape");
+	await expect(page.locator("#cover-growth .cover-open")).toBeFocused();
+	expect(await markup()).toEqual(before);
+});
+
+test("plates fill their square and leave actions clear across the tablet breakpoint", async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	for (const [width, height] of [[1280, 840], [761, 1024], [760, 1024], [759, 1024], [390, 844], [320, 568]]) {
+		await page.setViewportSize({ width, height });
+		for (const id of ids) {
+			await page.goto("/#" + id);
+			const sheet = page.locator('[data-cover="' + id + '"]');
+			await expect(sheet.locator("h2")).toBeFocused();
+			await settle(page);
+			await expect(sheet.locator(".lf-btn")).toBeInViewport({ ratio: 1 });
+			await expect(sheet.locator(".cover-plate")).toBeInViewport({ ratio: 1 });
+			const fits = await sheet.locator(".cover-plate").evaluate(plate => {
+				const box = plate.getBoundingClientRect();
+				return document.documentElement.scrollWidth <= innerWidth && Math.abs(box.width - box.height) < 1
+					&& Array.from(plate.children).every(layer => {
+						const rect = layer.getBoundingClientRect();
+						return Math.abs(rect.width - box.width) < 1 && Math.abs(rect.height - box.height) < 1;
+					});
+			});
+			expect(fits, id + " at " + width).toBe(true);
+		}
+	}
+});
+
 test("the static grid and all its links survive without JavaScript", async ({ browser, baseURL }) => {
 	const p = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 320, height: 650 } });
 	try {
 		await p.goto(baseURL + "/#cover-wordpress");
 		await expect(p.locator(".lfw-path__go")).toHaveCount(4);
+		await expect(p.locator(".lfw-paths--prints .route-print__glyph")).toHaveCount(4);
 		await expect(p.locator("#cover-wordpress")).toBeInViewport();
 		await expect(p.locator(".cover-open, .service-covers")).toHaveCount(0);
 		await expect(p.locator(".lake-print")).toBeVisible();
@@ -168,7 +249,7 @@ test("the grid is the default and explicit destinations remain direct", async ({
 	await expect(page.locator("#growth")).toBeInViewport();
 });
 
-test("the menu receives Escape first and All four restores keyboard focus", async ({ page }) => {
+test("the menu receives Escape first and All four restores keyboard focus", async ({ page, browserName }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await home(page);
 	const open = page.locator(".cover-open").nth(2);
@@ -182,8 +263,15 @@ test("the menu receives Escape first and All four restores keyboard focus", asyn
 	await expect(page.locator(".service-covers")).toBeVisible();
 	await page.locator(".cover-return").nth(2).click();
 	await expect(open).toBeFocused();
+	const link = page.locator(".lfw-path__go").nth(2);
+	if (browserName === "webkit" && process.platform === "win32") {
+		// Windows WebKit skips ordinary links on Tab. As in the header keyboard
+		// fixture, make the native tab index explicit after checking the return.
+		await expect(link).toHaveJSProperty("tabIndex", 0);
+		await link.evaluate(el => el.setAttribute("tabindex", "0"));
+	}
 	await page.keyboard.press("Tab");
-	await expect(page.locator(".lfw-path__go").nth(2)).toBeFocused();
+	await expect(link).toBeFocused();
 });
 
 test("reduced motion cancels an open transition and unpins long or enlarged covers", async ({ page }) => {
@@ -222,6 +310,7 @@ test("forced colors keep the actions and suppress all scroll effects", async ({ 
 	const open = page.locator(".cover-open").first();
 	await open.press("Enter");
 	await expect(page.locator(".service-cover").first()).toHaveCSS("position", "relative");
+	await expect(page.locator(".cover-dial").first()).toHaveCSS("transform", "none");
 	await expect(page.locator(".cover-return").first()).toBeVisible();
 	await page.keyboard.press("Escape");
 	await expect(open).toBeFocused();
@@ -239,8 +328,16 @@ test("a cold cover link lands on the right drawing and its dial follows native s
 	const y = await page.evaluate(() => scrollY);
 	const turn = () => dial.evaluate(el => getComputedStyle(el).transform);
 	const initial = await turn();
+	const fixedArt = () => sheet.locator('.cover-plate > svg:not(.cover-dial) > :is(path, svg)').evaluateAll(nodes =>
+		nodes.map(node => {
+			const { a, b, c, d } = (node as SVGGraphicsElement).getScreenCTM()!;
+			return [a, b, c, d];
+		}));
+	const upright = await fixedArt();
+	expect(upright).toHaveLength(2);
 	await scroll(page, y + 330);
 	expect(await turn()).not.toBe(initial);
+	expect(await fixedArt()).toEqual(upright);
 	await scroll(page, y);
 	expect(await turn()).toBe(initial);
 	await page.emulateMedia({ reducedMotion: "reduce" });
