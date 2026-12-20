@@ -129,10 +129,18 @@ if (verify) test.describe("anonymous enquiry measurement", () => {
 		await page.getByRole("radio", { name: /Talk with Alex/ }).check();
 		await page.locator("#reply-alex [data-alex-trigger]").click();
 		await expect.poll(() => rows.filter(([action]) => action === "alex_opened").length).toBe(1);
+		await page.locator("[data-header] .lfw-alex-trigger").click();
+		await page.locator("#reply-alex [data-alex-trigger]").click();
+		await page.locator("elevenlabs-convai").evaluate(el => {
+			el.dispatchEvent(new CustomEvent("elevenlabs-convai:call", { detail: { config: {} } }));
+		});
+		await expect.poll(() => rows.some(([action]) => action === "call_started")).toBe(true);
 		expect(rows).toContainEqual(["cta_selected", "contact", "chooser", "write", "desktop"]);
 		expect(rows).toContainEqual(["cta_selected", "contact", "chooser", "meet", "desktop"]);
 		expect(rows).toContainEqual(["cta_selected", "contact", "chooser", "alex", "desktop"]);
+		expect(rows.filter(([action, , place, route]) => action === "cta_selected" && place === "chooser" && route === "alex")).toHaveLength(1);
 		expect(rows).toContainEqual(["alex_opened", "contact", "chooser", "alex", "desktop"]);
+		expect(rows).toContainEqual(["call_started", "contact", "chooser", "alex", "desktop"]);
 		await page.goto("/hosting");
 		await page.waitForLoadState("networkidle");
 		await page.evaluate(() => document.addEventListener("click", e => {

@@ -114,12 +114,13 @@ function startCounting() {
 		const el = event.target.closest(selector);
 		if (!el) return;
 		const route = destination(el);
-		if (!route || chosen.has(el)) return;
+		if (!route) return;
 		const place = placement(el);
+		if (route === "alex" && el.matches("[data-alex-trigger]")) source = place;
+		if (chosen.has(el)) return;
 		markSeen(el, route, place); // A quick click is also proof of visibility.
 		chosen.add(el);
 		count("cta_selected", place, route, seen.get(el));
-		if (route === "alex" && el.matches("[data-alex-trigger]")) source = place;
 		if (route === "alex" && !opened) {
 			opened = true;
 			source = place;

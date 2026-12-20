@@ -5,16 +5,24 @@ const prints = import.meta.glob<string>("../covers/cover-*.svg", { query: "?raw"
 
 function drawPlate(plate: HTMLElement, id: string) {
 	const source = prints["../covers/" + id + ".svg"];
-	const art = new DOMParser().parseFromString(source, "image/svg+xml").querySelector("svg")!;
+	if (!source) return;
+	const art = new DOMParser().parseFromString(source, "image/svg+xml").querySelector("svg");
+	if (!art) return;
 	// Keep the supplied paint order. Give the ticks their own SVG surface so
 	// WebKit can turn them without repainting the disc, pointer or symbol.
 	const disc = art.cloneNode(false) as SVGSVGElement;
 	const dial = art.cloneNode(false) as SVGSVGElement;
-	disc.appendChild(art.querySelector(":scope > circle")!);
-	dial.appendChild(art.querySelector(":scope > g")!);
-	dial.classList.add("cover-dial");
-	plate.appendChild(disc);
-	plate.appendChild(dial);
+	const circle = art.querySelector(":scope > circle");
+	const ticks = art.querySelector(":scope > g");
+	if (circle) {
+		disc.appendChild(circle);
+		plate.appendChild(disc);
+	}
+	if (ticks) {
+		dial.appendChild(ticks);
+		dial.classList.add("cover-dial");
+		plate.appendChild(dial);
+	}
 	plate.appendChild(art);
 }
 
