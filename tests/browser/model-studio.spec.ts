@@ -2620,15 +2620,19 @@ test("Site intelligence keeps structured field lines readable and aligned with E
 	await expect(studio.getByRole("heading", { name: /3 pages mention “backups”/ })).toBeVisible({
 		timeout: 20_000,
 	});
-	await studio.getByRole("button", { name: "Inspect Hosting" }).click();
-	await expect(studio.getByText("Block 1 · Hosting and care for your website or app")).toBeVisible();
-	const hostingLines = studio.locator(".ms-si-passage-list li");
-	await expect(hostingLines).toHaveCount(3);
-	await expect(hostingLines.nth(0)).toHaveText("99.9% | Uptime target, WordPress hosting");
-	await expect(hostingLines.nth(1)).toHaveText("24/7 | New Relic alerts, WordPress hosting");
-	await expect(hostingLines.nth(2)).toHaveText("Daily | Jetpack backups, WordPress sites");
-	await expect(hostingLines.nth(2).locator("mark.is-current")).toHaveText("backups");
-	await expect(hostingLines.nth(2).locator("mark.is-current")).toBeVisible();
+	// The multiline hosting checklist lives on Home. Hosting now opens with three care items.
+	await studio.locator(".ms-si-table").getByRole("button", { name: "Inspect Home" }).click();
+	for (let i = 1; i < 4; i++) await studio.getByRole("button", { name: "Next match" }).click();
+	const checklist = studio.locator(".ms-si-passage-list li");
+	await expect(checklist).toHaveText([
+		"AWS hosting", "Cloudflare protection", "NGINX caching", "Jetpack daily backups", "New Relic monitoring", "WooCommerce stores",
+	]);
+	await expect(checklist.nth(3).locator("mark.is-current")).toHaveText("backups");
+	await expect(checklist.nth(3).locator("mark.is-current")).toBeVisible();
+	await button("Back to results").click();
+	await studio.locator(".ms-si-table").getByRole("button", { name: "Inspect Hosting" }).click();
+	await expect(studio.getByText("Block 1 · Who looks after my site after launch? · Daily backups")).toBeVisible();
+	await expect(studio.locator(".ms-si-mark.is-current")).toHaveText("backups");
 	await studio.getByRole("button", { name: "Next match" }).click();
 	await expect(studio.getByText("Match 2 of 4 in page copy")).toBeVisible();
 	await expect(studio.getByText("Block 3 · What our WordPress hosting includes · Security and backups")).toBeVisible();

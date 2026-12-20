@@ -2347,14 +2347,33 @@
 					"keywords": "hosting, AWS, Cloudflare, CDN, DDoS, NGINX, SSL, Let's Encrypt, backups, Jetpack, New Relic, monitoring, uptime, WP Rocket, ManageWP, Zendesk, support, WooCommerce, e-commerce, PayPal, Stripe, inventory, storefront, apps, app hosting, platforms, non-WordPress, deployment, migration, assessment, maintenance",
 					"content": [
 						{
-							"_type": "lf_page_intro",
+							"_type": "lf_steps",
 							"_version": 1,
 							"_key": "hosting-intro",
-							"night": true,
-							"eyebrow": "Hosting and ongoing care",
-							"headline": "Hosting and care for your website or app",
-							"lead": "We host and manage WordPress sites, WooCommerce stores and apps for small businesses. Bring an existing site or start with a new build; we’ll assess what it needs and quote the care.",
-							"stats": "99.9% | Uptime target, WordPress hosting\n24/7 | New Relic alerts, WordPress hosting\nDaily | Jetpack backups, WordPress sites"
+							"anchor_id": "managed-hosting",
+							"layout": "split",
+							"headline": "Who looks after my site after launch?",
+							"highlight": "after launch?",
+							"lead": "Henry is your point of contact for managed WordPress hosting.",
+							"steps": [
+								{
+									"icon": "refresh-cw",
+									"title": "WordPress updates",
+									"text": "We handle new releases and security updates for your WordPress site."
+								},
+								{
+									"icon": "database",
+									"title": "Daily backups",
+									"text": "Jetpack saves a copy each day so we can restore your site if something goes wrong."
+								},
+								{
+									"icon": "activity",
+									"title": "24/7 monitoring",
+									"text": "New Relic alerts us when it detects a problem so we can investigate."
+								}
+							],
+							"cta_label": "Discuss my hosting",
+							"cta_url": "/contact?service=hosting#enquiry"
 						},
 						{
 							"_type": "lf_offer",

@@ -245,10 +245,9 @@ test("the six-page Lakefront example matches the proposal table and evidence", a
 		"Speed | Find slow pages and make them load faster.\nSecurity | Fix security issues and keep software updated.\nMaintenance | Handle updates, backups and troubleshooting.",
 	);
 	const hosting = result.entries.find((item) => item.label === "Hosting");
-	assert.equal(
-		hosting?.copy.passages[0].text,
-		"99.9% | Uptime target, WordPress hosting\n24/7 | New Relic alerts, WordPress hosting\nDaily | Jetpack backups, WordPress sites",
-	);
+	assert.equal(hosting?.copy.passages[0].location, "Block 1 · Who looks after my site after launch? · Daily backups");
+	assert.equal(hosting?.copy.passages[0].field, "steps[1].title");
+	assert.equal(hosting?.copy.passages[0].text, "Daily backups");
 	// The blog summary is checked only in its own field, not counted as page copy.
 	const blog = entries.find((item) => item.id === "page-blog");
 	assert.ok(!blog.passages.some((passage) => passage.text.includes(entrySummary(blog))));

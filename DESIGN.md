@@ -972,6 +972,14 @@ The split form of numbered steps (its "split" layout), such as the home page's W
 - The section follows the light section rhythm: 96px, or 64px at 760px and below.
 - Use the split layout for one offer and its parts. Use the grid for parallel deliverables or tips.
 
+### Managed hosting introduction
+
+On `/hosting`, a first `lf_steps` block with the split layout and anchor `managed-hosting` opens the page with the harbor light on Lake Navy. Its question is the page’s H1. Foam Aqua highlights the closing phrase. At 760px and below the light moves above the copy. Shorter phone screens use a smaller light and closer spacing so the text and button keep their size.
+
+The three ongoing responsibilities use Harbor Gold icons, thin rules and a sentence each. Keep the 24/7 claim specific to automated monitoring and alerts. Henry is the point of contact. The coral action opens the written hosting enquiry. The existing `#management` link still selects the Management tab.
+
+The [starter content](seed/seed.json) supplies the wording, icons and action. Existing EmDash pages retain their saved introduction until an editor replaces that first block.
+
 ### Route Rows
 The signage form of a card grid (its "rows" layout), for sending visitors down the route that fits their situation, such as the home page's "Where are you starting from?".
 - **Anatomy, left to right:** a 48px icon tile, an H4 title naming the situation, one or two sentences of card text, and a link-style action naming where it goes, with a trailing arrow.

@@ -17,7 +17,7 @@ import Product from "./blocks/Product.astro";
 import ServiceTabs from "./blocks/ServiceTabs.astro";
 import SpecTabs from "./blocks/SpecTabs.astro";
 import Split from "./blocks/Split.astro";
-import Steps from "./blocks/Steps.astro";
+import Steps, { isHostingIntro } from "./blocks/Steps.astro";
 import PageIntro from "./PageIntro.astro";
 
 interface Props {
@@ -47,8 +47,9 @@ const components = defineBlockComponents<PageContentBlock>({
 	lf_enquiry: Enquiry,
 });
 
-// Hero, Page intro and Service summary carry the page's h1 when they come first; otherwise add one for screen readers.
-const titled = ["lf_hero", "lf_page_intro", "lf_product"].includes(blocks[0]?._type ?? "");
+// Only add the page title for screen readers when the first block has no h1.
+const titled = ["lf_hero", "lf_page_intro", "lf_product"].includes(blocks[0]?._type ?? "")
+	|| isHostingIntro(Astro.url.pathname, blocks[0]);
 ---
 
 {
