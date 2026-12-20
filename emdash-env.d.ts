@@ -227,6 +227,7 @@ export interface Page {
   eyebrow?: string;
   effective_date?: string;
   body?: PortableTextBlock[];
+  home_alex_intro?: string;
   createdAt: Date;
   updatedAt: Date;
   publishedAt: Date | null;

@@ -41,7 +41,7 @@ Stages are cumulative. From the mobile stage onward, `PUBLIC_LAKEFRONT_MOBILE_PA
 
 ## Prepare existing CMS pages
 
-[Candidate edits](../seed/enquiry-journey.json) use the current EmDash block versions. There is no schema change. Generate a review list for one phase, or validate a sample seed for a new local installation.
+[Candidate edits](../seed/enquiry-journey.json) use the current EmDash block versions. Generate a review list for one phase, or validate a sample seed for a new local installation.
 
 ```sh
 node scripts/journey/content.mjs problems > review-changes.json
@@ -51,7 +51,9 @@ corepack pnpm exec emdash seed /tmp/lakefront-sample.json --validate
 
 The list includes slug, block, optional nested item, prior sample values and proposed fields. It contains sample keys. Compare the current revisions and identify each live block by type, purpose and anchor. A sample key or a default field is insufficient evidence of a live match. Stop on missing or duplicate targets. Preserve intervening edits, all unmentioned fields and the existing primary menu. On a separately authorized release, use EmDash’s content tools to prepare and preview the exact revisions, pair those changes with the matching site stage and verify cache invalidation. Never apply the sample seed to a populated site.
 
-The earlier home stage uses the lead and a separate AI note. The current stage combines the introduction into one paragraph. Its primary and secondary fields carry the project and Henry links. The special layout requires both expected destinations and the home stage. Other hero blocks keep their normal renderer. Only the literal assistant fragment produces a voice launcher for service actions. No external URL or visitor-provided text determines a service preset.
+The home hero uses the lead for the introduction to Henry and the note for the sentence about Alex. The note appears in the same paragraph when the voice option is available. The special layout requires both expected destinations and the home stage. Other hero blocks keep their normal renderer. Only the literal assistant fragment produces a voice launcher for service actions. No external URL or visitor-provided text determines a service preset.
+
+The optional `pages.home_alex_intro` text field controls the paragraph under **Not sure where to start?** on the homepage. Edit it separately from the six blocks. Leaving it empty restores the shared introduction. The recording, booking and privacy notices live in the widget. Existing sites need the optional field added through EmDash. The [seed](../seed/seed.json) supplies it for fresh installations.
 
 ## Alex and the written handoff
 

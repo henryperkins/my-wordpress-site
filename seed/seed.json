@@ -1744,6 +1744,11 @@
 					"label": "Body (legal layout)",
 					"type": "portableText",
 					"searchable": true
+				},
+				{
+					"slug": "home_alex_intro",
+					"label": "Alex introduction (home page only)",
+					"type": "text"
 				}
 			]
 		},
@@ -1972,6 +1977,7 @@
 				"data": {
 					"title": "Home",
 					"template": "blocks",
+					"home_alex_intro": "Alex can draft a message for Henry. You can review and edit it before you decide whether to send it.",
 					"summary": "We build, host and look after small-business websites and apps across the US. Your first consultation is free.",
 					"keywords": "web design, WordPress, WooCommerce, hosting, managed WordPress hosting, website management, website maintenance, SEO, content, analytics, social media, Chicago, small business",
 					"content": [

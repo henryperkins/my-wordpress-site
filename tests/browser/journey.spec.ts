@@ -73,8 +73,9 @@ if (full) test.describe("staged contact routes", () => {
 		const hero = page.locator(".lfw-hero__pair");
 		await expect(header.locator(".lfw-header__cta")).toHaveAttribute("href", "/consultation#enquiry");
 		await expect(header.locator(".lfw-header__cta")).toHaveText(copy.consultation);
-		await expect(page.locator(".lfw-cover .lfw-lead")).toHaveText(copy.homepage);
+		await expect(page.locator(".lfw-cover .lfw-lead")).toHaveText("Work directly with Henry Perkins, even if someone else built your site. Alex, our AI assistant, can help draft your message.");
 		await expect(page.locator("#lfw-alex-title")).toHaveText(copy.alex.heading);
+		await expect(page.locator(".lfw-alex__guide .lfw-p")).toHaveText("Alex can draft a message for Henry. You can review and edit it before you decide whether to send it.");
 		await expect(page.locator("[data-alex-written]")).toHaveText(copy.alex.written);
 		await expect(hero.getByText("Send Henry a message")).toBeVisible();
 		await expect(hero.getByRole("link", { name: "Talk with Alex" })).toBeVisible();
@@ -102,7 +103,7 @@ if (full) test.describe("staged contact routes", () => {
 		await page.addStyleTag({ content: theme });
 		const links = page.locator(".lfw-journey a");
 		await expect(links).toHaveCount(3);
-		for (const [width, height] of [[320,568],[320,601],[340,741],[390,818],[412,741],[428,812],[680,741]]) {
+		for (const [width, height] of [[320,568],[320,601],[320,741],[340,741],[390,818],[412,741],[428,812],[601,812],[680,741]]) {
 			await page.setViewportSize({ width, height });
 			await page.evaluate(() => window.scrollTo(0, 0));
 			for (const link of await links.all()) await expect(link, width + " × " + height).toBeInViewport({ ratio: 0.99 });
@@ -298,18 +299,24 @@ if (full) test.describe("staged contact routes", () => {
 		await fixture(page);
 		await page.goto("/");
 		await expect(page.locator("#services h2").first()).toContainText("Does any of this sound familiar?");
+		await expect(page.locator("#hosting .lfw-plainsplit__checks")).toHaveCount(0);
+		await expect(page.locator("#hosting dd")).toHaveText(["AWS", "Daily with Jetpack", "24/7 alerts from New Relic", "99.9%"]);
+		await expect(page.locator("#consultation h3")).toHaveText("What a quote can include");
+		await expect(page.locator("#consultation li")).toHaveCount(4);
+		await expect(page.locator(".lfw-closing h2")).toHaveText("What do you need from your website?");
 		for (const [name, path] of [
 			["Tell us about your idea", "/contact?service=wordpress#enquiry"],
 			["Explore ongoing care", "/hosting#management"],
-			["Talk about your app", "/contact?service=hosting&context=app#enquiry"],
+			["Tell us about your app", "/contact?service=hosting&context=app#enquiry"],
 			["Discuss my hosting", "/contact?service=hosting#enquiry"],
-			["Request a conversation with Henry", "/consultation#enquiry"],
+			["Request a consultation with Henry", "/consultation#enquiry"],
 			["Ask Alex where to start", "#talk-with-alex"],
 		]) await expect(page.locator("main").getByRole("link", { name, exact: true })).toHaveAttribute("href", path);
-		await page.getByRole("link", { name: "Talk through my options" }).click();
+		await page.getByRole("link", { name: "Ask Alex about growth" }).click();
 		await expect(page.locator("#lfw-alex-notice a")).toHaveAttribute("href", "/contact?service=marketing#enquiry");
 		for (const [slug, service] of [["seo-content-strategy","content"],["on-page-optimization","seo"]]) {
 			await page.goto("/blog/" + slug);
+			await expect(page.locator(".lfw-alex__guide .lfw-p")).toHaveText("Ask Alex, then edit the draft before it goes to Henry.");
 			await expect(page.getByRole("link", { name: "Get help with this" })).toHaveAttribute("href", `/contact?service=${service}#enquiry`);
 		}
 	});
@@ -318,6 +325,7 @@ if (full) test.describe("staged contact routes", () => {
 		const { requests, saves } = await fixture(page);
 		await page.goto("/#cover-growth");
 		const action = page.locator('[data-cover="cover-growth"] .lf-btn');
+		await expect(action).toHaveText("Ask Alex about growth");
 		await expect(action).toHaveAttribute("href", "#talk-with-alex");
 		await expect(action).toHaveAttribute("data-service", "marketing");
 		expect(requests).toEqual([]);
@@ -419,6 +427,7 @@ if (full) test.describe("staged contact routes", () => {
 			await expect(page.locator(".lfw-hero__pair").getByRole("link")).toHaveCount(2);
 			await expect(page.locator("#talk-with-alex")).toBeHidden();
 			await expect(page.locator(".lfw-voice-lead")).toBeHidden();
+			await expect(page.locator(".lfw-cover .lfw-lead")).toHaveText("Work directly with Henry Perkins, even if someone else built your site.", { useInnerText: true });
 			await expect(page.locator("[data-mobile-enquiry]")).toBeHidden();
 			await page.locator("#services").getByRole("link", { name: "Write about your goals" }).click();
 			await expect(page.locator("[data-service-key=marketing]")).toBeChecked();

@@ -617,6 +617,18 @@ h4,
   .lfw-cover--message .lfw-hero__body .lfw-lead { line-height: 1.45; }
   .lfw-cover--message .lfw-journey .lf-btn { min-height: 48px; padding-block: 10px; }
 }
+/* Studio's System sans can wrap both the heading and the lead onto extra
+   lines. Keep the actions in view without changing the Chicago print. */
+@container style(--font-body: system-ui, sans-serif) {
+  @media (max-width: 680px) {
+    .lfw-cover .lfw-lead { font-size-adjust: .486; line-height: 1.45; }
+  }
+}
+@container style(--font-display: system-ui, sans-serif) {
+  @media (max-width: 359px) {
+    .lfw-cover .lfw-display { font-size-adjust: .52; }
+  }
+}
 
 /* The short homepage invitation keeps the human option in the same group. */
 .lfw-hero--wave .lfw-journey { row-gap: var(--space-2); }

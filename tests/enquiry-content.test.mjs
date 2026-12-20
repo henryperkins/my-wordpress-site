@@ -16,7 +16,9 @@ test("the released presentation retains CMS objects, destinations, illustration 
 	const header = data.menus.find(m => m.name === "header_cta").items[0];
 	assert.deepEqual(enquiryAction(header), { ...header, label: "Request a consultation" });
 	const home = render("home");
-	assert.deepEqual(home[0], { ...blocks("home")[0], primary_cta_label: copy.button, lead: copy.homepage, note: "" });
+	assert.deepEqual(home[0], blocks("home")[0]);
+	assert.equal(home[0].primary_cta_label, copy.button);
+	assert.equal(home[0].note, "Alex, our AI assistant, can help draft your message.");
 	assert.equal(home.find(row => row._type === "lf_steps").cta_label, copy.consultation);
 	assert.equal(home[1].cards[2].link_url, projectHref("hosting", "app"));
 	assert.equal(render("hosting").find(row => row.anchor_id === "apps").cta_url, home[1].cards[2].link_url);
@@ -66,7 +68,9 @@ test("the longer consultation lines shorten only while that wording is unchanged
 });
 
 test("editorial changes, redirected links, other paths and block versions win over earlier wording", () => {
-	const [hero] = blocks("home");
+	const earlier = prepareJourney(seed, "home").data;
+	const [hero] = earlier.content.pages.find(page => page.slug === "home").data.content;
+	assert.deepEqual(enquiryBlocks("/", [hero]), [{ ...hero, primary_cta_label: copy.button, lead: copy.homepage, note: "" }]);
 	for (const edit of [{ _version: 2 }, { _key: "new" }, { primary_cta_url: "/contact" }]) {
 		const item = { ...hero, ...edit };
 		assert.deepEqual(enquiryBlocks("/", [item]), [item]);
