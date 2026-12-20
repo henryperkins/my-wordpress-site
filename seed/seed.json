@@ -2344,17 +2344,36 @@
 					"title": "Hosting",
 					"template": "blocks",
 					"summary": "Managed hosting and ongoing care for WordPress sites, WooCommerce stores and apps. WordPress care includes updates, daily backups and monitoring; app hosting is scoped to your app.",
-					"keywords": "hosting, AWS, Cloudflare, CDN, DDoS, NGINX, SSL, Let's Encrypt, backups, Jetpack, New Relic, monitoring, uptime, WP Rocket, ManageWP, Zendesk, support, WooCommerce, e-commerce, PayPal, Stripe, inventory, storefront, apps, app hosting, platforms, non-WordPress, deployment, migration, assessment, maintenance",
+					"keywords": "hosting, managed hosting, WordPress updates, updates, AWS, Cloudflare, CDN, DDoS, NGINX, SSL, Let's Encrypt, backups, Jetpack, New Relic, monitoring, uptime, WP Rocket, ManageWP, Zendesk, support, WooCommerce, e-commerce, PayPal, Stripe, inventory, storefront, apps, app hosting, platforms, non-WordPress, deployment, migration, assessment, maintenance",
 					"content": [
 						{
-							"_type": "lf_page_intro",
+							"_type": "lf_steps",
 							"_version": 1,
 							"_key": "hosting-intro",
-							"night": true,
-							"eyebrow": "Hosting and ongoing care",
-							"headline": "Hosting and care for your website or app",
-							"lead": "We host and manage WordPress sites, WooCommerce stores and apps for small businesses. Bring an existing site or start with a new build; we’ll assess what it needs and quote the care.",
-							"stats": "99.9% | Uptime target, WordPress hosting\n24/7 | New Relic alerts, WordPress hosting\nDaily | Jetpack backups, WordPress sites"
+							"anchor_id": "managed-hosting",
+							"layout": "split",
+							"headline": "Who looks after my site after launch?",
+							"highlight": "after launch?",
+							"lead": "Henry is your point of contact for managed WordPress hosting.",
+							"steps": [
+								{
+									"icon": "refresh-cw",
+									"title": "WordPress updates",
+									"text": "We handle new releases and security updates for your WordPress site."
+								},
+								{
+									"icon": "database",
+									"title": "Daily backups",
+									"text": "Jetpack saves a copy each day so we can restore your site if something goes wrong."
+								},
+								{
+									"icon": "activity",
+									"title": "24/7 monitoring",
+									"text": "New Relic alerts us when it detects a problem so we can investigate."
+								}
+							],
+							"cta_label": "Discuss my hosting",
+							"cta_url": "/contact?service=hosting#enquiry"
 						},
 						{
 							"_type": "lf_offer",
@@ -2487,8 +2506,49 @@
 					"title": "Contact",
 					"template": "blocks",
 					"summary": "Start a project for a new website, an existing WordPress site, an app or growth services. Only your name and email are required; we reply by email and quote after reviewing it.",
-					"keywords": "contact, start a project, quote, estimate, email, phone, WordPress, hosting, SEO, apps, app hosting, growth, migration, new website",
+					"keywords": "contact, start a project, consultation, Alex, AI assistant, quote, estimate, email, phone, WordPress, hosting, SEO, apps, app hosting, growth, migration, new website",
 					"content": [
+						{
+							"_type": "lf_service_tabs",
+							"_version": 1,
+							"_key": "contact-options",
+							"anchor_id": "contact-options",
+							"label": "How would you like to get in touch?",
+							"services": [
+								{
+									"slug": "message",
+									"tab_label": "Send a message",
+									"icon": "mail",
+									"benefits": "I’d rather write.",
+									"name": "Henry will reply by email",
+									"description": "Only your name and email are required. A rough idea of what you need is enough to start.",
+									"primary_cta_label": "Send Henry a message",
+									"primary_cta_url": "#enquiry"
+								},
+								{
+									"slug": "consultation",
+									"tab_label": "Request a consultation",
+									"icon": "calendar",
+									"benefits": "I’d like to meet with Henry.",
+									"name": "Arrange a time with Henry",
+									"description": "Henry will email you to find a time. This request doesn’t reserve a slot. The first conversation is free. Further work is quoted.",
+									"primary_cta_label": "Request a consultation",
+									"primary_cta_url": "/consultation#enquiry"
+								},
+								{
+									"slug": "alex",
+									"tab_label": "Talk with Alex",
+									"icon": "phone",
+									"benefits": "I’d like help from an AI assistant.",
+									"name": "Talk it through with Alex",
+									"description": "Alex is Lakefront Digital’s AI assistant. ElevenLabs records and transcribes this call. Opening the controls doesn’t start a call. You can edit a draft before sending it.",
+									"primary_cta_label": "Open Alex’s call controls",
+									"primary_cta_url": "#talk-with-alex",
+									"secondary_cta_label": "Write to Henry instead",
+									"secondary_cta_url": "#enquiry"
+								}
+							]
+						},
 						{
 							"_type": "lf_enquiry",
 							"_version": 1,

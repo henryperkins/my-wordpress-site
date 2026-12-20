@@ -60,6 +60,10 @@ test("only fixed same-origin browser tuples pass, never URLs, values, extra keys
 		[["booking_confirmed","consultation","server","alex","unknown"]], [["voice_saved","consultation","form","alex","desktop"]],
 	]) assert.equal(await readCounts(request(value)), null);
 	assert.equal(isBrowserCount(["form_started", "consultation", "form", "meet", "tablet"]), true);
+	assert.equal(isBrowserCount(["cta_selected", "contact", "chooser", "write", "desktop"]), true);
+	assert.equal(isBrowserCount(["cta_selected", "contact", "chooser", "meet", "mobile"]), true);
+	assert.equal(isBrowserCount(["alex_opened", "contact", "chooser", "alex", "desktop"]), true);
+	assert.equal(isBrowserCount(["cta_selected", "hosting", "hosting", "write", "desktop"]), true);
 	assert.equal(pageGroup("/blog/a-private-slug"), "article");
 	assert.equal(pageGroup("/blog/category/seo"), "blog");
 	assert.equal(pageGroup("/contact/"), "contact");

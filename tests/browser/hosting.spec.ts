@@ -8,6 +8,51 @@ function relativeLuminance(rgb: string) {
 	return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
 }
 
+test("managed hosting explains ongoing care and opens a written hosting enquiry without scripts", async ({ browser, baseURL }) => {
+	const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
+	try {
+		await page.goto(baseURL + "/hosting");
+		const intro = page.locator("#managed-hosting");
+		await expect(page.locator("main h1")).toHaveText("Who looks after my site after launch?");
+		await expect(intro.locator(".lfw-lead")).toContainText("Henry is your point of contact");
+		await expect(intro.locator("h2")).toHaveText(["WordPress updates", "Daily backups", "24/7 monitoring"]);
+		await expect(intro.locator("li p")).toHaveText([/security updates/, /Jetpack .*each day.*restore/, /New Relic alerts us/]);
+		await expect(intro.locator(".harbor-light")).toHaveAttribute("aria-hidden", "true");
+		await expect(page.locator("#apps .lfw-offer")).toBeVisible();
+		await expect(page.locator("#management")).toBeVisible();
+		const action = intro.getByRole("link", { name: "Discuss my hosting" });
+		await expect(action).toHaveAttribute("href", "/contact?service=hosting#enquiry");
+		await action.click();
+		await expect(page.locator("[data-service-key=hosting]")).toBeChecked();
+	} finally {
+		await page.close();
+	}
+});
+
+test("the hosting light stacks above the copy on phones and the action reflows at double text", async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	await page.goto("/hosting");
+	const intro = page.locator("#managed-hosting");
+	await expect(intro.locator(".harbor-sweep")).toHaveCSS("animation-name", "none");
+	await intro.evaluate(() => document.fonts.ready);
+	const action = intro.getByRole("link");
+	for (const width of [1280, 761, 760, 390, 320]) {
+		await page.setViewportSize({ width, height: 844 });
+		const light = (await intro.locator(".harbor-light").boundingBox())!;
+		const title = (await intro.locator("h1").boundingBox())!;
+		if (width <= 760) expect(light.y + light.height).toBeLessThan(title.y);
+		else expect(light.x + light.width).toBeLessThan(title.x);
+		if (width === 390) await expect(action).toBeInViewport({ ratio: 1 });
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+	}
+	await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+	await action.focus();
+	await expect(action).toBeFocused();
+	await expect(action).toBeInViewport({ ratio: 1 });
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+	expect(await action.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
+});
+
 test("hosting offers keep the copy, whole button and arrow inside the card", async ({ page }) => {
 	for (const width of [320, 390]) {
 		await page.setViewportSize({ width, height: 844 });

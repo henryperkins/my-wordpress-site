@@ -111,9 +111,9 @@ export function followIllustrations(home: HTMLElement) {
 		if (deck) {
 			let start = top(deck) - inset;
 			for (const page of deck.querySelectorAll<HTMLElement>(".service-cover")) {
-				const dial = page.querySelector<SVGSVGElement>(".cover-dial")!;
+				const dial = page.querySelector<SVGSVGElement>(".cover-dial");
 				const span = height - inset;
-				track(start - span, span * 2, p => {
+				if (dial) track(start - span, span * 2, p => {
 					dial.style.setProperty("--turn", (72 * (p - .5)).toFixed(2) + "deg");
 				});
 				start += page.offsetHeight;

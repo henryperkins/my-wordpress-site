@@ -68,6 +68,26 @@ test("the assistant is a header button on wide screens and a menu link once the 
 	}
 });
 
+test("choosing Alex shows the disclosure before opening the idle voice controls", async ({ page }) => {
+	const requests = await watchVendor(page);
+	await page.route(enquiryOrAlexPost, route => route.abort());
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	await page.goto("/contact");
+	await page.getByRole("radio", { name: /Talk with Alex/ }).check();
+	const reply = page.locator("#reply-alex");
+	await expect(reply).toContainText("ElevenLabs records and transcribes this call.");
+	const open = reply.getByRole("link", { name: "Open Alex’s call controls" });
+	await expect(open).toHaveAccessibleDescription(/ElevenLabs records and transcribes this call/);
+	await expect(page.locator("elevenlabs-convai")).toBeHidden();
+	expect(requests).toEqual([]);
+	await open.click();
+	await expect(page).toHaveURL(/#talk-with-alex$/);
+	await expect(page.locator("#talk-with-alex")).toBeInViewport();
+	await expect(page.locator('elevenlabs-convai button[title="Talk with Alex"]')).toBeVisible();
+	expect(requests).toEqual([vendorScript]);
+});
+
 test("nothing loads from ElevenLabs until a visitor asks for the assistant", async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: "reduce" });
 	for (const width of [390, 1440]) {

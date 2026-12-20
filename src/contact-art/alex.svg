@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none" stroke="#082A3A" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" role="img"><title>Two speech bubbles with a voice waveform</title>
+<circle cx="71" cy="78" r="48" fill="#D5A33A" stroke="none"/>
+<path d="M87 103h122a25 25 0 0 1 25 25v39a25 25 0 0 1-25 25h-11v32l-41-32H87a25 25 0 0 1-25-25v-39a25 25 0 0 1 25-25Z" fill="#73AFBC"/>
+<path d="M49 52h114a26 26 0 0 1 26 26v55a26 26 0 0 1-26 26h-63l-42 32v-32h-9a26 26 0 0 1-26-26V78A26 26 0 0 1 49 52Z" fill="#F7FAF9"/>
+<path d="M48 103v7m14-17v24m14-41v55m14-36v20m14-32v44m14-56v68m14-46v24m14-33v42m14-24v7" stroke="#075459" stroke-width="7"/>
+<path d="M192 174h20" stroke-dasharray="1 8" stroke-width="6"/>
+<g transform="translate(57 212)" stroke="#082A3A" stroke-width="2.5"><path d="M0 0h56m12 0h17M15 9h16m8 0h33"/></g><path d="M204 69h12m-6 -6v12" stroke="#082A3A" stroke-width="2.5"/><path d="M158 34h8m-4 -4v8" stroke="#082A3A" stroke-width="2.5"/>
+</svg>

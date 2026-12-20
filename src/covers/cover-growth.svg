@@ -1,0 +1,10 @@
+<svg width="520" height="520" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 520" fill="none">
+ <title>Growth</title>
+ <circle cx="260" cy="260" r="225" fill="#F0E1C5"/>
+ <g stroke="#075459" stroke-width="3" opacity=".62"><path d="M260 15v23" transform="rotate(0 260 260)"/><path d="M260 15v10" transform="rotate(15 260 260)"/><path d="M260 15v10" transform="rotate(30 260 260)"/><path d="M260 15v10" transform="rotate(45 260 260)"/><path d="M260 15v10" transform="rotate(60 260 260)"/><path d="M260 15v10" transform="rotate(75 260 260)"/><path d="M260 15v23" transform="rotate(90 260 260)"/><path d="M260 15v10" transform="rotate(105 260 260)"/><path d="M260 15v10" transform="rotate(120 260 260)"/><path d="M260 15v10" transform="rotate(135 260 260)"/><path d="M260 15v10" transform="rotate(150 260 260)"/><path d="M260 15v10" transform="rotate(165 260 260)"/><path d="M260 15v23" transform="rotate(180 260 260)"/><path d="M260 15v10" transform="rotate(195 260 260)"/><path d="M260 15v10" transform="rotate(210 260 260)"/><path d="M260 15v10" transform="rotate(225 260 260)"/><path d="M260 15v10" transform="rotate(240 260 260)"/><path d="M260 15v10" transform="rotate(255 260 260)"/><path d="M260 15v23" transform="rotate(270 260 260)"/><path d="M260 15v10" transform="rotate(285 260 260)"/><path d="M260 15v10" transform="rotate(300 260 260)"/><path d="M260 15v10" transform="rotate(315 260 260)"/><path d="M260 15v10" transform="rotate(330 260 260)"/><path d="M260 15v10" transform="rotate(345 260 260)"/></g>
+ <path d="M260 6l-10 31 10-6 10 6Z" fill="#082A3A"/>
+ <svg x="57.2" y="57.2" width="405.6" height="405.6" viewBox="0 0 256 256" stroke="#082A3A" stroke-linecap="round" stroke-linejoin="round" stroke-width="4.8" fill="none"><circle cx="177" cy="78" r="44" fill="#D5A33A" stroke="none"/>
+<path d="M42 205v-36h57v36z" fill="#73AFBC"/>
+<path d="M99 205v-74h57v74z" fill="#278891"/>
+<path d="M156 205V93h57v112z" fill="#075459"/>
+<path d="M43 126l77-77m-46 0h46v46" stroke-width="9"/></svg></svg>

@@ -4,13 +4,21 @@ import type { PageContentBlock } from "../../../emdash-env";
 import Ctas from "../Ctas.astro";
 import Eyebrow from "../Eyebrow.astro";
 import Icon from "../Icon.astro";
+import ManagedHosting from "../ManagedHosting.astro";
 import SectionHead from "../SectionHead.astro";
 import { keepsTogether, splitHeadline } from "../../lib/headline";
 import { cta, pad2 } from "../../lib/text";
 
 type Props = BlockComponentProps<Extract<PageContentBlock, { _type: "lf_steps" }>>;
 
-const { value } = Astro.props;
+// The hosting introduction uses the existing split fields. Older introductions
+// and ordinary numbered sections keep their original renderers.
+export function isHostingIntro(path: string, block?: PageContentBlock) {
+	return (path === "/hosting" || path === "/hosting/") && block?._type === "lf_steps"
+		&& block.layout === "split" && block.anchor_id === "managed-hosting";
+}
+
+const { value, index } = Astro.props;
 const steps = value.steps ?? [];
 const count = steps.length;
 // Four steps: the consultation deliverables grid. Five or more: the preparation-tips grid.
@@ -34,7 +42,9 @@ function stepDescription(text: string) {
 ---
 
 {
-	split ? (
+	index === 0 && isHostingIntro(Astro.url.pathname, value) ? (
+		<ManagedHosting value={value} />
+	) : split ? (
 		<section class="lfw-section lfw-stepsplit" id={value.anchor_id || undefined}>
 			<div class="lfw-container">
 				<div class:list={["lfw-stepsplit__grid", count === 0 && "lfw-stepsplit__grid--solo"]}>

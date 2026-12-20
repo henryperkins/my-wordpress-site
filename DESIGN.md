@@ -327,7 +327,11 @@ components:
 
 > Water supplies the motion. Engineering supplies the structure.
 
-Chicago's lakefront is public infrastructure done well: orderly, open, clearly signed and built to last. This system brings that civic temperament to a business that runs other people's websites. Pages stand on a Foam White ground with Lake Navy type. Teal does the wayfinding: spaced uppercase eyebrows with a short rule, numbered steps, and a thin line of ink under the current page or tab. One warm colour, Sunset Coral, marks the action. Navy night-water sections change the pace of long pages. Tall, softly rounded photographs show three subjects only: the lake's water, the city's architecture, and real work.
+Chicago's lakefront is orderly, open and clearly signed. The [illustrated home page](#illustrated-home-page) opens on the daytime Chicago skyline and returns to the lake at the evening harbor light beside Henry's introduction. The four starting points keep their compact drawings. Each expanded service cover gives a single larger symbol room to breathe inside a compass.
+
+Lake Navy type sits on Foam White. Teal marks the way through short labels, numbered steps and a thin line under the current page or tab. Navy night-water sections change the pace of long pages. Harbor Gold catches the light in the drawings. Sunset Coral marks the primary action.
+
+Photography still supplies the water beneath the skyline. Use tall, softly rounded panels for lake textures, Chicago architecture and real work on photo-led pages, including service summaries and articles. Use only approved screenshots for client work.
 
 The mood is crisp, technical and exact. The site shows its machinery instead of promising it: spec cards that name the real tools as tags, status panels written as label-and-value rows, numbered steps and large stat figures. Components are engineered and plainly labelled: solid buttons, crisp 1px borders, and labels that say exactly what happens. The spacing is measured. Sections breathe on a 96px rhythm inside a 1200px container, while the content inside them stays specific.
 
@@ -339,12 +343,13 @@ Surfaces stay flat and bordered until touched. Shadows are tinted navy. Motion s
 - One coral signal: Sunset Coral with a Lake Navy label marks every primary action.
 - Two voices: Manrope names and directs; Source Sans 3 is for reading and typing.
 - Flat surfaces with Lake Mist borders; navy-tinted shadows appear only when something floats or is touched.
-- Tall photo panels with 28px corners, showing lake water, Chicago architecture and real work.
+- The Chicago skyline and harbor light frame the homepage. Service covers pair a single symbol with a gold sun and compass ticks.
+- Photo panels have 28px corners at page scale and 20px corners in tabs and asides.
 - One decelerating motion curve, no bounce, and reduced motion honoured.
 
 ## Colors
 
-The palette follows a water-texture progression, from Lake Navy through Deep Water and Current Teal to Lake Mist and Foam White. Sunset Coral is the single warm signal.
+The palette runs from Lake Navy through Deep Water and Current Teal to Lake Mist and Foam White. Sunset Coral is the single action colour.
 
 ### Primary
 - **Lake Navy** (#082A3A): the system's ink.
@@ -389,7 +394,7 @@ The palette follows a water-texture progression, from Lake Navy through Deep Wat
 - **Harbor Gold** (#D5A33A): warnings and notes.
   - Gold 700 (#8A6414) on Gold 100 (#F7EDD6) for inline notes and the sample-content banner.
   - The same pair colours the growth cover's paper and title.
-  - Gold is a status colour, never an action.
+  - In illustrations, Harbor Gold supplies the sun. Keep it off actions.
 - **Coral 700** (#B8392B): errors.
   - Coral 700 on Coral 100 (#FDE7E3) for field errors and the form error banner.
   - On navy, errors use Coral 300 (#F7A196).
@@ -471,7 +476,7 @@ The page is a single 1200px column, padded clamp(20px, 4vw, 40px) at the sides. 
 - A split's checklist runs two columns only while each column (at least 250px) holds an item on one line; narrower, it runs one column.
 
 **Splits:**
-- **Hero:** asymmetric split (left 46% copy beside 54% photo) with a 56px gap, and an optional "Built on" strip 48px below them. The home page uses the wave layout instead (see Wave Hero), where the strip's tags become its tools line. It stacks at 900px, with a 340px photo. Stacked, the strip comes straight after the buttons and the photo closes the hero.
+- **Hero:** the [illustrated home page](#illustrated-home-page) opens with the skyline. A different image on the home wave hero uses the [photo layout](#wave-hero) with a tools line. The panel hero pairs 46% copy with 54% photo across a 56px gap, with an optional "Built on" strip 48px below. At 900px the strip follows the buttons and a 340px photo closes the stack.
 - **About split:** 1.1fr copy beside a 0.9fr photo, with a 64px gap. When the photo leads, it moves to the left, but only while the two sit side by side. It stacks at 960px with the copy and its button first, then the photo in a 4:5 frame up to 400px wide, sized for the founder's portrait. Its paragraphs cap at 65ch, so the stacked copy keeps a readable measure. An uploaded photo crops around its upper centre, where a face sits.
 - **Service tabs:** 1.05fr copy beside a 1fr photo, with a 56px gap. At 760px and below, a labelled native service selector replaces the tab strip.
 - **Consultation summary:** the explanation and action precede the photo in reading order. At 900px and below the photo follows the summary at 240px tall; the form comes before preparation material.
@@ -766,7 +771,7 @@ The band above the footer, on every page, where a visitor can talk with Alex, La
 ### Alex Invitations
 Short offers of Alex, placed where a visitor is already deciding. Each loads Alex's call controls in the Assistant Band and moves there; the visitor still chooses "Start voice call". Every invitation sits beside a written route, and the written route comes first.
 - **Voice box:** a Teal 50 box with 14px corners and 16px × 20px padding (16px all round on phones), holding an outline button with the phone icon. The button runs full width on phones.
-  - Under the project form's intro on /contact: "Draft a message with Alex".
+  - Under the project form's intro on /contact: "Draft a message with Alex" (omitted while the Enquiry chooser is shown above the form; shown on direct links and pages without the chooser).
   - Under the consultation form's intro on /consultation: "Prefer to pick a time now?", then "Check availability with Alex".
   - 32px under the home page's four starting points: "I’m not sure what I need yet." in the label type on its own line, "Start with a question for our AI assistant.", then "Ask Alex where to start".
 - **Beside a link:** in the Growth section of /services, a go link ("Write about your goals") and an outline "Explore growth options with Alex". The hosting page's E-commerce panel offers the go link alone ("Tell us about your store").
@@ -776,11 +781,19 @@ Short offers of Alex, placed where a visitor is already deciding. Each loads Ale
 - **Rank:** outline buttons with the phone icon, never coral. Coral stays with the written route.
 - **Hidden** without JavaScript (the voice box), after the form is sent, while an Alex draft is under review, and in print.
 
+### Enquiry chooser
+
+The general `/contact` page can start with a `lf_service_tabs` block anchored at `contact-options` above the existing project form. Use the three CMS entries `message`, `consultation` and `alex`. Pages without that block retain their existing layout.
+
+- Select **Send a message** by default. Keep the project form on the same page at `#enquiry`. Service links, form errors and confirmation links go directly to the form. Consultation requests use `/consultation#enquiry` and arrange a time by email.
+- Use three full-width radio labels divided by teal rules. The selected row has a pale teal background and a filled radio. The illustration and next action sit alongside the choices, then below them at 760px and narrower.
+- Changing the selection only changes the explanation. Keep the recording notice and written alternative with Alex. The outline phone button opens the existing controls. The visitor starts the call separately. Without JavaScript, offer both written routes.
+
 ### Mobile Contact Bar
 Two contact actions fixed to the bottom of a phone's screen, for long reading stretches away from other contact actions. It runs on /services, /hosting, the home page and blog articles, and never for signed-in editors.
 - **Bar:** a `nav` labelled "Contact options", on Foam White with a 1px Lake Mist rule along its top and 12px padding plus the safe-area insets. It sits just under the header in the stacking order (99).
 - **Actions:** two equal columns, 8px apart: a small coral "Message Henry" with a trailing arrow, and a small outline "Talk with Alex" with the phone icon. Each is at least 44px tall with 8px padding; a long label wraps, centred and balanced, and the button grows.
-- **When it shows:** only at 760px wide and below, on screens taller than 480px, once the page intro has scrolled under the header. It hides while another contact action, a form, the Assistant Band or the footer is in view; while a field has focus or the page is zoomed; while the menu, search or a dialog is open; during a call or chat; and whenever it would take more than a quarter of the screen.
+- **When it shows:** only at 760px wide and below, on screens taller than 480px, once the page intro has scrolled under the header. Hide it while a service cover's primary button, another contact action, a form, the Assistant Band or the footer is in view. It also hides during a call or chat, when a field has focus, when the page is zoomed, when a menu, search or dialog is open, or when it would take more than a quarter of the screen.
 - **Context:** "Message Henry" links to `/contact?service=…#enquiry` for the cover, section or panel most in view. A growth section or cover selects marketing; the hosting page's E-commerce panel selects WordPress with the store hint; an apps section or cover selects hosting with the app hint; a blog article selects its own service. "Talk with Alex" carries the same service to Alex.
 - **Focus:** while keyboard focus is on a control elsewhere on the screen, the bar stays hidden, so it never covers the focused control. Once focus is inside the bar, the bar stays put.
 - **Without JavaScript** it stays hidden; the page's links and both written forms remain. Scrolling never loads Alex.
@@ -822,9 +835,12 @@ The front page pairs a daytime view of the Chicago skyline with an evening view 
 - **Scrolling.** The sailboat and wake cross the water while the clouds, birds and compass move with the page. Scrolling back reverses the movement. The day and night switch retains its own state.
 - **Starting points.** The home `services` columns pair each service glyph with a small illustration. A new glyph gets the plain dotted disc. All four links remain direct and keyboard accessible. Hover or focus separates the windows, turns the orbit, spreads the stack or raises the growth arrow. The links stay put. The drawings assemble as they enter view. With the four standard services present, selecting a drawing opens its [illustrated cover](docs/illustration-motion.md). **All four** or Escape returns focus to the drawing. The routes are phrased as the visitor's own questions, such as "Who can look after my app?", and an Alex invitation follows them (see Alex Invitations).
 - **Service covers.** Each starting point opens a cover that fills the screen under the header on its own paper: Teal 50 for websites, Seafoam 100 for WordPress, Lake Navy for apps and Gold 100 for growth. Its title, in Manrope 800 at clamp(44px, min(5vw, 8svh), 76px) with 1.06 leading and −0.048em tracking, sets its first line in the cover's ink and the rest in its emphasis colour: Teal 600, Seafoam 700, Foam Aqua or Gold 700. Up to 32ch of Source Sans 3 at clamp(19px, 1.6vw, 24px) follows, then the starting point's own action as a large coral button. The drawing sits beside the copy in a square plate on a compass dial.
+  - Use the complete square prints in [src/covers](src/covers) at full plate size. Websites pairs a browser and phone with a shared wave. WordPress care uses a life ring and one check. App hosting puts code on three layers. Growth has three rising bars and one arrow. Keep the gold sun and clear space around each symbol.
+  - Each print includes its own compass. Only the 24 ticks turn with scrolling. The north pointer, sun and symbol stay upright. Leave the compact glyphs in the grid and omit extra rings, crosshairs and orbits on the covers.
   - A head row carries the index ("Service 01 / 04", uppercase at 13px after a 34px rule) and **All four**. A foot row carries shortcuts to Hosting and the consultation, a "Next · …" caption, and the previous and next buttons: 46px circles, the next one filled with the ink. Both rows are ruled off in the cover's line colour.
   - Focus is a 3px outline in the cover's ink, 4px out.
   - At 760px and below the drawing moves above the copy, the title drops to clamp(34px, 9.5vw, 50px), the copy drops to 18px and the caption beside the buttons goes.
+  - On short portrait phones the plate can shrink to 112px to leave room for the primary action. Keep the type and button sizes. Let the page grow for longer copy or enlarged text.
   - From 1081 × 700px, with a fine pointer that hovers, the sheets pin under the header and stack as the page scrolls. Keyboard focus unpins them, so a focused control never sits under the next sheet. Touch, reduced motion and forced colours keep them in normal flow.
   - The covers are built by script. Without JavaScript, and in print, the four starting points stand as they are.
 - **Founder.** The light, photo-free home `about` block uses `HarborLight.astro` alongside the founder's introduction. Its beam and reflection move together as the page scrolls past. At 900px and below the smaller illustration follows the text. Other light splits retain the curl.
@@ -832,7 +848,7 @@ The front page pairs a daytime view of the Chicago skyline with an evening view 
 - **Reduced motion.** Keep the full day and night drawings, switch labels, menu states and focus indicators. Changes are immediate. Omit the pointer effects, entrance, scroll effects, cover transitions and stacking.
 
 ### Wave Hero
-The hero block's "wave" layout, for the home page: the copy beside a photo that runs to the page's right edge behind a wave. The rounded photo panel stays the default.
+The wave layout places the copy beside a photo that runs to the page's right edge behind a wave. On the home page, a leading wave hero with the bundled `ripple` image uses the illustrated skyline described above. An uploaded or different bundled photo uses this layout. The rounded photo panel stays the default for a plain hero.
 - **Grid:** four tracks, outside the container: minmax(pad, 1fr), minmax(0, 540px), minmax(0, 580px), minmax(pad, 1fr). The copy sits in track 2 and the photo spans tracks 3–4, straight under the header.
 - **Copy, in reading order:** the eyebrow list, the Display headline, the lead (capped at 34em), the button pair with its note, an optional goal sentence, and the tools line. It's a column with 24px gaps, padded 64px 32px 48px 0.
 - **Highlighted words:** Current Teal. They stay on one line when they fit the headline's narrowest line (about 7em, at 320 and 901px), as "look after" does. Longer highlights wrap with the rest of the headline. A kept phrase is an inline block, not nowrap, so with enlarged text it still wraps inside itself rather than running off the page.
@@ -963,6 +979,14 @@ The split form of numbered steps (its "split" layout), such as the home page's W
 - **Between the columns:** a 1px Lake Mist hairline the full height of the row, 56px from each column. At 960px and below the columns stack 40px apart and the hairline goes.
 - The section follows the light section rhythm: 96px, or 64px at 760px and below.
 - Use the split layout for one offer and its parts. Use the grid for parallel deliverables or tips.
+
+### Managed hosting introduction
+
+On `/hosting`, a first `lf_steps` block with the split layout and anchor `managed-hosting` opens the page with the harbor light on Lake Navy. Its question is the page’s H1. Foam Aqua highlights the closing phrase. At 760px and below the light moves above the copy. Shorter phone screens use a smaller light and closer spacing so the text and button keep their size.
+
+The three ongoing responsibilities use Harbor Gold icons, thin rules and a sentence each. Keep the 24/7 claim specific to automated monitoring and alerts. Henry is the point of contact. The coral action opens the written hosting enquiry. The existing `#management` link still selects the Management tab.
+
+The [starter content](seed/seed.json) supplies the wording, icons and action. Existing EmDash pages retain their saved introduction until an editor replaces that first block.
 
 ### Route Rows
 The signage form of a card grid (its "rows" layout), for sending visitors down the route that fits their situation, such as the home page's "Where are you starting from?".

@@ -115,6 +115,43 @@ if (verify) test.describe("anonymous enquiry measurement", () => {
 			.toEqual(["site_move", "apps"]);
 	});
 
+	test("the contact chooser and managed hosting intro report their own placements", async ({ page }) => {
+		const rows = await watch(page);
+		await page.setViewportSize({ width: 1440, height: 960 });
+		await page.goto("/contact");
+		await page.waitForLoadState("networkidle");
+		await page.evaluate(() => document.addEventListener("click", e => {
+			if ((e.target as Element).closest("a")) e.preventDefault();
+		}));
+		await page.locator("#reply-message a").click();
+		await page.getByRole("radio", { name: /Request a consultation/ }).check();
+		await page.locator("#reply-consultation a").click();
+		await page.getByRole("radio", { name: /Talk with Alex/ }).check();
+		await page.locator("#reply-alex [data-alex-trigger]").click();
+		await expect.poll(() => rows.filter(([action]) => action === "alex_opened").length).toBe(1);
+		await page.locator("[data-header] .lfw-alex-trigger").click();
+		await page.locator("#reply-alex [data-alex-trigger]").click();
+		await page.locator("elevenlabs-convai").evaluate(el => {
+			el.dispatchEvent(new CustomEvent("elevenlabs-convai:call", { detail: { config: {} } }));
+		});
+		await expect.poll(() => rows.some(([action]) => action === "call_started")).toBe(true);
+		expect(rows).toContainEqual(["cta_selected", "contact", "chooser", "write", "desktop"]);
+		expect(rows).toContainEqual(["cta_selected", "contact", "chooser", "meet", "desktop"]);
+		expect(rows).toContainEqual(["cta_selected", "contact", "chooser", "alex", "desktop"]);
+		expect(rows.filter(([action, , place, route]) => action === "cta_selected" && place === "chooser" && route === "alex")).toHaveLength(1);
+		expect(rows).toContainEqual(["alex_opened", "contact", "chooser", "alex", "desktop"]);
+		expect(rows).toContainEqual(["call_started", "contact", "chooser", "alex", "desktop"]);
+		await page.goto("/hosting");
+		await page.waitForLoadState("networkidle");
+		await page.evaluate(() => document.addEventListener("click", e => {
+			if ((e.target as Element).closest("a")) e.preventDefault();
+		}));
+		await page.locator("#managed-hosting a").click();
+		await expect.poll(() => rows.some(([action, p, place]) => action === "cta_selected" && p === "hosting" && place === "hosting")).toBe(true);
+		expect(rows).toContainEqual(["cta_selected", "hosting", "hosting", "write", "desktop"]);
+		expect(rows.some(([, , place]) => place === "other")).toBe(false);
+	});
+
 	test("a call, connection, review click, prefill and personal edit are distinct steps", async ({ page }) => {
 		const rows = await watch(page);
 		await page.goto("/contact?service=wordpress#enquiry");

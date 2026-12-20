@@ -6,8 +6,8 @@ import Icon from "./Icon.astro";
 {/* Keep these styles off pages that do not render this component. */}
 <style is:inline set:html={styles}></style>
 
-{/* One inert pattern. The selected page supplies the art, copy and sanitized
-    destinations. Without JS the named fragments land on the original cards. */}
+{/* One inert pattern. The cards supply the copy and sanitized destinations.
+    Without JS the named fragments land on the original cards. */}
 <template data-covers>
 	<button type="button" class="cover-open">
 		<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -34,30 +34,7 @@ import Icon from "./Icon.astro";
 						<Icon name="arrow-right" size={20} class="lf-btn__icon-r"/>
 					</a>
 				</div>
-				<div class="cover-plate" aria-hidden="true">
-					<svg class="cover-chart" viewBox="0 0 520 520" fill="none" stroke="currentColor" focusable="false">
-						<circle cx="260" cy="260" r="225" class="cover-sky" />
-						<circle cx="260" cy="260" r="201" stroke-dasharray="1 6" stroke-width="2"/>
-						<path d="M19 260h482M260 26v472" stroke-dasharray="5 7"/>
-						<path d="M48 139h424M48 381h424" opacity=".4"/>
-						<g class="cover-orbit">
-							<ellipse cx="260" cy="260" rx="250" ry="127" stroke-width="1.5"/>
-							<circle cx="10" cy="260" r="5" fill="currentColor" />
-						</g>
-						<path class="cover-north" d="M260 1l-8 24 8-4 8 4Z" />
-						<path d="M18 260h57m370 0h57M260 458v46M95 90h14m-7-7v14m311 318h14m-7-7v14" stroke-width="2"/>
-					</svg>
-					{/* The rotating scale needs its own surface. Otherwise WebKit
-					    repaints the entire chart every time the dial turns. */}
-					<div class="cover-compass">
-						<svg class="cover-dial" viewBox="0 0 520 520" fill="none" stroke="currentColor" focusable="false">
-							<circle cx="260" cy="260" r="244" stroke-dasharray="1.5 11.2758" stroke-width="6"/>
-							<circle cx="260" cy="260" r="244" stroke-dasharray="2 61.879" stroke-width="15"/>
-							<circle cx="260" cy="35" r="10" fill="var(--harbor-gold)" stroke="var(--lake-navy)" stroke-width="2"/>
-							<path d="M260 17v36m-18-18h36" stroke="var(--lake-navy)" stroke-width="1.6"/>
-						</svg>
-					</div>
-				</div>
+				<div class="cover-plate" aria-hidden="true"></div>
 			</div>
 			<div class="cover-foot">
 				<div class="cover-shortcuts"></div>

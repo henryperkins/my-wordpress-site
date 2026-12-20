@@ -77,7 +77,7 @@ test("editorial changes, redirected links, other paths and block versions win ov
 	for (const item of [{ label: "Meet Henry", url: "/consultation#enquiry" }, { label: copy.previous.consultation, url: "/different" }]) {
 		assert.deepEqual(enquiryAction(item), item);
 	}
-	const altered = { ...blocks("contact")[0], headline: "An editor’s title", lead: "New lead", success_text: "Updated instructions" };
+	const altered = { ...blocks("contact").find(block => block._key === "contact-form"), headline: "An editor’s title", lead: "New lead", success_text: "Updated instructions" };
 	const [form] = enquiryBlocks("/contact/", [altered]);
 	assert.deepEqual(projectIntroductions(form).general, [altered.headline, altered.lead]);
 	assert.equal(form.success_text, altered.success_text);
