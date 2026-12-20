@@ -1,15 +1,24 @@
 import { expect, test } from "@playwright/test";
 
 test("homepage enquiries navigate directly without speculative Worker requests", async ({ page }) => {
+	const prefetches: string[] = [];
+	page.on("request", request => {
+		if (request.headers()["sec-purpose"]?.includes("prefetch")) prefetches.push(request.url());
+	});
 	const response = await page.goto("/");
-	// A missing header allows the edge to inject a rule for every link.
-	expect(await response!.headerValue("speculation-rules")).toBe("");
+	// A missing or empty header allows the edge to inject a rule for every link.
+	expect(await response!.headerValue("speculation-rules")).toBe('"/home-speculation.json"');
+	const rules = await page.request.get("/home-speculation.json");
+	expect(rules.status()).toBe(200);
+	expect(rules.headers()["content-type"]).toMatch(/^application\/speculationrules\+json\b/);
+	expect(await rules.json()).toEqual({ prefetch: [] });
 	const project = page.locator('.lfw-cover a[href="/contact#enquiry"]');
 	await project.hover();
 	const navigation = page.waitForResponse(r => r.request().isNavigationRequest() && new URL(r.url()).pathname === "/contact");
 	await project.click();
 	expect((await navigation).status()).toBe(200);
 	await expect(page.locator('#enquiry form input[name="name"]')).toBeVisible();
+	expect(prefetches).toEqual([]);
 });
 
 test("header links, tabs, homepage prints and Services icons keep their distinct scales", async ({ page }) => {
