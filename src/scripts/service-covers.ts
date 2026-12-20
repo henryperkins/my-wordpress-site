@@ -66,7 +66,7 @@ export function enableCovers(pattern: HTMLTemplateElement) {
 			else page.querySelector("p")!.remove();
 			// A voice invitation has its own outline button. Its written fallback
 			// takes the primary slot, just like an ordinary card destination.
-			const written = card.querySelector<HTMLAnchorElement>(".lfw-path__go:not([data-alex-trigger]), [data-alex-fallback]");
+			const written = card.querySelector<HTMLAnchorElement>(".lfw-path__go:not([data-alex-trigger]), [data-alex-fallback] > a");
 			const voice = card.querySelector<HTMLAnchorElement>("[data-alex-trigger]");
 			const primary = page.querySelector<HTMLAnchorElement>(".cover-actions a")!;
 			const alex = page.querySelector<HTMLAnchorElement>("[data-alex-trigger]")!;
