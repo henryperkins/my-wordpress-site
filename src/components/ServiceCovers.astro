@@ -1,5 +1,6 @@
 ---
 import styles from "../styles/service-covers.css?inline";
+import AlexTrigger from "./AlexTrigger.astro";
 import Icon from "./Icon.astro";
 ---
 
@@ -29,10 +30,13 @@ import Icon from "./Icon.astro";
 				<div class="cover-copy">
 					<h2 tabindex="-1"></h2>
 					<p></p>
-					<a class="lf-btn lf-btn--lg">
-						<span class="lf-btn__label"></span>
-						<Icon name="arrow-right" size={20} class="lf-btn__icon-r"/>
-					</a>
+					<div class="cover-actions">
+						<a class="lf-btn lf-btn--lg">
+							<span class="lf-btn__label"></span>
+							<Icon name="arrow-right" size={20} class="lf-btn__icon-r"/>
+						</a>
+						<AlexTrigger size="lg" />
+					</div>
 				</div>
 				<div class="cover-plate" aria-hidden="true"></div>
 			</div>

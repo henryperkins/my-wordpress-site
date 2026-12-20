@@ -25,6 +25,9 @@ const seo = page
 		})
 	: null;
 
+// An empty list overrides Speed Brain's catch-all rule. Cloudflare refuses
+// speculative requests to Worker routes, including both enquiry pages.
+Astro.response.headers.set("Speculation-Rules", "");
 await cachePage(Astro);
 ---
 

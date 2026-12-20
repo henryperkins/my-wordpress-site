@@ -96,6 +96,11 @@ typography:
     fontSize: "15px"
     fontWeight: 600
     lineHeight: 1.2
+  nav-link:
+    fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "15px"
+    fontWeight: 700
+    lineHeight: 1
   button:
     fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif"
     fontSize: "15px"
@@ -113,6 +118,16 @@ typography:
     fontSize: "18px"
     fontWeight: 400
     lineHeight: 1.5
+  home-lead-sm:
+    fontFamily: "Source Sans 3, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "18px"
+    fontWeight: 400
+    lineHeight: 1.55
+  home-lead-compact:
+    fontFamily: "Source Sans 3, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "18px"
+    fontWeight: 400
+    lineHeight: 1.45
   card-text:
     fontFamily: "Source Sans 3, ui-sans-serif, system-ui, sans-serif"
     fontSize: "16px"
@@ -144,6 +159,12 @@ typography:
     fontSize: "16px"
     fontWeight: 700
     lineHeight: 1
+    letterSpacing: "0.005em"
+  home-button:
+    fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "16px"
+    fontWeight: 700
+    lineHeight: 1.25
     letterSpacing: "0.005em"
   micro-lg:
     fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif"
@@ -231,6 +252,14 @@ components:
     typography: "{typography.button-lg}"
     padding: "0 26px"
     height: "52px"
+  home-button:
+    typography: "{typography.home-button}"
+    padding: "14px 26px"
+    height: "52px"
+  home-button-compact:
+    typography: "{typography.home-button}"
+    padding: "10px 26px"
+    height: "48px"
   button-sm:
     typography: "{typography.button-sm}"
     rounded: "{rounded.sm}"
@@ -273,9 +302,17 @@ components:
     textColor: "{colors.deep-water}"
     rounded: "{rounded.tile}"
     size: "48px"
+  route-print:
+    size: "clamp(80px, 10vw, 128px)"
+  route-print-sm:
+    size: "clamp(64px, 21vw, 96px)"
+  growth-cover-actions:
+    backgroundColor: "{colors.gold-100}"
+    textColor: "{colors.lake-navy}"
+    typography: "{typography.home-button}"
   nav-link:
     textColor: "{colors.lake-navy}"
-    typography: "{typography.label}"
+    typography: "{typography.nav-link}"
     rounded: "{rounded.md}"
     padding: "0 14px"
     height: "40px"
@@ -454,7 +491,8 @@ The palette runs from Lake Navy through Deep Water and Current Teal to Lake Mist
   - A word longer than its column, such as a domain name, a URL or an email address, breaks rather than overflowing. This covers headings, paragraphs, checklists, status values and wrapped button labels. Status labels keep whole words; their values give way.
 - **Body small** (400, 15px, 1.5): footer lists, spec rows and meta lines.
 - **Caption** (400, 13px, 1.4): the footer base row and post meta. Field hints and errors use it at 14px.
-- **Label** (Manrope, 600, 15px, 1.2): nav links and tabs. Field labels and table-of-contents links use it at 14px.
+- **Navigation** uses Manrope 700 at 15px with line height 1 for desktop header links and menu triggers (`--type-nav-link`).
+- **Label** uses Manrope 600 at 15px with line height 1.2 for tabs. Field labels and table-of-contents links use it at 14px.
 - **Button** (Manrope, 700, 15px, 1, 0.005em): 14px on small buttons and 16px on large ones (the `button-sm` and `button-lg` steps).
 - **Eyebrow** (Manrope, 700, 13px, 0.24em, uppercase): section wayfinding.
   - Lists of eyebrow items tighten to 0.16em.
@@ -582,7 +620,7 @@ Components are engineered and plainly labelled. Every control looks built rather
 - **Shape:** gently squared corners (8px, or 6px on small buttons).
 - **Primary:** Sunset Coral with a Lake Navy label.
   - Manrope 700 at 15px, 44px tall, with 20px sides.
-  - Large: 52px tall, 26px sides, 16px text.
+  - Large buttons use a 52px target, 26px sides and 16px text. The [illustrated homepage](#illustrated-home-page) has a 48px variant for short, narrow phones.
   - Small: 36px tall, 14px sides, 14px text.
   - The trailing arrow slides 3px right on hover.
 - **Hover, focus, press, disabled:**
@@ -593,7 +631,7 @@ Components are engineered and plainly labelled. Every control looks built rather
 - **Secondary:** Lake Navy with a Foam White label, turning Deep Water on hover.
   - It's the side action in a section head.
   - On night-water it inverts: Foam White with a navy label.
-- **Outline:** transparent, with a 1.5px Deep Water border and label (Foam White on night-water), and a teal wash on hover. It's the partner to a primary button on light grounds, and on night-water in the closing invitation. With the phone icon, it marks every entry point to Alex.
+- **Outline buttons** pair a transparent fill with a 1.5px Deep Water border and label, turning to a teal wash on hover. Use Foam White on night-water. When a button opens Alex, include the phone icon. The compact Growth card and mobile menu use plain links.
 - **Ghost:** transparent, with Deep Water text (Foam Aqua on night). It's the secondary action in night sections over a photograph, including the photo CTA band.
 - **Link:** a label with a 1.5px underline at 35% opacity that fills in on hover, plus a trailing arrow. It's used for "Learn more" on cards.
   - Stretched over a route row or a card, it doesn't drop 1px when pressed. The drop is a transform, which would shrink the stretched target to the link itself in the middle of a click.
@@ -604,7 +642,7 @@ Components are engineered and plainly labelled. Every control looks built rather
 - **Icon buttons:** 40px squares with 8px corners, transparent, with a teal wash on hover.
   - The outline version adds a Lake Mist border. The mobile menu button is 44px tall and wide enough for both the label and icon.
 - **Pairs on phones:** at 480px and below, a stacked primary and its partner run full width, so the two read as one decision. In the CTA band this starts at 560px, because a ghost partner that wraps under its coral button would sit indented by its own padding. The hero's pair also stacks full width from 901 to 1080px, where its copy column is too narrow for both large buttons side by side. The wave hero's pair stacks from 901 to 1000px instead, as do the home cover's actions (see Illustrated home page).
-- **Long labels:** a label too long for its line wraps inside its button, centred, and the button grows from its 44px or 52px minimum. This holds at any width for button pairs and the button beside a section heading. Link-style actions in route rows and cards wrap the same way, with the arrow at the end.
+- **Long labels** wrap and stay centred as the button grows from its minimum height. This holds at any width for button pairs and the button beside a section heading. Link-style actions in route rows and cards wrap the same way, with the arrow at the end.
 - **Note under a pair:** a line or two that answers the question before the click, such as "Not sure what you need? Your first consultation is free. Either way, we reply by email."
   - Body small (15px) in Ink 500, or Text inverse muted on night-water, capped at 52ch.
   - It takes its own line 12px under the buttons, inside the same group.
@@ -779,7 +817,7 @@ Short offers of Alex, placed where a visitor is already deciding. Each loads Ale
 - **In an action pair:** a secondary action that points at `#talk-with-alex` becomes an outline Alex trigger with the phone icon, such as the performance tab's "Talk through the slowdown with Alex".
 - **Anatomy:** a wrapping row, 12px between rows and 24px across. A sentence, when there is one, is body small and takes at least 32ch before the button wraps under it. Buttons and go links keep a 44px target, and long labels wrap inside the button.
 - **Labels** say what Alex will help with, in sentence case, ending "with Alex" where they can.
-- **Rank:** outline buttons with the phone icon, never coral. Coral stays with the written route.
+- **Put the written option first.** Reserve coral for the written action. Alex uses an outline button with a phone icon or a plain link. The Growth cover pairs “Write about your goals” with “Ask Alex about growth”.
 - **Hidden** without JavaScript (the voice box), after the form is sent, while an Alex draft is under review, and in print.
 
 ### Enquiry chooser
@@ -830,18 +868,22 @@ The front page pairs a daytime view of the Chicago skyline with an evening view 
 
 - **Cover.** On `/`, a leading wave hero using the bundled `ripple` photo renders `LakePrint.astro`. The lake is a crop of that responsive image. SVG supplies the shoreline, sailboat and chart markings. A fine paper texture spans the cover. The headline uses the display face at 1.06 leading with Teal 600 emphasis. The following section starts 64px below the cover, or 40px on stacked screens.
 - **Actions.** The cover's copy ends in three actions, the written route first: a large coral "Send Henry a message" to the project form, a large outline "Talk with Alex" with the phone icon, and, on a line of its own, a go link to the free consultation ("Request a free consultation with Henry") in body small with a 44px target. The buttons sit 16px apart and the rows 8px apart. From 901 to 1000px, and at 480px and below, the buttons stack full width; at 480px and below the link centres under them. The note joins the end of the lead, because it introduces Alex, and it's hidden without JavaScript, where Alex isn't offered. The cover needs both destinations, `/contact#enquiry` and `/consultation#enquiry`; with any other links it keeps the ordinary button pair and note.
+  - **Hero buttons** start at 52px tall with 14px vertical padding and 16px Manrope at 1.25 line height. They grow when labels wrap. At 600px wide and below, the lead uses 18px Source Sans 3 at 1.55.
+  - **Compact phones.** When the viewport is at most 359px wide **and** at most 600px tall, the buttons start at 48px with 10px vertical padding. Keep the 18px lead at 1.45, 12px above the copy and 8px between groups. This keeps the consultation link in view at 320 × 568. The optional System sans theme uses 1.45 lead spacing through 680px wide.
 - **Sky and windows.** WebKit draws the sky dots in one SVG image and clips the window strokes to the existing building outlines. This keeps small repeating patterns consistent between paints. The other tested browsers use the original SVG tiles. The colors, positions, lake photo and day/night controls stay the same.
 - **Reading order.** Copy and its actions come first in the document. At 900px and below the drawing stacks above the copy, unless the screen is at most 740px tall, when it follows the offer. The artwork scales down on short phones and tablets to keep the actions visible, consultation link included. On compact screens with the art above the copy, the gaps shrink by up to 24px in total to keep the actions in view. At 390 × 844px it retains the original spacing and 31svh width. A different photo or an uploaded image restores the wave layout described below.
 - **Day and night.** At 901px and wider the boat enters once over 640ms, the wake over 480ms and the compass ring over 360ms. Stacked artwork starts at rest. A mouse or pen turns the compass needle and shifts the boat and clouds. Tapping the print or pressing Enter or Space on its button changes the light over Chicago. The skyline lights up over 820ms and returns to day in 640ms. The choice is local to this illustration. Without JavaScript, the day print stands alone.
 - **Scrolling.** The sailboat and wake cross the water while the clouds, birds and compass move with the page. Scrolling back reverses the movement. The day and night switch retains its own state.
 - **Starting points.** The home `services` columns pair each service glyph with a small illustration. A new glyph gets the plain dotted disc. All four links remain direct and keyboard accessible. Hover or focus separates the windows, turns the orbit, spreads the stack or raises the growth arrow. The links stay put. The drawings assemble as they enter view. With the four standard services present, selecting a drawing opens its [illustrated cover](docs/illustration-motion.md). **All four** or Escape returns focus to the drawing. The routes are phrased as the visitor's own questions, such as "Who can look after my app?", and an Alex invitation follows them (see Alex Invitations).
-- **Service covers.** Each starting point opens a cover that fills the screen under the header on its own paper: Teal 50 for websites, Seafoam 100 for WordPress, Lake Navy for apps and Gold 100 for growth. Its title, in Manrope 800 at clamp(44px, min(5vw, 8svh), 76px) with 1.06 leading and −0.048em tracking, sets its first line in the cover's ink and the rest in its emphasis colour: Teal 600, Seafoam 700, Foam Aqua or Gold 700. Up to 32ch of Source Sans 3 at clamp(19px, 1.6vw, 24px) follows, then the starting point's own action as a large coral button. The drawing sits beside the copy in a square plate on a compass dial.
+  - **Illustrated columns.** The homepage uses the [Route Columns](#route-columns) grid with larger drawings and no coloured disc behind them. Each drawing measures `clamp(80px, 10vw, 128px)` with 20px to the copy. At 600px wide and below, use `clamp(64px, 21vw, 96px)` and a 12px gap. Align the copy to the top of the drawing at every width.
+- **Service covers.** Each cover fills the screen under the header. Websites uses Teal 50 paper, WordPress uses Seafoam 100, apps use Lake Navy and Growth uses Gold 100. The title uses Manrope 800 at clamp(44px, min(5vw, 8svh), 76px) with 1.06 leading and −0.048em tracking. Its first line uses the cover’s ink. The remaining lines use Teal 600, Seafoam 700, Foam Aqua or Gold 700 respectively. The description uses Source Sans 3 at clamp(19px, 1.6vw, 24px) up to 32ch wide. The drawing sits beside the copy in a square plate on a compass dial.
+  - **Actions.** Use a large coral arrow button for the service or written enquiry. When the card invites a visitor to talk with Alex, put its written alternative first and the outline phone button second. Both buttons have 24px side padding with 12px between them. They wrap as space requires and stack at full width through 480px. On Growth, “Write about your goals” opens the form with Digital Marketing selected. “Ask Alex about growth” opens the call controls. The compact grid keeps its direct link and offers the written route without JavaScript.
   - Use the complete square prints in [src/covers](src/covers) at full plate size. Websites pairs a browser and phone with a shared wave. WordPress care uses a life ring and one check. App hosting puts code on three layers. Growth has three rising bars and one arrow. Keep the gold sun and clear space around each symbol.
   - Each print includes its own compass. Only the 24 ticks turn with scrolling. The north pointer, sun and symbol stay upright. Leave the compact glyphs in the grid and omit extra rings, crosshairs and orbits on the covers.
   - A head row carries the index ("Service 01 / 04", uppercase at 13px after a 34px rule) and **All four**. A foot row carries shortcuts to Hosting and the consultation, a "Next · …" caption, and the previous and next buttons: 46px circles, the next one filled with the ink. Both rows are ruled off in the cover's line colour.
   - Focus is a 3px outline in the cover's ink, 4px out.
   - At 760px and below the drawing moves above the copy, the title drops to clamp(34px, 9.5vw, 50px), the copy drops to 18px and the caption beside the buttons goes.
-  - On short portrait phones the plate can shrink to 112px to leave room for the primary action. Keep the type and button sizes. Let the page grow for longer copy or enlarged text.
+  - On short portrait phones the plate can shrink to 112px to leave room for the actions. A cover with two buttons tightens the gaps at heights up to 740px. Through 630px tall it uses a 32px title, 18px copy at 1.4 and 8px gaps to keep both 52px buttons visible at 320 × 568. Let the page grow for longer copy or enlarged text.
   - From 1081 × 700px, with a fine pointer that hovers, the sheets pin under the header and stack as the page scrolls. Keyboard focus unpins them, so a focused control never sits under the next sheet. Touch, reduced motion and forced colours keep them in normal flow.
   - The covers are built by script. Without JavaScript, and in print, the four starting points stand as they are.
 - **Founder.** The light, photo-free home `about` block uses `HarborLight.astro` alongside the founder's introduction. Its beam and reflection move together as the page scrolls past. At 900px and below the smaller illustration follows the text. Other light splits retain the curl.
@@ -990,7 +1032,7 @@ The three ongoing responsibilities use Harbor Gold icons, thin rules and a sente
 The [starter content](seed/seed.json) supplies the wording, icons and action. Existing EmDash pages retain their saved introduction until an editor replaces that first block.
 
 ### Route Rows
-The signage form of a card grid (its "rows" layout), for sending visitors down the route that fits their situation, such as the home page's "Where are you starting from?".
+The “rows” layout of a card grid helps visitors choose a route that fits their situation.
 - **Anatomy, left to right:** a 48px icon tile, an H4 title naming the situation, one or two sentences of card text, and a link-style action naming where it goes, with a trailing arrow.
 - **Rules, not boxes:** each row sits under a 2px Lake Mist rule, and the list closes with one. The rows share one set of columns (CSS subgrid), so titles, text and actions line up down the list. Actions align right.
 - **The whole row is the target:** the action stretches over its row, so a tap anywhere follows it, while its accessible name stays the short destination ("Move your site to us"). On hover the row's rule turns Current Teal, the title Deep Water, and the arrow slides 3px; keyboard focus rings the whole row.
@@ -998,16 +1040,16 @@ The signage form of a card grid (its "rows" layout), for sending visitors down t
 - Use rows when each item is a different route the visitor chooses between and there are more than a few. Use columns for a short set that opens a page (see Route Columns), and cards for a set of comparable things.
 
 ### Route Columns
-The starting-points form of a card grid (its "columns" layout), such as the home page's "Where are you starting from?". Each route names a situation the visitor recognises and the way in.
+The “columns” layout of a card grid names a situation the visitor recognises and gives them a way in. The heading on Services is “Where are you starting from?” and the homepage asks “Does any of this sound familiar?”
 - **Head:** a 44 × 2px Current Teal rule with rounded ends over the H2, 20px apart. The head sits 48px above the routes (32px at 760px and below).
   - An eyebrow, when set, replaces the rule; it brings its own 28px rule.
   - A lead, when set, follows the H2.
 - **Anatomy:** a round icon beside a column holding an H3 title, one sentence of card text and a go link.
-  - The icon is a Teal 50 circle with a Deep Water glyph: 80px with a 32px glyph. At 960px and below it's 64px with a 28px glyph, and at 760px and below 56px with a 24px glyph.
+  - On Services, the icon is a Teal 50 circle with a Deep Water glyph. Use an 80px circle with a 32px glyph. At 960px and below use 64px and 28px, and at 760px and below use 56px and 24px.
   - The title is Manrope 700 at clamp(19px, 0.5vw + 15px, 22px), with a line height of 1.25, tracked −0.01em.
   - The text is 17px at 1.5 in Ink 500, at most 40ch. The link sits 6px under it.
-  - The circle and the text are 28px apart (20px at 960px and below).
-  - The text column starts 10px down (6px at 960px and below, 2px at 760px and below) and stacks with 10px gaps.
+  - Standard circles sit 28px from the text (20px at 960px and below). The text starts 10px down (6px at 960px and below, 2px at 760px and below) and stacks with 10px gaps.
+  - The [illustrated home page](#illustrated-home-page) gives the drawings their own size, gap and top alignment. At a 390px viewport, compare the homepage’s 82px drawing and 12px gap with the Services page’s 56px circle and 20px gap.
 - **Grid:** two equal columns, filled left to right; one column at 760px and below. An odd last route sits alone in the left column.
 - **Rules, not boxes:** 1px Lake Mist hairlines split the routes and stop 16px short of every crossing.
   - A left route with a neighbour has a vertical rule along its right edge, flush with the grid's top and bottom.
@@ -1038,7 +1080,7 @@ The starting-points form of a card grid (its "columns" layout), such as the home
 - **Icons:** Lucide line glyphs.
   - A 2px stroke with round caps and joins, drawn in the current text colour.
   - 20px by default: 16px on small buttons, 18px on standard buttons, and 22–24px inside tiles.
-  - The phone glyph marks every way to reach Alex, and the send glyph a form's submit.
+  - Use the phone glyph on Alex buttons and the send glyph on form submissions. Plain text links can name Alex directly.
 - **Wave drawings** (`src/waves/`): the hero photo's edge (vertical, or horizontal once stacked), the accountability band's curl and the closing band's lines. They were drawn for the home concept and stand in until a designer redraws one canonical wave from the logo crest. They're inlined without their provenance metadata, hidden from assistive technology, and never sit behind text.
 - **The logo** uses a horizontal wave and sun with a larger wordmark in the light header. The footer keeps the illustrated crest, vertical rule and wordmark.
   - The mark is 40px in the header and 44px in the footer.

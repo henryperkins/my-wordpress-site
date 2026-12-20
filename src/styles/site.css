@@ -14,7 +14,7 @@
 .lfw-header__in{display:flex;align-items:center;gap:24px;height:var(--header-h)}
 .lfw-logo-link{display:inline-flex;border-radius:6px;text-decoration:none}
 .lfw-nav{display:flex;align-items:center;gap:4px;margin-left:auto}
-.lfw-nav a{position:relative;display:inline-flex;align-items:center;height:40px;padding:0 14px;border-radius:8px;font:600 15px/1 var(--font-display);color:var(--text-strong);text-decoration:none;transition:background-color var(--dur-fast) var(--ease-current),color var(--dur-fast) var(--ease-current)}
+.lfw-nav a{position:relative;display:inline-flex;align-items:center;height:40px;padding:0 14px;border-radius:8px;font:var(--type-nav-link);color:var(--text-strong);text-decoration:none;transition:background-color var(--dur-fast) var(--ease-current),color var(--dur-fast) var(--ease-current)}
 .lfw-nav a:hover{background:var(--action-ghost-bg-hover);color:var(--text-strong)}
 .lfw-nav a[aria-current]{color:var(--deep-water)}
 .lfw-nav a[aria-current]::after{content:"";position:absolute;left:14px;right:14px;bottom:2px;height:2px;border-radius:2px;background:var(--current-teal)}
@@ -586,7 +586,7 @@ a.lf-tag:focus-visible{outline:2px solid transparent;box-shadow:var(--ring-focus
 
 /* Header: a menu item with children (Services › SEO) opens a small panel; on mobile the children indent under their parent */
 .lfw-navgroup{position:relative;display:flex}
-.lfw-nav__btn{position:relative;display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 10px 0 14px;border:0;border-radius:8px;background:none;font:600 15px/1 var(--font-display);color:var(--text-strong);white-space:nowrap;cursor:pointer;transition:background-color var(--dur-fast) var(--ease-current),color var(--dur-fast) var(--ease-current)}
+.lfw-nav__btn{position:relative;display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 10px 0 14px;border:0;border-radius:8px;background:none;font:var(--type-nav-link);color:var(--text-strong);white-space:nowrap;cursor:pointer;transition:background-color var(--dur-fast) var(--ease-current),color var(--dur-fast) var(--ease-current)}
 .lfw-nav__btn:hover,.lfw-nav__btn[aria-expanded="true"]{background:var(--action-ghost-bg-hover)}
 .lfw-nav__btn:focus-visible{outline:2px solid transparent;box-shadow:var(--ring-focus)}
 .lfw-nav__btn>.lf-icon{color:var(--text-muted);transition:transform var(--dur-fast) var(--ease-current)}

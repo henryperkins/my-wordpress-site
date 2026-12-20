@@ -96,6 +96,22 @@ if (full) test.describe("staged contact routes", () => {
 		await expect(page.locator("[data-mobile-enquiry]")).toHaveCount(0);
 	});
 
+	test("the compact homepage buttons require both a narrow and a short screen", async ({ page }) => {
+		await page.goto("/");
+		await page.evaluate(() => document.fonts.ready);
+		const buttons = page.locator(".lfw-journey .lf-btn");
+		await expect(buttons).toHaveCount(2);
+		for (const [width, height, size, leading] of [[320,568,48,1.45], [359,600,48,1.45], [360,600,52,1.55], [320,601,52,1.55], [390,844,52,1.55]]) {
+			await page.setViewportSize({ width, height });
+			for (const button of await buttons.all()) await expect(button).toHaveCSS("height", size + "px");
+			const ratio = await page.locator(".lfw-cover .lfw-lead").evaluate(el => {
+				const style = getComputedStyle(el);
+				return parseFloat(style.lineHeight) / parseFloat(style.fontSize);
+			});
+			expect(ratio).toBeCloseTo(leading);
+		}
+	});
+
 	test("the published system fonts keep all three actions and the enlarged form example in view", async ({ page }) => {
 		await fixture(page);
 		// Model Studio can override the sample fonts independently of the build.
@@ -460,15 +476,32 @@ if (full) test.describe("staged contact routes", () => {
 		}
 	});
 
-	test("the Growth cover keeps Alex optional and carries marketing to the written form", async ({ page }) => {
+	test("the Growth cover puts the written enquiry first and keeps Alex optional", async ({ page }) => {
 		const { requests, saves } = await fixture(page);
+		await page.setViewportSize({ width: 1440, height: 900 });
 		await page.goto("/#cover-growth");
-		const action = page.locator('[data-cover="cover-growth"] .lf-btn');
-		await expect(action).toHaveText("Ask Alex about growth");
+		const cover = page.locator('[data-cover="cover-growth"]');
+		await expect(cover.locator("h2")).toBeFocused();
+		const actions = cover.locator(".cover-copy").getByRole("link");
+		await expect(actions).toHaveText(["Write about your goals", "Ask Alex about growth"]);
+		const primary = actions.first();
+		const action = actions.last();
+		await page.evaluate(() => document.fonts.ready);
+		expect((await primary.boundingBox())!.y).toBeCloseTo((await action.boundingBox())!.y, 0);
+		await expect(primary).toHaveAttribute("href", "/contact?service=marketing#enquiry");
+		await expect(primary).toHaveCSS("background-color", "rgb(242, 107, 91)");
+		await expect(primary.locator('[data-icon="arrow-right"]')).toBeVisible();
+		await expect(action).toHaveClass(/lf-btn--outline/);
+		await expect(action.locator('[data-icon="phone"]')).toBeVisible();
+		await expect(action).toHaveAttribute("aria-describedby", "lfw-alex-notice");
 		await expect(action).toHaveAttribute("href", "#talk-with-alex");
 		await expect(action).toHaveAttribute("data-service", "marketing");
+		await page.keyboard.press("Tab");
+		await expect(primary).toBeFocused();
+		await page.keyboard.press("Tab");
+		await expect(action).toBeFocused();
 		expect(requests).toEqual([]);
-		await action.click();
+		await page.keyboard.press("Enter");
 		await expect(page.getByRole("button", { name: "Start voice call" })).toBeVisible();
 		const write = page.locator("#lfw-alex-notice a");
 		await expect(write).toHaveAttribute("href", "/contact?service=marketing#enquiry");
@@ -488,8 +521,19 @@ if (full) test.describe("staged contact routes", () => {
 				await page.locator("#cover-" + service + " .cover-open").tap();
 				const cover = page.locator('[data-cover="cover-' + service + '"]');
 				await expect(cover.locator("h2")).toBeFocused();
-				await expect(cover.locator(".lf-btn")).toBeInViewport({ ratio: 1 });
+				const actions = cover.locator(".cover-copy .lf-btn");
+				await expect(actions).toHaveCount(service === "growth" ? 2 : 1);
+				for (const action of await actions.all()) {
+					await expect(action).toBeInViewport({ ratio: 1 });
+					await expect(action).toHaveCSS("min-height", "52px");
+				}
 				await expect(page.locator("[data-mobile-enquiry]")).toHaveAttribute("hidden", "");
+				if (service === "growth") {
+					await actions.first().tap();
+					await expect(page).toHaveURL(/\/contact\?service=marketing#enquiry$/);
+					await expect(page.locator("[data-service-key=marketing]")).toBeChecked();
+					break;
+				}
 				await cover.locator(".cover-return").tap();
 				await expect(page.locator(".service-covers")).toBeHidden();
 			}

@@ -102,13 +102,24 @@
 	margin: 0;
 	text-wrap: pretty;
 }
-.cover-copy .lf-btn {
+.cover-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-3);
+	max-width: 100%;
+}
+.cover-actions .lf-btn {
 	max-width: 100%;
 	min-height: 52px;
 	height: auto;
 	white-space: normal;
 	padding-block: 12px;
+	line-height: 1.25;
+	text-wrap: balance;
 }
+.cover-actions .lf-btn__label { min-width: 0; }
+/* Leave room for the pair on one line in the full-width desktop grid. */
+.cover-actions:has([data-alex-trigger]) .lf-btn { padding-inline: var(--space-6); }
 .cover-plate {
 	position: relative;
 	justify-self: center;
@@ -166,6 +177,29 @@
 	.cover-copy { gap: 12px; }
 	/* Reserve three lines each for the service question and description. */
 	.cover-plate { width: min(80vw, 34svh, max(112px, 100svh - 456px)); }
+}
+/* Reserve three lines of title plus the copy and two 52px actions. Larger
+   type and longer CMS copy can extend the sheet below the fold as usual. */
+@media (max-width: 760px) and (orientation: portrait) {
+	.service-cover:has([data-alex-trigger]) {
+		--cover-reserve: 438px;
+		.cover-plate { max-width: max(112px, 100svh - var(--cover-reserve) - clamp(108px, 30vw, 150px)); }
+		@media (max-height: 740px) {
+			--cover-reserve: 412px;
+			.cover-body { gap: var(--space-4); padding-block: var(--space-4); }
+			.cover-copy { gap: var(--space-3); }
+		}
+		@media (max-height: 630px) {
+			.cover-head { padding-block: 2px; }
+			.cover-body { gap: var(--space-2); padding-block: var(--space-2); }
+			.cover-copy, .cover-actions { gap: var(--space-2); }
+			.cover-copy h2 { font-size: 2rem; }
+			.cover-copy p { line-height: 1.4; }
+		}
+	}
+}
+@media (max-width: 480px) {
+	.cover-actions:has([data-alex-trigger]), .cover-actions:has([data-alex-trigger]) .lf-btn { width: 100%; }
 }
 @media (max-width: 359px) {
 	.cover-head, .cover-foot { font-size: .875rem; }

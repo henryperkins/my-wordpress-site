@@ -6,7 +6,6 @@
 }
 .lfw-header .lfw-nav > a, .lfw-header .lfw-nav__btn {
 	gap: 7px;
-	font-weight: 700;
 }
 .lfw-header .lfw-nav .lfw-nav-print {
 	order: -1;

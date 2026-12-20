@@ -5,11 +5,26 @@ import { enquiryAction, enquiryBlocks, projectIntroductions } from "../src/lib/e
 import { projectOrigin, pageOrigin, projectTopic, projectHref } from "../src/lib/enquiry-journey.ts";
 import seed from "../seed/seed.json" with { type: "json" };
 import copy from "../seed/enquiry-copy.json" with { type: "json" };
+import design from "../.impeccable/design.json" with { type: "json" };
 
 const { data } = prepareJourney(seed, "problems");
 const blocks = slug => data.content.pages.find(p => p.slug === slug).data.content;
 const path = slug => slug === "home" ? "/" : "/" + slug;
 const render = slug => enquiryBlocks(path(slug), blocks(slug));
+
+test("service cover previews use the released questions, copy and destinations", () => {
+	const cards = render("home").find(block => block.anchor_id === "services").cards;
+	const website = cards.find(card => card.icon === "layout-template");
+	const growth = cards.find(card => card.icon === "chart-column");
+	const cover = design.components.find(sample => sample.name === "Service Cover").html;
+	for (const text of [website.title, website.text, website.link_label, website.link_url]) {
+		assert.ok(cover.includes(text), text);
+	}
+	const actions = design.components.find(sample => sample.refersTo === "growth-cover-actions").html;
+	const destinations = [...actions.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g)].map(match => match[1]);
+	assert.deepEqual(destinations, [projectHref("marketing"), growth.link_url]);
+	assert.ok(actions.includes(growth.link_label));
+});
 
 test("the released presentation retains CMS objects, destinations, illustration and form routing", () => {
 	const source = structuredClone(data);

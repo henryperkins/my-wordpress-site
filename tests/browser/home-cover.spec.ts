@@ -1,5 +1,40 @@
 import { expect, test } from "@playwright/test";
 
+test("homepage enquiries navigate directly without speculative Worker requests", async ({ page }) => {
+	const response = await page.goto("/");
+	// A missing header allows the edge to inject a rule for every link.
+	expect(await response!.headerValue("speculation-rules")).toBe("");
+	const project = page.locator('.lfw-cover a[href="/contact#enquiry"]');
+	await project.hover();
+	const navigation = page.waitForResponse(r => r.request().isNavigationRequest() && new URL(r.url()).pathname === "/contact");
+	await project.click();
+	expect((await navigation).status()).toBe(200);
+	await expect(page.locator('#enquiry form input[name="name"]')).toBeVisible();
+});
+
+test("header links, tabs, homepage prints and Services icons keep their distinct scales", async ({ page }) => {
+	for (const route of ["/", "/services"]) {
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await page.goto(route);
+		const link = page.locator(".lfw-nav > a, .lfw-nav__btn").first();
+		await expect(link).toHaveCSS("font-weight", "700");
+		await expect(link).toHaveCSS("font-size", "15px");
+		await expect(link).toHaveCSS("line-height", "15px");
+		if (route === "/services") await expect(page.locator(".lfw-service-tabs .lf-tab").first()).toHaveCSS("font-weight", "600");
+		const path = page.locator(".lfw-path").first();
+		for (const width of [1440, 960, 760, 601, 600, 390, 320]) {
+			await page.setViewportSize({ width, height: 900 });
+			const print = width <= 600 ? Math.min(96, width * .21) : Math.max(80, Math.min(128, width * .1));
+			const icon = width <= 760 ? 56 : width <= 960 ? 64 : 80;
+			const gap = route === "/" ? (width <= 600 ? 12 : 20) : (width <= 960 ? 20 : 28);
+			const art = await path.locator(".lfw-path__icon").boundingBox();
+			expect(art!.width, route + " at " + width).toBeCloseTo(route === "/" ? print : icon, 1);
+			await expect(path).toHaveCSS("column-gap", gap + "px");
+			if (route === "/") await expect(path.locator(".lfw-path__copy")).toHaveCSS("padding-top", "0px");
+		}
+	}
+});
+
 test("the cover keeps a stable sky and window texture on repeat paints", async ({ browser, browserName, baseURL }) => {
 	const context = await browser.newContext({
 		viewport: { width: 390, height: 844 }, hasTouch: true, deviceScaleFactor: 2, reducedMotion: "reduce",

@@ -15,8 +15,9 @@ interface Props {
 const { href, alexService, stretch = false, class: className } = Astro.props;
 ---
 
-<a href={href} data-alex-trigger={alexService ? "" : undefined} data-service={alexService} class:list={["lfw-go", stretch && "lfw-go--stretch", className]}>
+<a href={href} data-alex-trigger={alexService ? "" : undefined} data-service={alexService} aria-describedby={alexService ? "lfw-alex-notice" : undefined} class:list={["lfw-go", stretch && "lfw-go--stretch", className]}>
 	<span class="lfw-go__label"><slot /></span>
 	<Icon name="arrow-right" size={18} class="lfw-go__arrow" />
 </a>
-{alexService && <noscript><a class="lfw-go lfw-go--stretch" href={projectHref(alexService)}>Write about your goals</a></noscript>}
+{/* The expanded cover reuses the same written link as the static grid. */}
+{alexService && <a class="lfw-go lfw-go--stretch" data-alex-fallback href={projectHref(alexService)}>Write about your goals</a>}

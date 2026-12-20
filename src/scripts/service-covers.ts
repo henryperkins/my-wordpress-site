@@ -40,7 +40,6 @@ export function enableCovers(pattern: HTMLTemplateElement) {
 	const choices = cards.map((card, i) => {
 		const icon = card.querySelector<HTMLElement>(".lfw-path__icon")!;
 		const art = icon.querySelector<HTMLElement>(".route-print")!;
-		const link = card.querySelector<HTMLAnchorElement>(".lfw-path__go")!;
 		const title = card.querySelector("h3")!.textContent!.trim();
 		const open = pattern.content.querySelector("button")!.cloneNode(true) as HTMLButtonElement;
 		open.title = "Open cover · " + title;
@@ -48,13 +47,13 @@ export function enableCovers(pattern: HTMLTemplateElement) {
 		icon.removeAttribute("aria-hidden");
 		icon.appendChild(open);
 		open.addEventListener("click", () => enter(i));
-		return { card, open, art, link, title };
+		return { card, open, art, title };
 	});
 	section.appendChild(deck);
 
 	// Defer the four large SVGs and their links until the first request.
 	function makePages() {
-		return choices.map(({ card, open, art, link, title }, i) => {
+		return choices.map(({ card, open, art, title }, i) => {
 			const page = pattern.content.querySelector("article")!.cloneNode(true) as HTMLElement;
 			page.dataset.cover = card.id;
 			const heading = page.querySelector("h2")!;
@@ -65,13 +64,20 @@ export function enableCovers(pattern: HTMLTemplateElement) {
 			const description = card.querySelector("p");
 			if (description) page.querySelector("p")!.textContent = description.textContent;
 			else page.querySelector("p")!.remove();
-			const action = page.querySelector("a")!;
-			action.setAttribute("href", link.getAttribute("href")!);
-			if (link.hasAttribute("data-alex-trigger")) {
-				action.dataset.alexTrigger = "";
-				action.dataset.service = link.dataset.service;
-			}
-			action.querySelector(".lf-btn__label")!.textContent = link.textContent!.trim();
+			// A voice invitation has its own outline button. Its written fallback
+			// takes the primary slot, just like an ordinary card destination.
+			const written = card.querySelector<HTMLAnchorElement>(".lfw-path__go:not([data-alex-trigger]), [data-alex-fallback]");
+			const voice = card.querySelector<HTMLAnchorElement>("[data-alex-trigger]");
+			const primary = page.querySelector<HTMLAnchorElement>(".cover-actions a")!;
+			const alex = page.querySelector<HTMLAnchorElement>("[data-alex-trigger]")!;
+			if (written) {
+				primary.setAttribute("href", written.getAttribute("href")!);
+				primary.querySelector(".lf-btn__label")!.textContent = written.textContent!.trim();
+			} else primary.remove();
+			if (voice) {
+				if (voice.dataset.service) alex.dataset.service = voice.dataset.service;
+				alex.querySelector(".lf-btn__label")!.textContent = voice.textContent!.trim();
+			} else alex.remove();
 			const print = page.querySelector<HTMLElement>(".cover-plate")!;
 			drawPlate(print, card.id);
 

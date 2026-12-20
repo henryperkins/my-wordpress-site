@@ -246,6 +246,7 @@
   --type-body-sm:var(--fw-regular) var(--fs-body-sm)/1.5 var(--font-body);
   --type-caption:var(--fw-regular) var(--fs-caption)/1.4 var(--font-body);
   --type-label:var(--fw-semibold) var(--fs-body-sm)/1.2 var(--font-display);
+  --type-nav-link:var(--fw-bold) var(--fs-body-sm)/1 var(--font-display);
   --type-button:var(--fw-bold) var(--fs-body-sm)/1 var(--font-display);
   --type-eyebrow:var(--fw-bold) var(--fs-eyebrow)/1.2 var(--font-display);
   --type-mono:var(--fw-regular) var(--fs-mono)/1.5 var(--font-mono);
