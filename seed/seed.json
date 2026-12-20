@@ -2509,6 +2509,47 @@
 					"keywords": "contact, start a project, quote, estimate, email, phone, WordPress, hosting, SEO, apps, app hosting, growth, migration, new website",
 					"content": [
 						{
+							"_type": "lf_service_tabs",
+							"_version": 1,
+							"_key": "contact-options",
+							"anchor_id": "contact-options",
+							"label": "How would you like to get in touch?",
+							"services": [
+								{
+									"slug": "message",
+									"tab_label": "Send a message",
+									"icon": "mail",
+									"benefits": "I’d rather write.",
+									"name": "Henry will reply by email",
+									"description": "Only your name and email are required. A rough idea of what you need is enough to start.",
+									"primary_cta_label": "Send Henry a message",
+									"primary_cta_url": "#enquiry"
+								},
+								{
+									"slug": "consultation",
+									"tab_label": "Request a consultation",
+									"icon": "calendar",
+									"benefits": "I’d like to meet with Henry.",
+									"name": "Arrange a time with Henry",
+									"description": "Henry will email you to find a time. This request doesn’t reserve a slot. The first conversation is free. Further work is quoted.",
+									"primary_cta_label": "Request a consultation",
+									"primary_cta_url": "/consultation#enquiry"
+								},
+								{
+									"slug": "alex",
+									"tab_label": "Talk with Alex",
+									"icon": "phone",
+									"benefits": "I’d like help from an AI assistant.",
+									"name": "Talk it through with Alex",
+									"description": "Alex is Lakefront Digital’s AI assistant. ElevenLabs records and transcribes this call. Opening the controls doesn’t start a call. You can edit a draft before sending it.",
+									"primary_cta_label": "Open Alex’s call controls",
+									"primary_cta_url": "#talk-with-alex",
+									"secondary_cta_label": "Write to Henry instead",
+									"secondary_cta_url": "#enquiry"
+								}
+							]
+						},
+						{
 							"_type": "lf_enquiry",
 							"_version": 1,
 							"_key": "contact-form",

@@ -19,6 +19,7 @@ import SpecTabs from "./blocks/SpecTabs.astro";
 import Split from "./blocks/Split.astro";
 import Steps, { isHostingIntro } from "./blocks/Steps.astro";
 import PageIntro from "./PageIntro.astro";
+import EnquiryChooser, { hasEnquiryChooser } from "./EnquiryChooser.astro";
 
 interface Props {
 	page: { data: Page; edit: EditProxy };
@@ -28,7 +29,13 @@ interface Props {
 
 const { page, embedded = false } = Astro.props;
 const content = page.data.content ?? [];
-const blocks = journey("problems") && !isEditorialView() ? enquiryBlocks(Astro.url.pathname, content) : content;
+const published = !isEditorialView();
+const presentation = journey("problems") && published ? enquiryBlocks(Astro.url.pathname, content) : content;
+const chooser = hasEnquiryChooser(Astro.url.pathname, presentation);
+// Presets, retries and form confirmations already have a destination. Ordinary
+// #enquiry links jump to the same server-rendered form below the chooser.
+const direct = chooser && published && ["service", "context", "enquiry", "enquiry_token"].some(key => Astro.url.searchParams.has(key));
+const blocks = direct ? presentation.slice(1) : presentation;
 
 const motion = homeMotion(Astro.url.pathname);
 
@@ -39,7 +46,7 @@ const components = defineBlockComponents<PageContentBlock>({
 	lf_card_grid: CardGrid,
 	lf_split: Split,
 	lf_steps: Steps,
-	lf_service_tabs: ServiceTabs,
+	lf_service_tabs: chooser ? EnquiryChooser : ServiceTabs,
 	lf_spec_tabs: SpecTabs,
 	lf_offer: Offer,
 	lf_cta_band: CtaBand,
@@ -49,7 +56,7 @@ const components = defineBlockComponents<PageContentBlock>({
 
 // Only add the page title for screen readers when the first block has no h1.
 const titled = ["lf_hero", "lf_page_intro", "lf_product"].includes(blocks[0]?._type ?? "")
-	|| isHostingIntro(Astro.url.pathname, blocks[0]);
+	|| isHostingIntro(Astro.url.pathname, blocks[0]) || (chooser && !direct);
 ---
 
 {

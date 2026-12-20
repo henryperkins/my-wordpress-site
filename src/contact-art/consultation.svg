@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none" stroke="#082A3A" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" role="img"><title>A calendar and a message to arrange a time</title>
+<circle cx="185" cy="69" r="46" fill="#D5A33A" stroke="none"/>
+<rect x="31" y="54" width="179" height="149" rx="7" fill="#F7FAF9"/>
+<path d="M31 91V61a7 7 0 0 1 7-7h165a7 7 0 0 1 7 7v30Z" fill="#278891"/>
+<path d="M67 39v29m54-29v29m54-29v29" stroke-width="9"/>
+<path d="M50 114h139M50 142h77M50 170h77" stroke="#73AFBC" stroke-width="15" stroke-dasharray="15 16" stroke-linecap="butt"/>
+<path d="M149 128h65a16 16 0 0 1 16 16v39a16 16 0 0 1-16 16h-16l-28 22v-22h-21a16 16 0 0 1-16-16v-39a16 16 0 0 1 16-16Z" fill="#D5A33A"/>
+<path d="M155 157h52m-52 14h31" stroke-width="4"/>
+<g transform="translate(62 216)" stroke="#082A3A" stroke-width="2.5"><path d="M0 0h56m12 0h17M15 9h16m8 0h33"/></g><path d="M221 107h10m-5 -5v10" stroke="#082A3A" stroke-width="2.5"/><path d="M33 33h8m-4 -4v8" stroke="#082A3A" stroke-width="2.5"/>
+</svg>

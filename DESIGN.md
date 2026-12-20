@@ -781,6 +781,14 @@ Short offers of Alex, placed where a visitor is already deciding. Each loads Ale
 - **Rank:** outline buttons with the phone icon, never coral. Coral stays with the written route.
 - **Hidden** without JavaScript (the voice box), after the form is sent, while an Alex draft is under review, and in print.
 
+### Enquiry chooser
+
+The general `/contact` page can start with a `lf_service_tabs` block anchored at `contact-options` above the existing project form. Use the three CMS entries `message`, `consultation` and `alex`. Pages without that block retain their existing layout.
+
+- Select **Send a message** by default. Keep the project form on the same page at `#enquiry`. Service links, form errors and confirmation links go directly to the form. Consultation requests use `/consultation#enquiry` and arrange a time by email.
+- Use three full-width radio labels divided by teal rules. The selected row has a pale teal background and a filled radio. The illustration and next action sit alongside the choices, then below them at 760px and narrower.
+- Changing the selection only changes the explanation. Keep the recording notice and written alternative with Alex. The outline phone button opens the existing controls. The visitor starts the call separately. Without JavaScript, offer both written routes.
+
 ### Mobile Contact Bar
 Two contact actions fixed to the bottom of a phone's screen, for long reading stretches away from other contact actions. It runs on /services, /hosting, the home page and blog articles, and never for signed-in editors.
 - **Bar:** a `nav` labelled "Contact options", on Foam White with a 1px Lake Mist rule along its top and 12px padding plus the safe-area insets. It sits just under the header in the stacking order (99).

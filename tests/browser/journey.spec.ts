@@ -222,6 +222,29 @@ if (full) test.describe("staged contact routes", () => {
 		await secondTab.close();
 	});
 
+	test("the contact chooser keeps opening, calling, reviewing and sending separate", async ({ page }) => {
+		const { requests, saves } = await fixture(page);
+		await page.goto("/contact");
+		await page.getByRole("radio", { name: /Talk with Alex/ }).check();
+		await expect(page.locator("#reply-alex")).toContainText("ElevenLabs records and transcribes this call.");
+		expect(requests).toEqual([]);
+		await page.locator("#reply-alex [data-alex-trigger]").click();
+		const start = page.getByRole("button", { name: "Start voice call" });
+		await expect(start).toBeVisible();
+		expect(requests).toEqual(["https://elevenlabs.io/convai-widget/index.js"]);
+		await start.click();
+		await offer(page);
+		const form = page.locator("#enquiry form");
+		await expect(form.locator("[name=notes]")).toHaveValue("");
+		await page.locator("[data-alex-action] a").click();
+		await expect(form.locator("[name=notes]")).toHaveValue(brief.notes);
+		await form.locator("[name=notes]").fill("My revised brief");
+		expect(saves).toEqual([]);
+		await form.locator("[type=submit]").click();
+		await expect(page.locator("[data-enquiry-done]")).toBeVisible();
+		expect(saves.map(url => new URL(url).pathname)).toEqual(["/api/enquiry"]);
+	});
+
 	test("a visitor can correct or abandon an on-page draft without saving", async ({ page }) => {
 		const { saves } = await fixture(page);
 		await page.goto("/contact?service=hosting#enquiry");

@@ -29,7 +29,8 @@ test("the preview preserves the original CMS copy, menu, form choices and earlie
 		assert.equal(home[0].secondary_cta_url, guided ? "/consultation#enquiry" : "/contact#enquiry");
 		assert.equal(home[0].note.includes("clear brief"), !guided);
 		assert.equal(home.at(-1).text.includes("already know"), !guided);
-		const needs = blocks("contact")[0].needs.split("\n").map((x: string) => x.split("|")[0].trim());
+		const contact = blocks("contact").find((block: { _key: string }) => block._key === "contact-form");
+		const needs = contact.needs.split("\n").map((x: string) => x.split("|")[0].trim());
 		assert.equal(needs.length, 9);
 		assert.ok(needs.every((key: string) => serviceKey(key) === key));
 		const tabs = blocks("services").find((x: {_type:string}) => x._type === "lf_service_tabs");
