@@ -55,7 +55,7 @@ async function fixture(page: Page) {
 	return { requests, saves, counts };
 }
 
-async function offer(page: Page, args = brief) {
+async function offer(page: Page, args: Record<string, unknown> = brief) {
 	return page.locator("elevenlabs-convai").evaluate((el: any, fields) =>
 		el.call.clientTools.show_enquiry_form(fields), args);
 }
@@ -75,7 +75,8 @@ if (full) test.describe("staged contact routes", () => {
 		await expect(header.locator(".lfw-header__cta")).toHaveText(copy.consultation);
 		await expect(page.locator(".lfw-cover .lfw-lead")).toHaveText("Work directly with Henry Perkins, even if someone else built your site. Alex, our AI assistant, can help draft your message.");
 		await expect(page.locator("#lfw-alex-title")).toHaveText(copy.alex.heading);
-		await expect(page.locator(".lfw-alex__guide .lfw-p")).toHaveText("Alex can draft a message for Henry. You can review and edit it before you decide whether to send it.");
+		await expect(page.locator(".lfw-alex__guide .lfw-p")).toHaveText(copy.alex.intro);
+		await expect(page.locator(".lfw-alex__info")).toContainText("time and time zone with Cal.com after you confirm");
 		await expect(page.locator("[data-alex-written]")).toHaveText(copy.alex.written);
 		await expect(hero.getByText("Send Henry a message")).toBeVisible();
 		await expect(hero.getByRole("link", { name: "Talk with Alex" })).toBeVisible();
@@ -161,6 +162,143 @@ if (full) test.describe("staged contact routes", () => {
 			});
 			expect(overflow, path).toBeLessThanOrEqual(2);
 		}
+	});
+
+	test("the first visible tab doesn't select a need, and only a topic chosen for this call is shared", async ({ page }) => {
+		const { saves, requests } = await fixture(page);
+		await page.goto("/services?note=private");
+		const start = page.getByRole("button", { name: "Start voice call" });
+		const topic = page.getByRole("checkbox", { name: "Share this topic with Alex" });
+		const config = () => page.locator("elevenlabs-convai").evaluate((el: any) => el.call.dynamicVariables);
+		const written = page.locator("#lfw-alex-notice a");
+		await expect(page.locator("#performance")).toBeVisible();
+		await expect(written).toHaveAttribute("href", "/contact#enquiry");
+		await expect(page.locator("[data-alex-example]")).toBeHidden();
+		expect(requests).toEqual([]);
+		await page.locator("[data-header] .lfw-alex-trigger").click();
+		await start.click();
+		expect(await config()).toEqual({ visitor_topic: "general" });
+		await offer(page);
+		await expect(page.locator("[data-alex-action] a")).toHaveAttribute("href", "/contact#enquiry");
+		await page.getByRole("button", { name: "End", exact: true }).click();
+		await page.locator('[role=tab][aria-controls="performance"]').click();
+		await expect(page.locator("[data-alex-question]")).toHaveText("Why is my website slow?");
+		await topic.check();
+		await page.locator('[role=tab][aria-controls="seo"]').click();
+		await expect(topic).not.toBeChecked();
+		await expect(page.locator("[data-alex-question]")).toHaveText("How can more local customers find me?");
+		await topic.focus();
+		await page.keyboard.press("Space");
+		expect(requests).toHaveLength(1);
+		await start.click();
+		expect(await config()).toEqual({ visitor_topic: "seo" });
+		await expect(topic).toBeDisabled();
+		await expect(page.locator("[data-alex-action] a")).toHaveCount(0);
+		await page.getByRole("button", { name: "End", exact: true }).click();
+		await expect(topic).not.toBeChecked();
+		await start.click();
+		expect(await config()).toEqual({ visitor_topic: "general" });
+		expect(saves).toEqual([]);
+	});
+
+	test("correcting speed to SEO reuses the open review and respects later edits and clears", async ({ page, context }) => {
+		const { saves } = await fixture(page);
+		await page.goto("/services#performance");
+		await page.locator("#performance [data-alex-trigger]").click();
+		await page.getByRole("button", { name: "Start voice call" }).click();
+		await offer(page);
+		const review = page.getByRole("link", { name: /Review project enquiry/ });
+		const popup = page.waitForEvent("popup");
+		await review.click();
+		const tab = await popup;
+		await expect(tab.locator("[name=notes]")).toHaveValue(brief.notes);
+		await tab.locator("[name=notes]").fill("My own text");
+		await offer(page, { ...brief, topic: "seo" });
+		await expect(review).toHaveAttribute("href", "/contact?service=seo#enquiry");
+		await expect(tab.locator("[data-service-key=performance]")).toBeChecked();
+		await review.click();
+		await expect(tab).toHaveURL(/contact\?service=seo#enquiry$/);
+		await expect(tab.locator(".lfw-contact__intro h2").first()).toHaveText(copy.project.seo[0]);
+		await expect(tab.locator("[data-service-key=seo]")).toBeChecked();
+		await expect(tab.locator("[data-service-key=performance]")).not.toBeChecked();
+		await expect(tab.locator("[data-enquiry] form")).toHaveAttribute("action", "/api/enquiry?service=seo");
+		await tab.getByRole("button", { name: "Change selected services" }).click();
+		await tab.locator("label:has([data-service-key=seo])").click();
+		await offer(page, { ...brief, topic: "store" });
+		await review.click();
+		await expect(tab.locator("[name=needs]:checked")).toHaveCount(0);
+		await expect(tab.locator("[name=notes]")).toHaveValue("My own text");
+		await expect(tab.locator("[data-alex-review]")).toContainText("kept your service choices");
+		expect(context.pages()).toHaveLength(2);
+		expect(saves).toEqual([]);
+		await tab.close();
+	});
+
+	test("sharing a store topic excludes form details and a second need clears the suggestion", async ({ page }) => {
+		const { saves } = await fixture(page);
+		await page.goto("/contact?service=wordpress&context=store&reference=private#enquiry");
+		await page.locator("[data-enquiry] input[name=email]").fill(brief.email);
+		await page.locator("[data-enquiry] textarea[name=notes]").fill(brief.notes);
+		await page.locator("[data-header] .lfw-alex-trigger").click();
+		await expect(page.locator("[data-alex-question]")).toHaveText(copy.alex.questions.store);
+		await page.locator("[data-alex-share]").check();
+		await page.getByRole("button", { name: "Start voice call" }).click();
+		const variables = () => page.locator("elevenlabs-convai").evaluate((el: any) => el.call.dynamicVariables);
+		expect(await variables()).toEqual({ visitor_topic: "store" });
+		await page.getByRole("button", { name: "End", exact: true }).click();
+		await page.getByRole("button", { name: "Change selected services" }).click();
+		await page.locator("label:has([data-service-key=seo])").click();
+		await expect(page.locator("[data-alex-example]")).toBeHidden();
+		await page.getByRole("button", { name: "Start voice call" }).click();
+		expect(await variables()).toEqual({ visitor_topic: "general" });
+		await offer(page, { intent: "project", topic: "performance" });
+		await page.getByRole("link", { name: /Review project enquiry/ }).click();
+		await expect(page.locator("input[name=needs]:checked")).toHaveCount(2);
+		await expect(page.locator("input[name=email]")).toHaveValue(brief.email);
+		await expect(page.locator("textarea[name=notes]")).toHaveValue(brief.notes);
+		expect(saves).toEqual([]);
+	});
+
+	test("a local review can switch to a store, an app or multiple needs without submitting", async ({ page }) => {
+		const { saves } = await fixture(page);
+		await page.goto("/contact?service=performance#enquiry");
+		await page.locator("[data-header] .lfw-alex-trigger").click();
+		await page.getByRole("button", { name: "Start voice call" }).click();
+		for (const [topic, query] of [["store","?service=wordpress&context=store"], ["app","?service=hosting&context=app"], ["general",""]] as const) {
+			await offer(page, { ...brief, topic });
+			await page.getByRole("link", { name: /Review project enquiry/ }).click();
+			expect(new URL(page.url()).search).toBe(query);
+			await expect(page.locator(".lfw-contact__intro h2").first()).toHaveText(copy.project[topic][0]);
+			await expect(page.locator("[name=needs]:checked")).toHaveCount(query ? 1 : 0);
+		}
+		expect(await offer(page, { ...brief, topic: "seo&email=private" })).toBe("unavailable");
+		await expect(page.locator("[data-alex-action] a")).toHaveCount(0);
+		expect(saves).toEqual([]);
+	});
+
+	test("a page link never replaces or extends a review, and clearing the draft leaves the link intact", async ({ page }) => {
+		const { saves } = await fixture(page);
+		await page.clock.install();
+		await page.goto("/services");
+		await page.locator("[data-alex-start]").click();
+		await page.getByRole("button", { name: "Start voice call" }).click();
+		const action = page.locator("[data-alex-action]");
+		const service = () => page.locator("elevenlabs-convai").evaluate((el: any) =>
+			el.call.clientTools.show_service_page({ page: "hosting" }));
+		await offer(page, { ...brief, topic: "seo" });
+		await page.clock.fastForward(240_000);
+		await service();
+		await expect(action.locator("a")).toHaveCount(2);
+		await page.clock.fastForward(61_000);
+		await expect(action.locator("a")).toHaveCount(1);
+		await expect(action.locator("a")).toHaveAttribute("href", "/hosting");
+		await offer(page, { ...brief, topic: "app" });
+		await expect(action.getByRole("link", { name: /Review/ })).toHaveAttribute("href", "/contact?service=hosting&context=app#enquiry");
+		await action.getByRole("button", { name: "Clear draft" }).press("Enter");
+		await expect(action.locator("a")).toHaveCount(1);
+		await expect(action.locator("a")).toBeFocused();
+		await expect(action).not.toContainText(brief.email);
+		expect(saves).toEqual([]);
 	});
 
 	test("the Alex invitation loads controls, never a session, and a review requires a second decision", async ({ page }) => {
@@ -316,7 +454,8 @@ if (full) test.describe("staged contact routes", () => {
 		await expect(page.locator("#lfw-alex-notice a")).toHaveAttribute("href", "/contact?service=marketing#enquiry");
 		for (const [slug, service] of [["seo-content-strategy","content"],["on-page-optimization","seo"]]) {
 			await page.goto("/blog/" + slug);
-			await expect(page.locator(".lfw-alex__guide .lfw-p")).toHaveText("Ask Alex, then edit the draft before it goes to Henry.");
+			await expect(page.locator(".lfw-alex__guide .lfw-p")).toHaveText(copy.alex.intro);
+			await expect(page.locator("[data-alex-example]")).toBeVisible();
 			await expect(page.getByRole("link", { name: "Get help with this" })).toHaveAttribute("href", `/contact?service=${service}#enquiry`);
 		}
 	});
@@ -379,7 +518,7 @@ if (full) test.describe("staged contact routes", () => {
 		await expect(bar.getByRole("link")).toHaveText(["Message Henry", "Talk with Alex"]);
 		await expect(write).toHaveAttribute("href", "/contact?service=marketing#enquiry");
 		await page.evaluate(y => window.scrollTo(0, y), layout.tabsTop - 200);
-		await expect(write).toHaveAttribute("href", "/contact?service=performance#enquiry");
+		await expect(write).toHaveAttribute("href", "/contact#enquiry");
 		await page.goto("/#services");
 		await expect(page.locator("#services .lfw-path__go").first()).toBeInViewport();
 		await expect(bar).toBeHidden();

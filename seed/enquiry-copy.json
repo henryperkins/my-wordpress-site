@@ -10,11 +10,12 @@
 	"mobile": "Message Henry",
 	"homepage": "Work directly with Henry, from your first question to ongoing website care. Tell me what you need, or let Alex help you figure it out.",
 	"alex": {
-		"heading": "Not sure where to start?",
+		"heading": "How can I help?",
+		"intro": "Ask questions, draft a message or check free consultation times. Alex asks before sending or booking.",
 		"written": "send Henry a message",
 		"questions": {
-			"app": "Can you help me run an app on another platform?",
-			"store": "How can I start selling online?"
+			"app": "Can you deploy and manage my application?",
+			"store": "Can you manage my online store?"
 		},
 		"invitations": {
 			"unsure": "Ask Alex where to start",

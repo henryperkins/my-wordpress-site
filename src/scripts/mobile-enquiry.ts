@@ -58,8 +58,9 @@ export function mobileEnquiry(bar: HTMLElement) {
 			undefined,
 		);
 		const panel = section?.querySelector("[role=tabpanel].is-active");
+		const selected = location.pathname.replace(/\/$/, "") !== "/services" || location.hash === "#" + panel?.id;
 		const sectionKey = section?.getAttribute("data-cover") ?? section?.id;
-		const origin = contextual ? pageOrigin(location.pathname, panel?.id, sectionKey)
+		const origin = contextual ? pageOrigin(location.pathname, selected ? panel?.id : undefined, sectionKey)
 			: { service: pageService(location.pathname, panel?.id, section?.id) };
 		const service = serviceKey(article?.dataset.articleService) ?? origin.service;
 		const href = projectHref(service, origin.context);

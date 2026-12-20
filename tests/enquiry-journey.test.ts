@@ -2,7 +2,7 @@ import { reportFor, periods } from "../scripts/measurement/period.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import seed from "../seed/seed.json" with { type: "json" };
-import { includesPhase, serviceKey, phases, pageService, projectHref, articleService, textAgentId } from "../src/lib/enquiry-journey.ts";
+import { alexTopic, topicOrigin, includesPhase, serviceKey, phases, pageService, projectHref, articleService, textAgentId } from "../src/lib/enquiry-journey.ts";
 import { prepareJourney } from "../scripts/journey/content.mjs";
 
 test("only named cumulative stages activate invitations, independently of measurement", () => {
@@ -65,6 +65,19 @@ test("only known services travel to a project review, with an editable general f
 	assert.equal(articleService(["seo"]), "seo");
 	assert.equal(articleService(["seo", "content-strategy"]), "content");
 	assert.equal(articleService(["unreviewed"]), undefined);
+});
+
+test("Alex can correct or clear a project topic using only the documented vocabulary", () => {
+	for (const topic of ["wordpress", "hosting", "performance", "seo", "social", "analytics", "content", "consulting", "marketing", "app", "store", "general"]) {
+		assert.equal(alexTopic(topicOrigin(topic)), topic);
+	}
+	assert.deepEqual(topicOrigin("app"), { service: "hosting", context: "app" });
+	assert.deepEqual(topicOrigin("store"), { service: "wordpress", context: "store" });
+	assert.deepEqual(topicOrigin("general"), {});
+	assert.equal(alexTopic({ service: "seo", context: "app" }), "seo");
+	for (const input of ["constructor", "seo&email=private", "__proto__", "/services", ["seo"], false, 1, null, undefined]) {
+		assert.equal(topicOrigin(input), undefined);
+	}
 });
 
 test("text mode requires a separate, correctly formed public agent ID", () => {

@@ -191,6 +191,15 @@ test("the widget's faded-out controls leave the tab order until they show", asyn
 	// Faded out again, it leaves once more.
 	await feedback.evaluate((row) => row.classList.remove("_show_1968y_340"));
 	await expect(feedback).toHaveJSProperty("inert", true);
+
+	// Only the empty feedback row collapses on short screens. Once visible
+	// its buttons must still occupy space and accept keyboard focus.
+	await page.setViewportSize({ width: 320, height: 568 });
+	await expect(feedback).toBeHidden();
+	await feedback.evaluate((row) => row.classList.add("_show_1968y_340"));
+	await expect(feedback).toBeVisible();
+	await expect(feedback).toHaveJSProperty("inert", false);
+	expect(await takesFocus()).toBe(true);
 });
 
 test("enquiry pages allow same-origin microphone capture and link back to their form on denial", async ({ page, context, browserName }) => {

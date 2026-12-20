@@ -204,7 +204,7 @@ const emailHref = contactMenu?.items.map((item) => href(item.url)).find((url) =>
 												<div class="lfw-choices">
 													{needs.map((need) => (
 														<label class="lf-choice lf-choice--card">
-															<input type="checkbox" name="needs" {...validation("needs")} value={need.label} data-service-key={serviceKey(need.key)} checked={selected.includes(need)} data-enquiry-preset={need === preset ? "true" : undefined} />
+															<input type="checkbox" name="needs" {...validation("needs")} value={need.label} data-service-key={serviceKey(need.key)} checked={selected.includes(need)} data-enquiry-preset={need === preset ? "true" : undefined} data-visitor-edit={saved ? "" : undefined} />
 															<span class="lf-choice__box" aria-hidden="true" />
 															<span class="lf-choice__text">
 																<span class="lf-choice__label">{need.label}</span>

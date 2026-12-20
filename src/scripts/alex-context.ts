@@ -1,12 +1,12 @@
-import { pageOrigin, pageService, projectHint, projectHref, serviceKey, type ProjectOrigin, type Service } from "../lib/enquiry-journey";
+import { alexTopic, pageOrigin, pageService, projectHint, projectHref, serviceKey, type ProjectOrigin, type Service } from "../lib/enquiry-journey";
 
 const questions: Record<Service, string> = {
-	wordpress: "What would it take to build my website or online store?",
-	hosting: "Can you take over a website someone else built?",
-	performance: "What could be slowing down my site?",
-	seo: "How can more local customers find my site?",
+	wordpress: "What would it take to build my website?",
+	hosting: "Can you take over my existing website?",
+	performance: "Why is my website slow?",
+	seo: "How can more local customers find me?",
 	content: "Which pages would be most useful to my customers?",
-	analytics: "How can I tell which pages lead to enquiries?",
+	analytics: "How do I know if my website is working?",
 	social: "How can I connect my website to my social accounts?",
 	consulting: "What should I ask before changing my website?",
 	marketing: "How can my website bring in more customers?",
@@ -17,7 +17,8 @@ const questions: Record<Service, string> = {
 export function alexContext(section: HTMLElement) {
 	const written = section.querySelector<HTMLAnchorElement>("#lfw-alex-notice a");
 	const suggestion = section.querySelector<HTMLElement>("[data-alex-question]");
-	const takeover = section.querySelector<HTMLElement>("[data-alex-takeover]");
+	const example = section.querySelector<HTMLElement>("[data-alex-example]");
+	const share = section.querySelector<HTMLInputElement>("[data-alex-share]");
 	const path = location.pathname.replace(/\/$/, "");
 	const project = path === "/contact";
 	const onForm = project || path === "/consultation";
@@ -45,12 +46,20 @@ export function alexContext(section: HTMLElement) {
 		if (service || !invitations) return { service: service ?? pageService(path, panel?.id, anchor) };
 		// Retain the previous launcher's exact context when it moves focus
 		// to the assistant and the page no longer has its service fragment.
-		if (anchor === "talk-with-alex" && trigger) return origin;
+		if (anchor === "talk-with-alex") return origin;
+		// An initial tab is visible before the visitor chooses anything. A
+		// service invitation above, a deep link or a tab choice is specific.
+		if (path === "/services" && anchor !== "growth") {
+			const selected = document.getElementById(anchor);
+			return { service: selected?.matches("[data-tabs] [role=tabpanel]") ? serviceKey(anchor) : undefined };
+		}
 		return pageOrigin(path, panel?.id, anchor);
 	};
 	const update = (trigger?: HTMLElement) => {
 		if (section.matches("[data-alex-active], [data-text-active]")) return;
-		origin = source(trigger);
+		const next = source(trigger);
+		if (share && alexTopic(next) !== alexTopic(origin)) share.checked = false;
+		origin = next;
 		const { service, context } = origin;
 		if (written && !onForm) {
 			const href = projectHref(service, context);
@@ -62,16 +71,27 @@ export function alexContext(section: HTMLElement) {
 			const topic = service === "wordpress" || service === "hosting" ? service : undefined;
 			startLabel.textContent = topic && !context ? invitations[topic] : initial;
 		}
-		if (suggestion) suggestion.textContent = (context && suggestions?.[context])
-			?? (service ? questions[service] : "Do I need a new website or changes to this one?");
-		if (takeover) takeover.hidden = service === "hosting" && !context;
+		if (example && suggestion) {
+			const question = (context && suggestions?.[context]) ?? (service && questions[service]);
+			suggestion.textContent = question ?? "";
+			example.hidden = !question;
+		}
+	};
+	const setActive = (active: boolean) => {
+		if (!share) return;
+		share.disabled = active;
+		if (!active) {
+			share.checked = false;
+			update();
+		}
 	};
 	update();
+	window.addEventListener("pageshow", () => { if (share) share.checked = false; });
 	window.addEventListener("lakefront:sectionchange", () => update());
 	window.addEventListener("hashchange", () => {
 		// Keep the context of the invitation that brought the visitor here.
 		if (location.hash !== "#talk-with-alex") update();
 	});
 	document.querySelector("[data-enquiry] form")?.addEventListener("change", () => update());
-	return { update, current: () => origin };
+	return { update, current: () => origin, setActive, shared: () => share?.checked && !example?.hidden ? origin : undefined };
 }

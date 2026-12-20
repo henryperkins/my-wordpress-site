@@ -1,4 +1,4 @@
-import { journey, projectHref, type ProjectOrigin } from "../lib/enquiry-journey";
+import { alexTopic, journey, projectHref, projectQuery, topicOrigin, type ProjectOrigin } from "../lib/enquiry-journey";
 import { alexNotes, isAlexIntent, type AlexFields } from "../lib/alex-fields";
 
 const pages = {
@@ -36,9 +36,39 @@ for (const form of document.querySelectorAll<HTMLFormElement>("[data-enquiry] fo
 // Only signal readiness. No contact data travels in a message, URL, storage or server request.
 if (document.querySelector(formSelector)) window.opener?.postMessage(ready, location.origin);
 
-function prefill(form: HTMLFormElement, fields: AlexFields, call: symbol) {
+// Only a click can apply a proposed correction. A restored or edited selection
+// (including no selections) always wins, even in a different review tab.
+function correctTopic(form: HTMLFormElement, origin: ProjectOrigin) {
+	const root = form.closest<HTMLElement>("[data-project-copy]");
+	const tab = form.ownerDocument.defaultView;
+	if (!root || !tab) return;
+	const choices = [...form.querySelectorAll<HTMLInputElement>('input[name="needs"]')];
+	const selected = origin.service ? choices.find(input => input.dataset.serviceKey === origin.service) : undefined;
+	if (!choices.length || (origin.service && !selected)) return "preserved";
+	const changed = choices.some(input => input.checked !== (input === selected));
+	if (choices.some(input => input.hasAttribute("data-visitor-edit") || input.checked !== input.defaultChecked)) {
+		return changed || origin.context !== root.dataset.projectHint ? "preserved" : undefined;
+	}
+	const next = projectHref(origin.service, origin.context);
+	tab.history.replaceState(tab.history.state, "", next);
+	form.action = "/api/enquiry" + projectQuery(origin.service, origin.context);
+	const again = root.querySelector<HTMLAnchorElement>("[data-enquiry-again]");
+	if (again) again.href = next;
+	if (origin.context) root.dataset.projectHint = origin.context;
+	else delete root.dataset.projectHint;
+	for (const input of choices) {
+		input.checked = input.defaultChecked = input === selected;
+		input.toggleAttribute("data-enquiry-preset", input === selected);
+	}
+	// The form owns the visible heading, lead and selection summary.
+	(selected ?? choices[0]).dispatchEvent(new Event("change", { bubbles: true }));
+	if (changed && selected) return "filled";
+}
+
+function prefill(form: HTMLFormElement, fields: AlexFields, call: symbol, topic?: ProjectOrigin) {
+	const selection = topic && correctTopic(form, topic);
 	let preserved = false;
-	let filled = false;
+	let filled = selection === "filled";
 	const fill = (key: string, value?: string, clearPrevious = false, noteSource?: AlexFields) => {
 		const field = form.elements.namedItem(key) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null;
 		if (!field || typeof value !== "string") return;
@@ -98,9 +128,13 @@ function prefill(form: HTMLFormElement, fields: AlexFields, call: symbol) {
 		form.insertBefore(status, form.firstChild);
 	}
 	if (filled) status.dataset.filled = "";
-	status.textContent = preserved
-		? "Some details were already filled in or couldn’t be updated. Check your contact details and notes before sending."
-		: "Review your details before sending. Nothing has been submitted yet.";
+	if (selection === "preserved") {
+		status.textContent = "We kept your service choices. Check your selected services, contact details and notes before sending.";
+	} else {
+		status.textContent = preserved
+			? "Some details were already filled in or couldn’t be updated. Check your contact details and notes before sending."
+			: "Review your details before sending. Nothing has been submitted yet.";
+	}
 	const name = form.querySelector<HTMLInputElement>("input[name=name]");
 	const focusName = () => {
 		name?.focus({ preventScroll: true });
@@ -125,14 +159,15 @@ function prefill(form: HTMLFormElement, fields: AlexFields, call: symbol) {
 
 // Reuse just the existing, unsubmitted form from this call. A closed, reset,
 // cross-origin or navigated tab must always fall back to a fresh review.
-type ReviewTabs = Map<string, WeakRef<HTMLFormElement>>;
+type ReviewTabs = Map<string, { form: WeakRef<HTMLFormElement>; search: string }>;
 function openReview(tabs: ReviewTabs | undefined, link: HTMLAnchorElement) {
-	const form = tabs?.get(link.href)?.deref();
+	const previous = tabs?.get(link.pathname);
+	const form = previous?.form.deref();
 	const tab = form?.ownerDocument.defaultView;
 	if (!form || !tab || tab.closed || !form.isConnected || form.hidden || !form.querySelector("[data-alex-review]")) return;
 	try {
 		if (tab.document !== form.ownerDocument || tab.location.origin !== location.origin
-			|| tab.location.pathname !== link.pathname || tab.location.search !== link.search) return;
+			|| tab.location.pathname !== link.pathname || tab.location.search !== previous?.search) return;
 		return { tab, form };
 	} catch { return; }
 }
@@ -142,22 +177,26 @@ type ReviewStep = "review_shown" | "review_opened" | "draft_filled";
 // Opening another page in the call tab would disconnect Alex. Wait for a real click and
 // only write to the matching same-origin form, preserving typed or restored values.
 function review(link: HTMLAnchorElement, fields: AlexFields, local: HTMLFormElement | null, call: symbol, signal: AbortSignal,
-	stage: (step: ReviewStep) => void, tabs?: ReviewTabs,
+	stage: (step: ReviewStep) => void, tabs?: ReviewTabs, topic?: ProjectOrigin,
 ) {
+	const fillReview = (form: HTMLFormElement) => {
+		if (prefill(form, fields, call, topic)) stage("draft_filled");
+		if (!local) tabs?.set(link.pathname, { form: new WeakRef(form), search: form.ownerDocument.location.search });
+	};
 	link.addEventListener("click", (event) => {
 		stage("review_opened");
 		if (signal.aborted || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
 		if (local) {
 			event.preventDefault();
 			history.replaceState(history.state, "", link.href);
-			if (prefill(local, fields, call)) stage("draft_filled");
+			if (!local.hidden) fillReview(local);
 			return;
 		}
 		const existing = openReview(tabs, link);
 		if (existing) {
 			event.preventDefault();
 			existing.tab.focus();
-			if (prefill(existing.form, fields, call)) stage("draft_filled");
+			fillReview(existing.form);
 			return;
 		}
 		const tab = window.open(link.href, "_blank");
@@ -179,28 +218,49 @@ function review(link: HTMLAnchorElement, fields: AlexFields, local: HTMLFormElem
 			tab.opener = null;
 			const form = tab.document.querySelector<HTMLFormElement>(formSelector);
 			if (!form) return;
-			tabs?.set(link.href, new WeakRef(form));
-			if (prefill(form, fields, call)) stage("draft_filled");
+			fillReview(form);
 		}, { signal: listener.signal });
 	});
 }
 
 type Tool = (args: Record<string, unknown>) => string;
-type WidgetCall = CustomEvent<{ config: { clientTools?: Record<string, Tool>; onConnect?: (detail: unknown) => void } }>;
+type WidgetCall = CustomEvent<{ config: {
+	clientTools?: Record<string, Tool>;
+	dynamicVariables?: Record<string, unknown>;
+	onConnect?: (detail: unknown) => void;
+} }>;
 
 // Voice and optional text use the same allowlisted, click-to-review handoff.
 // Each new conversation invalidates the previous tool callbacks and their drafts.
 function handoffs(output: HTMLElement, currentOrigin?: () => ProjectOrigin) {
 	let session: symbol | undefined;
 	const tabs: ReviewTabs | undefined = revisit && typeof WeakRef !== "undefined" ? new Map() : undefined;
-	let expiry = 0;
+	let draftExpiry = 0;
+	let pageExpiry = 0;
+	let pageLink: HTMLAnchorElement | undefined;
+	let draftLink: HTMLAnchorElement | undefined;
+	let clear: HTMLButtonElement | undefined;
+	let correction: ProjectOrigin | undefined;
 	let pending = new AbortController();
-	const reset = () => {
+	const removeDraft = () => {
 		pending.abort();
 		pending = new AbortController();
-		window.clearTimeout(expiry);
-		output.replaceChildren();
+		window.clearTimeout(draftExpiry);
+		draftLink?.remove();
+		clear?.remove();
+		draftLink = clear = undefined;
 	};
+	const discard = () => {
+		removeDraft();
+		correction = undefined;
+		tabs?.clear();
+	};
+	const removePage = () => {
+		window.clearTimeout(pageExpiry);
+		pageLink?.remove();
+		pageLink = undefined;
+	};
+	const reset = () => { discard(); removePage(); };
 	const showLink = (href: string, label: string, local = false) => {
 		const link = document.createElement("a");
 		link.href = href;
@@ -210,39 +270,65 @@ function handoffs(output: HTMLElement, currentOrigin?: () => ProjectOrigin) {
 			link.rel = "noopener";
 			link.textContent += " (new tab)";
 		}
-		output.replaceChildren(link);
-		expiry = window.setTimeout(() => { tabs?.clear(); reset(); }, 5 * 60_000);
+		output.appendChild(link);
 		return link;
 	};
-	const close = () => { session = undefined; tabs?.clear(); reset(); };
+	const close = () => { session = undefined; reset(); };
 	window.addEventListener("pagehide", close);
 	const begin = (stage: (step: ReviewStep) => void): Record<string, Tool> => {
 		reset();
-		tabs?.clear();
 		const call = session = Symbol();
 		const origin = currentOrigin?.();
 		return {
 			show_service_page({ page }) {
 				if (session !== call) return "unavailable";
-				reset();
-				if (typeof page !== "string" || !Object.hasOwn(pages, page)) return "unavailable";
+				removePage();
+				if (typeof page !== "string" || !Object.hasOwn(pages, page)) {
+					if (!revisit) discard();
+					return "unavailable";
+				}
 				const [href, label] = pages[page as keyof typeof pages];
-				showLink(href, label);
+				pageLink = showLink(href, label);
+				pageExpiry = window.setTimeout(removePage, 5 * 60_000);
 				return "link_shown";
 			},
 			show_enquiry_form(args) {
 				if (session !== call) return "unavailable";
-				reset();
-				if (!isAlexIntent(args.intent)) return "unavailable";
+				if (!isAlexIntent(args.intent)) {
+					discard();
+					if (!revisit) removePage();
+					return "unavailable";
+				}
+				const project = args.intent === "project";
+				if (project && args.topic !== undefined) {
+					const requested = topicOrigin(args.topic);
+					if (!requested) {
+						discard();
+						return "unavailable";
+					}
+					correction = requested;
+				}
+				removeDraft();
 				const consultation = args.intent === "consultation";
 				const path = consultation ? "/consultation" : "/contact";
 				const local = location.pathname.replace(/\/$/, "") === path ? document.querySelector<HTMLFormElement>(formSelector) : null;
 				const label = consultation ? "Review consultation request"
 					: args.intent === "follow_up" ? "Review follow-up request" : "Review project enquiry";
-				const href = args.intent === "project" ? projectHref(origin?.service, origin?.context) : path + "#enquiry";
-				const link = showLink(local ? "#enquiry" : href, label, !!local);
+				const preset = correction ?? origin;
+				const href = project ? projectHref(preset?.service, preset?.context) : path + "#enquiry";
+				const link = draftLink = showLink(local ? "#enquiry" : href, label, !!local);
 				if (!local && openReview(tabs, link)) link.textContent = label + " (review tab)";
-				review(link, { ...args, intent: args.intent }, local, call, pending.signal, stage, tabs);
+				review(link, { ...args, intent: args.intent }, local, call, pending.signal, stage, tabs, project ? correction : undefined);
+				clear = document.createElement("button");
+				clear.type = "button";
+				clear.textContent = "Clear draft";
+				clear.setAttribute("aria-description", "Removes the review link. Details in an open form stay there.");
+				clear.addEventListener("click", () => {
+					discard();
+					(pageLink ?? output.closest<HTMLElement>("#talk-with-alex"))?.focus({ preventScroll: true });
+				}, { signal: pending.signal });
+				output.appendChild(clear);
+				draftExpiry = window.setTimeout(discard, 5 * 60_000);
 				stage("review_shown");
 				return "link_shown";
 			},
@@ -251,11 +337,14 @@ function handoffs(output: HTMLElement, currentOrigin?: () => ProjectOrigin) {
 	return { begin, close };
 }
 
-export function registerAlexTools(widget: HTMLElement, output: HTMLElement, currentOrigin?: () => ProjectOrigin) {
+export function registerAlexTools(widget: HTMLElement, output: HTMLElement, currentOrigin?: () => ProjectOrigin, sharedOrigin?: () => ProjectOrigin | undefined) {
 	const voice = handoffs(output, currentOrigin);
 	widget.addEventListener("elevenlabs-convai:call", event => {
 		const config = (event as WidgetCall).detail?.config;
 		if (!config) return;
+		// The vendor clones its config at Start voice call. A page context
+		// stays local until the visitor explicitly opts into sharing a topic.
+		config.dynamicVariables = { visitor_topic: alexTopic(sharedOrigin?.()) };
 		// Only a finite stage name leaves this closure. Do not pass the vendor
 		// event, connection details, action link or proposed answers to analytics.
 		const stages = new Set<string>();

@@ -16,7 +16,7 @@ const textAgent = guided ? textAgentId(import.meta.env.PUBLIC_LAKEFRONT_TEXT_AGE
 const schedule = journey("availability") && Astro.url.pathname.replace(/\/$/, "") === "/consultation";
 const introduction = schedule
 	? "Tell Alex your time zone and a day. You’ll hear the open times for a 30-minute video consultation before you choose."
-	: Astro.props.intro?.trim() || "Ask Alex, then edit the draft before it goes to Henry.";
+	: Astro.props.intro?.trim() || copy.alex.intro;
 const onEnquiryPage = ["/contact", "/consultation"].includes(Astro.url.pathname.replace(/\/$/, ""));
 const formHref = onEnquiryPage ? "#enquiry" : "/contact#enquiry";
 const messageLink = guide && !schedule ? guide.written : undefined;
@@ -33,21 +33,27 @@ const messageLink = guide && !schedule ? guide.written : undefined;
 		{guided && (
 			<div class="lfw-alex__guide">
 				<Eyebrow rule="leading">Talk with Alex</Eyebrow>
-				<h2 id="lfw-alex-title" class="lfw-h2">{schedule ? "Find a time with Henry" : guide?.heading ?? "Not sure what to write?"}</h2>
+				<h2 id="lfw-alex-title" class="lfw-h2">{schedule ? "Find a time with Henry" : copy.alex.heading}</h2>
 				<p class="lfw-p">{introduction}</p>
+				{guide && !schedule && (
+					<div class="lfw-alex__example" data-alex-example hidden>
+						<p>“<span id="lfw-alex-question" data-alex-question></span>”</p>
+						<label><input type="checkbox" autocomplete="off" data-alex-share aria-describedby="lfw-alex-question" /> Share this topic with Alex</label>
+					</div>
+				)}
 			</div>
 		)}
 		<div class="lfw-alex__info">
 			{!guided && <h2 id="lfw-alex-title" class="lfw-card-title">Talk with Alex</h2>}
 			<p class="lfw-p" id={guided ? "lfw-alex-notice" : undefined}>Alex is Lakefront Digital’s AI assistant. <span id={guided ? undefined : "lfw-alex-notice"}>ElevenLabs records and transcribes this call.{!schedule && <> You can <a href={formHref} data-alex-written={messageLink ? "" : undefined}>{messageLink ?? "use the enquiry form"}</a> instead.</>}</span></p>
-			{guided ? <p class="lfw-p">A booking shares your name, email and time with Cal.com after you confirm. <a href={schedule ? "#enquiry" : "/consultation#enquiry"}>Arrange a time by email</a> or read our <a href="/privacy">privacy policy</a>.</p>
-				: <p class="lfw-p">For a free 30-minute video consultation with Henry, Alex can share your name, email and chosen time with Cal.com after you confirm. You can also <a href="/consultation#enquiry">arrange a time by email</a> or read our <a href="/privacy">privacy policy</a>.</p>}
+			{guided ? <p class="lfw-p">A booking shares your name, email, time and time zone with Cal.com after you confirm. <a href={schedule ? "#enquiry" : "/consultation#enquiry"}>Arrange a time by email</a> or read our <a href="/privacy">privacy policy</a>.</p>
+				: <p class="lfw-p">For a free 30-minute video consultation with Henry, Alex can share your name, email, time and time zone with Cal.com after you confirm. You can also <a href="/consultation#enquiry">arrange a time by email</a> or read our <a href="/privacy">privacy policy</a>.</p>}
 			<p role="status" class="lfw-alex-status lfw-vh" data-alex-status></p>
 			<div class="lfw-p lfw-alex-action" data-alex-action aria-live="polite"></div>
 		</div>
 		<div class="lfw-alex__slot">
 			<Button variant="outline" iconLeft="phone" class="lfw-alex__start" data-alex-start aria-describedby="lfw-alex-notice">Talk with Alex</Button>
-			<elevenlabs-convai agent-id={alexAgentId} avatar-image-url="/favicon.png" variant="compact" start-call-text={guided ? "Start voice call" : undefined}></elevenlabs-convai>
+			<elevenlabs-convai agent-id={alexAgentId} avatar-image-url="/favicon.png" variant="compact" start-call-text={guided ? "Start voice call" : undefined} dynamic-variables={JSON.stringify({ visitor_topic: "general" })}></elevenlabs-convai>
 		</div>
 		{textAgent && <AlexText agent={textAgent} />}
 	</div>
@@ -67,14 +73,18 @@ const messageLink = guide && !schedule ? guide.written : undefined;
 	if (section && widget && status && start && notice) {
 		const action = section.querySelector<HTMLElement>("[data-alex-action]");
 		const context = section.hasAttribute("data-guided") ? alexContext(section) : undefined;
-		const closeVoice = action && registerAlexTools(widget, action, context?.current);
+		const closeVoice = action && registerAlexTools(widget, action, context?.current, context?.shared);
 		const chat = section.querySelector<HTMLElement>("[data-text-agent]");
 		if (import.meta.env.PUBLIC_LAKEFRONT_TEXT_AGENT_ID && context && chat && closeVoice) {
 			installChat(section, chat, context.current, closeVoice);
 		}
 		// Some embedded widget versions install their own disconnect callback.
 		// Track the return of the idle control as well as SDK lifecycle events.
-		const active = (on: boolean) => section.toggleAttribute("data-alex-active", on);
+		const active = (on: boolean) => {
+			section.toggleAttribute("data-alex-active", on);
+			context?.setActive(on);
+		};
+		window.addEventListener("pagehide", () => active(false));
 		let sawCallControls = false;
 		widget.addEventListener("elevenlabs-convai:call", event => {
 			const config = (event as CustomEvent).detail?.config;
@@ -166,12 +176,17 @@ const messageLink = guide && !schedule ? guide.written : undefined;
 				[class^="_box_"] { box-shadow: none !important; }
 				[class^="_wrapper_"] { font-family: var(--font-body) !important; }
 				[class^="_btn_"] { font-family: var(--font-display) !important; font-weight: 700 !important; letter-spacing: .005em !important; }
-				[class^="_poweredBy_"] :is(a, span), [class^="_feedback_"][class*="_show_"] { opacity: 1 !important; }
+				[class^="_poweredBy_"] :is(a, span) { color: var(--text-strong) !important; opacity: 1 !important; }
+				[class^="_feedback_"][class*="_show_"] { opacity: 1 !important; }
 				@media (forced-colors: active) {
 					:focus-visible { outline: 2px solid Highlight !important; outline-offset: -2px !important; transition: none !important; }
 				}
 				@media (pointer: coarse) {
 					button { min-height: 44px !important; }
+				}
+				/* On short phones reclaim the empty feedback row until it is shown. */
+				@media (max-width: 480px) and (max-height: 700px) {
+					[class^="_feedback_"][data-lfw-faded]:not([class*="_show_"]) { display: none !important; }
 				}
 				@media (prefers-reduced-motion: reduce) {
 					button { transition: none !important; }
@@ -320,11 +335,31 @@ const messageLink = guide && !schedule ? guide.written : undefined;
 		overflow-wrap: anywhere;
 	}
 	.lfw-alex__guide { grid-row: span 2; }
-	[data-guided][data-text-active] .lfw-alex__slot { display: none; }
+	[data-guided][data-text-active] :is(.lfw-alex__slot, .lfw-alex__example) { display: none; }
 	.lfw-alex__guide h2 { margin-block: var(--space-3) var(--space-4); }
+	.lfw-alex__example { margin-top: var(--space-3); color: var(--text-strong); font: var(--type-body-sm); }
+	.lfw-alex__example p { margin: 0; font-weight: var(--fw-bold); }
+	.lfw-alex__example label {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2);
+		min-height: 44px;
+		cursor: pointer;
+	}
+	.lfw-alex__example input { width: 18px; height: 18px; margin: 0; accent-color: var(--text-strong); }
 	[data-guided] .lfw-alex__info { border-top: 1px solid var(--border-default); padding-top: var(--space-3); }
 	[data-guided] .lfw-alex__info .lfw-p { font: var(--type-body-sm); }
 	[data-guided] .lfw-alex__slot { justify-items: start; align-self: start; }
+	.lfw-alex-action:not(:empty) { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+	.lfw-alex-action :global(button) {
+		color: var(--text-strong);
+		font: inherit;
+		border: 0;
+		background: transparent;
+		text-decoration: underline;
+		cursor: pointer;
+		min-height: 44px;
+	}
 	[data-guided] .lfw-alex-action :global(a) {
 		display: inline-flex;
 		align-items: center;
@@ -338,5 +373,17 @@ const messageLink = guide && !schedule ? guide.written : undefined;
 	@media (max-width: 800px) {
 		[data-guided] .lfw-alex__in { grid-template-columns: minmax(0,1fr); padding-block: var(--space-8); }
 		.lfw-alex__guide { grid-row: auto; margin-bottom: var(--space-3); }
+	}
+	@media (max-width: 480px) and (max-height: 700px) {
+		[data-guided] .lfw-alex__in { padding-block: var(--space-3); }
+		[data-guided] .lfw-alex__slot { align-content: start; }
+		.lfw-alex__guide h2 { margin-block: 6px var(--space-2); }
+		.lfw-alex__guide { margin-bottom: var(--space-2); }
+		[data-guided] .lfw-alex__info { padding-top: var(--space-1); }
+		.lfw-alex__in .lfw-p, .lfw-alex__example { margin-top: var(--space-1); }
+	}
+	@media (max-width: 360px) and (max-height: 630px) {
+		.lfw-alex__guide:has(.lfw-alex__example:not([hidden])) :global(.lf-eyebrow) { display: none; }
+		.lfw-alex__guide:has(.lfw-alex__example:not([hidden])) h2 { margin-block: 0 var(--space-1); }
 	}
 </style>

@@ -27,6 +27,21 @@ export function projectHint(service?: string | null, hint?: string | null): Proj
 	if (service === "hosting" && hint === "app") return hint;
 }
 
+// A single public word crosses the voice boundary. Omission keeps the current
+// draft preset. An explicit "general" clears it, including any app/store hint.
+export function alexTopic(origin?: ProjectOrigin) {
+	const key = serviceKey(origin?.service);
+	return projectHint(key, origin?.context) ?? key ?? "general";
+}
+
+export function topicOrigin(topic: unknown): ProjectOrigin | undefined {
+	if (topic === "general") return {};
+	if (topic === "app") return { service: "hosting", context: "app" };
+	if (topic === "store") return { service: "wordpress", context: "store" };
+	const service = typeof topic === "string" && serviceKey(topic);
+	if (service) return { service };
+}
+
 export function projectOrigin(params: URLSearchParams): ProjectOrigin {
 	const services = params.getAll("service");
 	const hints = params.getAll("context");

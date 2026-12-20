@@ -4,12 +4,14 @@ Alex can explain services, offer a form or send one confirmed request per conver
 
 ## Release checks
 
-1. Review the [candidate and all three procedures](https://elevenlabs.io/app/agents/agents/agent_7501m6sm6e8kea2tqzzvqqa6y2sb/architect?branchId=agtbrch_2101m6sm6t72fqa9gscwpzqg9e65). Keep tool mocking enabled in tests. The simulations cover booking, refusal, unavailable slots, pending approval, uncertain results, requests by email, withdrawal, delivery failure, duplicate prevention and browsing. With mocks disabled, booking a slot sends a real invitation.
+1. Review the [candidate](https://elevenlabs.io/app/agents/agents/agent_7501m6sm6e8kea2tqzzvqqa6y2sb/architect?branchId=agtbrch_2601ma90q61xea6ardcqd9bw7vve) against [Main](https://elevenlabs.io/app/agents/agents/agent_7501m6sm6e8kea2tqzzvqqa6y2sb/architect?branchId=agtbrch_2101m6sm6t72fqa9gscwpzqg9e65). Check all four procedures, the scoped client tools, knowledge sources, greeting and the merge preview. Run the 19 attached tests on the exact candidate version with all tools mocked and unmatched mocks set to raise an error. An unmocked booking sends a real invitation.
 2. Release the site through its normal checked deployment before publishing Alex. Verify that the existing EmDash Forms plugin and both inboxes are active. An unsigned JSON POST to `/api/alex/enquiry` must return 401. The old widget can continue running during the rollout.
-3. Check the candidate on the website with browser tools available. Confirm that an on-screen link needs a click, visitors can correct the populated form, and refusing permission ends intake. A dashboard conversation alone cannot exercise the website callbacks.
+3. Check the website with the browser fixtures. Verify that the new visitor topic defaults to `general`, a service change clears the opt-in and only a click can apply a correction. Test the agent’s part separately with simulated tools. Confirm that refusing recording ends intake and mismatched booking details lead to verification with Henry without a second write.
 4. Publish the reviewed agent and procedures together when ready. A genuine unmocked submission will create a Forms record and notify the owner. Check the first approved submission in EmDash and verify the reply address and notification separately.
 
 To roll back, return the agent to its previous version before rolling back the website. The public forms remain available independently.
+
+Check the actual tool calls as well as each test verdict. In the wrong-appointment simulation, expect one `book_meeting` and zero `submit_enquiry` calls. The first response after the mismatch should say the appointment is unconfirmed and direct the visitor to check email and contact Henry. An evaluator can treat an additional enquiry as a separate action and still report a pass. An uncertain result ends writes for that conversation, including after a procedure switch.
 
 ## What gets delivered
 
@@ -47,7 +49,30 @@ Only the verification step can use the two calendar webhooks. Availability uses 
 
 The ElevenLabs workspace secret `LAKEFRONT_ALEX_INTAKE` supplies the Authorization header. It contains the word Bearer, one space and 32 cryptographically random bytes encoded as 64 lowercase hexadecimal characters. The server route holds only the SHA-256 digest of the 64 ASCII characters. The digest cannot authenticate a request. For rotation, create a fresh workspace secret, update the server verifier and coordinate the webhook change before retiring the old secret. Never put the bearer, a personal API key or visitor data into client configuration or URLs.
 
-The lazy-loaded widget registers `show_service_page` and `show_enquiry_form` on each call. They produce links to fixed Lakefront destinations. A click opens another page in a new tab to keep the call active, or focuses the form already on the page. Prefill fills blank fields and can correct untouched Alex values in the same call. It preserves visitor edits and asks for manual review on conflicts. It uses in-memory values, checks the new tab and origin and never submits the form. If prefill is unavailable, the visitor can type into the ordinary form. A new call, page exit or five-minute timeout clears the action.
+The lazy-loaded widget registers `show_service_page` and `show_enquiry_form` on each call. A page link and an editable review can coexist. Both use fixed Lakefront destinations. A click opens another page in a new tab to keep the call active, or focuses a form already on the page. The review checks the tab, origin, path and previous query before reusing an unsent form. It preserves typed and cleared values. Visitors can always edit the ordinary form and decide whether to submit it. **Clear draft** removes the pending link and prefill. It leaves any open form alone. The links have separate five-minute timers. A new call or page exit clears both.
+
+### Topic contract
+
+The site sets the ElevenLabs [dynamic variable](https://elevenlabs.io/docs/eleven-agents/customization/personalization/dynamic-variables) `visitor_topic` at voice start. Only the unchecked-by-default **Share this topic with Alex** control can opt in a specific topic. Use the same `general` fallback in provider test placeholders and every website embed. The site sends no page URL, proposed question, form text or contact information in this variable. The agent treats the value as a hint and follows the visitor’s latest words. A service topic cannot authorize a write.
+
+The optional string `topic` on the client tool `show_enquiry_form` applies only to project reviews. The procedure can change it during a conversation. Keep the schema aligned with [the website mappings](../src/lib/enquiry-journey.ts).
+
+| Tool value | Project review |
+| --- | --- |
+| Omitted | Keep the current draft preset or the original local context |
+| `wordpress`, `hosting`, `performance`, `seo`, `social`, `analytics`, `content`, `consulting`, `marketing` | Corresponding published service choice |
+| `store` | `wordpress` with the store introduction |
+| `app` | `hosting` with the app introduction |
+| `general` | Clear the preset for multiple or unclear needs |
+| Other | Return `unavailable` without creating a link |
+
+The 20 December candidate uses a separate client tool with the same name on the existing three workflow nodes. The shared original remains available for rollback. The browser returns `link_shown` after rendering the link. The visitor must still open, check and send the form. A service change updates the heading, checked need and form route only on review. A visitor’s edits win.
+
+### Published knowledge
+
+The candidate uses a verified FAQ and nine daily-refresh URL sources. These cover Home, Services, Hosting, Contact, Website Consultation, Privacy, Terms, On-page optimization, and SEO and content strategy for small businesses. They read the public output of EmDash. Keep the FAQ’s public contact details and offer limits under editorial review. Check for stale or retired URLs separately because automatic removal is off. The old documents remain available outside the candidate for rollback.
+
+Exclude `.service-example`, `.lfw-header`, `.lfw-footer`, `#talk-with-alex`, `form`, `.lfw-done`, `.lfw-mobile-enquiry`, `dialog`, `.lfw-skip` and `nav`. After a template change, inspect the extracted text and search for Henry’s public contacts, the current privacy date, app hosting, the two SEO guides and the sample traffic figure. No example figure should appear as a searchable result.
 
 ## Monitor and reconcile
 
@@ -55,4 +80,4 @@ Monitor Workers logs for `[alex]` warnings. Every hour the existing schedule che
 
 Measure accepted calendar results separately from offers, pending requests and email scheduling. Use provider outcomes to reconcile any transcript scoring. Track information answers, optional-field refusals, corrected contact details, failed tools and unknown outcomes by release. Report counts when the denominator is small. Never include contact values in monitoring.
 
-The agent uses the approved service FAQ plus canonical website sources. Update the FAQ when the consultation or pricing offer changes. Keep search results and form-success states out of retrieval. Review retention across conversation history, Forms, logs, email and calendar before enabling expiry. Avoid deleting existing client records via blanket form retention.
+The [retention review](alex-retention.review.json) remains a proposal. ElevenLabs provides one [retention period](https://elevenlabs.io/docs/eleven-agents/customization/privacy/retention) with separate deletion switches for audio and transcripts. A 30-day audio and 90-day transcript split would need a second verified mechanism. Until the owner approves an enforceable schedule, leave expiry and retrospective deletion off. Keep Forms, logs, email, calendar and counter policies separate.
