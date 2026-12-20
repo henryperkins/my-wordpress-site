@@ -1,6 +1,6 @@
 # Lakefront enquiry journey
 
-**16 December 2026**. The `problems` build includes the six approved changes. Cloudflare Workers Builds deploys this stage with extended mobile actions. The release keeps the existing collection setting, provider configuration, booking checks and inboxes.
+The **16 December 2026** website rollout introduced the six changes below with the `problems` stage and extended mobile actions. It left the provider configuration unchanged at that time. The [Alex reference](alex-intake.md#published-release) records the subsequent website and ElevenLabs release, production settings and homepage exception.
 
 ## What changes for visitors
 
@@ -25,17 +25,17 @@ corepack pnpm dev:journey
 
 Open the printed loopback URL. The runner prepares a disposable EmDash site from sample content, puts the two sample articles in the local blog and leaves existing databases alone. Stop it with Ctrl+C. Use synthetic form data only. The interactive preview loads the real widget when requested. Starting a voice call can reach the real agent. Use the automated checks below for simulated calls, scheduling, email and the text pilot.
 
-Use `corepack pnpm dev:journey home` to inspect an earlier phase. No argument selects `problems`, with the mobile extension on for homepage and article review. The production build has no default experiment. The [phase selector](../src/lib/enquiry-journey.ts) reads a build setting, never a query parameter or stored audience ID.
+Use `corepack pnpm dev:journey home` to inspect an earlier phase. No argument selects `problems`, with the mobile extension on for homepage and article review. A build without a funnel setting uses the baseline. Workers Builds supplies the production setting explicitly. The [phase selector](../src/lib/enquiry-journey.ts) reads a build setting, never a query parameter or stored audience ID.
 
 | PUBLIC_LAKEFRONT_FUNNEL | What this stage adds |
 |---|---|
 | Unset or unknown | Baseline. Preserve the current CMS pages, menu and voice band. |
-| `alex` | Explain an editable draft by the short form and at Alex. Show a suggested question and the existing AI, recording, transcription and calendar disclosures. Separate loading controls from **Start voice call**. |
+| `alex` | Explain an editable draft by the short form and in the Alex guide. Show AI, recording, transcription and calendar disclosures. Separate loading the controls from **Start voice call**. |
 | `home` | Lead with a message to Henry and offer Alex beside it. Keep the direct free consultation link, both header actions and the four illustrated starting points. Remove the clear-brief expectation in the closing band. |
 | `context` | Use different written invitations for each service and the store, hosting, article and founder routes. Offer Alex on performance and growth. |
 | `availability` | Offer a time check beside the email request. Explain the time zone, separate confirmation and the fact that email does not reserve a slot. |
 | `mobile` | Pilot the fixed actions on Services and Hosting only. |
-| `problems` | Turn the existing four illustrated routes into customer questions. Keep the app route, explain what hosting covers and offer a way to ask for help choosing. |
+| `problems` | Turn the four illustrated routes into customer questions. Keep the app route, explain hosting and offer help choosing. Outside the scheduling view, show a suggested question and optional one-call topic sharing for a recognized service, store or app. Enable corrections to an unsent review. |
 
 Stages are cumulative. From the mobile stage onward, `PUBLIC_LAKEFRONT_MOBILE_PAGES=extended` also covers home and blog articles. The bar waits until the intro has passed and stays out of forms, menus, active calls or chats, search, keyboard entry, zoom and nearby contact actions. Hosting’s E-commerce panel selects WordPress. The bar respects bottom safe areas. The ordinary links and both written forms work without JavaScript. The voice and text options need JavaScript.
 
@@ -51,9 +51,11 @@ corepack pnpm exec emdash seed /tmp/lakefront-sample.json --validate
 
 The list includes slug, block, optional nested item, prior sample values and proposed fields. It contains sample keys. Compare the current revisions and identify each live block by type, purpose and anchor. A sample key or a default field is insufficient evidence of a live match. Stop on missing or duplicate targets. Preserve intervening edits, all unmentioned fields and the existing primary menu. On a separately authorized release, use EmDash’s content tools to prepare and preview the exact revisions, pair those changes with the matching site stage and verify cache invalidation. Never apply the sample seed to a populated site.
 
-The home hero uses the lead for the introduction to Henry and the note for the sentence about Alex. The note appears in the same paragraph when the voice option is available. The special layout requires both expected destinations and the home stage. Other hero blocks keep their normal renderer. Only the literal assistant fragment produces a voice launcher for service actions. No external URL or visitor-provided text determines a service preset.
+The staged home hero uses the lead for the introduction to Henry and the note for the sentence about Alex. At `problems`, the [rendering rules](../src/lib/enquiry-content.ts) combine matching older fields into a single lead and clear the separate note for display. The special layout requires both expected destinations and the home stage. Other hero blocks keep their normal renderer. Only the literal assistant fragment produces a voice launcher for service actions. No external URL or visitor-provided text determines a service preset.
 
-The optional `pages.home_alex_intro` field controls the paragraph under **How can I help?** on the homepage. Use EmDash to edit just this field. Preserve the hero and every other block. An empty field uses the shared introduction. The [seed](../seed/seed.json) supplies the new text for fresh installations. A code deployment leaves existing CMS values untouched.
+### Homepage introduction
+
+The optional `pages.home_alex_intro` field controls the paragraph under **How can I help?** on the homepage. Use EmDash to edit just this field. Preserve the hero and every other block. An empty field uses the shared introduction below. The [seed](../seed/seed.json) supplies this text for fresh installations. A code deployment leaves existing CMS values untouched. The [spoken greeting](alex-intake.md#conversation-rules) is configured in ElevenLabs.
 
 > Ask questions, draft a message or check free consultation times. Alex asks before sending or booking.
 
@@ -61,15 +63,15 @@ The optional `pages.home_alex_intro` field controls the paragraph under **How ca
 
 - An invitation loads the controls. Only **Start voice call** starts a voice session. The site identifies Alex as AI, discloses recording and transcription, and describes the name, email, time and time zone shared with Cal.com after confirmation.
 - Give a visitor who declines recording a direct written path. Keep the privacy link and Cal.com explanation. Verify microphone denial and widget failure in both form contexts.
-- Opening Services leaves the initial Performance tab unselected for enquiries. A tab choice, service invitation or direct service fragment supplies context. A suggested question stays on screen. The visitor can choose to share only the [topic code](alex-intake.md#topic-contract) for one call. Changing topic or ending the call clears this choice.
+- At `problems`, opening Services leaves the initial Performance tab unselected for enquiries. A tab choice, service invitation or direct service fragment can supply local context. The question stays on screen. A voice call defaults to `general`. Only checking **Share this topic with Alex** sends the [topic code](alex-intake.md#topic-contract) for one call. Changing topic or ending the call clears this choice.
 - A changed project topic can replace the original preset on review. Contact details and notes stay in memory. A review requires a click. Different pages use a same-origin tab to keep the call open. Existing form edits, including intentionally cleared fields, take precedence over corrections. A draft never auto-submits. A separate page link leaves the draft and its five-minute deadline intact.
-- The [existing procedures](alex-intake.md) retain separate consent for a calendar booking and direct voice submission. An email request, slot search or pending booking does not establish a confirmed meeting. Preserve the accepted-calendar check, replay protection and notification recovery.
+- The [active procedures](alex-intake.md#active-procedures) require separate consent for a calendar booking and direct voice submission. An email request, slot search or pending booking does not establish a confirmed meeting. Preserve the accepted-calendar check, replay protection and notification recovery.
 
-The website can set the widget label locally. Alex’s first message cannot be overridden by the embed in the reviewed provider configuration. [The offline agent helper](../scripts/journey/agent.mjs) accepts a private local JSON file containing `version`, `first_message`, `prompt` and `widget.start_call_text` from the reviewed configuration. Run `node scripts/journey/agent.mjs /private/path/snapshot.json` privately. Its output contains the agent prompt. Keep both files out of the repository. It checks the prior instructions and prepares three changed fields only. It cannot publish. Compare the base version again before any change, keep provider tools mocked and review all procedures together. Do not use the existing styling command to publish these changes.
+The website sets the call button label locally. ElevenLabs owns the spoken greeting. Use the [offline release check](alex-intake.md#offline-release-check) for a private Main export and follow the [agent release checks](alex-intake.md#release-checks) for changes. The checker is read-only. The widget styling command is separate.
 
 ### Optional text pilot
 
-The public website has no text agent configured. The voice agent uses a recorded-call greeting and authenticated write tools. The optional interface requires a different, approved public agent via `PUBLIC_LAKEFRONT_TEXT_AGENT_ID` and at least the Alex stage. A missing, malformed or identical ID keeps it off. An ID is public. Never pass a secret.
+The public website has no text agent configured. The [voice agent](alex-intake.md) uses a recorded-call greeting and authenticated write tools. The optional interface requires a different, approved public agent via `PUBLIC_LAKEFRONT_TEXT_AGENT_ID` and at least the `alex` stage. A missing, malformed or identical ID keeps it off. An ID is public. Never pass a secret.
 
 Configure that agent separately for text only. Require the draft-only instructions and client tools in [the text pilot specification](alex-text-pilot.md). Confirm the processor notice, retention and text-only override before making this available. The SDK loads only after **Start text chat**. Voice and text controls are mutually exclusive. Ending the chat clears local messages and draft links. That action does not remove provider records.
 

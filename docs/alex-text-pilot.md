@@ -1,6 +1,6 @@
 # Text-only Alex pilot
 
-Private evaluation only. No text agent, live prompt or public channel was created.
+**Inactive, private evaluation only.** This proposal describes a separate draft-only text agent. The public website has no text agent configured. For the published voice greeting, permissions and procedures, see [Alex voice agent](alex-intake.md).
 
 ## Provider setup for a separate review
 

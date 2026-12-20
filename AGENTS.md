@@ -5,6 +5,7 @@ This is the Lakefront Digital marketing site, built with EmDash and Astro and se
 - Read [PRODUCT.md](PRODUCT.md) before changing positioning, copy, navigation or product scope. It records the audience, business model, approved claims and open questions.
 - Read [DESIGN.md](DESIGN.md) before changing the interface. It records the Lakefront Digital visual system, component patterns and accessibility expectations.
 - Use [README.md](README.md) for setup and feature configuration. Its template-installation instructions concern fresh installs; preserve existing CMS data when working on a populated site.
+- Use [Alex voice agent](docs/alex-intake.md) for the published ElevenLabs configuration, conversation rules, consent, website handoff and release checks.
 - Read [docs/plugin-sandbox.md](docs/plugin-sandbox.md) before changing EmDash dependencies or the plugin runner. It explains the temporary compatibility fixes and their removal criteria.
 
 ## Commands
@@ -35,7 +36,7 @@ The EmDash docs are available as an MCP server at `https://docs.emdashcms.com/mc
 
 Lakefront Digital is a founder-run business serving small businesses across the US from Chicago. The core offer is ongoing hosting and management, with builds, migrations and growth services leading into that relationship.
 
-- The main conversions are **Book a consultation** (`/consultation#enquiry`) and **Start a project** (`/contact`). Service links can use `/contact?service=<slug>#enquiry` to preselect a need. There is no checkout on this site.
+- The main actions are **Request a consultation** (`/consultation#enquiry`) and **Send Henry a message** (`/contact#enquiry`). Bare `/contact` offers a choice. Service links can use `/contact?service=<slug>#enquiry` to preselect a need. **Request a time by email** leaves the time unreserved. Alex can confirm a booking only after a matching calendar acceptance. There is no checkout on this site.
 - Use the business voice "we" without implying staff or a team. Keep interface labels in sentence case and use the named offer **Website Consultation** consistently.
 - Use only supplied prices, approved client work and supported claims. Consult `PRODUCT.md` for unresolved pricing and offer details; do not invent testimonials, metrics or credentials.
 - Check the CMS before adding navigation destinations. A route or sample article in the repository does not establish that its content is ready to publish.
@@ -87,7 +88,7 @@ For new blocks or breaking block versions, inspect the existing schema, add the 
 - AI search uses the native `aiSearch()` plugin through `AI_SEARCH`; it runs in the site Worker. Keep `urlTemplates` aligned with `/blog/{slug}` and `/{slug}`. The old registry AI Search plugin is no longer used.
 - Preserve `cloudflare({ remoteBindings: false })` for local development so local seed/draft content cannot enter the production AI Search index. Public search results are checked against current published content; see `docs/plugin-ai-search.md`.
 - Enquiries use `ENQUIRY_EMAIL`, `ENQUIRY_FROM` and `ENQUIRY_TO`. Keep the sender on the onboarded domain and the recipient aligned with `destination_address`. Use Cloudflare Email Sending; preserve the Google Workspace MX records by leaving Email Routing disabled.
-- Preserve enquiry validation, honeypot handling, JSON responses for enhanced forms and 303 redirects for ordinary form posts. Missing email configuration logs locally and fails in production.
+- Preserve enquiry validation, honeypot handling, JSON responses for enhanced forms and 303 redirects for ordinary form posts. Missing email configuration logs locally and fails the notification in production. An inbox save can still succeed.
 - Two Cloudflare zone features add to live pages from outside this repo: the WebMCP bridge (`/.webmcp/bridge.js`, set under Agent Readiness > WebMCP, Content Credentials pack only) and Search for Agents (`agent:*` meta tags and `/.well-known/search`, served from a separate Cloudflare AI Search crawl). Both appear on `lakefrontdigital.io` hostnames, not on `workers.dev`, so test the Worker's own output there. Changing them is a dashboard decision for the owner.
 
 ## Visual character

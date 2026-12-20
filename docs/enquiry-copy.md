@@ -1,6 +1,6 @@
 # Enquiry copy for existing EmDash pages
 
-These are proposed edits for the **Enquiry form** block on each page. The sample content in [the seed](../seed/seed.json) includes them for new installs. Existing pages keep their saved copy when the renderer changes. No migration or inbox change is needed.
+This guide covers saved **Enquiry form** block fields. Existing pages keep their saved values when the renderer changes. The [published journey](enquiry-journey.md#what-changes-for-visitors) can adjust matching older wording for visitors. See [Alex voice agent](alex-intake.md#website-and-written-handoff) for the current actions and handoff.
 
 ## Contact
 
@@ -12,7 +12,7 @@ On the `contact` page, find the version 1 `lf_enquiry` block with anchor `enquir
 | Notes label (`notes_label`) | What would you like your website or app to do? |
 | Notes placeholder (`notes_placeholder`) | For example, let customers order online or book appointments. |
 
-Keep the **Start a project** eyebrow, **Tell us about your project** headline and **Send request** button. Keep the existing `footnote` of “Only your name and email are required.” It now appears once below the lead. An omitted `show_website` still offers the current website field inside the disclosure.
+Older blocks can have **Start a project** as an eyebrow and **Tell us about your project** as a headline. The homepage button is **Send Henry a message** and points to `/contact#enquiry`. The published form heading can vary by selected service. Keep the existing `footnote` of “Only your name and email are required.” It appears once below the lead. An omitted `show_website` still offers the current website field inside the disclosure.
 
 The **Needs** field accepts an optional fourth cell for the short description shown with a service link. The sample WordPress row reads
 
@@ -22,11 +22,11 @@ wordpress | WordPress Design | Design · E-commerce · Maintenance | A new websi
 
 If the first three cells already contain different wording, preserve them and append only the fourth. A three-cell `wordpress` row uses “A new website or store” as the default link context. A trailing empty fourth cell suppresses that line. Other keys show just their configured label unless a fourth cell is supplied. Keep `hosting` neutral because both the site move and app links use it. Only the second cell is submitted.
 
-Keep the **Book a consultation** item pointing to `/consultation#enquiry` and the other contact items. They appear below the form, followed by the existing image. The **Show the aside** setting still controls this section.
+Use **Request a consultation** for the item pointing to `/consultation#enquiry`. The [renderer](../src/lib/enquiry-content.ts) maps the older **Book a consultation** label on that matching item to the current wording at `problems`. Preserve the other contact items and image. The **Show the aside** setting controls this section.
 
 ## Website Consultation
 
-On the `consultation` page, use its `lf_enquiry` block (`consultation-form` in the seed). The email form asks Henry to arrange a time and does not reserve a slot. The Alex invitation under that form is a separate path. It says “Prefer to pick a time now?” and opens the same [30-minute video consultation](alex-intake.md).
+On the `consultation` page, use its `lf_enquiry` block (`consultation-form` in the seed). The email form asks Henry to arrange a time and does not reserve a slot. The “Prefer to pick a time now?” invitation offers **Check availability with Alex**. It loads the controls. The visitor starts a call separately and can then [check times or book](alex-intake.md#scheduling).
 
 | Field | Value |
 | --- | --- |

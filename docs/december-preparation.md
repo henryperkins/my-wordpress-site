@@ -4,16 +4,16 @@ December 15, 2026 · Local preparation only
 
 **Historical preparation record.** The [staged journey](enquiry-journey.md) contains the revised four lead stages, primary measure, reporting windows and remaining decisions. Its draft qualification rule covers all Lakefront services.
 
-The existing homepage, form requirements, service links, consultation booking and Alex greeting are unchanged. Data collection is off by default. This work does not configure a calendar, start a baseline, send messages, deploy a Worker, modify production data or schedule an expiry task.
+This preparation step left the homepage, form requirements, service links, consultation booking and Alex greeting unchanged. It did not start a baseline, deploy a Worker or change production data. Collection defaults to off in an unconfigured build. See the [published Alex release](alex-intake.md#published-release) for later changes and the [current recording settings](alex-intake.md#knowledge-and-privacy) for the distinction between active settings and proposals.
 
 ## Decisions for Henry
 
-| Item | December status |
+| Item | Status on 15 December 2026 |
 | --- | --- |
 | Pre-call notice | Draft only. Keep the existing live disclosure and written alternative in place. |
 | Voice retention | Plan for 30 days of audio and 90 days of transcripts on eligible new conversations. No effective date or deletion approval. |
 | Lead quality | Proposed definition below. Confirm before comparing business outcomes. |
-| Production measurement | Disabled. Review the aggregate fields, protections and actual privacy policy before a separate release decision. |
+| Production measurement | Disabled at preparation. See the [18 December update](#privacy-update-for-the-optional-counters) for the subsequent production setting. |
 
 **Draft notice for review**
 
@@ -21,17 +21,17 @@ The existing homepage, form requirements, service links, consultation booking an
 
 The written form should be a link. Keep the notice and privacy link in view before the final call control. If recording is declined, offer the written path without collecting more details. Preserve the existing Cal.com disclosure. Booking and sending an additional brief need distinct confirmations.
 
-**Privacy update for the optional counters**
+### Privacy update for the optional counters
 
 The [sample policy](../seed/seed.json) describes measurement as disabled. The [published policy](https://lakefrontdigital.io/privacy) is managed separately in EmDash. Read-only preflight on 18 December 2026 found `PUBLIC_LAKEFRONT_METRICS=baseline` active in production; the policy was updated effective 18 December 2026 to disclose the short-lived anti-abuse guard alongside the enquiry counters. Check the disclosures and effective date when changing collection. The 90-day limit below covers aggregate totals only. The proposed ElevenLabs schedule remains a separate decision.
 
-**Proposed business rule**
+### Original business rule, superseded by the [staged journey](enquiry-journey.md#measurement-and-decisions)
 
 A qualified opportunity is a genuine project with a reachable business contact, a plausible need for ongoing hosting or care, and a useful next step Henry can offer. Count a project once in its first period, even if it produces a form, a meeting and a separate brief. Henry reconciles overlaps privately in EmDash and Cal.com. Keep only totals in the scorecard. A hosting win means paid hosting or ongoing management has started.
 
 ## Retention feasibility
 
-The [review-only policy](alex-retention.review.json) has no effective date. The current agent has recording enabled, unlimited retention and neither automatic deletion switch enabled. Read the live settings again at release. The December check used the [published retention guide](https://elevenlabs.io/docs/eleven-agents/customization/privacy/retention), the [OpenAPI schema](https://api.elevenlabs.io/openapi.json) and the installed ElevenLabs SDK 2.82.0.
+The [review-only policy](alex-retention.review.json) has no effective date. See [Alex’s recording settings](alex-intake.md#knowledge-and-privacy) and read the live settings again at release. The December check used the [published retention guide](https://elevenlabs.io/docs/eleven-agents/customization/privacy/retention), the [OpenAPI schema](https://api.elevenlabs.io/openapi.json) and the installed ElevenLabs SDK 2.82.0.
 
 | When | Expected result | Required evidence |
 | --- | --- | --- |

@@ -1,0 +1,112 @@
+{
+	"branch_id": "agtbrch_2101m6sm6t72fqa9gscwpzqg9e65",
+	"version_id": "agtvrsn_0901ma939h4ce80v2g14y7953qfa",
+	"language": "en",
+	"first_message": "Hi, I’m Alex, Lakefront Digital’s AI assistant. ElevenLabs records and transcribes this call. I can answer questions, draft a message or check free consultation times with Henry. How can I help?",
+	"first_message_override": false,
+	"visitor_topic": "general",
+	"llm": "gpt-6.2-sol",
+	"prompt_sha256": "9f302cb9835b558a2826d4e47bb5bde1e6d39452f5ebbb3ac6f54281faa7f365",
+	"tts": {
+		"voice_id": "ZauUyVXAz5znrgRuElJ5",
+		"model_id": "eleven_v4_turbo"
+	},
+	"conversation": {
+		"max_duration_seconds": 600,
+		"text_only": false,
+		"file_input": {
+			"enabled": false
+		},
+		"persistent_sessions": {
+			"enabled": false
+		}
+	},
+	"privacy": {
+		"record_voice": true,
+		"retention_days": -1,
+		"delete_audio": false,
+		"delete_transcript_and_pii": false,
+		"apply_to_existing_conversations": false,
+		"user_memory": {
+			"enabled": false
+		}
+	},
+	"procedures": {
+		"Project Discovery and Scope Intake": "agtprcv_1901ma91b6yne6ravsrw0sv5489s",
+		"Optional Project Timing and Budget": "agtprcv_2301m9pjvhxyersbypfc9ha86r8y",
+		"Live Consultation Booking (Cal.com)": "agtprcv_4001ma91eag6f1sbdaw4m6ty32qc",
+		"Email Enquiries and Project Briefs": "agtprcv_6501ma91b6yzfwqsyaxe6n3vqbey"
+	},
+	"tools": {
+		"show_service_page": "tool_0601m9pe278gewqs2aj8jch6vsr8",
+		"show_enquiry_form": "tool_7701ma913236e4ytnbxfwvprqsb2",
+		"submit_enquiry": "tool_0001m9pe29pzfy1vjzxbv08f41tz",
+		"get_available_slots": "tool_3701m9pft0qyfteshxts991cwqpv",
+		"book_meeting": "tool_4401m9pjre6hf2gba3znj3vsb2kq"
+	},
+	"steps": {
+		"Explore services or get in touch": [
+			"show_service_page",
+			"show_enquiry_form"
+		],
+		"Optional project details": [
+			"show_service_page",
+			"show_enquiry_form"
+		],
+		"Schedule or send a verified request": [
+			"show_service_page",
+			"show_enquiry_form",
+			"submit_enquiry",
+			"get_available_slots",
+			"book_meeting"
+		]
+	},
+	"faq": "7V3Fu2IhzTkmVb5qVgM9",
+	"web_sources": [
+		"DjWEwfkgpoHmik1bG6cl",
+		"Huq0Qu5yUO9B6vPJ69SL",
+		"HwNytgpHNBWHg3YCR9Sc",
+		"M8VINK8IRQRl91Ziv3B1",
+		"bdMXr1yRozuNaKJsauIu",
+		"fjAu6XAqnrsktYPw7lsQ",
+		"gN7KE2jXbmdnBf1IiFUJ",
+		"ox7Kz5S7wWtwsO65UkhR",
+		"sAomqzwm9mcvqHseerwJ"
+	],
+	"attached_tests": [
+		"test_1501m9pftz5xfg7a6ej5sx4gdkkz",
+		"test_3901m9pjwyy6eksa5at530dq6q2b",
+		"test_3901ma8txwprfpfanj5tn4z35p44",
+		"test_5001m9pjwm1ve7ea8nycs9vgxswq",
+		"test_5001ma8txn57ecar98h0zwn913sa",
+		"test_5501m9pe8rk8f4msqqbn4ycdbrjk",
+		"test_6001m9pjx1fpfyjb5q7c2k5d7wwm",
+		"test_6201m9pfv80ye6w82d326vbetcjn",
+		"test_6701m9pe8vw5ex1bvn2w4f6kr3kb",
+		"test_7001m9pe94ydf3srca8anhpkra50",
+		"test_7401ma8txdtgfg4t5df5nnxgfbk2",
+		"test_8001m9pjwcq0f7wrqbjt4b94vffg",
+		"test_8401m9pfvdnne839c3hyhtxbqcns",
+		"test_8401m9pjwgb5fm8s0bxxg28sjzc6",
+		"test_8601m9pjwqyken5r680gvzwztxz0",
+		"test_8601m9pjwvbtexztfzpshwy6kce0",
+		"test_8701m9pjx5bhfpq9f4yzet92rkdn",
+		"test_9101m9pfv4spfa79sza0pvs68x6n",
+		"test_9901m9pe922gffxtpsnbayqebxdb"
+	],
+	"system_tools": [
+		"end_call",
+		"flag_issue_for_review",
+		"language_detection",
+		"skip_turn"
+	],
+	"widget": {
+		"start_call_text": "Talk with Alex",
+		"text_input_enabled": true,
+		"conversation_mode_toggle_enabled": false
+	},
+	"allowed_hosts": [
+		"lakefrontdigital.io",
+		"www.lakefrontdigital.io"
+	]
+}

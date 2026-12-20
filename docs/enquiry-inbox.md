@@ -10,13 +10,13 @@ reactivation.
 ## Public submission path
 
 The CMS-owned `lf_enquiry` blocks keep their existing fields, choices and copy.
-See [enquiry copy for existing pages](enquiry-copy.md) for the proposed page edits and service link defaults.
+See [enquiry copy for existing pages](enquiry-copy.md) for saved copy and service link defaults.
 They post to `POST /api/enquiry`, which:
 
 1. Normalizes and validates the visible fields, including on a spam-check hit.
 2. Uses the request-scoped database, including EmDash's anonymous middleware path.
 3. Checks that Forms and the destination inbox are active.
-4. Saves the submission in its form’s inbox. Public web submissions are screened by three server-side layers with no CAPTCHA or extra fields: the `lf_check` honeypot, a pure content screen over `notes` (combining links, shouting/ALL-CAPS prose and recurring money-promise wording; never fetching links or scoring `website`), and an atomic per-sender burst quota (`enquiry_guards` in EmDash plugin storage, allowing one new public submission per normalized email and form every 10 minutes). Held submissions enter **Archived** as `Suppressed (spam check)` without emailing the owner or recording conversion counts. Other valid enquiries enter **New** and notify the owner through `ENQUIRY_EMAIL`.
+4. Saves the submission in its form’s inbox. Public web submissions are screened by three server-side layers with no CAPTCHA or extra fields: the `lf_check` honeypot, a pure content screen over `notes` (combining links, shouting/ALL-CAPS prose and recurring money-promise wording; never fetching links or scoring `website`), and an atomic per-sender burst quota (`enquiry_guards` in EmDash plugin storage, allowing one new public submission per normalized email and form every 10 minutes). Held submissions enter **Archived** as `Suppressed (spam check)` without emailing the owner or recording conversion counts. Other valid enquiries enter **New** before the site attempts an owner alert through `ENQUIRY_EMAIL`.
 5. Returns the existing JSON response or ordinary form-post 303 redirect without revealing whether a submission was held.
 
 The native adapter removes Forms' stock public `submit` and `definition` routes,
@@ -85,12 +85,17 @@ restore an old delivery state over an accepted send.
 Both web forms confirm receipt once the inbox has saved the enquiry, even if
 notification fails. Check the delivery state in Forms to find affected records.
 Worker diagnostics retain a provider error code when available and omit submission
-IDs, provider messages and database exceptions. Resubmitting with the same key retries a failed notification.
+IDs, provider messages and database exceptions. Resubmitting the same written form with the same key can retry a failed notification.
 A recorded successful send is never automatically repeated. If the Worker ends after provider acceptance but before recording it,
 the enquiry stays `Sending`; inspect delivery logs before manually handling it.
 Provider errors can themselves be ambiguous, so exactly-once email is not
 guaranteed. Mail acceptance followed by an acknowledgement-write failure returns
 success, logs the issue and leaves the saved record for review.
+
+[Direct Alex submissions](alex-intake.md#direct-submission) are limited to one saved
+request per conversation. An uncertain voice send must never be retried by voice.
+Check Forms and the email delivery state independently. The hourly monitor only
+reports a count of records needing review.
 
 Submission counters are updated after persistence without overwriting current
 form settings. Counter failures are logged and do not discard enquiries.

@@ -5,7 +5,8 @@ The Lakefront Digital marketing site as an [EmDash](https://docs.emdashcms.com/t
 ## What's included
 
 - **Home, Services and Hosting** built from 11 Lakefront blocks that editors add, reorder and edit in the admin
-- **Contact and Website Consultation** with enquiries saved in the EmDash Forms inbox and emailed through Cloudflare Email Sending (no checkout; commerce is out of scope for now)
+- **Contact and Website Consultation** with enquiries saved in EmDash Forms and email alerts attempted through Cloudflare Email Sending
+- **[Alex voice agent](docs/alex-intake.md)** for service questions, editable drafts, verified enquiries and live consultation scheduling
 - **Terms and Conditions** and **Privacy Policy** on the legal layout: numbered sections, table of contents, print
 - **Blog** with the copy book's four SEO guides: index with a featured post and category chips, category archives, articles with a help card and related posts, and an RSS feed
 - **Search** (pages and posts): an AI search modal opened with Cmd/Ctrl+K (Cloudflare AI Search) and full-text search at `/search`, linked from the footer; and a **404** page
@@ -88,7 +89,7 @@ Locally, Wrangler simulates the binding and logs where it wrote the message. Mis
 
 ## Staged enquiry journey
 
-The [rollout guide](docs/enquiry-journey.md) covers the optional Alex, homepage, contextual, availability, mobile and problem-based stages. `corepack pnpm dev:journey` prepares a local sample site. `corepack pnpm test:journey` exercises both browser engines with simulated calls and a separate text-only fixture. A normal build leaves the staged experiment and new counters off. Existing CMS pages are never updated from a sample seed.
+The [rollout guide](docs/enquiry-journey.md) explains the cumulative stages. Unset build flags select the baseline. See the [published release](docs/alex-intake.md#published-release) for the production stage and mobile settings. Measurement has its own switch. `corepack pnpm dev:journey` prepares a local sample site. `corepack pnpm test:journey` exercises both browser engines with simulated calls and a separate text-only fixture. Existing CMS pages are never updated from a sample seed.
 
 ## Enquiry measurement
 
@@ -102,7 +103,7 @@ Both public forms post to `/api/enquiry`. Enquiries are saved before confirmatio
 
 Public form fields, choices and copy still come from the Lakefront CMS page blocks. These Forms definitions manage the inbox; their editor does not change the public blocks. The adapter disables the stock public submit/definition routes and Portable Text form embeds, avoiding a second submission path. It does not enable extra notification emails, autoresponders, webhooks or automatic deletion. See [inbox operations and verification](docs/enquiry-inbox.md).
 
-[Alex voice intake](docs/alex-intake.md) uses the same Forms inboxes and owner notification through an authenticated webhook. The widget can also offer a service link or an editable enquiry form.
+Alex uses the same inboxes through an authenticated webhook. A saved request can have an unconfirmed alert. Never retry an uncertain send by voice. See the [Alex reference](docs/alex-intake.md) for the current greeting, procedure and tool permissions, consent rules, handoff, [offline release check](docs/alex-intake.md#offline-release-check) and rollback.
 
 ## CMS email (native Cloudflare provider)
 
@@ -173,7 +174,7 @@ For focused tests against an existing development database, run `pnpm dev --port
 | Offer card | Highlighted offer with a button |
 | Call-to-action band | Photo band with headline and button |
 | Service summary | Breadcrumb, photo, what's included, buttons |
-| Enquiry form | The emailed enquiry form; `?service=seo` pre-ticks a need |
+| Enquiry form | Stores a written request in Forms. `?service=seo` pre-ticks a need |
 
 - Text fields that take lists use one item per line, and `label | value` where two parts are needed.
 - A photo you upload replaces the block's bundled photo.

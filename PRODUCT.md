@@ -23,7 +23,7 @@ lakefrontdigital.io is the marketing site for Lakefront Digital (Lakefront Digit
 
 - **The site's job:** explain what Lakefront does, then turn visitors into a conversation.
   - That conversation is a free first consultation or a project enquiry.
-  - Both arrive by email, and the founder answers.
+  - Henry handles replies. Forms saves written enquiries and confirmed voice requests in EmDash. Visitors can also book a time through Alex without sending a separate enquiry.
 - **Success means enquiries that become long-term hosting and management clients.** Builds, migrations and growth work matter most as the way into that relationship.
 - **The blog** is for plain-English guides to SEO and content for small businesses. The published site has two articles as of 14 December 2026. A listing in the main menu still requires an editorial decision.
 
@@ -61,7 +61,7 @@ lakefrontdigital.io is the marketing site for Lakefront Digital (Lakefront Digit
     - Questions and availability checks require no contact details. A visitor can ask for an editable form, authorize a specific message to Henry or confirm a live booking. Booking and sending a brief each require separate permission.
     - Alex identifies itself as Lakefront Digital’s AI assistant. The website discloses recording and transcription before the start control. Keep the spoken disclosure in the ElevenLabs greeting too.
     - A suggested question can help a visitor get started. Sharing the topic is optional for each call. A topic never authorizes an action. The visitor’s latest request and their edits to the form take precedence.
-    - [Alex intake and scheduling](docs/alex-intake.md) describes the confirmation, inbox, notification and booking paths.
+    - [Alex voice agent](docs/alex-intake.md) is the reference for the published configuration, greeting, procedures, permissions, intake and booking outcomes.
 - **Main menu:** Services · Hosting · Growth · About (owner-approved 2026-11-05, from the home concept). Growth goes to `/services#growth`, the growth services section of /services (the live menu on 2026-11-23; it went to `/services#seo` when the menu was approved). About goes to the home page's accountability section (`/#about`) until an /about page exists.
 - **The consultation form** asks for name, work email, an optional phone number and notes.
 - **The project form** asks for:
@@ -70,7 +70,7 @@ lakefrontdigital.io is the marketing site for Lakefront Digital (Lakefront Digit
   - needs
   - whether the site is on WordPress (Yes, No, Not sure, No site yet)
   - notes
-- **Only name and email are required.** Forms saves enquiries in the EmDash inbox and sends notifications to henry@lakefrontdigital.io. Replies go out by email.
+- **The written forms require only a name and email.** Forms saves the enquiry before attempting an email alert to henry@lakefrontdigital.io. A failed alert can leave a saved enquiry. Henry normally replies by email. A callback requested through Alex also requires a phone number.
 - **Support is not a live customer workflow yet.** Zendesk is part of the intended hosting offer, but no support destination is available.
 - **Content is edited in EmDash.**
   - The founder works in the admin at `/_emdash/admin`.
@@ -107,7 +107,7 @@ lakefrontdigital.io is the marketing site for Lakefront Digital (Lakefront Digit
   - Hosting and management plan prices may be published. The figures haven't been supplied, so ask when a page needs them.
   - Only the first consultation is free: a conversation about the client's site and goals.
   - Everything else is quoted, including the Website Consultation's analysis, planning, recommendations and roadmap. The owner decided this on 2026-10-11.
-- **No checkout or online payment on this site.** Commerce is out of scope for now, so enquiries are the only conversion.
+- **No checkout or online payment on this site.** Track enquiries and accepted consultations separately. A booking with a brief can represent one lead.
 - **Content lives in EmDash, not in code.**
   - Pages are built from 11 Lakefront blocks: hero, page intro, card grid, split, steps, service tabs, spec tabs, offer, call-to-action band, service summary and enquiry form.
   - A new surface either reuses these blocks, or ships a renderer before its new block type is activated.

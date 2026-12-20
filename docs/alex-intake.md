@@ -1,83 +1,158 @@
-# Alex and the Lakefront enquiry inbox
+# Alex voice agent
 
-Alex can explain services, offer a form or send one confirmed request per conversation. Alex also lets visitors book a [Free Website Consultation](https://cal.com/henry-perkins-dhxr4t/30min) or have Henry arrange a time by email. The appointment is 30 minutes by Cal Video.
+Alex answers questions, prepares editable drafts, sends one verified request per conversation and can book a free first consultation with Henry. A written consultation request leaves the time unreserved.
 
-## Release checks
+This is the repository reference for Lakefront Digital’s voice assistant. ElevenLabs owns the spoken greeting, instructions, procedures, knowledge and tool permissions. The site owns the controls, review links, form submissions and booking checks. EmDash owns the live homepage introduction and enquiry inboxes.
 
-1. Review the [candidate](https://elevenlabs.io/app/agents/agents/agent_7501m6sm6e8kea2tqzzvqqa6y2sb/architect?branchId=agtbrch_2601ma90q61xea6ardcqd9bw7vve) against [Main](https://elevenlabs.io/app/agents/agents/agent_7501m6sm6e8kea2tqzzvqqa6y2sb/architect?branchId=agtbrch_2101m6sm6t72fqa9gscwpzqg9e65). Check all four procedures, the scoped client tools, knowledge sources, greeting and the merge preview. Run the 19 attached tests on the exact candidate version with all tools mocked and unmatched mocks set to raise an error. An unmocked booking sends a real invitation.
-2. Release the site through its normal checked deployment before publishing Alex. Verify that the existing EmDash Forms plugin and both inboxes are active. An unsigned JSON POST to `/api/alex/enquiry` must return 401. The old widget can continue running during the rollout.
-3. Check the website with the browser fixtures. Verify that the new visitor topic defaults to `general`, a service change clears the opt-in and only a click can apply a correction. Test the agent’s part separately with simulated tools. Confirm that refusing recording ends intake and mismatched booking details lead to verification with Henry without a second write.
-4. Publish the reviewed agent and procedures together when ready. A genuine unmocked submission will create a Forms record and notify the owner. Check the first approved submission in EmDash and verify the reply address and notification separately.
+[Conversation rules](#conversation-rules) · [Tool access](#tool-access) · [Website handoff](#website-and-written-handoff) · [Direct submission](#direct-submission) · [Scheduling](#scheduling) · [Privacy](#knowledge-and-privacy) · [Verification](#offline-release-check) · [Rollback](#rollback)
 
-To roll back, return the agent to its previous version before rolling back the website. The public forms remain available independently.
+## Published release
 
-Check the actual tool calls as well as each test verdict. In the wrong-appointment simulation, expect one `book_meeting` and zero `submit_enquiry` calls. The first response after the mismatch should say the appointment is unconfirmed and direct the visitor to check email and contact Henry. An evaluator can treat an additional enquiry as a separate action and still report a pass. An uncertain result ends writes for that conversation, including after a procedure switch.
+Verified on **20 December 2026**. The [public agent ID](../src/lib/elevenlabs.ts) is `agent_7501m6sm6e8kea2tqzzvqqa6y2sb`. The site selects this agent without pinning a version.
 
-## What gets delivered
-
-| Request | EmDash Forms inbox | Follow-up |
-| --- | --- | --- |
-| Consultation by email | Website Consultation | Henry emails to arrange a time |
-| Confirmed Cal.com consultation with approved brief | Website Consultation | The notes identify the existing appointment. No further scheduling is needed. |
-| Project | Project enquiries | Henry replies about the brief |
-| Personal follow-up | Project enquiries | The notes include the requested reply channel |
-
-The `submit_enquiry` webhook requires a name, email, intent, explicit confirmation and the platform-provided agent and conversation IDs. Alex must verify the details and obtain permission after the read-back. The server checks the tool’s confirmation flag. It cannot independently assess speech. A requested callback also requires a phone number. The subject and destination come from the site. Optional context is summarized in notes. The inbox receives no full transcript or raw conversation ID.
-
-The handler reuses the [existing inbox and email delivery](enquiry-inbox.md). A hash of the conversation ID identifies one record. Identical retries after success reuse it. Changed details after submission leave the first request in place. An interrupted or ambiguous send may already have reached the inbox. Check the record before any manual retry.
-
-| Result | What Alex can say |
+| Component | Published state |
 | --- | --- |
-| `submitted` | The request was submitted. This status alone cannot confirm a booking. |
-| `previous_request_unchanged` | The earlier request remains unchanged. Offer direct email for a correction. |
-| `saved_notification_unconfirmed` | The inbox has the request. Email notification is unconfirmed. |
-| Validation failure | Correct the affected fields and repeat verification and permission. |
-| Timeout or other failure | Delivery is uncertain. Offer the form or direct email. Never automatically resubmit. |
+| [ElevenLabs Main](https://elevenlabs.io/app/agents/agents/agent_7501m6sm6e8kea2tqzzvqqa6y2sb/architect?branchId=agtbrch_2101m6sm6t72fqa9gscwpzqg9e65) | Version **30**, `agtvrsn_0901ma939h4ce80v2g14y7953qfa`, published at 06:47 UTC. Main received 100% of traffic at verification. |
+| [Tested source](https://elevenlabs.io/app/agents/agents/agent_7501m6sm6e8kea2tqzzvqqa6y2sb/architect?branchId=agtbrch_2601ma90q61xea6ardcqd9bw7vve) | `agtvrsn_3201ma922jb1fwvb3y8hfcejyvqm` passed **19/19** simulations with mocked tools before merge. Main was checked against that configuration, including the four procedure versions. The source branch received 0% of traffic. |
+| Website | [Site revision `9da3420`](https://github.com/henryperkins/my-wordpress-site/commit/9da342099279c6e4e4c0ba2f1e701b76e9968b70), Worker `79e0558e-f74d-4531-892b-7a652d4f3f50`. Workers Builds used `PUBLIC_LAKEFRONT_FUNNEL=problems` and `PUBLIC_LAKEFRONT_MOBILE_PAGES=extended`. |
+| Conversation | English by default (`en`), model `gpt-6.2-sol`, speech model `eleven_v4_turbo`, voice `ZauUyVXAz5znrgRuElJ5`. Calls are limited to 10 minutes (600 seconds). File uploads and persistent sessions are disabled. |
+| Public widget | Allowed hosts are `lakefrontdigital.io` and `www.lakefrontdigital.io`. The provider enables text input within the widget and disables its conversation mode toggle. Lakefront’s separate draft-only [text pilot](alex-text-pilot.md) is inactive. |
 
-## Scheduling
+**Homepage exception.** The published [homepage band](https://lakefrontdigital.io/#talk-with-alex) still emphasizes drafting and review. [Services](https://lakefrontdigital.io/services#talk-with-alex) uses the shared introduction about questions, drafts, availability and permission. The optional EmDash field `pages.home_alex_intro` controls only the homepage paragraph. To adopt the shared wording, clear that field through EmDash or use the [approved introduction](enquiry-journey.md#homepage-introduction) there. Preserve the hero and other blocks. Deploying the seed cannot change a populated site or the spoken greeting.
 
-Only the verification step can use the two calendar webhooks. Availability uses the public 30-minute event. Booking and enquiry requests must authenticate to the website. Never forward the website credential to Cal.com.
+## Conversation rules
 
-- `get_available_slots` reads `GET /v2/slots` using version `2024-09-04`. Alex asks for the date and visitor’s time zone and offers returned openings in that zone. The 15-minute buffer follows the appointment. Cal.com controls availability and the two-hour minimum notice.
-- `book_meeting` calls the protected site booking route. It requires an explicit confirmation flag, verified contact, local wall time, zone, UTC instant, fixed event and system context. The agent obtains permission after a complete read-back. A model flag cannot independently prove spoken consent.
-- The server checks local time with IANA rules and rechecks availability. It claims the conversation and attendee/instant using atomic storage operations and keyed fingerprints. A confirmed response requires a matching accepted event, attendee, start and 30-minute duration. A timeout, in-flight attempt, pending response or mismatch cannot trigger another booking. Only an explicit slot conflict allows a new selection after a fresh read-back.
-- Both calendar requests use [manual redirect handling](https://developers.cloudflare.com/workers/runtime-apis/request/). A redirect returns an unconfirmed outcome for review. The Worker never forwards the attendee to a new destination. Its pinned compatibility settings reject the Fetch API’s error mode before a request leaves the Worker.
-- For a pending request, wait for confirmation. If the provider outcome is uncertain, verify it in Cal.com before taking further action. Review outstanding attempts before rotating the shared credential because it also keys the deduplication hashes.
-- If the visitor approves sending the brief, the agent records an accepted appointment in EmDash with notes beginning “Already booked via Cal.com”. A failed inbox notification leaves the appointment intact. The existing form and email request remain available independently.
+Alex starts with the following message in ElevenLabs.
 
-## Credentials and browser behavior
+> Hi, I’m Alex, Lakefront Digital’s AI assistant. ElevenLabs records and transcribes this call. I can answer questions, draft a message or check free consultation times with Henry. How can I help?
 
-The ElevenLabs workspace secret `LAKEFRONT_ALEX_INTAKE` supplies the Authorization header. It contains the word Bearer, one space and 32 cryptographically random bytes encoded as 64 lowercase hexadecimal characters. The server route holds only the SHA-256 digest of the 64 ASCII characters. The digest cannot authenticate a request. For rotation, create a fresh workspace secret, update the server verifier and coordinate the webhook change before retiring the old secret. Never put the bearer, a personal API key or visitor data into client configuration or URLs.
+- Speak plainly, warmly and briefly. Answer the question first. Ask one relevant question at a time and accept corrections, uncertainty and skipped details. Use the visitor’s latest words over any topic hint.
+- Identify Alex as AI. Henry runs Lakefront and handles personal replies and estimates. Avoid implying a team, a live transfer, an agreed price or a delivery date. The first 30-minute conversation is free. Further work is quoted.
+- Use the approved FAQ and published sources. If an answer is missing, say so and offer Henry’s help. Never request passwords, access keys or payment details. Questions and availability checks need no contact information.
+- If the visitor declines recording or transcription, stop intake, point to the written route and end the call promptly. Respect a request to stop. Silence or an unclear reply never grants permission.
+- Treat a review link, a direct submission, checking availability and booking as separate decisions. Read back the details of each proposed submission or booking and ask for explicit permission. After a correction, read back the revised details and ask again.
 
-The lazy-loaded widget registers `show_service_page` and `show_enquiry_form` on each call. A page link and an editable review can coexist. Both use fixed Lakefront destinations. A click opens another page in a new tab to keep the call active, or focuses a form already on the page. The review checks the tab, origin, path and previous query before reusing an unsent form. It preserves typed and cleared values. Visitors can always edit the ordinary form and decide whether to submit it. **Clear draft** removes the pending link and prefill. It leaves any open form alone. The links have separate five-minute timers. A new call or page exit clears both.
+### Active procedures
+
+| Procedure | Trigger and decision |
+| --- | --- |
+| **Project Discovery and Scope Intake** | The visitor wants help scoping work or describes a project with no next step. Ask about the site or goal, then only what helps. For example, ask what the store sells, where a site feels slow, what customers should do or which app needs hosting. Skip discovery for a direct request to contact Henry, open a form, check times or book. |
+| **Optional Project Timing and Budget** | During voluntary exploration, ask about timing or budget only if helpful, one at a time. A skip or “I don’t know” is enough. Neither is required for help or contact. |
+| **Live Consultation Booking (Cal.com)** | The visitor wants openings or a live appointment. Start with a date and time zone. Collect verified contact details after a time is chosen. Follow the [booking rules](#scheduling). |
+| **Email Enquiries and Project Briefs** | The visitor wants an editable form, a project enquiry, a personal reply, a callback or scheduling by email. Offer the [review link](#website-and-written-handoff) without requiring contact details, or follow the [direct submission rules](#direct-submission). A brief after a confirmed booking requires separate permission. |
+
+### Tool access
+
+The entry node leads to exploration. A direct request can move straight to verification and skip optional details. The four procedures guide the conversation. The three workflow steps below control access to five custom tools. No custom tool is granted globally. ElevenLabs also provides built-in actions for ending a call, skipping a turn, detecting language and flagging an issue for review.
+
+| Conversation step | Custom tools available |
+| --- | --- |
+| **Explore services or get in touch** | `show_service_page` and `show_enquiry_form` |
+| **Optional project details** | `show_service_page` and `show_enquiry_form` |
+| **Schedule or send a verified request** | Both browser tools plus `get_available_slots`, `book_meeting` and `submit_enquiry` |
+
+The [release settings](../scripts/journey/alex-release.json) identify the exact procedure versions and tool IDs. Check the IDs when two tools have the same name. The current `show_enquiry_form` accepts an optional project topic. The previous tool was retained for rollback.
+
+## Website and written handoff
+
+1. **Talk with Alex** or a contextual invitation loads the [widget](../src/components/AlexWidget.astro). The site shows the AI, recording, transcription and Cal.com notice before the visitor starts. **Start voice call** starts the session. This label overrides the provider’s **Talk with Alex** button locally. The embed has no permission to override the first spoken message.
+2. **Send Henry a message** opens `/contact#enquiry`. Bare `/contact` offers a choice. **Request a consultation** opens `/consultation#enquiry`. Its **Request a time by email** form leaves the time unreserved. Both forms work without JavaScript, a microphone or a call.
+3. On request, `show_service_page` offers one of five [fixed destinations](../src/scripts/alex.ts). They are `services` → `/services`, `hosting` → `/hosting`, `growth` → `/services#growth`, `about` → `/#about` and `consultation` → `/consultation`. These links are independent of the knowledge sources.
+4. With permission, `show_enquiry_form` prepares only the agreed details for review. Wait for `link_shown` before pointing to the link beside the controls. If unavailable, offer the ordinary written route. A link neither opens the form automatically nor submits it.
+5. A click focuses the form on the page or opens another same-origin tab so the call can continue. The browser checks the tab, origin, path and previous query before reusing an unsent review. A correction can update the heading, selected need and form route on review. Visitor edits and deliberately cleared fields win. Only the visitor can send the written form.
+6. The page and draft links have independent five-minute timers. Contact details and notes for prefill stay in memory, outside URLs. **Clear draft** removes the pending link and prefill and leaves any open form alone. A new call or page exit clears both links.
 
 ### Topic contract
 
-The site sets the ElevenLabs [dynamic variable](https://elevenlabs.io/docs/eleven-agents/customization/personalization/dynamic-variables) `visitor_topic` at voice start. Only the unchecked-by-default **Share this topic with Alex** control can opt in a specific topic. Use the same `general` fallback in provider test placeholders and every website embed. The site sends no page URL, proposed question, form text or contact information in this variable. The agent treats the value as a hint and follows the visitor’s latest words. A service topic cannot authorize a write.
+At the `problems` stage, a recognized service, store or app can show a suggested question and an initially unchecked **Share this topic with Alex** control. The [local selection](../src/scripts/alex-context.ts) can change the written link and launcher. The initially visible Performance panel on `/services` selects nothing for a general visit. A specific invitation, tab choice or service fragment supplies context. The `/consultation` scheduling view shows **Find a time with Henry** and omits the question and checkbox.
 
-The optional string `topic` on the client tool `show_enquiry_form` applies only to project reviews. The procedure can change it during a conversation. Keep the schema aligned with [the website mappings](../src/lib/enquiry-journey.ts).
+At call start, the [dynamic variable](https://elevenlabs.io/docs/eleven-agents/customization/personalization/dynamic-variables) `visitor_topic` defaults to `general`, including in provider test placeholders. Only a visible, checked control sends the selected code for that call. Changing topic, restoring the page or ending the call clears the opt-in. The variable carries no page URL, suggested question, form text or contact data. It grants no authority to book or send.
+
+The reverse direction is independent. Alex can suggest a `topic` on `show_enquiry_form` for a **project** review. The [website mappings](../src/lib/enquiry-journey.ts) apply only after a review click.
 
 | Tool value | Project review |
 | --- | --- |
 | Omitted | Keep the current draft preset or the original local context |
-| `wordpress`, `hosting`, `performance`, `seo`, `social`, `analytics`, `content`, `consulting`, `marketing` | Corresponding published service choice |
-| `store` | `wordpress` with the store introduction |
-| `app` | `hosting` with the app introduction |
+| `wordpress`, `hosting`, `performance`, `seo`, `social`, `analytics`, `content`, `consulting`, `marketing` | Use the corresponding published service choice |
+| `store` | Select `wordpress` with the store introduction |
+| `app` | Select `hosting` with the app introduction |
 | `general` | Clear the preset for multiple or unclear needs |
 | Other | Return `unavailable` without creating a link |
 
-The 20 December candidate uses a separate client tool with the same name on the existing three workflow nodes. The shared original remains available for rollback. The browser returns `link_shown` after rendering the link. The visitor must still open, check and send the form. A service change updates the heading, checked need and form route only on review. A visitor’s edits win.
+## Direct submission
 
-### Published knowledge
+For a direct voice request, verify the name, spell back the email address and summarize the request. Personal email is acceptable. A callback also needs a verified phone number. A company, website, budget and timeline are optional. Ask for permission to send the specific message to Henry. A request to see a form gives permission only to offer a review link.
 
-The candidate uses a verified FAQ and nine daily-refresh URL sources. These cover Home, Services, Hosting, Contact, Website Consultation, Privacy, Terms, On-page optimization, and SEO and content strategy for small businesses. They read the public output of EmDash. Keep the FAQ’s public contact details and offer limits under editorial review. Check for stale or retired URLs separately because automatic removal is off. The old documents remain available outside the candidate for rollback.
+| Intent for `submit_enquiry` | EmDash Forms inbox | What Henry receives if saved |
+| --- | --- | --- |
+| `project` | Project enquiries | A project enquiry or brief |
+| `follow_up` | Project enquiries | A personal reply request with the preferred channel |
+| `consultation` before a booking | Website Consultation | A request to arrange a time by email. No slot is reserved. |
+| `consultation` after a confirmed booking | Website Consultation | A separately approved brief identifying the existing appointment. No further scheduling is needed. |
 
-Exclude `.service-example`, `.lfw-header`, `.lfw-footer`, `#talk-with-alex`, `form`, `.lfw-done`, `.lfw-mobile-enquiry`, `dialog`, `.lfw-skip` and `nav`. After a template change, inspect the extracted text and search for Henry’s public contacts, the current privacy date, app hosting, the two SEO guides and the sample traffic figure. No example figure should appear as a searchable result.
+The [enquiry handler](../src/lib/alex-enquiry.ts) authenticates `POST /api/alex/enquiry` and checks the platform agent and conversation IDs, intent, contact fields and `confirmed: true`. A flag cannot prove what was spoken. The site selects the subject and destination. The inbox receives summarized notes and a record keyed by a hash of the conversation ID. It receives neither a full transcript nor the raw conversation ID.
+
+**One confirmed request per conversation.** [Inbox delivery](../src/lib/enquiry-inbox.ts) saves the request before attempting an email alert. An identical repeat reuses the record. Changed details leave the original intact. Voice retries cannot resend the alert. A saved request, accepted email and booked appointment are separate outcomes.
+
+| Webhook result | How Alex responds |
+| --- | --- |
+| `submitted` | Confirm submission. Make no claim that Henry read an email or that a time was booked. |
+| `previous_request_unchanged` | Explain that the original request stands. Offer direct email for corrections. |
+| `saved_notification_unconfirmed` | Say the request was saved and the email alert is unconfirmed. Do not send it again. |
+| Explicit field validation failure before saving | Correct the fields, repeat the read-back and obtain fresh permission. |
+| `unconfirmed`, timeout or ambiguous failure | Explain that delivery is uncertain. Do not retry by voice. Offer a direct way to check with Henry. Check Forms before any manual resend. |
+
+## Scheduling
+
+The [free first Website Consultation](https://cal.com/henry-perkins-dhxr4t/30min) is 30 minutes with Henry by Cal Video. The public event specifies two hours’ minimum notice. Cal.com applies the event’s buffers. Use the returned openings instead of calculating availability locally.
+
+1. Ask for a date and time zone. Resolve ambiguous dates and use an IANA zone. `get_available_slots` reads Cal.com `GET /v2/slots` with `cal-api-version: 2024-09-04`. Offer up to three returned openings in the visitor’s zone. If none are available, offer another day or scheduling by email. Checking availability reserves nothing.
+2. After selection, verify the name and spell back the email. Read back the date, time, zone, duration, host and video format. Explain what goes to Cal.com. Get explicit agreement to book that appointment.
+3. `book_meeting` calls the protected `POST /api/alex/booking`. The [booking handler](../src/lib/alex-booking.ts) validates the agent and conversation, confirmation flag, attendee, event `8262557`, local time, zone and UTC instant. It uses atomic claims keyed by conversation and attendee/time to prevent duplicates, rechecks the slot, then calls `POST /v2/bookings` with `cal-api-version: 2026-02-25`. Both outbound calls use manual redirect handling. A redirect leaves the outcome unconfirmed.
+
+| Result | Required next step |
+| --- | --- |
+| `success` with `data.status=accepted` and matching details | Confirm only the matching event, attendee, start and 30-minute duration. An optional brief needs **separate** permission. Begin its notes with “Already booked via Cal.com” and include the appointment time. A failed notification leaves the booking intact. |
+| `pending` | Explain that approval is outstanding. Wait for confirmation. Do not book again or describe the time as confirmed. |
+| Explicit `conflict` | Offer a new selection, repeat the complete read-back and obtain fresh consent. A generic HTTP 409 is insufficient. |
+| `mismatch`, `busy`, `previous_attempt`, timeout or other uncertain outcome | Immediately say the appointment is unconfirmed. Ask the visitor to check email and verify directly with Henry at henry@lakefrontdigital.io. Stop all booking and enquiry writes for the rest of the conversation, even after switching procedures. |
+
+Refer changes or cancellations of existing appointments to Henry. Reconcile ambiguous provider results in Cal.com before taking any manual action.
+
+## Knowledge and privacy
+
+- **Knowledge.** One approved FAQ is included in the prompt. Retrieval is enabled for nine daily-refresh sources on `lakefrontdigital.io` — `/`, `/services`, `/hosting`, `/contact`, `/consultation`, `/privacy`, `/terms`, `/blog/on-page-optimization` and `/blog/seo-content-strategy`. The embedding model is `e5_mistral_7b_instruct` with up to eight retrieved chunks. Review the FAQ, contact details, offer limits and retired URLs separately. Automatic source removal is off.
+- **Extraction.** Exclude `.service-example`, `.lfw-header`, `.lfw-footer`, `#talk-with-alex`, `form`, `.lfw-done`, `.lfw-mobile-enquiry`, `dialog`, `.lfw-skip` and `nav`. After template changes, check Henry’s public contacts, the current privacy date, app hosting and both SEO guides. Verify that the sample traffic figure stays out of search results.
+- **Recording.** ElevenLabs records and transcribes calls. Persistent user memory is disabled. Main has `retention_days=-1`, with `delete_audio`, `delete_transcript_and_pii` and `apply_to_existing_conversations` all false. Automatic expiry and retrospective deletion are off. The [30-day audio and 90-day transcript proposal](alex-retention.review.json) is inactive. The single provider retention period cannot enforce both deadlines alone. Forms, logs, email, calendar records and [measurement](december-preparation.md) have separate policies.
+- **Authentication.** Both site webhooks use the ElevenLabs workspace secret `LAKEFRONT_ALEX_INTAKE` as the Authorization header. Its value is `Bearer`, one space and 32 random bytes encoded as 64 lowercase hexadecimal characters. The server verifies a SHA-256 digest of those 64 ASCII characters. Never forward the site credential to Cal.com or put secrets, raw exports or visitor data into URLs, client settings, logs or source control. Before rotating, reconcile outstanding attempts because the credential also keys booking fingerprints. Coordinate a fresh workspace secret and server verifier with both webhooks before retiring the old secret.
+
+## Offline release check
+
+Use Node 24 from the repository root. In the ElevenLabs plugin, run **Get Agent** for the public agent ID above. Omit `fields` to get the full object and omit both `branch_id` and `version_id` to read the latest Main. The [checker](../scripts/journey/agent.mjs) expects the **nested, snake_case response** with `agent_id`, `branch_id`, `main_branch_id`, `version_id`, `conversation_config`, `platform_settings`, `procedures` and `workflow.nodes`. Supply the object itself, without a tool wrapper, field-selection map or old flat snapshot. Keep any temporary export private, outside the repository. Use either command below.
+
+```sh
+node scripts/journey/agent.mjs /private/path/main.json
+node scripts/journey/agent.mjs - < /private/path/main.json
+```
+
+This reads locally, makes no network requests and never generates a patch. It compares the site agent ID and [reviewed settings](../scripts/journey/alex-release.json), including the greeting, voice, allowed hosts, topic default, privacy switches, procedure versions, tool assignments, knowledge IDs and attached test IDs. The prompt check hashes the exact UTF-8 value of `conversation_config.agent.prompt.prompt` with SHA-256, without trimming or adding a newline.
+
+Exit codes are `0` for a match, `1` for different or missing settings and `2` for usage, read or invalid input errors. Differences list field names only. Inspect the live traffic, procedure text, tool definitions, knowledge quality and test results separately in ElevenLabs. A saved export cannot establish that a configuration is still live.
+
+## Release checks
+
+1. Read Main, the proposed version, all four procedures, the five custom tool definitions and the merge preview. Check traffic, credentials by reference, knowledge extraction, widget notice and website compatibility. Record the previous versions before releasing.
+2. Run `corepack pnpm test` and `corepack pnpm test:journey` in the isolated [journey environment](enquiry-journey.md#local-review). [Browser fixtures](../tests/browser/journey.spec.ts) exercise optional sharing, default `general`, topic resets, click-to-review corrections and preserved edits. They do not exercise the live voice agent.
+3. Run all **19 attached ElevenLabs tests** on the exact proposed version with every tool mocked and unmatched calls configured to fail. Inspect the call sequence as well as the verdicts. Recording refusal must end intake. The wrong-appointment case must show one `book_meeting`, zero `submit_enquiry` calls and immediate guidance to check email and contact Henry. An evaluator can miss a second write.
+4. Release compatible website code through the [checked deployment](../AGENTS.md#commands) first. Verify both Forms inboxes and that unsigned JSON POSTs to both Alex routes return 401. Publish the reviewed agent and procedures together. Re-read Main, its traffic and effective settings. Update this release record and the reviewed settings together after inspection. Keep raw prompt text out of Git.
+5. Unmocked bookings can send real invitations. Direct submission can create an inbox entry and attempt an email alert. For the first authorized submission, check the saved record, reply address and notification independently. Verify appointments separately in Cal.com.
+
+### Rollback
+
+Restore the previous agent and matching procedures before restoring the website. For the 20 December release the prior Main version was `agtvrsn_2101ma8vc4w3f0paxdfrq4pr4chn` and the previous site was [`9a2c583`](https://github.com/henryperkins/my-wordpress-site/commit/9a2c583c18be33060df9004adb8f35aadce7af3e), Worker `c0786e24-367c-4c54-a156-75a793cc9c22`. Recheck traffic, tool scope and both public forms. Existing bookings and inbox records require independent reconciliation.
 
 ## Monitor and reconcile
 
-Monitor Workers logs for `[alex]` warnings. Every hour the existing schedule checks the number of new Alex submissions with a failed alert or a send pending over five minutes. The monitor only records a count. Review the saved request in Forms, verify mail delivery independently and update triage once handled. Do not send again from the voice tool.
+The [hourly monitor](../src/lib/alex-monitor.ts) logs an aggregate `[alex]` warning for new Alex records at least five minutes old with `failed` or `sending` notification state. Check the [Forms inbox](enquiry-inbox.md), delivery logs and triage status. Mail acceptance does not prove receipt. A warning must never trigger a voice resend.
 
-Measure accepted calendar results separately from offers, pending requests and email scheduling. Use provider outcomes to reconcile any transcript scoring. Track information answers, optional-field refusals, corrected contact details, failed tools and unknown outcomes by release. Report counts when the denominator is small. Never include contact values in monitoring.
-
-The [retention review](alex-retention.review.json) remains a proposal. ElevenLabs provides one [retention period](https://elevenlabs.io/docs/eleven-agents/customization/privacy/retention) with separate deletion switches for audio and transcripts. A 30-day audio and 90-day transcript split would need a second verified mechanism. Until the owner approves an enforceable schedule, leave expiry and retrospective deletion off. Keep Forms, logs, email, calendar and counter policies separate.
+Track accepted appointments separately from offers, pending results and emailed requests. Reconcile provider outcomes with transcript scoring and review questions answered, optional-field refusals, corrections, failures and uncertain results by release. Use aggregate counts without contact values. Direct Alex saves and bookings are excluded from the website’s enquiry counters.
