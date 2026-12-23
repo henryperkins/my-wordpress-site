@@ -39,6 +39,13 @@ export async function checkLocalCounters(dir, origin, alexToken) {
 		assert.equal((await save({ email: "promo@example.invalid", notes: "", timeline: "In 1–3 months", enquiry_token: crypto.randomUUID() }, json)).status, 200);
 		// Honeypot hit stays archived/suppressed and uncounted.
 		assert.equal((await save({ email: "trap@example.invalid", lf_check: "held", enquiry_token: crypto.randomUUID() }, json)).status, 200);
+		// The December 2026 bots copied the form's hidden fields and posted them without the Origin
+		// header browsers send. Archive those, but deliver a browser whose privacy settings blank it.
+		assert.equal((await fetch(origin + "/api/enquiry", {
+			method: "POST", redirect: "manual",
+			body: new URLSearchParams({ ...request, email: "copied@example.invalid", enquiry_token: crypto.randomUUID() }),
+		})).status, 303);
+		assert.equal((await save({ email: "blanked@example.invalid", enquiry_token: crypto.randomUUID() }, { Origin: "null" })).status, 303);
 		// Same sender can still submit the separate consultation form.
 		assert.equal((await save({ page: "/consultation", enquiry_token: crypto.randomUUID() })).status, 303);
 		// Genuine reviewed contact save counts once as review_saved.
@@ -89,7 +96,7 @@ export async function checkLocalCounters(dir, origin, alexToken) {
 		await delay(100);
 		assert.deepEqual(totals.all().map(row => Object.values(row)), [
 			["cta_seen", "home", 2], ["form_saved", "consultation", 1],
-			["form_saved", "contact", 1], ["review_saved", "contact", 1],
+			["form_saved", "contact", 2], ["review_saved", "contact", 1],
 		]);
 
 		const states = db.prepare(`SELECT
@@ -102,13 +109,13 @@ export async function checkLocalCounters(dir, origin, alexToken) {
 			GROUP BY status, delivery, notification
 			ORDER BY status, delivery`).all().map(row => Object.values(row));
 		assert.deepEqual(states, [
-			["archived", "suppressed", "Suppressed (spam check)", 4], // burst repeat, content spam, follow-up burst, honeypot
-			["new", "sent", "Sent", 10], // 3 counted, 1 QA, 4 opted-out, 2 direct Alex (ordinary + spam-shaped)
+			["archived", "suppressed", "Suppressed (spam check)", 5], // burst repeat, content spam, follow-up burst, honeypot, no Origin
+			["new", "sent", "Sent", 11], // 4 counted, 1 QA, 4 opted-out, 2 direct Alex (ordinary + spam-shaped)
 		]);
 
 		const guards = db.prepare(`SELECT id, data FROM _plugin_storage
 			WHERE plugin_id = 'emdash-forms' AND collection = 'enquiry_guards'`).all();
-		assert.equal(guards.length, 9);
+		assert.equal(guards.length, 10);
 		for (const row of guards) {
 			assert.match(String(row.id), /^enquiry-guard:[a-f0-9]{64}$/);
 			assert.doesNotMatch(String(row.data), /@|example\.invalid/);

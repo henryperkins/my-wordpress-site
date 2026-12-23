@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { isBrowserCount, pageGroup, type BrowserCount } from "../src/lib/enquiry-metrics.ts";
 import { chicagoDay, excluded, measurementMode, readCounts, writeCounts } from "../src/lib/metric-store.ts";
+import { GET as skipCounting } from "../src/pages/api/skip-counting.ts";
 
 const home = "https://lakefrontdigital.io";
 const url = new URL("/api/enquiry-events", home);
@@ -44,6 +45,15 @@ test("QA, preview, signed-in, and privacy preferences are excluded on the server
 	const auth = request([click], { Authorization: "Bearer synthetic" });
 	assert.ok(excluded(auth, false));
 	assert.ok(excluded(request([click], { Authorization: "Bearer synthetic" }, home + "/api/alex/enquiry"), false));
+});
+
+test("the skip link's cookie excludes a browser and stays on HTTPS in production", async () => {
+	const visit = async (path: string) => (await skipCounting({ url: new URL(path) } as Parameters<typeof skipCounting>[0]) as Response).headers.get("Set-Cookie")!;
+	const cookie = await visit(home + "/api/skip-counting");
+	assert.equal(excluded(request([click], { Cookie: cookie.split(";")[0] }), false), true);
+	assert.match(cookie, /; Secure(?:;|$)/);
+	// Safari refuses a Secure cookie from a plain HTTP local site.
+	assert.doesNotMatch(await visit("http://127.0.0.1:4332/api/skip-counting"), /Secure/);
 });
 
 test("only fixed same-origin browser tuples pass, never URLs, values, extra keys, or server outcomes", async () => {

@@ -229,6 +229,19 @@ if (verify) test.describe("anonymous enquiry measurement", () => {
 		expect(rows).toEqual([]);
 	});
 
+	test("opening the skip link once keeps that browser's later visits out of the counts", async ({ page }) => {
+		const rows = await watch(page);
+		await page.goto("/api/skip-counting");
+		await expect(page.locator("body")).toContainText("no longer counted");
+		const [cookie] = await page.context().cookies();
+		expect(cookie.expires - Date.now() / 1000).toBeGreaterThan(300 * 86400);
+		await page.goto("/contact");
+		await expect(page.locator("[name=lf_measure]")).toHaveCount(0);
+		await page.locator("[data-enquiry] input[name=name]").fill("Example");
+		await page.waitForTimeout(1500);
+		expect(rows).toEqual([]);
+	});
+
 	for (const signal of ["globalPrivacyControl", "doNotTrack"]) test(`${signal} suppresses engagement and form markers`, async ({ page }) => {
 		const rows = await watch(page);
 		await page.addInitScript(key => Object.defineProperty(navigator, key, { value: key === "doNotTrack" ? "1" : true }), signal);

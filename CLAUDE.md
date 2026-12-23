@@ -45,7 +45,7 @@ pnpm test:browser tests/browser/enquiry.spec.ts --project=chromium -g "phone"
 - Registry plugins installed from the admin run sandboxed in Worker Loader (`LOADER`) through `src/lib/plugin-sandbox.ts`. It raises their subrequest budget, and `plugin-admin-compat.ts` repairs their invalid admin Block Kit responses. Both fixes are temporary; see `docs/plugin-sandbox.md`.
 
 **Enquiries.** An `lf_enquiry` block renders a form that works without JavaScript; `src/scripts/enquiry.ts` enhances it. Both versions post to `src/pages/api/enquiry.ts`, which runs three steps:
-1. `parseEnquiry` (`enquiry-data.ts`) validates the fields and checks the `lf_check` honeypot.
+1. `parseEnquiry` (`enquiry-data.ts`) validates the fields and checks the `lf_check` honeypot. The route also treats a post without an `Origin` header as a spam-check hit.
 2. `deliverEnquiry` (`enquiry-inbox.ts`) saves the enquiry to the Forms inbox first. A token plus a content hash makes retries idempotent, and a recorded send is never repeated.
 3. `sendEnquiry` (`enquiry.ts`) emails ordinary submissions through `ENQUIRY_EMAIL`. Valid spam-check hits stay in the form’s Archived inbox with their notification suppressed.
 

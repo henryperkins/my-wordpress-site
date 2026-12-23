@@ -85,7 +85,10 @@ export const POST: APIRoute = async ({ request, url, locals, cookies }) => {
 		// This constant marker labels the route only. parseEnquiry never stores it in Forms or email.
 		const source = form.get("lf_measure");
 		const count = source === "form" || source === "review" ? outcomeCounter(request, !!locals.user) : undefined;
-		await deliverEnquiry(parsed.enquiry, token, await openEnquiryInbox(locals, url.origin), parsed.spam, count, source === "review");
+		// Browsers send Origin with every form post, even with JavaScript off. The December 2026 bots sent
+		// none, so archive those like a honeypot hit. "null" is a browser's privacy setting, not a bot.
+		const suspectedSpam = parsed.spam || !request.headers.has("origin");
+		await deliverEnquiry(parsed.enquiry, token, await openEnquiryInbox(locals, url.origin), suspectedSpam, count, source === "review");
 	} catch {
 		console.error("[enquiry] send failed");
 		return wantsJson ? json({ ok: false, message: FAILED }, 502) : back("failed", parsed.enquiry);

@@ -16,7 +16,7 @@ They post to `POST /api/enquiry`, which:
 1. Normalizes and validates the visible fields, including on a spam-check hit.
 2. Uses the request-scoped database, including EmDash's anonymous middleware path.
 3. Checks that Forms and the destination inbox are active.
-4. Saves the submission in its form’s inbox. Public web submissions are screened by three server-side layers with no CAPTCHA or extra fields: the `lf_check` honeypot, a pure content screen over `notes` (combining links, shouting/ALL-CAPS prose and recurring money-promise wording; never fetching links or scoring `website`), and an atomic per-sender burst quota (`enquiry_guards` in EmDash plugin storage, allowing one new public submission per normalized email and form every 10 minutes). Held submissions enter **Archived** as `Suppressed (spam check)` without emailing the owner or recording conversion counts. Other valid enquiries enter **New** before the site attempts an owner alert through `ENQUIRY_EMAIL`.
+4. Saves the submission in its form’s inbox. Public web submissions are screened by four server-side layers with no CAPTCHA or extra fields: a missing `Origin` header (browsers send one with every form post, even without JavaScript; a `null` value from a privacy setting passes), the `lf_check` honeypot, a pure content screen over `notes` (combining links, shouting/ALL-CAPS prose and recurring money-promise wording; never fetching links or scoring `website`), and an atomic per-sender burst quota (`enquiry_guards` in EmDash plugin storage, allowing one new public submission per normalized email and form every 10 minutes). Held submissions enter **Archived** as `Suppressed (spam check)` without emailing the owner or recording conversion counts. Other valid enquiries enter **New** before the site attempts an owner alert through `ENQUIRY_EMAIL`.
 5. Returns the existing JSON response or ordinary form-post 303 redirect without revealing whether a submission was held.
 
 The native adapter removes Forms' stock public `submit` and `definition` routes,
@@ -52,7 +52,7 @@ without stripping plus aliases or dots. Stored values contain only opaque
 submission IDs and numeric timestamps — never raw email addresses, names, notes,
 URLs, IPs, user agents, referers or countries.
 
-- Honeypot hits bypass the quota so an autofill false positive cannot consume a genuine sender’s slot.
+- Honeypot hits and posts without an `Origin` bypass the quota so an autofill false positive cannot consume a genuine sender’s slot.
 - A content-held first submission consumes the sender’s slot so a burst cannot slip a later clean-looking message through.
 - Same-ID retries and duplicate POSTs bypass the quota and preserve idempotency; direct `/api/alex/enquiry` submissions use an object token and bypass both the content screen and the quota.
 - If guard storage is absent, throws or exhausts compare-and-set retries, delivery logs `[enquiry] spam guard unavailable` (with no contact or database details) and fails open so genuine leads are never lost while honeypot and content screening still run.
@@ -137,5 +137,6 @@ After deployment, verify Forms is active, both definitions exist, the inbox
 loads while signed in, private routes reject anonymous access, and the stock
 submit route is absent. A single marked live test can verify saved data and
 provider submission; inspect its stored delivery state and logs before retrying.
+Send an `Origin` header with any scripted post, or the enquiry is archived as spam.
 Cloudflare Email Routing and Google Workspace DNS are unrelated to this inbox
 and need no changes.

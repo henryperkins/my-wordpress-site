@@ -1,7 +1,8 @@
 -- Read-only. Direct Alex tool calls lack browser privacy signals. Keep their
 -- columns NULL (unmeasured) and omit any old server rows from activity totals.
--- Held/archived submissions (honeypot, content screen or burst quota) are excluded
--- before counting. An aggregate table cannot identify individual spam after the fact.
+-- Held/archived submissions (missing Origin header, honeypot, content screen or burst
+-- quota) are excluded before counting. An aggregate table cannot identify individual
+-- spam after the fact.
 -- Reconcile any suspected spam period read-only against Forms records before reporting.
 -- Use node scripts/measurement/period.mjs to set both inclusive Chicago date ranges.
 -- Outcomes needs a separate review of genuine projects, bookings and distinct visitors.
