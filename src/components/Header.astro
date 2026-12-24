@@ -215,7 +215,7 @@ if (cta && ctaAttrs && isCurrent(cta.url, Astro.url)) {
 			bottom: 2px;
 			width: 64px;
 			height: 2px;
-			background: #087c80;
+			background: var(--current-teal);
 			border-radius: 2px;
 			pointer-events: none;
 			transform-origin: left center;
@@ -224,7 +224,6 @@ if (cta && ctaAttrs && isCurrent(cta.url, Astro.url)) {
 			transition: opacity var(--dur-fast) var(--ease-current), transform var(--dur-base) var(--ease-current);
 		}
 		.lfw-nav[data-ink="start"]::before { transition-property: opacity; }
-		.lfw-nav:has(> a[aria-current="location"])::before { border-radius: 0; }
 		.lfw-nav[data-ink]:not([data-ink="off"])::before { opacity: 1; }
 	}
 	@media (prefers-reduced-motion: no-preference) {

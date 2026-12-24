@@ -404,7 +404,7 @@ The palette runs from Lake Navy through Deep Water and Current Teal to Lake Mist
   - The hero headline's highlighted closing words.
   - Eyebrow rules, and the current-page and tab underline ink.
   - Check marks, legal section numbers (20px bold, which counts as large text) and prose bullet dashes.
-  - The focus ring and the input focus border.
+  - The focus ring, and the focus border and ring on fields.
 - **Teal 600** (#1B7880): a deeper teal for drawn emphasis, at 4.9:1 on Foam White.
   - The highlighted headline words on the illustrated home cover, and the websites cover's title.
   - The phone menu's current-link underline, and the Menu button's border on hover.
@@ -420,7 +420,6 @@ The palette runs from Lake Navy through Deep Water and Current Teal to Lake Mist
 ### Secondary
 - **Sunset Coral** (#F26B5B): the one action colour.
   - Primary buttons, always with Lake Navy labels at 5:1. The hover deepens to Coral 600 (#EE5E4D).
-  - Primary icon buttons, and the play button on case-study video.
   - Small signal marks: the dots between eyebrow items, and the large stat figures in night sections.
 
 ### Tertiary
@@ -445,7 +444,7 @@ The palette runs from Lake Navy through Deep Water and Current Teal to Lake Mist
   - The related-posts band and the segmented-tab tray.
   - The current item in a dropdown.
   - The Assistant Band, the Alex invitation box and the enquiry form's selection summary.
-- **Teal 200** (#A3CAD4): the border an interactive card takes on hover.
+- **Teal 200** (#A3CAD4): the border an interactive card takes on hover, the header's bottom rule, the Menu button's border and the divider in the phone menu.
 - **Ink 500** (#5B707A): muted text, at 4.9:1 on Foam White.
   - Leads, card text and captions.
   - Inactive tabs and footer headings.
@@ -453,8 +452,7 @@ The palette runs from Lake Navy through Deep Water and Current Teal to Lake Mist
 - **Ink 600** (#4A6370): the hover border on inputs and choices.
 - **Ink 300, 200 and 100** (#A9B8BF, #D3DEE2, #E9EFF1): disabled text, disabled borders and disabled fills.
 - **Border Subtle** (#DCE8EC): the quietest divider.
-  - Card footers, benefit rules and legal section rules.
-  - The border of raised cards.
+  - Benefit rules and legal section rules.
 - **Navy 800** (#0E394C) and **Navy 950** (#05202C): night cards (such as the hosting status card), and night fields and sunken wells.
 - **Night text** (#E3EEF1) and **Text inverse muted** (#A7C3CC): body text and muted text on night-water.
 
@@ -498,6 +496,7 @@ The palette runs from Lake Navy through Deep Water and Current Teal to Lake Mist
   - Lists of eyebrow items tighten to 0.16em.
   - Micro labels use Manrope 700 at 11–12px and 0.16em, uppercase: footer headings, the "Built on" label, "Benefit" labels and the table-of-contents label.
 - **Step-downs:** the sizes between the roles above are steps of the scale, not one-offs. Each is in the token list: `lead-sm` (18px), `card-text` and `field` (16px), `hint` and `label-sm` (14px), `micro-lg` (12px) and `micro` (11px).
+- **Units:** every size here is given at the browser's default 16px text. The CSS sets type in rem, so all of it follows a visitor's own font-size setting and headings stay larger than the text under them. Never set type in px; `tests/type-scale.test.mjs` checks this. A control that can wrap its label takes a minimum height rather than a fixed one.
 
 ### Named Rules
 **The Wordmark Echo Rule.** Uppercase text is always short, set in Manrope 700–800 and widely tracked (0.08em for badges, 0.16–0.24em for eyebrows and labels), echoing the spaced D I G I T A L of the wordmark. Never set a sentence in capitals.
@@ -517,7 +516,7 @@ The page is a single 1200px column, padded clamp(20px, 4vw, 40px) at the sides. 
 - **Hero:** the [illustrated home page](#illustrated-home-page) opens with the skyline. A different image on the home wave hero uses the [photo layout](#wave-hero) with a tools line. The panel hero pairs 46% copy with 54% photo across a 56px gap, with an optional "Built on" strip 48px below. At 900px the strip follows the buttons and a 340px photo closes the stack.
 - **About split:** 1.1fr copy beside a 0.9fr photo, with a 64px gap. When the photo leads, it moves to the left, but only while the two sit side by side. It stacks at 960px with the copy and its button first, then the photo in a 4:5 frame up to 400px wide, sized for the founder's portrait. Its paragraphs cap at 65ch, so the stacked copy keeps a readable measure. An uploaded photo crops around its upper centre, where a face sits.
 - **Service tabs:** 1.05fr copy beside a 1fr photo, with a 56px gap. At 760px and below, a labelled native service selector replaces the tab strip.
-- **Consultation summary:** the explanation and action precede the photo in reading order. At 900px and below the photo follows the summary at 240px tall; the form comes before preparation material.
+- **Consultation summary:** the explanation and action precede the photo in reading order. The introduction under the title is a lead. At 900px and below the photo follows the summary at 240px tall; the form comes before preparation material.
 - **Enquiry:** one centred column up to 720px: the intro, the form card 24px below it (16px on phones), and the aside 40px below the card. Nothing sits beside the form (see Enquiry Form).
 - **Legal pages:** a 260px sticky table of contents beside a 720px body, with a 64px gap. They go to one column at 900px.
 
@@ -560,8 +559,8 @@ Photographs that carry text sit under navy protection, measured from the copy ra
 ### Shadow Vocabulary
 - **xs** (`box-shadow: 0 1px 2px rgba(8,42,58,.06)`): a hairline lift. It's rare.
 - **sm** (`box-shadow: 0 1px 2px rgba(8,42,58,.06), 0 2px 8px rgba(8,42,58,.06)`): the thumb of a segmented tab.
-- **md** (`box-shadow: 0 2px 4px rgba(8,42,58,.05), 0 10px 24px rgba(8,42,58,.09)`): raised cards.
-- **lg** (`box-shadow: 0 4px 10px rgba(8,42,58,.06), 0 24px 48px rgba(8,42,58,.14)`): hovered interactive cards, the header dropdown, tooltip bubbles and the video play button.
+- **md** (`box-shadow: 0 2px 4px rgba(8,42,58,.05), 0 10px 24px rgba(8,42,58,.09)`): no component uses it at the moment.
+- **lg** (`box-shadow: 0 4px 10px rgba(8,42,58,.06), 0 24px 48px rgba(8,42,58,.14)`): hovered interactive cards, the header dropdown and tooltip bubbles.
 - **xl** (`box-shadow: 0 8px 16px rgba(8,42,58,.08), 0 40px 80px rgba(8,42,58,.20)`): the night status card floating on its photograph.
 - **inset** (`box-shadow: inset 0 1px 2px rgba(8,42,58,.08)`): pressed wells.
 - **Focus ring** (`box-shadow: 0 0 0 2px <canvas>, 0 0 0 4px <Current Teal>`): a double ring, with Foam Aqua in night sections. It's drawn over a transparent 2px outline, which forced-colours mode turns into the visible ring.
@@ -588,13 +587,13 @@ The system is structured and softly rounded, and the corner radius grows with th
 - **16px:** the 64px icon tile on the offer.
 - **20px:** photos in tab panels and asides, images in prose, and service examples.
 - **28px:** hero, about and service-summary photos, the CTA band, and featured-post and article-hero images.
-- **Full pill:** tags, chips, badges, switches and round icon buttons.
+- **Full pill:** tags, chips, badges and favourite stars.
 
 **Borders:**
 - 1px Lake Mist on cards and containers.
 - 1px Ink 400 on inputs.
 - 1.5px Deep Water on outline buttons (Foam White on night-water). Every button reserves a 1.5px border, transparent unless it's the outline style.
-- Steps and case-study rows are marked by a 2px Lake Mist rule along the top, not by a box.
+- Steps are marked by a 2px Lake Mist rule along the top, not by a box.
 - 1px Lake Mist hairlines split route columns and split steps, without boxes, and stop 16px short of any crossing.
 
 **Small geometry:**
@@ -608,7 +607,7 @@ The system is structured and softly rounded, and the corner radius grows with th
 **The Tall Panel Rule.** Photographs are tall panels that crop to fill:
 - **Heights:** the hero is clamp(420px, 44vw, 580px); about 560px, or a 4:5 frame up to 400px wide when stacked; service summary 600px; tab panels 520px; night media 500px, or a 260px strip when stacked (200px on phones).
 - **Corners:** 28px at page scale, and 20px inside tabs and asides.
-- **Full bleed:** only on night moments under navy protection, such as the 404 page and case-study results.
+- **Full bleed:** only on night moments under navy protection, such as the 404 page.
 
 ## Components
 
@@ -648,8 +647,8 @@ Components are engineered and plainly labelled. Every control looks built rather
   - It takes its own line 12px under the buttons, inside the same group.
   - Use it where the decision happens, not under every button.
 - **Touch targets:** on touch screens, and at 1080px and below, the header and footer controls answer a 44px target, and so do these:
-  - Controls that stay small by design keep their look and grow only their hit area: spec tips, search suggestions and breadcrumb links.
-  - Segmented tabs, the Print button and the 404's quick links grow to 44px tall.
+  - Controls that stay small by design keep their look and grow only their hit area: spec tips, search suggestions, breadcrumb links, arrow links and search result titles.
+  - Segmented tabs, category chips, the blog's RSS link, the Print button, the 404's quick links, the contact link on an empty search and the entries in the legal table of contents grow to 44px tall.
   - Links inside running text are exempt.
 - **Unused variant:** a Deep Water brand button exists in the kit but not on the site.
 
@@ -658,9 +657,8 @@ Components are engineered and plainly labelled. Every control looks built rather
   - A White pill with a 1px Lake Mist border.
   - Lake Navy Source Sans 3 at 600 and 14px, 32px tall. The small size is 26px tall with 13px text.
   - Linked tags take a Foam Aqua border and a Teal 50 fill on hover.
-  - A selected tag fills Lake Navy, with Foam White text.
 - **Category chips:** navigation rather than information.
-  - 40px pills in Manrope 600 at 14px, with the post count in Manrope 800 and Ink 500.
+  - 40px pills (44px on touch screens and at 1080px and below) in Manrope 600 at 14px, with the post count in Manrope 800 and Ink 500.
   - The current chip fills Lake Navy, with Foam White text and a Foam Aqua count.
 - **Badges:** 22px pills in Manrope 800 at 11px, uppercase with 0.08em tracking.
   - Tones: neutral, info (Teal 50 with Deep Water), success (with a status dot), warning, danger, coral accent, gold and brand.
@@ -672,7 +670,7 @@ Components are engineered and plainly labelled. Every control looks built rather
   - Teal 50 for sunken containers: the offer, benefit boxes and the article help card.
   - Navy 800 on night-water.
 - **Shadow Strategy:** flat at rest, as the Flat Until Touched Rule sets out.
-- **Border:** 1px Lake Mist. Raised cards switch to Border Subtle plus the md shadow.
+- **Border:** 1px Lake Mist.
 - **Internal Padding:** 24px as standard, 16px small, and 32px for specs, offers and two-card grids.
 - **Offer cards:** body paragraphs run to 65ch. The copy column shrinks on narrow screens, and long action labels wrap with room for the arrow.
 - **Anatomy, top to bottom:**
@@ -693,16 +691,15 @@ Components are engineered and plainly labelled. Every control looks built rather
   - Labels sit above in Manrope 600 at 14px, with "Optional" in Ink 500 on the right.
   - A leading icon sits 14px in, pushing the text to 42px.
   - Textareas start at 112px tall.
-- **Focus:** the border turns Current Teal, with a 3px teal glow (rgba(39,136,145,.22)).
+- **Focus:** the border turns Current Teal and a solid 2px Current Teal ring joins it, 4:1 against Foam White. Night sections use Foam Aqua. Don't soften it to a translucent glow.
 - **Error and disabled:**
-  - An invalid field takes a Coral 700 border and a coral glow on focus.
+  - An invalid field takes a Coral 700 border, and a solid 2px Coral 700 ring on focus.
   - The message below is Coral 700 Source Sans 3 at 600 and 14px, with a circle-alert icon, and it matches the server's message word for word.
   - Disabled fields take an Ink 100 fill, an Ink 200 border and Ink 300 text.
 - **Choices:**
   - Checkboxes are 20px with 5px corners; radios are round. Both have a 1.5px Ink 400 border and fill Deep Water when checked.
   - Choice cards are bordered 14px tiles. When checked they gain a Deep Water ring and a Teal 50 fill.
   - Choice grids take as many columns as fit, up to three, or four for short options such as the platform choice. A card never narrows below 168px (120px for short options), so the longest word in a label fits beside its box; on phones the needs list runs as a single column.
-  - Switches are 40 × 24px pill tracks.
 
 ### Enquiry Form
 The two written routes: the project form on /contact and the consultation form on /consultation. One column, plainly labelled, complete without JavaScript.
@@ -742,9 +739,9 @@ The two written routes: the project form on /contact and the consultation form o
   - The dropdown is a White panel at least 220px wide, with 14px corners, a Lake Mist border and the lg shadow. It rises 8px as it enters.
   - The current item takes a Teal 50 fill and Deep Water text.
 - **Mobile, at 1080px or whenever the menu would overflow:**
-  - The labelled button is 94 × 44px at the standard text size. “Menu” shows a gold sun over the horizon. “Close” shows a white X on navy. Both desktop actions move into the panel.
+  - The labelled button is 94 × 44px at the standard text size. Its label grows with larger browser text up to 6.5vw, which keeps room for the logo on the narrowest phones. “Menu” shows a gold sun over the horizon. “Close” shows a white X on navy. Both desktop actions move into the panel.
   - The sun sets and the strokes fold into an X over 220ms. The panel and links enter together from the top right in 220ms. Links immediately stop taking focus or taps on dismissal, and the panel fades away over 140ms. Labels and colours switch immediately.
-  - On high-density WebKit screens with rounded panels the menu reuses a lossless rendering of the same shadow and border. The 2× and 3× edge assets have transparent centres. Link labels, current state and actions remain HTML.
+  - On high-density WebKit screens with rounded panels the menu reuses a lossless rendering of the same shadow and border. The 2× and 3× edge assets have transparent centres. The border colour (#ADCBCA) is drawn into them, so it stays a literal value in the CSS. Link labels, current state and actions remain HTML.
   - The panel sits 8px below the bar over the page. It has 12px corners and a maximum width of 390px. On short screens it fills the width directly under the bar and scrolls with the page.
   - Rows are at least 48px tall with 18px Manrope 700 labels. Labels drop to 16px at widths up to 355px. Screens up to 408px tall use 44px targets.
   - Illustrated links pair the current label with a 2px underline and a pale teal row. At enlarged text sizes the AI disclosure can wrap under Alex's label.
@@ -851,7 +848,7 @@ Cmd/Ctrl+K opens search in a modal over the page. When it closes, focus returns 
 ### Forced Colours
 Windows high-contrast mode swaps the palette for system colours and drops box-shadows and painted backgrounds, so every state keeps a mark that survives:
 - **Focus:** each focus ring sits over a transparent 2px outline, which becomes the visible ring. Tabs draw theirs inside.
-- **Current and selected:** the current-page bar, the tab ink, the current contents entry and the current chip switch to Highlight. A selected chip or tag fills Highlight, with HighlightText.
+- **Current and selected:** the current-page bar, the tab ink, the current contents entry and the current chip switch to Highlight. A selected chip fills Highlight, with HighlightText.
 - **Marks:** the radio dot and the prose bullet dashes turn CanvasText.
 - **Logo:** images keep their own colours, so each lockup switches to the artwork drawn for the system background: reversed on a dark palette, navy ink on a light one. The divider between crest and wordmark turns CanvasText.
 

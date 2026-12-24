@@ -47,8 +47,6 @@
 	grid-template-columns: 1fr auto;
 	gap: 6px;
 	width: 100%;
-	background-color: var(--teal-50);
-	border-color: var(--teal-200);
 	padding-inline: 9px;
 	/* Switch the fill with the new label so the text never fades into its background.
 	   The border and the strokes of the menu icon still animate. */
@@ -72,7 +70,6 @@
 	--nav-size: 28px;
 	--nav-gutter: var(--space-3);
 	--nav-bleed: var(--space-3);
-	background: var(--foam-white);
 }
 .lfw-header .lfw-mobile > a,
 .lfw-header .lfw-mobile__actions > a {

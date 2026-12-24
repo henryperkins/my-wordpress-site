@@ -26,7 +26,7 @@ const items = value.items ?? [];
 			<div class="lfw-product__summary">
 				{value.eyebrow && <Eyebrow rule="leading">{value.eyebrow}</Eyebrow>}
 				<Heading class="lfw-h1">{value.headline}</Heading>
-				{value.intro && <p class="lfw-product__intro">{value.intro}</p>}
+				{value.intro && <p class="lfw-product__intro lfw-lead">{value.intro}</p>}
 				{
 					items.length > 0 && (
 						<ul class="lfw-features">

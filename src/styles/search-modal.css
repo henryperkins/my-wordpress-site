@@ -46,7 +46,7 @@ a.modal-result-item:focus-visible{outline:2px solid transparent;box-shadow:var(-
 .modal-result-title{font:700 var(--fs-h5)/1.35 var(--font-display);color:var(--text-strong);-webkit-line-clamp:2;overflow-wrap:anywhere;transition:color var(--dur-fast) var(--ease-current)}
 .modal-result-description{font:400 var(--fs-body-sm)/1.5 var(--font-body);color:var(--text-muted);overflow-wrap:anywhere}
 .modal-result-metadata{margin-top:2px}
-.modal-result-url{font:400 14px/1.4 var(--font-body);color:var(--text-muted)}
+.modal-result-url{font:400 .875rem/1.4 var(--font-body);color:var(--text-muted)}
 .modal-result-url:hover{text-decoration:none}
 .modal-favorite-button{border-radius:var(--radius-full);color:var(--text-muted)}
 .modal-favorite-button:hover{background:var(--action-ghost-bg-hover);color:var(--text-link)}
@@ -58,7 +58,7 @@ a.modal-result-item:focus-visible{outline:2px solid transparent;box-shadow:var(-
 
 /* Section labels (Favorites, Recent, Popular searches) are the footer's micro labels. */
 .modal-initial-section+.modal-initial-section{margin-top:var(--space-2)}
-.modal-initial-section-title,.lfw-search-label{gap:var(--space-2);margin:0;padding:var(--space-3) var(--space-3) var(--space-2);font:700 12px/1.2 var(--font-display);letter-spacing:.16em;text-transform:uppercase;color:var(--text-muted)}
+.modal-initial-section-title,.lfw-search-label{gap:var(--space-2);margin:0;padding:var(--space-3) var(--space-3) var(--space-2);font:700 .75rem/1.2 var(--font-display);letter-spacing:.16em;text-transform:uppercase;color:var(--text-muted)}
 .modal-initial-section-title svg{width:14px;height:14px;stroke-width:2}
 
 /* States: plain text in the list's own column, not centred notices. Search failing isn't the visitor's error, so it
@@ -75,7 +75,7 @@ a.modal-result-item:focus-visible{outline:2px solid transparent;box-shadow:var(-
 .lfw-search-slow{display:flex;flex:1 0 100%;flex-direction:column;align-items:flex-start;gap:var(--space-2)}
 .lfw-search-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3) var(--space-5);margin-top:var(--space-3)}
 
-.lfw-search-retry{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:36px;margin:0;padding:0 14px;border:1.5px solid var(--text-strong);border-radius:var(--radius-sm);background:transparent;color:var(--text-strong);font:700 14px/1 var(--font-display);letter-spacing:.005em;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color var(--dur-fast) var(--ease-current),box-shadow var(--dur-fast) var(--ease-current),transform var(--dur-instant) var(--ease-current)}
+.lfw-search-retry{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:36px;margin:0;padding:0 14px;border:1.5px solid var(--text-strong);border-radius:var(--radius-sm);background:transparent;color:var(--text-strong);font:700 .875rem/1 var(--font-display);letter-spacing:.005em;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color var(--dur-fast) var(--ease-current),box-shadow var(--dur-fast) var(--ease-current),transform var(--dur-instant) var(--ease-current)}
 .lfw-search-retry:hover{background:var(--action-ghost-bg-hover)}
 .lfw-search-retry:active{transform:translateY(1px)}
 .lfw-search-retry:focus-visible{outline:2px solid transparent;box-shadow:var(--ring-focus)}
@@ -96,7 +96,7 @@ a.modal-result-item:focus-visible{outline:2px solid transparent;box-shadow:var(-
 .modal-container[data-lfw-state="empty"] .lfw-search-label{padding-top:var(--space-2)}
 .lfw-search-chips{display:flex;flex-wrap:wrap;gap:var(--space-2);margin:0;padding:0 var(--space-3);list-style:none}
 .lfw-search-chips>li{display:flex;max-width:100%}
-.lfw-search-chip{display:inline-flex;align-items:center;box-sizing:border-box;max-width:100%;min-height:32px;padding:6px 12px;border:1px solid var(--border-default);border-radius:var(--radius-full);background:var(--surface-card);color:var(--text-strong);font:600 14px/18px var(--font-body);text-decoration:none;overflow-wrap:anywhere;-webkit-tap-highlight-color:transparent;transition:background-color var(--dur-fast) var(--ease-current),border-color var(--dur-fast) var(--ease-current),box-shadow var(--dur-fast) var(--ease-current)}
+.lfw-search-chip{display:inline-flex;align-items:center;box-sizing:border-box;max-width:100%;min-height:32px;padding:6px 12px;border:1px solid var(--border-default);border-radius:var(--radius-full);background:var(--surface-card);color:var(--text-strong);font:600 .875rem/1.125rem var(--font-body);text-decoration:none;overflow-wrap:anywhere;-webkit-tap-highlight-color:transparent;transition:background-color var(--dur-fast) var(--ease-current),border-color var(--dur-fast) var(--ease-current),box-shadow var(--dur-fast) var(--ease-current)}
 .lfw-search-chip:hover{border-color:var(--teal-300);background:var(--surface-sunken)}
 .lfw-search-chip:focus-visible{outline:2px solid transparent;box-shadow:var(--ring-focus)}
 .lfw-search-ask{margin:var(--space-4) var(--space-3) 0}
@@ -104,7 +104,9 @@ a.modal-result-item:focus-visible{outline:2px solid transparent;box-shadow:var(-
 /* Keys (typed, so Source Sans 3) and the credit, without Cloudflare's orange cloud: coral is the page's only warm
    colour. */
 .modal-footer{gap:var(--space-4);padding:var(--space-2) var(--space-5);font:400 var(--fs-caption)/1.4 var(--font-body)}
-.modal-kbd{min-width:22px;height:22px;padding:0 5px;border-color:var(--border-default);border-radius:var(--radius-xs);background:var(--surface-card);box-shadow:inset 0 -1px 0 var(--border-default);font:600 12px/1 var(--font-body);color:var(--text-muted)}
+.modal-kbd{min-width:22px;height:22px;padding:0 5px;border-color:var(--border-default);border-radius:var(--radius-xs);background:var(--surface-card);box-shadow:inset 0 -1px 0 var(--border-default);font:600 .75rem/1 var(--font-body);color:var(--text-muted)}
+/* The snippet sizes its footer keys with a longer selector; match it so they keep this size and grow with the text. */
+.modal-footer-hint .modal-kbd{min-width:22px;height:auto;min-height:22px;font-size:.75rem}
 .modal-footer .powered-by-inline{padding:0;font:inherit}
 .modal-footer .powered-by-inline svg{display:none}
 .modal-footer .powered-by-inline a{border-radius:var(--radius-xs);color:var(--text-muted);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.2em;text-decoration-color:color-mix(in srgb,currentColor 35%,transparent)}
@@ -115,6 +117,7 @@ a.modal-result-item:focus-visible{outline:2px solid transparent;box-shadow:var(-
    their hit area, as on /search. */
 @media (max-width:1080px),(any-pointer:coarse){
   .lfw-search-close{width:44px;height:44px}
+  .modal-search-input{min-height:44px}
   .modal-favorite-button{width:44px;height:44px}
   a.modal-result-item{padding-right:calc(44px + 2 * var(--space-3))}
   .lfw-search-chips{row-gap:var(--space-3)}

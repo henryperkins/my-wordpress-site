@@ -228,19 +228,36 @@ search-modal-snippet {
   }
 
   /* Controls that keep their designed size, focus ring and open state, and
-     answer a larger invisible target: the 32px tip button and chips, and
-     breadcrumb links. */
+     answer a larger invisible target: the 32px tip button and chips,
+     breadcrumb links, arrow links and search result titles. An arrow link
+     that stretches over its card already uses the whole card. */
   .lfw-tip > summary,
   .lfw-suggest a.lf-tag,
-  .lfw-crumbs a {
+  .lfw-crumbs a,
+  .lfw-go:not(.lfw-go--stretch),
+  .lfw-result__title {
     position: relative;
   }
 
   .lfw-tip > summary::after,
   .lfw-suggest a.lf-tag::after,
-  .lfw-crumbs a::after {
+  .lfw-crumbs a::after,
+  .lfw-go:not(.lfw-go--stretch)::after,
+  .lfw-result__title::after {
     content: "";
     position: absolute;
+  }
+
+  /* Fill each side out to 44px, and add nothing once the link is that size,
+     as when its label wraps or the text is enlarged. */
+  .lfw-crumbs a::after,
+  .lfw-go:not(.lfw-go--stretch)::after,
+  .lfw-result__title::after {
+    inset: min(0px, calc((100% - var(--hit)) / 2));
+  }
+
+  .lfw-result__title {
+    display: inline-block;
   }
 
   /* 32px grows to 44px. */
@@ -251,10 +268,6 @@ search-modal-snippet {
   /* The target is measured from inside the chip's 1px border, so add it back. */
   .lfw-suggest a.lf-tag::after {
     inset: calc((var(--hit) - var(--space-8)) / -2 - 1px) calc(var(--space-1) * -1 - 1px);
-  }
-
-  .lfw-crumbs a::after {
-    inset: calc(var(--space-3) * -1) calc(var(--space-1) * -1);
   }
 
   /* Suggestion rows sit 12px apart, so neighbouring chips' 44px targets
@@ -269,8 +282,20 @@ search-modal-snippet {
     height: var(--hit);
   }
 
-  .lfw-404__links .lf-btn--link {
+  .lfw-chip {
     min-height: var(--hit);
+  }
+
+  .lfw-404__links .lf-btn--link,
+  .lfw-chips__rss,
+  .lfw-empty > .lf-btn--link {
+    min-width: var(--hit);
+    min-height: var(--hit);
+  }
+
+  /* A one-line entry in the legal contents list is 44px tall. */
+  .lfw-toc a {
+    padding-block: calc((var(--hit) - .875rem * 1.35) / 2);
   }
 }
 
@@ -359,8 +384,9 @@ h4,
   overflow-wrap: anywhere;
 }
 
-/* Link-style actions in route rows and cards wrap a long label instead of running past the edge. */
+/* Link-style actions in route rows, cards and the 404's quick links wrap a long label instead of running past the edge. */
 .lfw-route__go,
+.lfw-404__links .lf-btn--link,
 .lf-card .lf-btn--link {
   white-space: normal;
 }

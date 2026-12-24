@@ -246,3 +246,72 @@ test("the home page reflows with enlarged text", async ({ page }) => {
 		expect(collisions, "step numbers stay clear of their titles").toEqual([]);
 	}
 });
+
+test("all page text follows a doubled browser font size at 390px", async ({ page, browserName }) => {
+	test.skip(browserName !== "chromium", "Changing the browser default font size requires CDP.");
+	await page.setViewportSize({ width: 390, height: 844 });
+	const session = await page.context().newCDPSession(page);
+	const textSizes = () => page.evaluate(() => {
+		const sizes: { text: string; size: number }[] = [];
+		const text = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+		while (text.nextNode()) {
+			const element = text.currentNode.parentElement!;
+			const label = text.currentNode.textContent!.trim();
+			if (label && !element.closest("script, style, template, noscript") && element.checkVisibility({ checkVisibilityCSS: true })) {
+				sizes.push({ text: label.slice(0, 40), size: parseFloat(getComputedStyle(element).fontSize) });
+			}
+		}
+		return sizes;
+	});
+	for (const path of ["/", "/services", "/hosting", "/search"]) {
+		await session.send("Page.setFontSizes", { fontSizes: { standard: 16 } });
+		await page.goto(path);
+		const usual = await textSizes();
+		await session.send("Page.setFontSizes", { fontSizes: { standard: 32 } });
+		await page.reload();
+		await expect(page.locator("html")).toHaveCSS("font-size", "32px");
+		const doubled = await textSizes();
+		expect(doubled.map(({ text }) => text)).toEqual(usual.map(({ text }) => text));
+		// Fluid headings stop short of double, where the viewport sets part of their size. Fixed text doesn't grow at all.
+		const left = usual.filter(({ size }, i) => doubled[i].size < size * 1.5);
+		expect(left, `text on ${path} that ignores the browser font size`).toEqual([]);
+		expect(await page.evaluate(() => document.documentElement.scrollWidth), `${path} fits`).toBeLessThanOrEqual(390);
+	}
+});
+
+for (const [path, width, selector] of [
+	["/", 390, ".lfw-go:not(.lfw-go--stretch)"],
+	["/blog", 390, ".lfw-chips a"],
+	["/search?q=hosting", 390, ".lfw-result__title"],
+	["/search?q=zzzz", 390, ".lfw-empty a"],
+	["/contact", 390, ".lfw-contact-list a"],
+	["/privacy", 1180, ".lfw-toc li a"],
+] as const) {
+	test(`touch targets for ${selector} on ${path} are at least 44px at ${width}px`, async ({ browser, baseURL }) => {
+		const context = await browser.newContext({ baseURL, hasTouch: true, isMobile: true, reducedMotion: "reduce", viewport: { width, height: 844 } });
+		try {
+			const page = await context.newPage();
+			await page.goto(path);
+			await page.evaluate(() => document.fonts.ready);
+			const links = page.locator(selector).filter({ visible: true });
+			await expect(links.first()).toBeVisible();
+			// Step out from the centre until something else answers. This measures the real target, not the link's box.
+			const small = await links.evaluateAll((elements) => elements.flatMap((link) => {
+				link.scrollIntoView({ block: "center", behavior: "instant" });
+				const box = link.getBoundingClientRect();
+				const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+				const reach = (dx: number, dy: number) => {
+					let step = 0;
+					while (step < 60 && link.contains(document.elementFromPoint(x + dx * (step + .5), y + dy * (step + .5)))) step += .5;
+					return step;
+				};
+				const [width, height] = [reach(-1, 0) + reach(1, 0), reach(0, -1) + reach(0, 1)];
+				return width < 43.5 || height < 43.5 ? [`${link.textContent?.trim()} ${width} × ${height}`] : [];
+			}));
+			expect(small).toEqual([]);
+			expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+		} finally {
+			await context.close();
+		}
+	});
+}

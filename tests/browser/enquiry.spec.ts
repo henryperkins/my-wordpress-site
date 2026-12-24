@@ -771,3 +771,20 @@ test.describe("without JavaScript", () => {
 		});
 	}
 });
+
+test("focus puts a solid 2px ring on ordinary and invalid fields", async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	await page.goto("/contact?service=wordpress#enquiry");
+	const name = page.locator("[data-enquiry] input[name=name]");
+	const ring = (color: string) => `${color} 0px 0px 0px 2px`;
+	await name.focus();
+	await expect(name).toHaveCSS("border-top-color", "rgb(39, 136, 145)");
+	await expect(name).toHaveCSS("box-shadow", ring("rgb(39, 136, 145)"));
+
+	// The border is already coral, so the ring is what shows the focus.
+	await name.evaluate((field) => field.setAttribute("aria-invalid", "true"));
+	await expect(name).toHaveCSS("border-top-color", "rgb(184, 57, 43)");
+	await expect(name).toHaveCSS("box-shadow", ring("rgb(184, 57, 43)"));
+	await name.blur();
+	await expect(name).toHaveCSS("box-shadow", "none");
+});
