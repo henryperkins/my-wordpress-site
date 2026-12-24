@@ -51,7 +51,8 @@ search-modal-snippet {
   min-width: 0;
 }
 
-.lfw-product__summary > *,
+/* The lead and paragraphs already stop at their own reading width. */
+.lfw-product__summary > :where(:not(.lfw-lead, .lfw-p)),
 .lfw-product__summary .lf-btn {
   max-width: 100%;
 }
@@ -407,7 +408,7 @@ h4,
 /* The illustrated home cover uses the same block, copy and photo selection as the wave hero. */
 .lfw-hero.lfw-cover {
   border-block: 1px solid var(--border-default);
-  background: var(--surface-canvas) url("/images/paper-grain.svg");
+  background: var(--surface-canvas) var(--paper-grain);
   margin-bottom: var(--space-16);
 }
 .lfw-cover .lfw-hero__body {

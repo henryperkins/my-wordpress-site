@@ -564,7 +564,7 @@
       },
       "body": {
         "displayName": "Body",
-        "purpose": "Body, legal and prose text; prose capped at 720px. Card and list text steps down to 16px."
+        "purpose": "Body, article and legal text; running text is at most 65ch wide. Card and list text steps down to 16px."
       },
       "body-sm": {
         "displayName": "Body small",

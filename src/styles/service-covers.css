@@ -214,7 +214,7 @@
 	.service-covers[data-stack]:not(:has(:is(a,button):focus-visible)) .service-cover {
 		position: sticky;
 		top: var(--header-cover);
-		background-image: url("/images/paper-grain.svg");
+		background-image: var(--paper-grain);
 	}
 }
 @media (forced-colors: active) {

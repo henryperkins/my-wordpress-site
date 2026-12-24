@@ -3,7 +3,7 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 import { checkAlexNotifications } from "./lib/alex-monitor";
 import { expireEnquiryGuards } from "./lib/enquiry-spam";
 import { expireCounts } from "./lib/metric-store";
-import { publicCacheUrl } from "./lib/public-cache-url";
+import { publicPageRequest } from "./lib/public-cache-url";
 
 export { PluginBridge };
 
@@ -28,9 +28,10 @@ export default class LakefrontWorker extends EmDashWorker {
 	override fetch(request: Request): Response | Promise<Response> {
 		// The Spacefast bundle runs this handler without ctx.exports, so its pages render directly.
 		const pages = this.ctx.exports?.PublicPages;
+		if (!pages) return super.fetch(request);
 		const { EMDASH_SITE_URL } = this.env as Env & { EMDASH_SITE_URL?: string };
-		const url = publicCacheUrl(request, EMDASH_SITE_URL);
-		return url && pages ? pages.fetch(new Request(url, request)) : super.fetch(request);
+		const page = publicPageRequest(request, EMDASH_SITE_URL);
+		return page ? pages.fetch(page) : super.fetch(request);
 	}
 
 	override scheduled(controller: ScheduledController) {

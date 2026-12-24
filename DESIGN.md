@@ -484,7 +484,8 @@ The palette runs from Lake Navy through Deep Water and Current Teal to Lake Mist
 - **H4** (700, 20px, 1.3, -0.01em): card titles, step titles, legal section headings and search-result titles.
 - **H5** (700, 17px, 1.35): feature names, the status-card head and fact values.
 - **Lead** (Source Sans 3, 400, 20px, 1.55): the paragraph under a page or section headline. It's set in Ink 500 at no more than 60ch. On phones (600px and below) it steps down to 18px at 1.5, so it no longer matches the 20px titles and a line holds a few more words.
-- **Body** (400, 17px, 1.6): body and legal text, with prose capped at 720px. Card, list and feature text steps down to 16px.
+- **Body** (400, 17px, 1.6): body, article and legal text. Card, list and feature text steps down to 16px.
+  - Running text is at most 65ch wide, about 70 characters a line: section paragraphs, articles, legal pages, search summaries and the Assistant Band. The limit is in `ch`, so the column widens with a visitor's own font size. Printed articles and legal pages keep a 720px column. `tests/browser/responsive.spec.ts` checks the length of real lines.
   - Body paragraphs are set in the body ink: Lake Navy on light grounds and Night text (#E3EEF1) on night-water. Ink 500 grey is for leads, card text and captions, so a section's argument never reads as a caption.
   - A word longer than its column, such as a domain name, a URL or an email address, breaks rather than overflowing. This covers headings, paragraphs, checklists, status values and wrapped button labels. Status labels keep whole words; their values give way.
 - **Body small** (400, 15px, 1.5): footer lists, spec rows and meta lines.
@@ -505,7 +506,7 @@ The palette runs from Lake Navy through Deep Water and Current Teal to Lake Mist
 
 ## Layout
 
-The page is a single 1200px column, padded clamp(20px, 4vw, 40px) at the sides. Section heads cap at 760px, intros at 860px, prose at 720px and leads at 60ch.
+The page is a single 1200px column, padded clamp(20px, 4vw, 40px) at the sides. Section heads cap at 760px, intros at 860px, running text at 65ch and leads at 60ch.
 
 **Grids:**
 - A 24px gutter throughout.
@@ -518,10 +519,12 @@ The page is a single 1200px column, padded clamp(20px, 4vw, 40px) at the sides. 
 - **Service tabs:** 1.05fr copy beside a 1fr photo, with a 56px gap. At 760px and below, a labelled native service selector replaces the tab strip.
 - **Consultation summary:** the explanation and action precede the photo in reading order. The introduction under the title is a lead. At 900px and below the photo follows the summary at 240px tall; the form comes before preparation material.
 - **Enquiry:** one centred column up to 720px: the intro, the form card 24px below it (16px on phones), and the aside 40px below the card. Nothing sits beside the form (see Enquiry Form).
-- **Legal pages:** a 260px sticky table of contents beside a 720px body, with a 64px gap. They go to one column at 900px.
+- **Legal pages:** a 260px sticky table of contents beside the text, with a 64px gap. The text column is 65ch plus the 40px indent beside the section numbers, and list items sit 8px apart. They go to one column at 900px, where the section menu is as wide as the text.
 
 **Rhythm:**
 - Sections sit 96px apart, or 64px at 760px and below.
+- Night sections and an article's related-posts band hold that space as padding inside their own background, with no outer margin.
+- On the blog, the first post sits 48px below the filter line, an article's text starts 56px below its photo, and the related-posts heading sits 32px above its cards. These gaps are the same at every width.
 - Section heads sit 48px above their content, or 32px on phones.
 - Page intros start 72px below the header, and night intros 80px, with 72px below.
 - The panel hero keeps the same 96px (64px on phones) before whatever follows it, so a night section can come straight after it. The wave hero keeps 72px (56px at 760px and below).

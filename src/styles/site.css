@@ -6,7 +6,9 @@
 .lfw-container{width:100%;max-width:var(--container-max);margin:0 auto;padding:0 var(--container-pad);box-sizing:border-box}
 
 /* Header */
-.lfw-header{position:sticky;top:0;z-index:var(--z-header);background:var(--foam-white) url("/images/paper-grain.svg");border-bottom:1px solid var(--teal-200)}
+/* Paper texture for the header, the home cover and the stacked service covers, written out so it paints with the styles instead of after a request of its own. Same drawing as public/images/paper-grain.svg. */
+:root{--paper-grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='paper' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.79' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' opacity='.085' filter='url(%23paper)'/%3E%3C/svg%3E")}
+.lfw-header{position:sticky;top:0;z-index:var(--z-header);background:var(--foam-white) var(--paper-grain);border-bottom:1px solid var(--teal-200)}
 .lfw-header.is-scrolled{border-bottom-color:var(--border-default)}
 /* --header-cover is how much of the top of the view the pinned header covers (0 where it scrolls with the page). A focused control or an anchor target outside the header stops below it instead of under it. The header's own controls get no margin: they never need scrolling to, and a root scroll-padding would scroll the page whenever one took focus. */
 :root{--header-cover:var(--header-h)}
@@ -34,17 +36,16 @@
 .lfw-h4{margin:0;font:var(--type-h4);letter-spacing:var(--ls-tight);color:var(--text-strong)}
 .lfw-lead{margin:0;font:var(--type-lead);color:var(--text-muted);max-width:60ch;text-wrap:pretty}
 .lfw-lead strong{font-weight:600;color:var(--text-strong)}
-/* Body paragraphs read in the body ink (Lake Navy, or night text on night-water); grey is for leads, card text and captions */
-.lfw-p{margin:0;color:var(--text-body);text-wrap:pretty}
+/* Body paragraphs read in the body ink (Lake Navy, or night text on night-water); grey is for leads, card text and captions. Running text stops at 65ch, about 70 characters, so the eye finds the next line */
+.lfw-p{margin:0;max-width:65ch;color:var(--text-body);text-wrap:pretty}
 /* Phones: the lead steps down to 18px so it no longer matches the 20px titles, and a phone line holds a few more words */
 @media (max-width:600px){.lfw-lead{font-size:1.125rem;line-height:1.5}}
 
 /* Sections */
-.lfw-section{padding:var(--section-y) 0}
 .lfw-sechead{display:flex;flex-direction:column;align-items:flex-start;gap:14px;max-width:760px;margin-bottom:48px}
 .lfw-sechead--row{display:flex;flex-direction:row;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:24px 40px;max-width:none}
 .lfw-sechead--row>div{display:flex;flex-direction:column;align-items:flex-start;gap:14px;max-width:720px}
-@media (max-width:760px){.lfw-section{padding:var(--section-y-sm) 0}.lfw-sechead{margin-bottom:32px}}
+@media (max-width:760px){.lfw-sechead{margin-bottom:32px}}
 
 /* Hero */
 .lfw-hero{padding:32px 0 0;margin-bottom:var(--section-y)}
@@ -139,8 +140,6 @@
 /* An uploaded photo (the founder's portrait) crops around the upper centre, where a face sits; bundled photos carry their own focus */
 .lfw-about__media img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 30%}
 .lfw-about__copy{display:flex;flex-direction:column;align-items:flex-start;gap:20px}
-/* Stacked at 960px and below, the copy spans the container; cap the paragraphs at a readable measure */
-.lfw-about__copy>.lfw-p{max-width:65ch}
 /* Stacked, the words lead and the photo follows in a 4:5 portrait frame, not a wide strip that would crop a face */
 @media (max-width:960px){.lfw-about{grid-template-columns:1fr;gap:32px}.lfw-about__media{width:100%;max-width:400px;height:auto;aspect-ratio:4/5}}
 
@@ -173,7 +172,6 @@
 .lfw-spechead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .lfw-offer{display:flex;align-items:center;gap:24px;flex-wrap:wrap}
 .lfw-offer__copy{display:flex;flex-direction:column;gap:8px;flex:1 1 260px;min-inline-size:0}
-.lfw-offer__copy>.lfw-p{max-inline-size:65ch}
 .lfw-offer .lfw-card-benefit{border-top:0;padding-top:4px}
 
 /* CTA band */
@@ -273,7 +271,7 @@
 .lfw-toc a:hover{color:var(--text-strong)}
 .lfw-toc a[aria-current]{color:var(--deep-water);border-left-color:var(--current-teal)}
 .lfw-toc__mobile{display:none}
-.lfw-legal__body{display:flex;flex-direction:column;max-width:720px;overflow-wrap:anywhere}
+.lfw-legal__body{display:flex;flex-direction:column;overflow-wrap:anywhere}
 .lfw-legal__help{margin-top:24px}
 @media (max-width:900px){.lfw-legal{grid-template-columns:1fr;gap:28px}.lfw-toc{position:relative;top:0;max-height:none;overflow:visible}.lfw-toc ol,.lfw-toc__label{display:none}.lfw-toc__mobile{display:block}}
 @media print{.lfw-header,.lfw-footer,.lfw-toc,.lfw-legal-meta .lf-btn{display:none!important}.lfw-legal{display:block}}
@@ -295,7 +293,7 @@
 .lfw-result__title{padding:0;border:0;background:none;font:var(--type-h4);letter-spacing:var(--ls-tight);color:var(--text-link);text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:.2em;transition:text-decoration-color var(--dur-fast) var(--ease-current)}
 .lfw-result__title:hover{text-decoration-color:currentColor}
 .lfw-result__title:focus-visible{outline:2px solid transparent;border-radius:4px;box-shadow:var(--ring-focus)}
-.lfw-result p{margin:0;max-width:72ch;font:var(--type-body);font-size:1rem;color:var(--text-muted)}
+.lfw-result p{margin:0;max-width:65ch;font:var(--type-body);font-size:1rem;color:var(--text-muted)}
 .lfw mark{padding:0 2px;border-radius:var(--radius-xs);background:var(--lake-mist);color:var(--lake-navy)}
 .lfw-browse{display:flex;flex-direction:column;gap:18px}
 .lfw-browse__row{display:flex;align-items:center;gap:14px}
@@ -331,14 +329,14 @@ a.lf-card{color:inherit;text-decoration:none}
 .lfw-skip:focus{top:12px;color:var(--foam-white)}
 .lfw-vh{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 
-/* Section rhythm: light sections space with collapsing margins, so stacked blocks never double up; night sections pad inside their own background */
+/* Section rhythm: light sections space with collapsing margins, so stacked blocks never double up; night sections and an article's related posts pad inside their own background */
 .lfw-section{padding:0;margin:var(--section-y) 0}
-.lfw-section[data-theme="night"]{margin:0;padding:var(--section-y) 0}
+.lfw-section[data-theme="night"],.lfw-related{margin:0;padding:var(--section-y) 0}
 .lfw-intro{padding:72px 0 0}
 .lfw-intro--night{padding:80px 0 72px}
 .lfw-search{padding:56px 0 0}
 .lfw-product-sec{margin-top:40px}
-@media (max-width:760px){.lfw-section{margin:var(--section-y-sm) 0}.lfw-section[data-theme="night"]{margin:0;padding:var(--section-y-sm) 0}.lfw-intro{padding-top:48px}.lfw-intro--night{padding:56px 0 48px}}
+@media (max-width:760px){.lfw-section{margin:var(--section-y-sm) 0}.lfw-section[data-theme="night"],.lfw-related{margin:0;padding:var(--section-y-sm) 0}.lfw-intro{padding-top:48px}.lfw-intro--night{padding:56px 0 48px}}
 /* Editors can anchor any block, so every anchored section stops clear of the pinned header: a light section 16px under it, and a block that pads inside its own box (a night band, an intro, a hero) flush against it */
 .lfw-section[id]{scroll-margin-top:calc(var(--header-cover) + 16px)}
 .lfw-section[data-theme="night"][id],.lfw-closing[id],.lfw-intro[id],.lfw-hero[id]{scroll-margin-top:var(--header-cover)}
@@ -413,15 +411,18 @@ a.lf-card{color:inherit;text-decoration:none}
 .lfw-tip__bubble b{display:block;margin-bottom:4px;font:700 .8125rem/1.3 var(--font-display);color:var(--foam-white)}
 
 /* Legal layout: Portable Text body, numbered h2 sections */
-.lfw-legal__col{display:flex;flex-direction:column;min-width:0;max-width:720px}
+/* 65ch of text, plus the 40px it's indented beside the section numbers */
+.lfw-legal__col{display:flex;flex-direction:column;min-width:0;max-width:calc(65ch + 40px)}
 .lfw-legal__body{counter-reset:legal}
 .lfw-legal__body h2{display:flex;gap:12px;margin:0;padding:26px 0 10px;border-top:1px solid var(--border-subtle);font:var(--type-h4);letter-spacing:var(--ls-tight);color:var(--text-strong);counter-increment:legal;scroll-margin-top:calc(var(--header-cover) + 24px)}
 .lfw-legal__body h2::before{content:counter(legal) ".";flex:none;min-width:28px;color:var(--current-teal)}
 .lfw-legal__body h2:first-of-type{padding-top:0;border-top:0}
 .lfw-legal__body p,.lfw-legal__body ul,.lfw-legal__body ol{margin:0 0 12px 40px;font:var(--type-body);color:var(--text-body)}
 .lfw-legal__body ul,.lfw-legal__body ol{padding-left:20px}
+.lfw-legal__body li{text-wrap:pretty}
+.lfw-legal__body li+li{margin-top:8px}
 .lfw-legal__body h3{margin:16px 0 8px 40px;font:var(--type-h5);color:var(--text-strong)}
-@media (max-width:900px){.lfw-legal__body p,.lfw-legal__body ul,.lfw-legal__body ol,.lfw-legal__body h3{margin-left:0}}
+@media (max-width:900px){.lfw-toc,.lfw-legal__col{max-width:65ch}.lfw-legal__body p,.lfw-legal__body ul,.lfw-legal__body ol,.lfw-legal__body h3{margin-left:0}}
 @media print{.lfw-legal__help,.lfw-skip{display:none!important}}
 
 /* Enquiry form */
@@ -484,7 +485,7 @@ a.lf-tag:focus-visible{outline:2px solid transparent;box-shadow:var(--ring-focus
 .lfw-chip:focus-visible{outline:2px solid transparent;box-shadow:var(--ring-focus)}
 .lfw-chips__rss{margin-left:auto}
 .lfw-intro+.lfw-container .lfw-chips{margin-top:40px}
-.lfw-bloglist-sec{padding-top:48px}
+.lfw-bloglist-sec{margin-top:48px}
 .lfw-bloglist{display:flex;flex-direction:column;gap:56px}
 .lfw-featured{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:32px 56px;align-items:center;color:inherit;text-decoration:none;border-radius:var(--radius-2xl)}
 .lfw-featured:hover{color:inherit}
@@ -502,7 +503,6 @@ a.lf-tag:focus-visible{outline:2px solid transparent;box-shadow:var(--ring-focus
 .lfw-postmeta{display:inline-flex;align-items:center;gap:6px;padding-top:4px;font:var(--type-caption);color:var(--text-muted)}
 .lfw-postmeta--lg{padding-top:0;font:var(--type-body-sm)}
 .lfw-pager{display:flex;justify-content:space-between;flex-wrap:wrap;gap:16px}
-.lfw-bloglist-sec+.lfw-blocks>.lfw-section:first-child{padding-top:0}
 
 /* Article */
 .lfw-article__head{padding:56px 0 40px}
@@ -520,7 +520,7 @@ a.lf-tag:focus-visible{outline:2px solid transparent;box-shadow:var(--ring-focus
 .lfw-byline__names b{font:700 .9375rem/1.2 var(--font-display);color:var(--text-strong)}
 .lfw-article__hero{width:100%;aspect-ratio:21/9;min-height:260px;border-radius:var(--radius-2xl);overflow:hidden;background:var(--lake-navy)}
 .lfw-article__hero img{display:block;width:100%;height:100%;object-fit:cover}
-.lfw-article__main{padding-top:56px}
+.lfw-article__main{margin-top:56px}
 .lfw-article__grid{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:48px 64px}
 .lfw-article__grid>.lfw-prose{flex:1 1 520px}
 .lfw-help{position:sticky;top:calc(var(--header-h) + 24px);flex:0 1 320px;display:flex;flex-direction:column;align-items:flex-start;gap:14px;padding:28px;box-sizing:border-box;border-radius:var(--radius-lg);background:var(--surface-sunken)}
@@ -530,14 +530,15 @@ a.lf-tag:focus-visible{outline:2px solid transparent;box-shadow:var(--ring-focus
 .lfw-related .lfw-sechead{margin-bottom:32px}
 
 /* Prose: Portable Text in articles */
-.lfw-prose{min-width:0;max-width:720px;font:var(--type-body);color:var(--text-body)}
+/* break-word, not anywhere: a long address still wraps, and table columns keep whole words and scroll in their own box */
+.lfw-prose{min-width:0;max-width:65ch;font:var(--type-body);color:var(--text-body);overflow-wrap:break-word}
 .lfw-prose>*{margin:0}
 .lfw-prose>*+*{margin-top:18px}
 .lfw-prose h2{margin-top:56px;font:var(--type-h3);letter-spacing:var(--ls-heading);color:var(--text-strong);text-wrap:balance;scroll-margin-top:calc(var(--header-cover) + 24px)}
 .lfw-prose h3{margin-top:36px;font:var(--type-h4);letter-spacing:var(--ls-tight);color:var(--text-strong);scroll-margin-top:calc(var(--header-cover) + 24px)}
 .lfw-prose>h2:first-child,.lfw-prose>h3:first-child{margin-top:0}
-.lfw-prose p{text-wrap:pretty}
-.lfw-prose strong{font-weight:600;color:var(--text-strong)}
+.lfw-prose :is(p,li){text-wrap:pretty}
+.lfw-prose strong,.lfw-legal__body strong{font-weight:600;color:var(--text-strong)}
 .lfw-prose a{color:var(--text-link);text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
 .lfw-prose a:hover{color:var(--text-link-hover);text-decoration-thickness:2px}
 .lfw-prose ul{list-style:none;padding:0;display:flex;flex-direction:column;gap:14px}
@@ -555,6 +556,8 @@ a.lf-tag:focus-visible{outline:2px solid transparent;box-shadow:var(--ring-focus
 .lfw-prose code{padding:.15em .4em;border-radius:6px;background:var(--surface-sunken);font:.9em var(--font-mono)}
 .lfw-prose pre{overflow-x:auto;padding:18px 20px;border-radius:12px;background:var(--lake-navy);color:var(--foam-white);font:.875rem/1.6 var(--font-mono)}
 .lfw-prose pre code{padding:0;background:none;color:inherit}
+/* On paper, articles and legal pages keep the full column */
+@media print{.lfw-prose,.lfw-legal__col{max-width:720px}}
 
 /* Header: a menu item with children (Services › SEO) opens a small panel; on mobile the children indent under their parent */
 .lfw-navgroup{position:relative;display:flex}
@@ -694,7 +697,6 @@ html:not(.js) .lfw-subnav::before{content:"";position:absolute;left:0;right:0;bo
 .lfw-plainsplit__grid--card{grid-template-columns:minmax(0,1fr) minmax(0,400px)}
 .lfw-plainsplit__copy{display:flex;flex-direction:column;align-items:flex-start;gap:24px;min-width:0}
 .lfw-plainsplit__copy>.lfw-lead{max-width:34em}
-.lfw-plainsplit__copy>.lfw-p{max-width:65ch}
 /* Checklist: two columns that read down each column (--rows, set inline, is half the items rounded up); one on phones */
 .lfw-plainsplit__checks{align-self:stretch;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(var(--rows,3),auto);grid-auto-flow:column;gap:14px 32px;margin:4px 0 0;padding:0;list-style:none}
 .lfw-plainsplit__checks li{display:flex;align-items:flex-start;gap:12px;min-width:0;font:var(--type-body);line-height:1.45;color:var(--text-body)}

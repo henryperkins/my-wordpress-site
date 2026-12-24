@@ -279,6 +279,83 @@ test("all page text follows a doubled browser font size at 390px", async ({ page
 	}
 });
 
+test("a long web address in an article breaks instead of widening a phone's page", async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 844 });
+	await page.goto("/blog/on-page-optimization");
+	await page.evaluate(() => {
+		document.querySelector(".lfw-prose")!.insertAdjacentHTML("beforeend", "<p>https://docs.example.com/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgVE2upms/edit</p>");
+	});
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
+for (const path of ["/blog/on-page-optimization", "/privacy", "/terms", "/consultation", "/services", "/search?q=hosting"]) {
+	test(`no line of running text passes 85 characters on ${path}`, async ({ page }) => {
+		// Only text is measured, and photos are slow through the local image resizer.
+		await page.route("**/cdn-cgi/image/**", (route) => route.abort());
+		await page.goto(path);
+		await page.evaluate(async () => {
+			// The sample article and consultation intro are short, so give each a full paragraph to measure.
+			const paragraph = "Say what the page offers and which area you serve. ".repeat(12);
+			document.querySelector(".lfw-prose")?.insertAdjacentHTML("beforeend", `<p>${paragraph}</p>`);
+			document.querySelector(".lfw-product__summary")?.insertAdjacentHTML("beforeend", `<p class="lfw-lead">${paragraph}</p>`);
+			await document.fonts.ready;
+		});
+		for (const width of [768, 1280]) {
+			await page.setViewportSize({ width, height: 900 });
+			const long = await page.evaluate(() => {
+				const range = document.createRange();
+				return [...document.querySelectorAll("main p, main li, .lfw-alex p")].filter((block) => block.textContent!.length > 85 && block.getClientRects().length > 0).flatMap((block) => {
+					const lines = new Map<number, number>();
+					const text = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+					while (text.nextNode()) {
+						for (let i = 0; i < text.currentNode.textContent!.length; i++) {
+							range.setStart(text.currentNode, i);
+							range.setEnd(text.currentNode, i + 1);
+							const { bottom, height } = range.getBoundingClientRect();
+							if (height > 0) lines.set(Math.round(bottom), (lines.get(Math.round(bottom)) ?? 0) + 1);
+						}
+					}
+					const longest = Math.max(0, ...lines.values());
+					return longest > 85 ? [`${longest} characters in "${block.textContent!.trim().slice(0, 40)}"`] : [];
+				});
+			});
+			expect(long, `at ${width}px`).toEqual([]);
+		}
+	});
+}
+
+for (const [width, section] of [[1280, 96], [390, 64]] as const) {
+	test(`the blog keeps single gaps above posts and article text, and padding inside coloured bands, at ${width}px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 900 });
+		await page.goto("/blog");
+		const list = await page.evaluate(() => {
+			// An editor can put a night section straight after the posts. Its content must stay clear of its edge there too.
+			document.querySelector(".lfw-bloglist-sec")!.insertAdjacentHTML("afterend", '<div class="lfw-blocks"><section class="lfw-section" data-theme="night"><div>Night</div></section></div>');
+			const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+			return {
+				filtersToPosts: Math.round(box(".lfw-featured").top - box(".lfw-chips").bottom),
+				nightEdgeToContent: Math.round(box(".lfw-bloglist-sec + .lfw-blocks section > div").top - box(".lfw-bloglist-sec + .lfw-blocks section").top),
+			};
+		});
+		await page.goto("/blog/on-page-optimization");
+		const article = await page.evaluate(() => {
+			const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+			return {
+				photoToText: Math.round(box(".lfw-prose").top - box(".lfw-article__hero").bottom),
+				relatedEdgeToHeading: Math.round(box(".lfw-related .lfw-sechead").top - box(".lfw-related").top),
+				cardsToRelatedEdge: Math.round(box(".lfw-related").bottom - box(".lfw-related .lfw-postgrid").bottom),
+			};
+		});
+		expect({ ...list, ...article }).toEqual({
+			filtersToPosts: 48,
+			nightEdgeToContent: section,
+			photoToText: 56,
+			relatedEdgeToHeading: section,
+			cardsToRelatedEdge: section,
+		});
+	});
+}
+
 for (const [path, width, selector] of [
 	["/", 390, ".lfw-go:not(.lfw-go--stretch)"],
 	["/blog", 390, ".lfw-chips a"],

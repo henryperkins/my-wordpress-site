@@ -153,7 +153,7 @@ For focused tests against an existing development database, run `pnpm dev --port
   - EmDash purges a page as soon as its content, a menu or the site settings change.
   - Search results and the 404 page are kept for a minute. Search results also carry collection tags so publishing invalidates them.
   - Each deployment starts with an empty cache.
-- Requests with cookies or authorization, preview links, enquiry results and form submissions bypass the shared page cache.
+- Requests with authorization or any cookie except Cloudflare's own (such as the bot check's `cf_clearance`), preview links, enquiry results and form submissions bypass the shared page cache.
 - **Photos in `public/images` are resized at the edge** by Cloudflare Image Transformations.
   - `srcset` in `src/lib/photos.ts` points at `/cdn-cgi/image/...`, which serves AVIF or WebP.
   - Keep Transformations enabled for the zone. The bundled photos need about 70 of the free 5,000 unique transformations a month, and `onerror=redirect` falls back to the original file.
