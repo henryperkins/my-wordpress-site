@@ -3,15 +3,9 @@
 // inline, sends in the background and swaps in the thank-you message.
 import type { projectIntroductions } from "../lib/enquiry-content";
 import { projectTopic } from "../lib/enquiry-journey";
-import { ENQUIRY_FAILURE } from "../lib/enquiry-data";
+import { ENQUIRY_FAILURE, enquiryErrors } from "../lib/enquiry-data";
 
-const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-const MESSAGES = {
-	name: "Tell us who to reply to.",
-	email: "Enter an email we can reply to.",
-	phone: "Enter a phone number we can call, or leave it blank.",
-	offline: "We couldn't reach the server. Check your connection and try again.",
-};
+const OFFLINE = "We couldn't confirm that this was sent. Check your internet connection, then try again.";
 
 /** Success copy supports {name} and {email}; mirrors fillTemplate in lib/text. */
 const fill = (template: string, name: string, email: string) =>
@@ -104,9 +98,10 @@ for (const root of document.querySelectorAll<HTMLElement>("[data-enquiry]")) {
 		if (!alertBox) return;
 		alertBox.hidden = !message;
 		const text = alertBox.querySelector<HTMLElement>("[data-enquiry-alert-text]");
-		if (text) text.textContent = message;
+		// The email link, when the footer has an address, finishes the message's last sentence.
 		const email = alertBox.querySelector<HTMLElement>("[data-enquiry-email]");
 		if (email) email.hidden = !offerEmail;
+		if (text) text.textContent = email && offerEmail ? message.replace(/\.$/, "") : message;
 		if (message) focusAndReveal(alertBox);
 	};
 
@@ -119,12 +114,25 @@ for (const root of document.querySelectorAll<HTMLElement>("[data-enquiry]")) {
 			submit?.removeAttribute("aria-busy");
 		}
 		if (submitLabel) submitLabel.textContent = busy ? "Sending…" : idleLabel;
-		if (progress) progress.textContent = busy ? "Sending your request…" : "";
+		if (progress) progress.textContent = busy ? progress.dataset.enquiryProgress ?? "" : "";
 	};
+
+	// The browser cuts text to fit maxlength without telling anyone.
+	const notes = form.querySelector<HTMLTextAreaElement>('textarea[name="notes"]');
+	const limit = form.querySelector<HTMLElement>("[data-enquiry-limit]");
+	const syncLimit = () => {
+		if (!notes || !limit) return;
+		const message = notes.value.length < notes.maxLength ? "" : `You've reached the ${notes.maxLength.toLocaleString("en-US")}-character limit.`;
+		// Writing the same words again would announce them again.
+		if (limit.textContent !== message) limit.textContent = message;
+	};
+	// Runs after the browser puts back text from an earlier visit.
+	window.addEventListener("pageshow", syncLimit);
 
 	form.addEventListener("input", (event) => {
 		const target = event.target as HTMLInputElement;
 		if (target.name && target.getAttribute("aria-invalid") === "true") setError(target.name, "");
+		if (target.name === "notes") syncLimit();
 	});
 	form.addEventListener("change", (event) => {
 		if (event.target instanceof HTMLSelectElement) event.target.classList.toggle("is-placeholder", !event.target.value);
@@ -138,11 +146,8 @@ for (const root of document.querySelectorAll<HTMLElement>("[data-enquiry]")) {
 		const data = new FormData(form);
 		const name = String(data.get("name") ?? "").trim();
 		const email = String(data.get("email") ?? "").trim();
-		const errors: Record<string, string> = {};
-		if (!name) errors.name = MESSAGES.name;
-		if (!EMAIL.test(email)) errors.email = MESSAGES.email;
 		const phone = String(data.get("phone") ?? "").trim();
-		if (phone && phone.replace(/\D/g, "").length < 7) errors.phone = MESSAGES.phone;
+		const errors = enquiryErrors({ name, email, phone });
 		applyErrors(errors);
 		if (Object.keys(errors).length) return;
 
@@ -164,7 +169,7 @@ for (const root of document.querySelectorAll<HTMLElement>("[data-enquiry]")) {
 			}
 			showAlert(result.message || ENQUIRY_FAILURE, true);
 		} catch {
-			showAlert(MESSAGES.offline, true);
+			showAlert(OFFLINE, true);
 		} finally {
 			setBusy(false);
 		}
@@ -193,6 +198,7 @@ for (const root of document.querySelectorAll<HTMLElement>("[data-enquiry]")) {
 		}
 		applyErrors({});
 		showAlert("");
+		syncLimit();
 		if (enquiryToken) enquiryToken.value = crypto.randomUUID();
 		for (const select of form.querySelectorAll("select")) select.classList.toggle("is-placeholder", !select.value);
 		done.hidden = true;

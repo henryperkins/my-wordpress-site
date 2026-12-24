@@ -168,6 +168,7 @@
 /* The section-title heading would otherwise take its whole 760px and push the tabs onto a row of their own */
 .lfw-sectop>.lfw-sechead{flex:1 1 400px}
 .lfw-specs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--grid-gutter)}
+@media (min-width:961px){.lfw-specs--3{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:760px){.lfw-specs{grid-template-columns:1fr}}
 .lfw-spechead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .lfw-offer{display:flex;align-items:center;gap:24px;flex-wrap:wrap}

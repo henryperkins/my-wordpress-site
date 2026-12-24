@@ -41,6 +41,14 @@ export function contentUnavailable(Astro: Pick<AstroGlobal, "cache">, error: Err
 	});
 }
 
+/** Nothing is published as "home". Visitors get a holding page, which must not outlast the gap in any cache. */
+export function homeUnpublished(Astro: Pick<AstroGlobal, "cache" | "response">): void {
+	console.error("[content] No published page has the slug home");
+	Astro.response.status = 503;
+	Astro.response.headers.set("Cache-Control", "no-store");
+	if (Astro.cache?.enabled) Astro.cache.set(false);
+}
+
 /**
  * Secondary content (related posts, the search page's browse list) failed to load: render the page without it, but keep
  * this copy out of shared caches. Call it instead of cachePage(), last, so no later Astro.cache.set() turns caching back on.

@@ -44,17 +44,31 @@ test("the new trap flags a validated enquiry for review and keeps ordinary field
 	assert.ok(invalid.errors.email);
 });
 
-test("name and email remain the only required fields, with unchanged field errors", () => {
-	const invalid = parseEnquiry(form({ email: "not-an-email", phone: "123" }), "/consultation");
-	assert.deepEqual(invalid.errors, {
-		name: "Tell us who to reply to.", email: "Enter an email we can reply to.",
-		phone: "Enter a phone number we can call, or leave it blank.",
+test("name and email remain the only required fields, and a mistyped email reads differently from a missing one", () => {
+	const blank = parseEnquiry(form({ phone: "123" }), "/consultation");
+	assert.deepEqual(blank.errors, {
+		name: "Enter your name.", email: "Enter your email address.",
+		phone: "Enter a phone number with its area code, or leave this blank.",
 	});
-	assert.equal(invalid.enquiry, undefined);
+	assert.equal(blank.enquiry, undefined);
+	const mistyped = parseEnquiry(form({ name: "Jordan Reyes", email: "jordan@example" }), "/consultation");
+	assert.deepEqual(mistyped.errors, { email: "Enter a full email address, such as name@example.com." });
 	const valid = parseEnquiry(form({ name: "Jordan Reyes", email: "jordan@example.com" }), "/consultation");
 	assert.deepEqual(valid.errors, {});
 	assert.equal(valid.enquiry?.subject, "Website enquiry");
 	assert.equal(valid.enquiry?.phone, "");
+});
+
+test("a phone number needs its area code, however a browser or a visitor writes it", () => {
+	const error = (phone: string) => parseEnquiry(form({ name: "Jordan Reyes", email: "jordan@example.com", phone }), "/consultation").errors.phone;
+	for (const phone of [
+		"3125550142", "(312) 555-0142", "312-555-0142", "312.555.0142", "312 555 0142",
+		"13125550142", "+13125550142", "+1 (312) 555-0142", "1-312-555-0142", "+1.312.555.0142",
+	]) assert.equal(error(phone), undefined, phone);
+	// The fourth has a country code and only nine digits, so ten digits alone don't make it complete.
+	for (const phone of ["555-0142", "5550142", "312 555 014", "1 312 555 014", "(312) 555-0142 9", "+44 20 7946 0958"]) {
+		assert.ok(error(phone), phone);
+	}
 });
 
 test("enquiry storage receives the existing bounded normalized payload", () => {

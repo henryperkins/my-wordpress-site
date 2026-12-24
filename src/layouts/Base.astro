@@ -1,18 +1,16 @@
 ---
-import { isEditorialView } from "../lib/published-content";
 import { pageMeasurement } from "../lib/metric-runtime";
 import { getSiteSettingsWithCacheHint } from "emdash";
 import { EmDashBodyEnd, EmDashBodyStart, EmDashHead } from "emdash/ui/hooks";
 import { createPublicPageContext } from "emdash/page";
 import WebMcpSearch from "emdash/ui/webmcp-search";
 import { Font } from "astro:assets";
-import { enquiryAction } from "../lib/enquiry-content";
 import { journey } from "../lib/enquiry-journey";
 import MobileEnquiry from "../components/MobileEnquiry.astro";
 import AlexWidget from "../components/AlexWidget.astro";
 import Footer from "../components/Footer.astro";
 import Header from "../components/Header.astro";
-import { itemsOf, loadMenus } from "../lib/menus";
+import { headerAction, itemsOf, loadMenus } from "../lib/menus";
 import type { SiteLogo } from "../lib/types";
 import "../styles/tokens.css";
 import "../styles/components.css";
@@ -81,8 +79,7 @@ const pilot = ["/services", "/hosting"].includes(path);
 const extended = import.meta.env.PUBLIC_LAKEFRONT_MOBILE_PAGES === "extended" && (!path || type === "article");
 const mobileActions = journey("mobile") && !Astro.locals.user && (pilot || extended);
 const primary = itemsOf(menus.primary);
-const action = itemsOf(menus.header_cta)[0];
-const cta = journey("problems") && !isEditorialView() && action ? enquiryAction(action) : action;
+const cta = headerAction(menus.header_cta);
 ---
 
 <!doctype html>

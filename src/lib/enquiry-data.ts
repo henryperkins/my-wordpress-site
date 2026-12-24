@@ -20,14 +20,28 @@ export interface ParsedEnquiry {
 }
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const US_PHONE = /^(?:\+?1)?[2-9]\d{9}$/;
 // Address autofill identified the former company_site field as an organization on both forms.
 export const ENQUIRY_HONEYPOT = "lf_check";
-export const ENQUIRY_FAILURE = "We couldn't send your request. Please try again.";
+export const ENQUIRY_FAILURE = "We couldn't send this. Your details are still here, so try again.";
 const text = (value: FormDataEntryValue | null, max: number) =>
 	typeof value === "string" ? value.replace(/\r\n?/g, "\n").trim().slice(0, max) : "";
 const line = (value: FormDataEntryValue | null, max: number) => text(value, max).replace(/\s*\n\s*/g, " ");
 
-export function parseEnquiry(form: FormData, page: string): ParsedEnquiry {
+/** Ten digits with an area code. Browsers can fill in +1 or 1 first, and brackets, spaces, dots or hyphens between. */
+const isUSPhone = (phone: string) => US_PHONE.test(phone.replace(/[^\d+]/g, ""));
+
+/** The form's script and the endpoint share these rules, so a field gets the same message from either. */
+export function enquiryErrors({ name, email, phone }: Pick<Enquiry, "name" | "email" | "phone">, validPhone = isUSPhone) {
+	const errors: Record<string, string> = {};
+	if (!name) errors.name = "Enter your name.";
+	if (!email) errors.email = "Enter your email address.";
+	else if (!EMAIL.test(email)) errors.email = "Enter a full email address, such as name@example.com.";
+	if (phone && !validPhone(phone)) errors.phone = "Enter a phone number with its area code, or leave this blank.";
+	return errors;
+}
+
+export function parseEnquiry(form: FormData, page: string, validPhone?: (phone: string) => boolean): ParsedEnquiry {
 	const spam = Boolean(text(form.get(ENQUIRY_HONEYPOT), 200));
 
 	const enquiry: Enquiry = {
@@ -47,9 +61,6 @@ export function parseEnquiry(form: FormData, page: string): ParsedEnquiry {
 		page,
 	};
 
-	const errors: Record<string, string> = {};
-	if (!enquiry.name) errors.name = "Tell us who to reply to.";
-	if (!EMAIL.test(enquiry.email)) errors.email = "Enter an email we can reply to.";
-	if (enquiry.phone && enquiry.phone.replace(/\D/g, "").length < 7) errors.phone = "Enter a phone number we can call, or leave it blank.";
+	const errors = enquiryErrors(enquiry, validPhone);
 	return Object.keys(errors).length ? { spam, errors, draft: enquiry } : { spam, errors, enquiry };
 }

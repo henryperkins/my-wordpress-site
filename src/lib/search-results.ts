@@ -74,6 +74,14 @@ export function searchExcerpt(title: unknown, snippet?: unknown, fallback?: unkn
 	return highlightText(shortenedText(description), query);
 }
 
+/**
+ * EmDash can take a page's snippet from its Search keywords, which visitors shouldn't see and which this site can't tell
+ * apart from other text. Pages show their summary; articles have no keywords and keep the passage that matched.
+ */
+export function resultExcerpt(collection: string, entry: { title: string; description: string }, snippet: unknown, query: string): SearchTextPart[] {
+	return searchExcerpt(entry.title, collection === "posts" ? snippet : undefined, entry.description, query);
+}
+
 /** Only destinations supported by this site's current page and article routes. */
 export function searchDestination(value: unknown): SearchCandidate | null {
 	if (typeof value !== "string" || value.length > 512 || !value.startsWith("/") || /[\\?#\s\u0000-\u001f\u007f]/.test(value)) return null;

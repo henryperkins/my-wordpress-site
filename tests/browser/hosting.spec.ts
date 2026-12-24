@@ -214,3 +214,13 @@ test("the selected tab stays marked when keyboard focus moves into the panel", a
 		}, { message: theme + " selection contrast after the palette transition" }).toBeGreaterThanOrEqual(3);
 	}
 });
+
+test("hosting names no support system, and its three management cards share one row", async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await page.goto("/hosting#management");
+	const cards = page.locator("#management .lf-card");
+	await expect(cards).toHaveCount(3);
+	const tops = await cards.evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().top)));
+	expect(new Set(tops).size).toBe(1);
+	await expect(page.locator("main")).not.toContainText("Zendesk");
+});

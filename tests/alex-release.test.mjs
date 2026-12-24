@@ -6,7 +6,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { checkAgent } from "../scripts/journey/agent.mjs";
 import release from "../scripts/journey/alex-release.json" with { type: "json" };
-import { alexAgentId } from "../src/lib/elevenlabs.ts";
+import { alexAgentId, alexCallMinutes } from "../src/lib/elevenlabs.ts";
 
 const privateText = "synthetic-private-content";
 const reviewed = { ...release, prompt_sha256: createHash("sha256").update(privateText).digest("hex") };
@@ -46,6 +46,10 @@ function snapshot() {
 		workflow: { nodes: { start: { type: "start" }, explore: steps[0], optional: steps[1], verify: steps[2] } },
 	});
 }
+
+test("the call limit visitors read is the one the agent enforces", () => {
+	assert.equal(alexCallMinutes * 60, release.conversation.max_duration_seconds);
+});
 
 test("the release guide names the active agent, greeting, procedures and tools", () => {
 	const guide = readFileSync(new URL("../docs/alex-intake.md", import.meta.url), "utf8");

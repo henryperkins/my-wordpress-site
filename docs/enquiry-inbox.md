@@ -13,7 +13,9 @@ The CMS-owned `lf_enquiry` blocks keep their existing fields, choices and copy.
 See [enquiry copy for existing pages](enquiry-copy.md) for saved copy and service link defaults.
 They post to `POST /api/enquiry`, which:
 
-1. Normalizes and validates the visible fields, including on a spam-check hit.
+1. Normalizes and validates the visible fields, including on a spam-check hit. A phone number is optional.
+   When given, it needs ten digits with a US area code, with or without `+1` or `1` first. Alex's own tool
+   accepts any number with at least seven digits, because the caller has already confirmed it aloud.
 2. Uses the request-scoped database, including EmDash's anonymous middleware path.
 3. Checks that Forms and the destination inbox are active.
 4. Saves the submission in its form’s inbox. Public web submissions are screened by four server-side layers with no CAPTCHA or extra fields: a missing `Origin` header (browsers send one with every form post, even without JavaScript; a `null` value from a privacy setting passes), the `lf_check` honeypot, a pure content screen over `notes` (combining links, shouting/ALL-CAPS prose and recurring money-promise wording; never fetching links or scoring `website`), and an atomic per-sender burst quota (`enquiry_guards` in EmDash plugin storage, allowing one new public submission per normalized email and form every 10 minutes). Held submissions enter **Archived** as `Suppressed (spam check)` without emailing the owner or recording conversion counts. Other valid enquiries enter **New** before the site attempts an owner alert through `ENQUIRY_EMAIL`.

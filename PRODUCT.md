@@ -39,7 +39,6 @@ lakefrontdigital.io is the marketing site for Lakefront Digital (Lakefront Digit
   - daily Jetpack backups
   - New Relic monitoring with 24/7 alerts
   - WP Rocket and ManageWP
-  - Zendesk support
 - **The core offer is the ongoing hosting and management relationship.**
   - Consultations, builds, migrations and growth services all lead into it.
   - The contrast is with anyone who stops at launch: a freelancer who hands over the keys, a DIY site builder, or an agency that leaves hosting to the client.
@@ -71,7 +70,7 @@ lakefrontdigital.io is the marketing site for Lakefront Digital (Lakefront Digit
   - whether the site is on WordPress (Yes, No, Not sure, No site yet)
   - notes
 - **The written forms require only a name and email.** Forms saves the enquiry before attempting an email alert to henry@lakefrontdigital.io. A failed alert can leave a saved enquiry. Henry normally replies by email. A callback requested through Alex also requires a phone number.
-- **Support is not a live customer workflow yet.** Zendesk is part of the intended hosting offer, but no support destination is available.
+- **Support is not a live customer workflow yet.** Zendesk is part of the intended hosting offer, but no support destination is available. The site doesn't mention it until clients can use it (owner's decision, 2026-12-24).
 - **Content is edited in EmDash.**
   - The founder works in the admin at `/_emdash/admin`.
   - Agents change content through the site's MCP server, and only with the owner's approval.
@@ -124,9 +123,10 @@ lakefrontdigital.io is the marketing site for Lakefront Digital (Lakefront Digit
   - Check what the site actually runs before writing any privacy or cookie claim.
 - **Terminology:**
   - "Website Consultation" is the named offer, in title case.
-  - "First consultation" is the free conversation that starts it. Say "Everything after that is quoted" where the two meet.
+  - "First consultation" is the free 30-minute conversation that starts it. Where the two meet, say "Everything after that is quoted", or "After that, we can quote for:" above a list.
   - "Request a consultation" is the consultation button.
-  - "Send Henry a message" is the homepage project enquiry button.
+  - "Send Henry a message" is the link to the contact form, wherever it appears.
+  - "Message" is what visitors read for anything the contact form sends. Formal and policy copy uses the US spelling "inquiry". The owner chose both on 2026-12-24, and some published pages still say "enquiry". Keep "enquiry" in URLs, anchors, API routes, filenames, database fields, CMS slugs and event names.
 
 ## Brand Commitments
 
@@ -139,7 +139,7 @@ lakefrontdigital.io is the marketing site for Lakefront Digital (Lakefront Digit
   - "We" is the business voice. One founder does all the client work, so never claim a team, staff or colleagues.
   - Use "we" for descriptions and form messages; do not imply employees or a team.
   - Menus and interface labels use sentence case. Document titles such as "Terms and Conditions" keep title case.
-  - Form messages are short and direct, such as "Tell us who to reply to."
+  - Form messages are short and direct, such as "Enter your name."
   - The blog promises plain-English guides.
 - **Chicago:** it's part of the brand's identity, in the name and the photography. It isn't a service boundary.
 - **Logo:** vector crest, wordmark, lockup and horizontal lockup, in `public/brand/`.

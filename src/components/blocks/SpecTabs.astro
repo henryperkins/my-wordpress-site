@@ -51,7 +51,7 @@ const tabbed = groups.length > 1;
 		}
 		{
 			groups.map((group, i) => (
-				<div class:list={["lfw-specs", i === 0 && "is-active"]} id={group.id} role={tabbed ? "tabpanel" : undefined} aria-labelledby={tabbed ? `${uid}-${group.id}` : undefined} tabindex={tabbed ? 0 : undefined}>
+				<div class:list={["lfw-specs", group.specs.length === 3 && "lfw-specs--3", i === 0 && "is-active"]} id={group.id} role={tabbed ? "tabpanel" : undefined} aria-labelledby={tabbed ? `${uid}-${group.id}` : undefined} tabindex={tabbed ? 0 : undefined}>
 					{tabbed && <h3 class="lfw-specs__group">{group.name}</h3>}
 					{group.specs.map((spec) => {
 						const tags = list(spec.tags);

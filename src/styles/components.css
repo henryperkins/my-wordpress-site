@@ -106,6 +106,9 @@ button.lf-tag:focus-visible{outline:2px solid transparent;box-shadow:var(--ring-
 .lf-field{display:flex;flex-direction:column;gap:6px;min-width:0}
 .lf-field__label{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-2);font:var(--type-label);font-size:0.875rem;color:var(--text-strong)}
 .lf-field__optional{font:var(--type-caption);color:var(--text-muted)}
+.lf-field__hint{margin:0;font:var(--type-caption);font-size:0.875rem;color:var(--text-muted)}
+/* A note that scripts fill in later. Out of the flow it takes no gap while blank, and screen readers still watch it. */
+.lf-field__hint:empty{position:absolute}
 .lf-field__error{display:flex;align-items:center;gap:6px;font:var(--type-caption);font-size:0.875rem;font-weight:var(--fw-semibold);color:var(--status-danger-fg)}
 .lf-control{position:relative;display:flex;align-items:center}
 .lf-control__icon{position:absolute;left:14px;color:var(--text-muted);pointer-events:none}

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parseEnquiry } from "../src/lib/enquiry-data.ts";
-import { deleteEnquiryDraft, readEnquiryDraft, saveEnquiryDraft, ENQUIRY_DRAFT_TTL, type DraftStorage } from "../src/lib/enquiry-draft.ts";
+import { deleteEnquiryDraft, readEnquiryDraft, returnAlert, saveEnquiryDraft, ENQUIRY_DRAFT_TTL, type DraftStorage } from "../src/lib/enquiry-draft.ts";
 
 function memoryStorage() {
 	const records = new Map<string, string>();
@@ -49,6 +49,17 @@ test("missing, forged and malformed drafts do not expose values or cause renderi
 		records.set(key, raw);
 		assert.equal(await readEnquiryDraft(storage, id, request), null);
 	}
+});
+
+test("a form that comes back without JavaScript only promises what it recovered", () => {
+	assert.equal(returnAlert("failed", true), "We couldn't send this. Your details are still here, so try again.");
+	assert.equal(returnAlert("invalid", true), "Fix the fields marked below, then send the form again.");
+	// Without a draft the form is blank and nothing in it is marked.
+	for (const status of ["failed", "invalid"]) {
+		assert.match(returnAlert(status, false), /Enter your/);
+		assert.doesNotMatch(returnAlert(status, false), /still here|marked below/);
+	}
+	for (const status of [null, "sent", "unknown"]) assert.equal(returnAlert(status, false), "");
 });
 
 test("rapid retries use fresh KV keys and cleanup only accepts a valid draft ID", async () => {

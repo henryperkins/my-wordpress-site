@@ -1,4 +1,4 @@
-import type { Enquiry } from "./enquiry-data.ts";
+import { ENQUIRY_FAILURE, type Enquiry } from "./enquiry-data.ts";
 
 export const ENQUIRY_DRAFT_COOKIE = "lf_enquiry_draft";
 export const ENQUIRY_DRAFT_TTL = 30 * 60;
@@ -21,6 +21,13 @@ export interface EnquiryDraft {
 	errors: Record<string, string>;
 	token: string;
 	expiresAt: number;
+}
+
+/** The alert above a form that comes back without JavaScript. With no draft the form is blank and unmarked. */
+export function returnAlert(status: string | null, recovered: boolean): string {
+	if (status === "failed") return recovered ? ENQUIRY_FAILURE : "We couldn't send this. Enter your details and try again.";
+	if (status !== "invalid") return "";
+	return recovered ? "Fix the fields marked below, then send the form again." : "Enter your name and email address, then send the form again.";
 }
 
 export async function saveEnquiryDraft(storage: DraftStorage, draft: Omit<EnquiryDraft, "expiresAt">, now = Date.now()): Promise<string> {

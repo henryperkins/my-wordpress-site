@@ -8,9 +8,11 @@ On the `contact` page, find the version 1 `lf_enquiry` block with anchor `enquir
 
 | Field | Proposed value |
 | --- | --- |
+| Eyebrow (`eyebrow`) | Send a message |
 | Lead (`lead`) | Henry will review your project and reply by email. |
 | Notes label (`notes_label`) | What would you like your website or app to do? |
 | Notes placeholder (`notes_placeholder`) | For example, let customers order online or book appointments. |
+| Button label (`submit_label`) | Send message |
 
 Older blocks can have **Start a project** as an eyebrow and **Tell us about your project** as a headline. The homepage button is **Send Henry a message** and points to `/contact#enquiry`. The published form heading can vary by selected service. Keep the existing `footnote` of “Only your name and email are required.” It appears once below the lead. An omitted `show_website` still offers the current website field inside the disclosure.
 
@@ -36,10 +38,10 @@ On the `consultation` page, use its `lf_enquiry` block (`consultation-form` in t
 
 Keep **What would you like to cover?**, the same required-fields footnote, `show_phone: true` and `show_website: false`. Leave needs, platform and timeline empty. The request has its own confirmation and [Website Consultation inbox](enquiry-inbox.md).
 
-The service summary says the first consultation is a free conversation about the site and goals, then **Everything after that is quoted.** The four quoted items stay in the list under that sentence. The form heading is **Start with a conversation about your site.** The primary button and the form eyebrow say **Request a consultation**. The secondary button is **Ask about consulting** and opens the project form with consulting selected. Preparation tips follow the form under the heading **Preparation tips**, with no eyebrow. Each tip is one sentence. The audience tip reads **Name the people you want to reach.** On the consultation page, the Alex notice stops at the recording sentence. **Arrange a time by email** is the written way back to the form.
+The service summary says the first consultation is a free 30-minute conversation about the site and goals, then **After that, we can quote for:** above the four quoted items. The form heading is **Start with a conversation about your site.** The primary button and the form eyebrow say **Request a consultation**. The secondary button is **Ask about consulting** and opens the project form with consulting selected. Preparation tips follow the form under the heading **Preparation tips**, with no eyebrow. Each tip is one sentence. The audience tip reads **Name the people you want to reach.** On the consultation page, the Alex notice stops after the recording, microphone and call length. **Arrange a time by email** is the written way back to the form.
 
 ## Fallbacks and review
 
-The renderer respects saved wording on both pages. An empty lead, footnote or placeholder stays absent. A missing notes label falls back to “Project notes”. On older installations the footnote field may still be labelled **Note beside the button**.
+The renderer respects saved wording on both pages. An empty lead, footnote or placeholder stays absent. A missing notes label falls back to “Project notes”, and a missing button label to **Send message**, or **Send request** on the consultation page. On older installations the footnote field may still be labelled **Note beside the button**.
 
 Preview both pages and the WordPress and hosting links at phone and desktop widths before publishing any editorial change. To undo an editorial change, restore the previous page revision in EmDash. Reverting the code leaves page revisions and saved enquiries intact.

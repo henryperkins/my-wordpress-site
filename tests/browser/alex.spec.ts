@@ -41,6 +41,36 @@ async function watchVendor(page: Page) {
 	return requests;
 }
 
+// What the vendor's widget does when a call fails: its start button gives way to an error card. The card's Close button
+// brings the start button back, or, once a call has connected, a question whose answer does. Markup and wording from its
+// script on 2026-12-24.
+async function failCall(page: Page, reason: string, connected = false) {
+	await page.locator("elevenlabs-convai").evaluate((widget, { reason, connected }) => {
+		const config: { onConnect?: (detail: unknown) => void } = {};
+		widget.dispatchEvent(new CustomEvent("elevenlabs-convai:call", { bubbles: true, composed: true, detail: { config } }));
+		if (connected) config.onConnect?.({ conversationId: "conv_sample" });
+		const start = widget.shadowRoot!.querySelector('[class^="_box_"] > button')!;
+		const card = document.createElement("div");
+		card.className = "_error_1968y_474";
+		card.innerHTML = `<h1>An error occurred</h1><p>${reason}</p>${connected ? "<p>Conversation ID: conv_sample</p>" : ""}
+			<div class="_termsFooter_1968y_344">
+				${connected ? '<button class="_btn_1968y_132 _secondary_1968y_203">Copy ID</button>' : ""}
+				<button class="_btn_1968y_132 _secondary_1968y_203" type="button"><div class="_ellipsis_1968y_231">Close</div></button>
+			</div>`;
+		card.querySelector("button:last-of-type")!.addEventListener("click", () => {
+			const again = start.cloneNode(true);
+			if (!connected) return card.replaceWith(again);
+			const question = document.createElement("div");
+			question.className = "_inlineFeedback_1968y_381 _show_1968y_340";
+			question.innerHTML = `<span>Was the conversation helpful?</span><button type="button" title="Yes">Yes</button><button type="button" title="No">No</button>`;
+			for (const answer of question.querySelectorAll("button")) answer.addEventListener("click", () => question.replaceWith(again));
+			card.replaceWith(question);
+		});
+		start.replaceWith(card);
+	}, { reason, connected });
+}
+const refused = "Connection closed unexpectedly before session could be established.";
+
 test("the assistant is a header button on wide screens and a menu link once the header collapses", async ({ page }) => {
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.goto("/");
@@ -117,7 +147,7 @@ test("nothing loads from ElevenLabs until a visitor asks for the assistant", asy
 		expect((await section.boundingBox())!.height).toBe(before);
 		// The keyboard continues on the widget's own start button.
 		await expect(widget.locator('button[title="Talk with Alex"]')).toBeFocused();
-		await expect(widget.locator('button[title="Talk with Alex"]')).toHaveAccessibleDescription("ElevenLabs records and transcribes this call. You can use the enquiry form instead.");
+		await expect(widget.locator('button[title="Talk with Alex"]')).toHaveAccessibleDescription("ElevenLabs records and transcribes this call. Calls use your microphone and can last up to 10 minutes. You can send Henry a message instead.");
 		await page.unroute("https://elevenlabs.io/**");
 	}
 });
@@ -148,13 +178,75 @@ test("the Alex link leads to the band, and a failed load says so and leaves the 
 	await expect(page).toHaveURL(/#talk-with-alex$/);
 	await expect(section).toBeInViewport();
 	await expect(section.locator("elevenlabs-convai")).toHaveAttribute("avatar-image-url", "/favicon.png");
-	await expect(section.getByRole("status")).toContainText("temporarily unavailable");
-	await expect(section.getByRole("status")).toBeVisible();
-	await expect(section.getByRole("link", { name: "use the enquiry form" })).toHaveAttribute("href", "/contact#enquiry");
+	const status = section.getByRole("status");
+	await expect(status).toHaveText("Alex isn’t available right now. Send Henry a message instead.");
+	await expect(status).toBeVisible();
+	await expect(status.getByRole("link", { name: "Send Henry a message", exact: true })).toHaveAttribute("href", "/contact#enquiry");
 	// The start button is back, so the visitor can try again.
 	const start = section.getByRole("button", { name: "Talk with Alex" });
 	await expect(start).toBeVisible();
 	await expect(start).not.toHaveAttribute("aria-busy", "true");
+});
+
+test("a failed call says what to do in plain words and brings the start button back", async ({ page }) => {
+	await watchVendor(page);
+	for (const [path, href] of [["/", "/contact#enquiry"], ["/consultation", "/contact#enquiry"], ["/contact", "#enquiry"]]) {
+		await page.goto(path);
+		const section = page.locator("#talk-with-alex");
+		await section.locator("[data-alex-start]").press("Enter");
+		const call = section.locator('elevenlabs-convai button[title="Talk with Alex"]');
+		await expect(call).toBeFocused();
+		await failCall(page, refused);
+		const status = section.getByRole("status");
+		await expect(status).toHaveText("Alex couldn’t connect. Try again, or send Henry a message.");
+		await expect(status).toBeVisible();
+		await expect(status.getByRole("link", { name: "send Henry a message", exact: true })).toHaveAttribute("href", href);
+		await expect(section.getByText(/An error occurred|session could be established/)).toHaveCount(0);
+		// "Try again" is one press away for the keyboard too.
+		await expect(call).toBeFocused();
+		// The message belongs to the failed attempt.
+		await callAlexTool(page, "show_service_page", { page: "hosting" });
+		await expect(status).toBeEmpty();
+	}
+});
+
+test("a call that drops after connecting isn't described as one that never connected", async ({ page }) => {
+	await watchVendor(page);
+	await page.goto("/");
+	const section = page.locator("#talk-with-alex");
+	await section.locator("[data-alex-start]").press("Enter");
+	const status = section.getByRole("status");
+	await expect(section.locator("elevenlabs-convai")).toBeVisible();
+	await failCall(page, "The connection was closed by the server.", true);
+	// The widget has no start button until its question is answered, so "try again" would point at nothing.
+	await expect(status).toHaveText("The call was cut off. Answer the question below to call again, or send Henry a message.");
+	await expect(section.getByText(/closed by the server|Conversation ID/)).toHaveCount(0);
+	// The next key press must not be able to answer the question by accident.
+	const answer = section.locator('elevenlabs-convai [class^="_box_"]').getByRole("button", { name: "No", exact: true });
+	await expect(answer).toBeVisible();
+	await expect(section.locator("elevenlabs-convai :focus")).toHaveCount(0);
+	await answer.click();
+	await expect(status).toHaveText("The call was cut off. Try again, or send Henry a message.");
+	// The next attempt starts over.
+	await failCall(page, refused);
+	await expect(status).toHaveText("Alex couldn’t connect. Try again, or send Henry a message.");
+});
+
+test("an error card the site can't close keeps the vendor's own way out", async ({ page }) => {
+	await watchVendor(page);
+	await page.goto("/");
+	const section = page.locator("#talk-with-alex");
+	await section.locator("[data-alex-start]").press("Enter");
+	await expect(section.locator("elevenlabs-convai")).toBeVisible();
+	await page.locator("elevenlabs-convai").evaluate((widget) => {
+		const card = document.createElement("div");
+		card.className = "_error_1968y_474";
+		card.innerHTML = "<h1>An error occurred</h1><p>Unknown</p><button>Dismiss</button>";
+		widget.shadowRoot!.querySelector('[class^="_box_"]')!.append(card);
+	});
+	await expect(section.getByRole("status")).toHaveText("Alex couldn’t connect. Try again, or send Henry a message.");
+	await expect(section.getByRole("button", { name: "Dismiss" })).toBeVisible();
+	await expect(section.getByText("An error occurred")).toBeHidden();
 });
 
 test("the widget's faded-out controls leave the tab order until they show", async ({ page }) => {
@@ -202,7 +294,7 @@ test("the widget's faded-out controls leave the tab order until they show", asyn
 	expect(await takesFocus()).toBe(true);
 });
 
-test("enquiry pages allow same-origin microphone capture and link back to their form on denial", async ({ page, context, browserName }) => {
+test("enquiry pages allow same-origin microphone capture and say how to unblock it, with the message form as the way out", async ({ page, context, browserName }) => {
 	test.skip(browserName !== "chromium", "The microphone permission override requires Chromium.");
 	await context.grantPermissions([]);
 	await watchVendor(page);
@@ -211,12 +303,17 @@ test("enquiry pages allow same-origin microphone capture and link back to their 
 		expect(response!.headers()["permissions-policy"]).toBe("camera=(), microphone=(self), geolocation=(), payment=()");
 		const section = page.locator("#talk-with-alex");
 		const start = section.locator("[data-alex-start]");
-		await expect(start).toHaveAccessibleDescription("ElevenLabs records and transcribes this call. You can use the enquiry form instead.");
+		await expect(start).toHaveAccessibleDescription("ElevenLabs records and transcribes this call. Calls use your microphone and can last up to 10 minutes. You can send Henry a message instead.");
 		await start.press("Enter");
 		const status = section.getByRole("status");
-		await expect(status).toContainText("Microphone access is blocked.");
-		await status.getByRole("link", { name: "Continue with the enquiry form" }).click();
-		await expect(page).toHaveURL(new RegExp(`${path}#enquiry$`));
+		const blocked = "Your browser is blocking the microphone. Allow it in your browser settings, or send Henry a message.";
+		await expect(status).toHaveText(blocked);
+		// A call can't start either, and the reason is already on the page.
+		await failCall(page, "Permission denied");
+		await expect(section.getByText(/An error occurred|Permission denied/)).toHaveCount(0);
+		await expect(status).toHaveText(blocked);
+		await status.getByRole("link", { name: "send Henry a message", exact: true }).click();
+		await expect(page).toHaveURL(/\/contact#enquiry$/);
 	}
 	for (const path of ["/_emdash/admin", "/api/enquiry"]) {
 		const response = await page.request.get(path, { maxRedirects: 0 });

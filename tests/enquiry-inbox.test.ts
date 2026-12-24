@@ -462,6 +462,14 @@ test("Alex saves a project or a personal reply in the project inbox with optiona
 	}
 });
 
+test("a caller's confirmed number doesn't have to fit the web form's US format", async () => {
+	const state = fixture();
+	const fields = { intent: "follow_up", preference: "phone", phone: "+44 20 7946 0958" };
+	assert.equal(await submit(state.inbox, fields), "submitted");
+	const [saved] = state.submissions.rows.values();
+	assert.match(String(saved.value.data.notes), /Phone: \+44 20 7946 0958/);
+});
+
 test("a repeated or rephrased Alex tool call never sends a second enquiry or overwrites confirmed fields", async () => {
 	let sends = 0;
 	const gate = deferred();

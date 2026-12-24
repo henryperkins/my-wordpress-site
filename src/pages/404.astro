@@ -3,7 +3,7 @@ import { getMenuWithCacheHint } from "emdash";
 import Base from "../layouts/Base.astro";
 import Eyebrow from "../components/Eyebrow.astro";
 import SearchForm from "../components/SearchForm.astro";
-import { linkAttrs } from "../lib/menus";
+import { headerAction, linkAttrs } from "../lib/menus";
 import { SIZES, photoFor, srcsetFor } from "../lib/photos";
 import { cachePage } from "../lib/cache";
 
@@ -12,7 +12,8 @@ Astro.response.status = 404;
 const missing = Astro.originPathname || Astro.url.pathname;
 const showMissing = missing !== "/404" && missing.length <= 120;
 const [primary, cta] = await Promise.all([getMenuWithCacheHint("primary"), getMenuWithCacheHint("header_cta")]);
-const links = [{ label: "Home", url: "/" }, ...(primary.data?.items ?? []), ...(cta.data?.items ?? []).slice(0, 1)];
+const action = headerAction(cta.data);
+const links = [{ label: "Home", url: "/" }, ...(primary.data?.items ?? []), ...(action ? [action] : [])];
 const photo = photoFor("alley-night");
 
 // Content misses pass their collection or taxonomy tag before rewriting here, so publishing that entry or term purges the cached 404. Other missing addresses have no such tag, so the edge keeps them for a minute only.

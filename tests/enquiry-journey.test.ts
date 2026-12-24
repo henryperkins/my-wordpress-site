@@ -2,7 +2,7 @@ import { reportFor, periods } from "../scripts/measurement/period.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import seed from "../seed/seed.json" with { type: "json" };
-import { alexTopic, topicOrigin, includesPhase, serviceKey, phases, pageService, projectHref, articleService, textAgentId } from "../src/lib/enquiry-journey.ts";
+import { alexTopic, topicOrigin, includesPhase, serviceKey, phases, pageService, projectHref, messageHref, articleService, textAgentId } from "../src/lib/enquiry-journey.ts";
 import { prepareJourney } from "../scripts/journey/content.mjs";
 
 test("only named cumulative stages activate invitations, independently of measurement", () => {
@@ -13,6 +13,11 @@ test("only named cumulative stages activate invitations, independently of measur
 		assert.deepEqual(phases.filter(key => includesPhase(phase, key)), phases.slice(0, index + 1));
 	});
 	assert.throws(() => prepareJourney(seed, "unknown"));
+});
+
+test("a message link stays on the contact page and leads there from every other page", () => {
+	for (const path of ["/contact", "/contact/"]) assert.equal(messageHref(path), "#enquiry");
+	for (const path of ["/", "/consultation", "/services", "/contact-us"]) assert.equal(messageHref(path), "/contact#enquiry");
 });
 
 test("the preview preserves the original CMS copy, menu, form choices and earlier stages", () => {

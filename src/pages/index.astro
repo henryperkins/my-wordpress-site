@@ -1,15 +1,16 @@
 ---
-import { getEmDashEntry, getSeoMeta, getSiteSettings } from "emdash";
+import { getEmDashEntry, getMenu, getSeoMeta, getSiteSettings } from "emdash";
 import Base from "../layouts/Base.astro";
 import Button from "../components/Button.astro";
 import PageBlocks from "../components/PageBlocks.astro";
 import PageIntro from "../components/PageIntro.astro";
 import { cachePage } from "../lib/cache";
-import { contentUnavailable } from "../lib/content-response";
+import { contentUnavailable, homeUnpublished } from "../lib/content-response";
+import { menuEmail } from "../lib/menus";
 
 // The home page is the page with the slug "home" (sample content creates it).
 const { entry: page, cacheHint, error } = await getEmDashEntry("pages", "home");
-// Without this check a failed lookup renders the setup screen below, and the edge caches it for every visitor.
+// Without this check a failed lookup would look like a missing page.
 if (error) return contentUnavailable(Astro, error);
 if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
 
@@ -28,7 +29,11 @@ const seo = page
 // Speed Brain replaces an empty header on the public domain. Point to an
 // explicit rule set so hovering a Worker-backed enquiry link avoids a 503.
 Astro.response.headers.set("Speculation-Rules", '"/home-speculation.json"');
-await cachePage(Astro);
+// Setup steps are for whoever runs the site locally. On the public site they would send visitors to the admin.
+const setup = !page && import.meta.env.DEV;
+const email = page || setup ? undefined : menuEmail(await getMenu("footer_contact"));
+if (page || setup) await cachePage(Astro);
+else homeUnpublished(Astro);
 ---
 
 {
@@ -39,11 +44,17 @@ await cachePage(Astro);
 		</Base>
 	) : (
 		<Base title={siteTitle} description={settings?.tagline}>
-			<PageIntro eyebrow="Getting started" title={siteTitle} lead="Create a page with the slug “home” and build it from Lakefront blocks, or rerun setup with the sample content." solo>
-				<Button href="/_emdash/admin" iconRight="arrow-right">
-					Open the admin
-				</Button>
-			</PageIntro>
+			{setup ? (
+				<PageIntro eyebrow="Getting started" title={siteTitle} lead="Create a page with the slug “home” and build it from Lakefront blocks, or rerun setup with the sample content." solo>
+					<Button href="/_emdash/admin" iconRight="arrow-right">
+						Open the admin
+					</Button>
+				</PageIntro>
+			) : (
+				<PageIntro title={siteTitle} solo>
+					<p class="lfw-lead">This page is being updated. Please check back soon, or {email ? <a href={email}>email us</a> : <a href="/contact#enquiry">send Henry a message</a>}.</p>
+				</PageIntro>
+			)}
 		</Base>
 	)
 }

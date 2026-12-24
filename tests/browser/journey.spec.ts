@@ -153,6 +153,8 @@ if (full) test.describe("staged contact routes", () => {
 		await page.goto("/contact");
 		await expect(page.locator('aside a[href="/consultation#enquiry"]')).toHaveText(copy.consultation);
 		await expect(page.locator("[data-invite=project]")).toHaveCount(0);
+		await expect(page.locator(".lfw-contact__intro .lf-eyebrow")).toHaveText("Send a message");
+		await expect(page.locator('[data-enquiry] [type="submit"]')).toHaveText("Send message");
 		await page.goto("/contact?service=hosting#enquiry");
 		await expect(page.locator("[data-invite=project] a")).toHaveText(copy.alex.invitations.project);
 		await page.goto("/consultation");
@@ -161,6 +163,9 @@ if (full) test.describe("staged contact routes", () => {
 		await expect(page.locator(".lfw-contact__intro .lf-eyebrow")).toHaveText(copy.consultation);
 		await expect(page.locator('[data-enquiry] [type="submit"]')).toHaveText("Request a time by email");
 		await expect(page.locator('[data-invite=availability] a')).toHaveText("Check availability with Alex");
+		// The missing-page links name the same destination the same way as the header.
+		await page.goto("/missing-page");
+		await expect(page.locator('.lfw-404__links a[href="/consultation#enquiry"]')).toHaveText(copy.consultation);
 	});
 
 	test("contact actions reflow at 320px with doubled text", async ({ page }) => {
@@ -326,7 +331,7 @@ if (full) test.describe("staged contact routes", () => {
 		await trigger.press("Enter");
 		const start = region.getByRole("button", { name: "Start voice call" });
 		await expect(start).toBeVisible();
-		await expect(start).toHaveAccessibleDescription(/AI assistant.*ElevenLabs records and transcribes.*send Henry a message/);
+		await expect(start).toHaveAccessibleDescription(/AI assistant.*ElevenLabs records and transcribes.*microphone.*up to 10 minutes.*send Henry a message/);
 		await expect(region).not.toHaveAttribute("data-alex-active");
 		await expect(region.locator("#lfw-alex-notice a")).toHaveAttribute("href", "/contact?service=performance#enquiry");
 		expect(requests).toHaveLength(1);
@@ -438,7 +443,7 @@ if (full) test.describe("staged contact routes", () => {
 		await expect(region).toContainText("time zone");
 		await expect(region).toContainText("30-minute video consultation");
 		await expect(region).toContainText("ElevenLabs records and transcribes this call.");
-		await expect(region.getByRole("link", { name: "use the enquiry form" })).toHaveCount(0);
+		await expect(region.getByRole("link", { name: copy.alex.written })).toHaveCount(0);
 		await expect(region).toContainText("Cal.com after you confirm");
 		await region.getByRole("link", { name: "Arrange a time by email" }).click();
 		await expect(email).toHaveValue(brief.email);
@@ -631,8 +636,10 @@ if (full) test.describe("staged contact routes", () => {
 		await page.route("https://elevenlabs.io/**", route => route.abort());
 		await page.goto("/services#growth");
 		await page.getByRole("link", { name: "Explore growth options with Alex" }).click();
-		await expect(page.locator("[data-alex-status]")).toContainText("temporarily unavailable");
-		await page.locator("#lfw-alex-notice a").click();
+		const status = page.locator("[data-alex-status]");
+		await expect(status).toHaveText("Alex isn’t available right now. Send Henry a message instead.");
+		await expect(page.locator("#lfw-alex-notice a")).toHaveAttribute("href", "/contact?service=marketing#enquiry");
+		await status.getByRole("link", { name: copy.button }).click();
 		await expect(page).toHaveURL(/contact\?service=marketing#enquiry$/);
 		await expect(page.locator("[data-service-key=marketing]")).toBeChecked();
 	});

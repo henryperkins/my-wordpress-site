@@ -20,6 +20,9 @@ const subjects = {
 	follow_up: "Follow-up requested via Alex",
 };
 
+// Alex reads a number back to the caller, who may not be in the US, so the web form's area code rule doesn't apply.
+const callerPhone = (phone: string) => phone.replace(/\D/g, "").length >= 7;
+
 /** Server-to-server only. No visitor cookie, email destination, return URL or HTML in the tool contract. */
 export async function handleAlexEnquiry(request: Request, verifier: string, openInbox: () => Promise<EnquiryInbox>): Promise<Response> {
 	if (!await authenticated(request, verifier)) return reply("unauthorized", 401);
@@ -57,7 +60,7 @@ export async function handleAlexEnquiry(request: Request, verifier: string, open
 	if (fields.email && /[<>,;:"\\]/.test(fields.email)) return reply("invalid_fields", 422, ["email"]);
 	form.set("subject", subjects[fields.intent]);
 	form.set("notes", alexNotes(fields));
-	const { enquiry, errors } = parseEnquiry(form, fields.intent === "consultation" ? "/consultation" : "/contact");
+	const { enquiry, errors } = parseEnquiry(form, fields.intent === "consultation" ? "/consultation" : "/contact", callerPhone);
 	if (!enquiry) return reply("invalid_fields", 422, Object.keys(errors));
 
 	const key = { alexConversationId: body.conversation_id };

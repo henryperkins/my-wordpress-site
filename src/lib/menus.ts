@@ -1,4 +1,7 @@
 import { getMenuWithCacheHint, sanitizeHref } from "emdash";
+import { enquiryAction } from "./enquiry-content";
+import { journey } from "./enquiry-journey";
+import { isEditorialView } from "./published-content";
 import type { Menu, MenuItem } from "./types";
 
 // Every menu the layout renders, including search_popular for the search modal. The footer lists the primary menu's
@@ -16,6 +19,16 @@ export async function loadMenus() {
 }
 
 export const itemsOf = (menu?: Menu | null): MenuItem[] => menu?.items ?? [];
+
+/** The header's button, which the 404 page repeats. Visitors read the released label; an editor sees the saved one. */
+export const headerAction = (menu?: Menu | null): MenuItem | undefined => {
+	const item = itemsOf(menu)[0];
+	return item && journey("problems") && !isEditorialView() ? enquiryAction(item) : item;
+};
+
+/** The first address in the footer's contact menu, as a mailto: link. */
+export const menuEmail = (menu?: Menu | null) =>
+	itemsOf(menu).map((item) => sanitizeHref(item.url)).find((url) => url.toLowerCase().startsWith("mailto:"));
 
 export const linkAttrs = (item: { url: string; target?: string | null }) => ({
 	href: sanitizeHref(item.url),

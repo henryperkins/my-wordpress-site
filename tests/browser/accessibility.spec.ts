@@ -47,7 +47,8 @@ test("AI search keeps named dialog and grid semantics across result states", asy
 	await expect(dialog.getByRole("grid")).toHaveCount(0);
 	const popular = dialog.getByRole("region", { name: "Popular searches" });
 	await expect(popular.getByRole("link").first()).toBeVisible();
-	await expect(dialog.getByRole("link", { name: "Or ask us" })).toBeHidden();
+	const ask = dialog.getByRole("link", { name: "Send Henry a message" });
+	await expect(ask).toBeHidden();
 
 	await input.fill("hosting");
 	const grid = dialog.getByRole("grid", { name: "Search results" });
@@ -72,7 +73,8 @@ test("AI search keeps named dialog and grid semantics across result states", asy
 	await expect(dialog.getByRole("status")).toContainText("No results for “nothing”");
 	await expect(dialog.getByRole("status")).toContainText("Check the spelling, or try a broader term.");
 	await expect(popular.getByRole("link").first()).toBeVisible();
-	await expect(dialog.getByRole("link", { name: "Or ask us" })).toBeVisible();
+	await expect(ask).toBeVisible();
+	await expect(ask).toHaveAttribute("href", "/contact#enquiry");
 	await expect(input).toHaveAttribute("aria-expanded", "false");
 	await expect(input).not.toHaveAttribute("aria-activedescendant", /./);
 	await expect(dialog.getByRole("grid")).toHaveCount(0);
@@ -93,6 +95,20 @@ test("AI search keeps named dialog and grid semantics across result states", asy
 	await expect(input).toHaveAttribute("aria-expanded", "false");
 	await input.press("Escape");
 	await expect(opener).toBeFocused();
+});
+
+test("the message link in an empty search keeps what was typed on the contact page", async ({ page }) => {
+	await page.route("**/api/ai-search/search", (route) => route.fulfill({ json: { success: true, result: { chunks: [] } } }));
+	await page.goto("/contact?service=hosting");
+	await page.locator("[data-enquiry] [name=name]").fill("Jordan Reyes");
+	await homeLink(page).focus();
+	await page.keyboard.press("Control+k");
+	const dialog = page.getByRole("dialog", { name: "Search", exact: true });
+	await dialog.getByRole("combobox", { name: "Search", exact: true }).fill("nothing");
+	await dialog.getByRole("link", { name: "Send Henry a message" }).click();
+	await expect(dialog).toBeHidden();
+	await expect(page).toHaveURL(/\/contact\?service=hosting#enquiry$/);
+	await expect(page.locator("[data-enquiry] [name=name]")).toHaveValue("Jordan Reyes");
 });
 
 test("search contains Tab and Escape across every control including favourites and see more", async ({ page }) => {

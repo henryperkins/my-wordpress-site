@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { searchExcerpt, searchDestination, searchResultDestination } from "../src/lib/search-results.ts";
+import { resultExcerpt, searchExcerpt, searchDestination, searchResultDestination } from "../src/lib/search-results.ts";
 
 test("a highlighted title uses the CMS summary and highlights the search term", () => {
 	assert.deepEqual(searchExcerpt("Hosting", "<mark>Hosting</mark>", "Managed hosting with daily backups.", "hosting"), [
@@ -19,6 +19,23 @@ test("a useful native snippet retains its exact marked words as safe text parts"
 		{ text: "Daily ", marked: false },
 		{ text: "backups", marked: true },
 		{ text: " & monitoring", marked: false },
+	]);
+});
+
+test("a page result shows its summary, because its native snippet can come from the search keywords", () => {
+	const keywords = "<mark>hosting</mark>, AWS, Cloudflare, CDN, DDoS, NGINX";
+	assert.deepEqual(resultExcerpt("pages", { title: "Hosting", description: "Managed hosting with daily backups." }, keywords, "hosting"), [
+		{ text: "Managed ", marked: false },
+		{ text: "hosting", marked: true },
+		{ text: " with daily backups.", marked: false },
+	]);
+	assert.deepEqual(resultExcerpt("pages", { title: "Hosting", description: "" }, keywords, "hosting"), []);
+});
+
+test("an article result keeps the passage that matched", () => {
+	assert.deepEqual(resultExcerpt("posts", { title: "A guide", description: "How to start." }, "Keep daily <mark>backups</mark>", "backups"), [
+		{ text: "Keep daily ", marked: false },
+		{ text: "backups", marked: true },
 	]);
 });
 

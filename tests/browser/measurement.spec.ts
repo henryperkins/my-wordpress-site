@@ -188,7 +188,7 @@ if (verify) test.describe("anonymous enquiry measurement", () => {
 		await page.route(enquiryPost, route => route.fulfill({ json: { ok: true } }));
 		const source = () => form.evaluate((f: HTMLFormElement) => new FormData(f).get("lf_measure"));
 		expect(await source()).toBe("review");
-		await form.getByRole("button", { name: "Send request" }).click();
+		await form.getByRole("button", { name: "Send message" }).click();
 		await page.locator("[data-enquiry-again]").click();
 		expect(await source()).toBe("form");
 		await form.locator('[name="name"]').fill("Example");

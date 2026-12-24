@@ -6,11 +6,12 @@ import Button from "../components/Button.astro";
 import Eyebrow from "../components/Eyebrow.astro";
 import Icon from "../components/Icon.astro";
 import SearchForm from "../components/SearchForm.astro";
+import copy from "../../seed/enquiry-copy.json";
 import { linkAttrs } from "../lib/menus";
 import { truncate } from "../lib/text";
 import { cachePage } from "../lib/cache";
 import { keepOutOfCache } from "../lib/content-response";
-import { loadPublishedSearchEntries, searchExcerpt, searchResultDestination, type SearchTextPart } from "../lib/search-results";
+import { loadPublishedSearchEntries, resultExcerpt, searchResultDestination, type SearchTextPart } from "../lib/search-results";
 import { withPublishedContent } from "../lib/published-content";
 
 export const prerender = false;
@@ -39,7 +40,7 @@ if (query) {
 			const current = destination && published.get(destination.path);
 			if (!destination || !current || seen.has(destination.path)) return [];
 			seen.add(destination.path);
-			return [{ collection: result.collection, path: destination.path, title: current.title, excerpt: searchExcerpt(current.title, result.snippet, current.description, query) }];
+			return [{ collection: result.collection, path: destination.path, title: current.title, excerpt: resultExcerpt(result.collection, current, result.snippet, query) }];
 		});
 	} catch (error) {
 		console.error("[search]", error);
@@ -52,9 +53,7 @@ if (query) {
 	}
 }
 
-const [popularResult, ctaResult] = await Promise.all([getMenuWithCacheHint("search_popular"), getMenuWithCacheHint("header_cta")]);
-const popular = popularResult.data?.items ?? [];
-const ask = ctaResult.data?.items?.[0];
+const popular = (await getMenuWithCacheHint("search_popular")).data?.items ?? [];
 
 const ICONS: Record<string, string> = { home: "globe", services: "layout-template", hosting: "server", consultation: "clipboard-list", contact: "send", blog: "pen-line" };
 const browseResult = query ? undefined : await withPublishedContent(() => getEmDashCollection("pages", { status: "published", limit: 50 }));
@@ -157,11 +156,9 @@ if (searchFailed) {
 								))}
 							</div>
 						)}
-						{ask && (
-							<Button {...linkAttrs(ask)} variant="link" iconRight="arrow-right">
-								Or ask us
-							</Button>
-						)}
+						<Button href="/contact#enquiry" variant="link" iconRight="arrow-right">
+							{copy.button}
+						</Button>
 					</div>
 				)
 			}

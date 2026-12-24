@@ -6,13 +6,15 @@ interface Props {
 	id: string;
 	label: string;
 	optional?: boolean;
+	/** A rule to know before typing, shown under the label. Name `${id}-hint` in the control's aria-describedby. */
+	hint?: string;
 	/** Form field name whose validation message renders here. */
 	error?: string;
 	/** Server validation message for an ordinary form retry. */
 	message?: string;
 }
 
-const { id, label, optional = false, error, message = "" } = Astro.props;
+const { id, label, optional = false, hint, error, message = "" } = Astro.props;
 ---
 
 <div class="lf-field">
@@ -20,6 +22,7 @@ const { id, label, optional = false, error, message = "" } = Astro.props;
 		<span>{label}</span>
 		{optional && <span class="lf-field__optional">Optional</span>}
 	</label>
+	{hint && <p class="lf-field__hint" id={`${id}-hint`}>{hint}</p>}
 	<slot />
 	{error && <FieldError id={id} name={error} message={message} />}
 </div>

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AstroGlobal } from "astro";
-import { contentUnavailable, invalidArchivePage, isInvalidCursor, keepOutOfCache, rewriteNotFound } from "../src/lib/content-response.ts";
+import { contentUnavailable, homeUnpublished, invalidArchivePage, isInvalidCursor, keepOutOfCache, rewriteNotFound } from "../src/lib/content-response.ts";
 
 test("only a malformed EmDash cursor qualifies for an uncached archive error", () => {
 	assert.equal(isInvalidCursor(), false);
@@ -59,6 +59,18 @@ test("content lookup errors opt out of shared caching and return 503", async (t)
 	assert.equal(response.headers.get("Cache-Control"), "no-store");
 	assert.deepEqual(cacheCalls, [false]);
 	assert.doesNotMatch(await response.text(), /internal D1 details/);
+});
+
+test("an unpublished home page is a 503 that no cache keeps", (t) => {
+	t.mock.method(console, "error", () => {});
+	for (const enabled of [true, false]) {
+		const cacheCalls: unknown[] = [];
+		const response = { status: 200, headers: new Headers() };
+		homeUnpublished({ cache: { enabled, set: (hint: unknown) => cacheCalls.push(hint) }, response } as unknown as AstroGlobal);
+		assert.equal(response.status, 503);
+		assert.equal(response.headers.get("Cache-Control"), "no-store");
+		assert.deepEqual(cacheCalls, enabled ? [false] : []);
+	}
 });
 
 test("secondary lookup errors render the page but keep it out of every cache", async (t) => {

@@ -64,7 +64,7 @@ export function enquiryBlocks(pathname: string, blocks: PageContentBlock[]): Pag
 		}
 		if (path === "/consultation" && block._type === "lf_product" && key === "consultation-summary"
 			&& block.intro === "Your first consultation is a free conversation about your site and goals. Everything after that is quoted: website analysis, business planning, recommendations for your goals and a growth roadmap.") {
-			return { ...block, intro: "Your first consultation is a free conversation about your site and goals. Everything after that is quoted." };
+			return { ...block, intro: "Your first consultation is a free 30-minute conversation about your site and goals. After that, we can quote for:" };
 		}
 		if (path === "/consultation" && block._type === "lf_enquiry" && key === "consultation-form"
 			&& block.headline === "Start with a free first consultation") {

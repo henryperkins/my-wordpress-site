@@ -89,7 +89,7 @@ a.modal-result-item:focus-visible{outline:2px solid transparent;box-shadow:var(-
 .lfw-search-link:focus-visible{outline:2px solid transparent;box-shadow:var(--ring-focus)}
 
 /* Popular searches (the search_popular menu) while the field is empty, and again after a search finds nothing,
-   with "Or ask us" under them. */
+   with "Send Henry a message" under them. */
 .lfw-search-more{padding-bottom:var(--space-3)}
 .modal-container:not([data-lfw-state="idle"],[data-lfw-state="empty"]) .lfw-search-more,
 .modal-container:not([data-lfw-state="empty"]) .lfw-search-ask{display:none}

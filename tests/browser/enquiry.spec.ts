@@ -1,6 +1,6 @@
 import { enquiryPost } from "./fixtures/enquiry";
 import { expect, test, type Locator, type Page, type Request } from "@playwright/test";
-import { ENQUIRY_HONEYPOT } from "../../src/lib/enquiry-data";
+import { ENQUIRY_FAILURE, ENQUIRY_HONEYPOT } from "../../src/lib/enquiry-data";
 import copy from "../../seed/enquiry-copy.json" with { type: "json" };
 
 test.use({ viewport: { width: 390, height: 844 } });
@@ -8,12 +8,15 @@ test.use({ viewport: { width: 390, height: 844 } });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const messages = {
-	name: "Tell us who to reply to.",
-	email: "Enter an email we can reply to.",
-	phone: "Enter a phone number we can call, or leave it blank.",
-	failed: "We couldn't send your request. Please try again.",
-	offline: "We couldn't reach the server. Check your connection and try again.",
+	name: "Enter your name.",
+	email: "Enter your email address.",
+	emailFormat: "Enter a full email address, such as name@example.com.",
+	phone: "Enter a phone number with its area code, or leave this blank.",
+	failed: "We couldn't send this. Your details are still here, so try again or email Henry.",
+	offline: "We couldn't confirm that this was sent. Check your internet connection, then try again or email Henry.",
+	limit: "You've reached the 5,000-character limit.",
 };
+const phoneHint = "Include your area code.";
 
 // Intercept enhanced sends. The no-JS recovery test also checks local validation and a held inbox record.
 test.beforeEach(async ({ page }) => {
@@ -27,6 +30,12 @@ test("form returns, retry tokens and preview links stay out of browser caches", 
 		expect(response.headers()["cache-control"]).toContain("private");
 		expect(response.headers()["cache-control"]).toContain("no-store");
 	}
+});
+
+test("a form post the server can't read gets a plain explanation", async ({ request }) => {
+	const response = await request.post("/api/enquiry", { headers: { "Content-Type": "multipart/form-data" }, data: "unreadable" });
+	expect(response.status()).toBe(400);
+	expect(await response.text()).toBe("We couldn't read that form. Go back and try again.");
 });
 
 async function openEnquiry(page: Page, path: string) {
@@ -71,7 +80,7 @@ for (const [query, expected] of [
 		await expect(form.locator("[data-enquiry-selection]")).toBeVisible({ visible: expected.length > 0 });
 		await expect(form.locator("details")).not.toHaveAttribute("open");
 		await expect(form.locator('[name="website"]')).toBeHidden();
-		const submit = form.getByRole("button", { name: "Send request" });
+		const submit = form.getByRole("button", { name: "Send message" });
 		await expect(submit).toBeInViewport({ ratio: 1 });
 		const aside = page.locator("#enquiry aside");
 		expect((await aside.boundingBox())!.y).toBeGreaterThan((await form.boundingBox())!.y + (await form.boundingBox())!.height);
@@ -160,7 +169,7 @@ test("editing a preset preserves a collapsed brief across validation, failure an
 	await form.locator("textarea").fill("Online orders");
 	const details = form.locator("details");
 	const summary = details.locator("summary");
-	const submit = form.getByRole("button", { name: "Send request" });
+	const submit = form.getByRole("button", { name: "Send message" });
 	const selected = form.locator("[data-enquiry-selection]");
 	await selected.getByRole("button", { name: "Change" }).press("Enter");
 	const preset = details.locator("[data-enquiry-preset]");
@@ -184,7 +193,7 @@ test("editing a preset preserves a collapsed brief across validation, failure an
 	await summary.press("Space");
 	await expect(website).toBeHidden();
 	await submit.press("Enter");
-	await expect(form.getByRole("alert")).toContainText(messages.failed);
+	await expectAlert(form, messages.failed);
 	await expect(form.locator("textarea")).toHaveValue("Online orders");
 	await submit.press("Enter");
 	const done = page.locator("[data-enquiry-done]");
@@ -201,7 +210,7 @@ test("editing a preset preserves a collapsed brief across validation, failure an
 		expect(data.get("notes")).toBe("Online orders");
 		expect(data.get("enquiry_token")).toBe(token);
 	}
-	await done.getByRole("link", { name: "Send another request" }).click();
+	await done.getByRole("link", { name: "Send another message" }).click();
 	await expect(form.locator("[name=name]")).toBeFocused();
 	await expect(details).not.toHaveAttribute("open");
 	await expect(preset).toBeChecked();
@@ -244,13 +253,26 @@ async function expectReadableMessage(message: Locator) {
 	expect(geometry.insideViewport).toBe(true);
 }
 
-async function expectFieldError(form: Locator, input: Locator, message: string) {
+async function expectFieldError(form: Locator, input: Locator, message: string, hint = "") {
 	await expect(input).toHaveAttribute("aria-invalid", "true");
-	await expect(input).toHaveAccessibleDescription(message);
+	await expect(input).toHaveAccessibleDescription(`${hint} ${message}`.trim());
 	const text = form.getByText(message, { exact: true });
 	await expectReadableMessage(text);
 	await expect(text.locator("..").locator('[data-icon="circle-alert"] svg')).toBeVisible();
 	expect(await form.ariaSnapshot()).toContain(message);
+}
+
+// A failed send offers email as the end of its sentence. Hidden parts of the alert don't count.
+async function expectAlert(form: Locator, message: string) {
+	const alert = form.getByRole("alert");
+	await expect(alert).toBeVisible();
+	await expect(alert).toHaveText(message, { useInnerText: true });
+	await expectReadableMessage(alert.locator("[data-enquiry-alert-text]"));
+	await expect(alert.locator('[data-icon="circle-alert"] svg')).toBeVisible();
+	const email = alert.getByRole("link", { name: "email Henry", exact: true });
+	if (!message.includes("email Henry")) return expect(email).toHaveCount(0);
+	const address = await form.page().locator('footer a[href^="mailto:"]').first().getAttribute("href");
+	await expect(email).toHaveAttribute("href", address!);
 }
 
 async function fillConsultation(form: Locator) {
@@ -293,12 +315,12 @@ for (const [path, width] of [["/contact", 390], ["/contact", 1440], ["/consultat
 		await expect(email).toHaveAccessibleDescription("");
 		await clickSubmit(submit);
 		await expect(email).toBeFocused();
-		await expectFieldError(form, email, messages.email);
+		await expectFieldError(form, email, messages.emailFormat);
 
 		await name.fill("");
 		await clickSubmit(submit);
 		await expectFieldError(form, name, messages.name);
-		await expectFieldError(form, email, messages.email);
+		await expectFieldError(form, email, messages.emailFormat);
 		expect(requests).toBe(0);
 	});
 }
@@ -314,7 +336,7 @@ test("enquiry actions and timeline options fit at 320px with doubled browser tex
 		await page.evaluate(() => document.fonts.ready);
 		await expect(page.locator("html")).toHaveCSS("font-size", "32px");
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-		const submit = form.getByRole("button", { name: /send request|request a time by email/i });
+		const submit = form.getByRole("button", { name: /send message|request a time by email/i });
 		const button = (await submit.boundingBox())!;
 		const footer = (await submit.locator("..").boundingBox())!;
 		expect(button.x).toBeGreaterThanOrEqual(footer.x - 1);
@@ -383,22 +405,77 @@ test("project details reflow with doubled text and keep keyboard focus in both d
 	await expect(form.locator("[type=submit]")).toBeFocused();
 });
 
+test("a phone number without its area code is explained, and a browser's +1 format is accepted", async ({ page }) => {
+	await page.route(enquiryPost, (route) => route.fulfill({ json: { ok: true } }));
+	const form = await openEnquiry(page, "/consultation");
+	const phone = form.getByLabel("Phone", { exact: false });
+	// The rule is on the page before anyone types, not in the example that typing replaces.
+	await expectReadableMessage(form.getByText(phoneHint, { exact: true }));
+	await expect(phone).toHaveAccessibleDescription(phoneHint);
+	await fillConsultation(form);
+	await phone.fill("555-0142");
+	await clickSubmit(form.locator('button[type="submit"]'));
+	await expect(phone).toBeFocused();
+	await expectFieldError(form, phone, messages.phone, phoneHint);
+
+	await phone.fill("+1 (312) 555-0142");
+	await expect(phone).toHaveAccessibleDescription(phoneHint);
+	const sent = page.waitForRequest(enquiryPost);
+	await clickSubmit(form.locator('button[type="submit"]'));
+	expect((await postedFields(await sent)).get("phone")).toBe("+1 (312) 555-0142");
+	await expect(page.locator("[data-enquiry-done]")).toBeFocused();
+});
+
+test("the message box says it is full only while it is", async ({ page }) => {
+	await page.route(enquiryPost, (route) => route.fulfill({ json: { ok: true } }));
+	const form = await openEnquiry(page, "/contact");
+	const notes = form.locator('textarea[name="notes"]');
+	const limit = form.getByText(messages.limit, { exact: true });
+	const height = async () => (await form.boundingBox())!.height;
+	await expect(limit).toHaveCount(0);
+	await expect(notes).toHaveAccessibleDescription("");
+	const empty = await height();
+	await fillReply(form);
+	await notes.focus();
+	await page.keyboard.insertText("x".repeat(4999));
+	await expect(notes).toHaveValue("x".repeat(4999));
+	await expect(limit).toHaveCount(0);
+
+	// The browser cuts a longer paste to fit without saying so.
+	await notes.fill("");
+	await page.keyboard.insertText("Line one\n" + "x".repeat(6000));
+	await expect.poll(async () => (await notes.inputValue()).length).toBe(5000);
+	await expectReadableMessage(limit);
+	await expect(notes).toHaveAccessibleDescription(messages.limit);
+	await expect(notes).not.toHaveAttribute("aria-invalid", "true");
+	await page.keyboard.press("Backspace");
+	await expect(limit).toHaveCount(0);
+	await expect(notes).toHaveAccessibleDescription("");
+	expect(await height()).toBe(empty);
+
+	await page.keyboard.insertText("xx");
+	await expect(limit).toBeVisible();
+	await clickSubmit(form.locator('button[type="submit"]'));
+	await page.locator("[data-enquiry-again]").click();
+	await expect(notes).toHaveValue("");
+	await expect(limit).toHaveCount(0);
+});
+
 test("an invalid optional phone is explained and can be cleared before retrying", async ({ page }) => {
-	await page.route(enquiryPost, (route) => route.fulfill({ status: 502, json: { ok: false, message: messages.failed } }));
+	await page.route(enquiryPost, (route) => route.fulfill({ status: 502, json: { ok: false, message: ENQUIRY_FAILURE } }));
 	const form = await openEnquiry(page, "/consultation");
 	await fillConsultation(form);
 	const phone = form.getByLabel("Phone", { exact: false });
 	await phone.fill("123");
 	await clickSubmit(form.locator('button[type="submit"]'));
 	await expect(phone).toBeFocused();
-	await expectFieldError(form, phone, messages.phone);
+	await expectFieldError(form, phone, messages.phone, phoneHint);
 
 	await phone.fill("");
 	await expect(phone).not.toHaveAttribute("aria-invalid", "true");
-	await expect(phone).toHaveAccessibleDescription("");
+	await expect(phone).toHaveAccessibleDescription(phoneHint);
 	await clickSubmit(form.locator('button[type="submit"]'));
-	await expect(form.getByRole("alert")).toContainText(messages.failed);
-	await expectReadableMessage(form.getByText(messages.failed, { exact: true }));
+	await expectAlert(form, messages.failed);
 	await expect(phone).toHaveValue("");
 });
 
@@ -416,11 +493,11 @@ test("server field errors preserve details and describe the fields", async ({ pa
 	await expect(form.getByLabel("Your name", { exact: true })).toBeFocused();
 	await expectFieldError(form, form.getByLabel("Your name", { exact: true }), messages.name);
 	await expectFieldError(form, form.getByLabel("Email address", { exact: true }), messages.email);
-	await expectFieldError(form, form.getByLabel("Phone", { exact: false }), messages.phone);
+	await expectFieldError(form, form.getByLabel("Phone", { exact: false }), messages.phone, phoneHint);
 	await expect(form.locator('button[type="submit"]')).toBeEnabled();
 });
 
-for (const path of ["/contact", "/consultation"]) {
+for (const [path, noun] of [["/contact", "message"], ["/consultation", "request"]] as const) {
 	test(`${path} keeps keyboard focus and announces progress through a single pending send`, async ({ page }) => {
 		let release!: () => void;
 		const pending = new Promise<void>((resolve) => { release = resolve; });
@@ -442,13 +519,14 @@ for (const path of ["/contact", "/consultation"]) {
 			await expect(submit).toBeFocused();
 			await expect(submit).toHaveAttribute("aria-disabled", "true");
 			await expect(submit).toHaveText("Sending…");
-			await expect(progress).toHaveText("Sending your request…");
+			await expect(progress).toHaveText(`Sending your ${noun}…`);
 			await page.keyboard.press("Enter");
 			await form.evaluate((element: HTMLFormElement) => element.requestSubmit());
 		} finally {
 			release();
 		}
 		await expect(page.locator("[data-enquiry-done]")).toBeFocused();
+		await expect(page.locator("[data-enquiry-again]")).toHaveText(`Send another ${noun}`);
 		expect(requests).toBe(1);
 	});
 }
@@ -464,7 +542,7 @@ for (const failure of ["server", "offline", "non-json"] as const) {
 			if (succeed) return route.fulfill({ json: { ok: true } });
 			if (failure === "offline") return route.abort("connectionfailed");
 			if (failure === "non-json") return route.fulfill({ status: 502, contentType: "text/html", body: "Temporary failure" });
-			return route.fulfill({ status: 502, json: { ok: false, message: messages.failed } });
+			return route.fulfill({ status: 502, json: { ok: false, message: ENQUIRY_FAILURE } });
 		});
 		const form = await openEnquiry(page, "/consultation");
 		const token = form.locator('input[name="enquiry_token"]');
@@ -476,13 +554,10 @@ for (const failure of ["server", "offline", "non-json"] as const) {
 		await clickSubmit(submit);
 		const message = failure === "offline" ? messages.offline : messages.failed;
 		const alert = form.getByRole("alert");
-		await expect(alert).toBeVisible();
+		await expectAlert(form, message);
 		await expect(alert).toBeFocused();
-		await expect(alert.getByRole("link", { name: "Email us directly" })).toHaveAttribute("href", (await page.locator('footer a[href^="mailto:"]').first().getAttribute("href"))!);
 		await expect(alert).toBeInViewport({ ratio: 1 });
-		await expectReadableMessage(alert.getByText(message, { exact: true }));
-		expect(await alert.ariaSnapshot()).toContain(message);
-		await expect(alert.locator('[data-icon="circle-alert"] svg')).toBeVisible();
+		expect(await alert.ariaSnapshot()).toContain(message.replace(" email Henry.", ""));
 		await expectConsultationValues(form);
 		await expect(submit).toBeEnabled();
 		await expect(submit).toHaveText(idleLabel);
@@ -491,9 +566,7 @@ for (const failure of ["server", "offline", "non-json"] as const) {
 
 		// A second failure exercises alert clearing without destroying its icon.
 		await clickSubmit(submit);
-		await expect(alert).toBeVisible();
-		await expectReadableMessage(alert.getByText(message, { exact: true }));
-		await expect(alert.locator('[data-icon="circle-alert"] svg')).toBeVisible();
+		await expectAlert(form, message);
 		await expectConsultationValues(form);
 		await expect(token).toHaveValue(initialToken);
 
@@ -527,7 +600,7 @@ for (const failure of ["server", "offline", "non-json"] as const) {
 }
 
 test("a contact delivery error is focused and revealed above the long form", async ({ page }) => {
-	await page.route(enquiryPost, (route) => route.fulfill({ status: 502, json: { ok: false, message: messages.failed } }));
+	await page.route(enquiryPost, (route) => route.fulfill({ status: 502, json: { ok: false, message: ENQUIRY_FAILURE } }));
 	const form = await openEnquiry(page, "/contact");
 	await form.locator("summary").press("Enter");
 	await form.getByLabel("Your name", { exact: true }).fill("Jordan Reyes");
@@ -536,7 +609,7 @@ test("a contact delivery error is focused and revealed above the long form", asy
 	const alert = form.getByRole("alert");
 	await expect(alert).toBeFocused();
 	await expect(alert).toBeInViewport({ ratio: 1 });
-	await expect(alert).toContainText(messages.failed);
+	await expectAlert(form, messages.failed);
 	await expect(form.getByLabel("Your name", { exact: true })).toHaveValue("Jordan Reyes");
 });
 
@@ -628,7 +701,7 @@ test.describe("without JavaScript", () => {
 		const form = page.locator("[data-enquiry] form");
 		await expect(form.locator("details")).not.toHaveAttribute("open");
 		await expect(form.locator("[name=enquiry_token]")).toHaveValue(token);
-		await expect(form.getByRole("link", { name: "Email us directly" })).toBeVisible();
+		await expectAlert(form, "We couldn't send this. Enter your details and try again or email Henry.");
 		await expect(form.locator("[name=needs]:checked")).toHaveCount(0);
 		await expect(form.locator("[name=name]")).toHaveValue("");
 	});
@@ -656,6 +729,7 @@ test.describe("without JavaScript", () => {
 		await expect(form.locator('[name="timeline"]')).toHaveValue(timeline!);
 		expect(await form.locator('[name="needs"]:checked').evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value))).toEqual(needs);
 		await expect(form.locator('[name="platform"]:checked')).toHaveValue(platform!);
+		await expectAlert(form, "Fix the fields marked below, then send the form again.");
 		await expectFieldError(form, form.getByLabel("Your name", { exact: true }), messages.name);
 	});
 
@@ -676,7 +750,8 @@ test.describe("without JavaScript", () => {
 		await expect(form.getByLabel("Email address", { exact: true })).toHaveValue("jordan@example.com");
 		await expect(form.getByLabel("Phone", { exact: false })).toHaveValue("123");
 		await expect(form.locator('[name="notes"]')).toHaveValue(notes);
-		await expectFieldError(form, form.getByLabel("Phone", { exact: false }), messages.phone);
+		await expect(form).not.toContainText("character limit");
+		await expectFieldError(form, form.getByLabel("Phone", { exact: false }), messages.phone, phoneHint);
 		const firstCookie = (await page.context().cookies()).find((cookie) => cookie.name === "lf_enquiry_draft")!;
 		expect(firstCookie.httpOnly).toBe(true);
 		expect(firstCookie.value).toMatch(UUID);
@@ -760,13 +835,9 @@ test.describe("without JavaScript", () => {
 			await page.goto(`/consultation?enquiry=${status}#enquiry`);
 			const form = page.locator("[data-enquiry] form");
 			await expect(form).not.toHaveAttribute("novalidate");
-			const message = status === "failed" ? messages.failed : "Check your name, email and phone number, then send the form again.";
-			const alert = form.getByRole("alert");
-			await expect(alert).toBeVisible();
-			if (status === "failed") await expect(alert.getByRole("link", { name: "Email us directly" })).toHaveAttribute("href", /^mailto:/);
-			await expectReadableMessage(alert.getByText(message, { exact: true }));
-			expect(await alert.ariaSnapshot()).toContain(message);
-			await expect(alert.locator('[data-icon="circle-alert"] svg')).toBeVisible();
+			await expectAlert(form, status === "failed"
+				? "We couldn't send this. Enter your details and try again or email Henry."
+				: "Enter your name and email address, then send the form again.");
 			await expect(form).toBeVisible();
 		});
 	}

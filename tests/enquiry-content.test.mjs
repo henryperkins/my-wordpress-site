@@ -64,6 +64,8 @@ test("the longer consultation lines shorten only while that wording is unchanged
 	const tips = blocks("consultation").find(row => row._key === "consultation-tips");
 	const previousSummary = { ...summary, intro: "Your first consultation is a free conversation about your site and goals. Everything after that is quoted: website analysis, business planning, recommendations for your goals and a growth roadmap." };
 	assert.equal(enquiryBlocks("/consultation", [previousSummary])[0].intro, summary.intro);
+	// The list of quoted work follows this line, so it has to introduce it.
+	assert.match(summary.intro, /free 30-minute conversation.*After that, we can quote for:$/);
 	const editedSummary = { ...previousSummary, intro: "An editor’s introduction" };
 	assert.equal(enquiryBlocks("/consultation", [editedSummary])[0].intro, editedSummary.intro);
 	const previousForm = { ...form, headline: "Start with a free first consultation" };

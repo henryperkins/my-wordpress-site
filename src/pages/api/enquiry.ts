@@ -32,7 +32,7 @@ export const POST: APIRoute = async ({ request, url, locals, cookies }) => {
 	try {
 		form = await request.formData();
 	} catch {
-		return wantsJson ? json({ ok: false, message: FAILED }, 400) : new Response("Bad request", { status: 400 });
+		return wantsJson ? json({ ok: false, message: FAILED }, 400) : new Response("We couldn't read that form. Go back and try again.", { status: 400 });
 	}
 
 	const page = localPath(form.get("page"));

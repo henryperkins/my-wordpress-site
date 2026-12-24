@@ -4,6 +4,8 @@ import Icon from "./Icon.astro";
 import Logo from "./Logo.astro";
 import NavigationPrint from "./NavigationPrint.astro";
 import "../styles/header-wave.css";
+import copy from "../../seed/enquiry-copy.json";
+import { messageHref } from "../lib/enquiry-journey";
 import { isCurrent, isCurrentPage, linkAttrs } from "../lib/menus";
 import type { MenuItem, SiteLogo } from "../lib/types";
 
@@ -177,14 +179,10 @@ if (cta && ctaAttrs && isCurrent(cta.url, Astro.url)) {
 				</section>
 			)
 		}
-		{
-			cta && (
-				<a class="lfw-search-link lfw-search-ask" {...linkAttrs(cta)}>
-					<span>Or ask us</span>
-					<Icon name="arrow-right" size={18} />
-				</a>
-			)
-		}
+		<a class="lfw-search-link lfw-search-ask" href={messageHref(Astro.url.pathname)}>
+			<span>{copy.button}</span>
+			<Icon name="arrow-right" size={18} />
+		</a>
 	</div>
 </template>
 

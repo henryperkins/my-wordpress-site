@@ -2,9 +2,9 @@
 import AlexText from "./AlexText.astro";
 import copy from "../../seed/enquiry-copy.json";
 import Eyebrow from "./Eyebrow.astro";
-import { journey, textAgentId } from "../lib/enquiry-journey";
+import { journey, messageHref, textAgentId } from "../lib/enquiry-journey";
 import Button from "./Button.astro";
-import { alexAgentId } from "../lib/elevenlabs";
+import { alexAgentId, alexCallMinutes } from "../lib/elevenlabs";
 
 interface Props {
 	intro?: string;
@@ -17,9 +17,6 @@ const schedule = journey("availability") && Astro.url.pathname.replace(/\/$/, ""
 const introduction = schedule
 	? "Tell Alex your time zone and a day. You’ll hear the open times for a 30-minute video consultation before you choose."
 	: Astro.props.intro?.trim() || copy.alex.intro;
-const onEnquiryPage = ["/contact", "/consultation"].includes(Astro.url.pathname.replace(/\/$/, ""));
-const formHref = onEnquiryPage ? "#enquiry" : "/contact#enquiry";
-const messageLink = guide && !schedule ? guide.written : undefined;
 
 // The band every page ends on: the assistant's start button, and the vendor's widget once a visitor asks for it.
 // Nothing loads from ElevenLabs before then. The header's launcher and the menu's link (Header.astro) jump here and
@@ -45,7 +42,7 @@ const messageLink = guide && !schedule ? guide.written : undefined;
 		)}
 		<div class="lfw-alex__info">
 			{!guided && <h2 id="lfw-alex-title" class="lfw-card-title">Talk with Alex</h2>}
-			<p class="lfw-p" id={guided ? "lfw-alex-notice" : undefined}>Alex is Lakefront Digital’s AI assistant. <span id={guided ? undefined : "lfw-alex-notice"}>ElevenLabs records and transcribes this call.{!schedule && <> You can <a href={formHref} data-alex-written={messageLink ? "" : undefined}>{messageLink ?? "use the enquiry form"}</a> instead.</>}</span></p>
+			<p class="lfw-p" id={guided ? "lfw-alex-notice" : undefined}>Alex is Lakefront Digital’s AI assistant. <span id={guided ? undefined : "lfw-alex-notice"}>ElevenLabs records and transcribes this call. Calls use your microphone and can last up to {alexCallMinutes} minutes.{!schedule && <> You can <a href={messageHref(Astro.url.pathname)} data-alex-written>{copy.alex.written}</a> instead.</>}</span></p>
 			{guided ? <p class="lfw-p">A booking shares your name, email, time and time zone with Cal.com after you confirm. <a href={schedule ? "#enquiry" : "/consultation#enquiry"}>Arrange a time by email</a> or read our <a href="/privacy">privacy policy</a>.</p>
 				: <p class="lfw-p">For a free 30-minute video consultation with Henry, Alex can share your name, email, time and time zone with Cal.com after you confirm. You can also <a href="/consultation#enquiry">arrange a time by email</a> or read our <a href="/privacy">privacy policy</a>.</p>}
 			<p role="status" class="lfw-alex-status lfw-vh" data-alex-status></p>
@@ -86,15 +83,21 @@ const messageLink = guide && !schedule ? guide.written : undefined;
 		};
 		window.addEventListener("pagehide", () => active(false));
 		let sawCallControls = false;
+		let connected = false;
 		widget.addEventListener("elevenlabs-convai:call", event => {
 			const config = (event as CustomEvent).detail?.config;
 			if (!config) return;
-			sawCallControls = false;
+			sawCallControls = connected = failed = false;
+			if (!blocked) say("");
 			active(true);
-			const original = config.onDisconnect;
+			const { onConnect, onDisconnect } = config;
+			config.onConnect = (detail: unknown) => {
+				connected = true;
+				onConnect?.(detail);
+			};
 			config.onDisconnect = (detail: unknown) => {
 				active(false);
-				original?.(detail);
+				onDisconnect?.(detail);
 			};
 		});
 		const label = start.querySelector<HTMLElement>(".lf-btn__label");
@@ -106,6 +109,26 @@ const messageLink = guide && !schedule ? guide.written : undefined;
 		const say = (message: string, visible = false) => {
 			status.textContent = message;
 			status.classList.toggle("lfw-vh", !visible);
+		};
+		// A failure always comes with the written route. The notice's link, where there is one, already carries the topic.
+		const fail = (before: string, label = "send Henry a message", after = ".") => {
+			// Writing the same words again would announce them again.
+			if (status.textContent === before + label + after) return;
+			const link = document.createElement("a");
+			link.href = notice.querySelector("a")?.getAttribute("href") ?? "/contact#enquiry";
+			link.textContent = label;
+			say(before, true);
+			status.appendChild(link);
+			status.append(after);
+		};
+		let blocked = false;
+		let failed = false;
+		const explain = () => {
+			if (blocked) return fail("Your browser is blocking the microphone. Allow it in your browser settings, or ");
+			if (!connected) return fail("Alex couldn’t connect. Try again, or ");
+			// Once a call has connected, the widget asks how it went before it offers another.
+			const asked = widget.shadowRoot?.querySelector('[class^="_inlineFeedback_"]');
+			fail(`The call was cut off. ${asked ? "Answer the question below to call again" : "Try again"}, or `);
 		};
 		const busy = (on: boolean) => {
 			if (on) start.setAttribute("aria-busy", "true");
@@ -125,11 +148,14 @@ const messageLink = guide && !schedule ? guide.written : undefined;
 				script.remove();
 				state = "idle";
 				busy(false);
-				say("Alex is temporarily unavailable.", true);
+				fail("Alex isn’t available right now. ", "Send Henry a message", " instead.");
 			}, { once: true });
 			document.head.appendChild(script);
 			slow = window.setTimeout(() => say("Alex is taking longer than usual to load.", true), 10000);
 		};
+
+		const firstButton = (root: ShadowRoot) => [...root.querySelectorAll<HTMLElement>("button")]
+			.find((button) => button.getClientRects().length > 0 && !button.closest("[inert]"));
 
 		const ready = (root: ShadowRoot) => {
 			state = "ready";
@@ -143,23 +169,16 @@ const messageLink = guide && !schedule ? guide.written : undefined;
 			// The form link stays available in browsers without microphone permission queries.
 			void navigator.permissions?.query({ name: "microphone" as PermissionName }).then((permission) => {
 				const update = () => {
-					if (permission.state !== "denied") {
-						say("");
-						return;
-					}
-					say("Microphone access is blocked. ", true);
-					const link = (notice.querySelector("a") ?? section.querySelector('a[href="#enquiry"]'))?.cloneNode(true);
-					if (link instanceof HTMLAnchorElement) {
-						link.textContent = "Continue with the enquiry form";
-						status.appendChild(link);
-						status.append(".");
-					}
+					blocked = permission.state === "denied";
+					failed = false;
+					if (blocked) explain();
+					else say("");
 				};
 				if (permission.state === "denied") update();
 				permission.addEventListener("change", update);
 			}).catch(() => {});
 			// A visitor who asked from the keyboard carries on at the widget's own start button.
-			const first = [...root.querySelectorAll<HTMLElement>("button")].find((button) => button.getClientRects().length > 0 && !button.closest("[inert]"));
+			const first = firstButton(root);
 			// ID references do not cross the shadow boundary.
 			first?.setAttribute("aria-description", notice.textContent ?? "");
 			if (hadFocus) first?.focus();
@@ -178,6 +197,7 @@ const messageLink = guide && !schedule ? guide.written : undefined;
 				[class^="_btn_"] { font-family: var(--font-display) !important; font-weight: 700 !important; letter-spacing: .005em !important; }
 				[class^="_poweredBy_"] :is(a, span) { color: var(--text-strong) !important; opacity: 1 !important; }
 				[class^="_feedback_"][class*="_show_"] { opacity: 1 !important; }
+				[class^="_error_"] > :is(h1, p) { display: none !important; }
 				@media (forced-colors: active) {
 					:focus-visible { outline: 2px solid Highlight !important; outline-offset: -2px !important; transition: none !important; }
 				}
@@ -200,8 +220,22 @@ const messageLink = guide && !schedule ? guide.written : undefined;
 			// Opacity is read rather than the vendor's class names, which change with its builds.
 			const controls = "a[href], button, input, select, textarea, [tabindex]";
 			let queued = false;
+			let failure: Element | null = null;
 			const sync = () => {
 				queued = false;
+				// When a call fails, a card with the raw reason takes the start button's place. Close it, then explain in the
+				// status line on the next pass, when the widget shows what it offers instead. If the start button is back, so
+				// is the keyboard focus it lost.
+				const card = root.querySelector('[class^="_error_"]');
+				if (card && card !== failure) {
+					failed = true;
+					[...card.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Close")?.click();
+					queue();
+				} else if (failed) {
+					explain();
+					if (failure && !card && !connected && document.activeElement === document.body) firstButton(root)?.focus({ preventScroll: true });
+				}
+				failure = card;
 				const faded = new Set<Element>();
 				for (const control of root.querySelectorAll(controls)) {
 					for (let element: Element | null = control; element; element = element.parentElement) {

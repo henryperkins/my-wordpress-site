@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { enableHeaderLinkTabbing } from "./fixtures/header-keyboard";
+import seed from "../../seed/seed.json" with { type: "json" };
 
 test("a long CMS menu collapses above the mobile breakpoint", async ({ page }) => {
 	await page.setViewportSize({ width: 1440, height: 900 });
@@ -373,7 +374,7 @@ test("consultation explanation precedes its photo and preparation follows the fo
 	const photo = await page.locator(".lfw-product__media").boundingBox();
 	expect(summary!.y).toBeLessThan(photo!.y);
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText("Website Consultation");
-	await expect(page.locator(".lfw-product__intro")).toHaveText("Your first consultation is a free conversation about your site and goals. Everything after that is quoted.");
+	await expect(page.locator(".lfw-product__intro")).toHaveText("Your first consultation is a free 30-minute conversation about your site and goals. After that, we can quote for:");
 	await expect(page.getByRole("heading", { name: "Start with a conversation about your site." })).toBeVisible();
 	await expect(page.getByRole("link", { name: "Ask about consulting" })).toHaveAttribute("href", "/contact?service=consulting#enquiry");
 	await expect(page.getByText("Decide what you want the site to do.")).toBeVisible();
@@ -384,6 +385,21 @@ test("consultation explanation precedes its photo and preparation follows the fo
 	const prep = await page.getByRole("heading", { name: /Preparation tips/i }).boundingBox();
 	expect(form!.y).toBeLessThan(prep!.y);
 	await expect(page.getByText("Sample White Papers", { exact: true })).toHaveCount(0);
+});
+
+test("a page's search result shows its summary, never the keywords it is indexed by", async ({ page }) => {
+	const hosting = seed.content.pages.find((entry) => entry.slug === "hosting")!.data;
+	await page.goto("/search?q=hosting");
+	const result = page.locator(".lfw-result").filter({ has: page.getByRole("link", { name: "Hosting", exact: true }) });
+	await expect(result.locator("p")).toHaveText(hosting.summary);
+	await expect(result.locator("mark").first()).toHaveText(/hosting/i);
+	await expect(page.locator(".lfw-results")).not.toContainText("NGINX, SSL");
+});
+
+test("a search with no results offers the message form", async ({ page }) => {
+	await page.goto("/search?q=zzzz");
+	await expect(page.getByRole("heading", { name: "No results for “zzzz”" })).toBeVisible();
+	await expect(page.locator(".lfw-empty").getByRole("link", { name: "Send Henry a message" })).toHaveAttribute("href", "/contact#enquiry");
 });
 
 test("the Home starting point matches the WordPress icon on Services", async ({ page }) => {

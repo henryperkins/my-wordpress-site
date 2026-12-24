@@ -60,6 +60,11 @@ export function projectHref(service?: string | null, hint?: string | null) {
 	return "/contact" + projectQuery(service, hint) + "#enquiry";
 }
 
+/** "Send Henry a message" stays on the contact page, keeping whatever is typed there. */
+export function messageHref(path: string) {
+	return path.replace(/\/$/, "") === "/contact" ? "#enquiry" : projectHref();
+}
+
 export function projectTopic(selected: Array<string | undefined>, hint?: string | null) {
 	const [key] = selected;
 	if (selected.length !== 1) return "general";

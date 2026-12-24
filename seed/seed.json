@@ -1501,7 +1501,7 @@
 							"slug": "submit_label",
 							"label": "Button label",
 							"type": "string",
-							"defaultValue": "Send request"
+							"defaultValue": "Send message"
 						},
 						{
 							"slug": "footnote",
@@ -2350,7 +2350,7 @@
 					"title": "Hosting",
 					"template": "blocks",
 					"summary": "Managed hosting and ongoing care for WordPress sites, WooCommerce stores and apps. WordPress care includes updates, daily backups and monitoring; app hosting is scoped to your app.",
-					"keywords": "hosting, managed hosting, WordPress updates, updates, AWS, Cloudflare, CDN, DDoS, NGINX, SSL, Let's Encrypt, backups, Jetpack, New Relic, monitoring, uptime, WP Rocket, ManageWP, Zendesk, support, WooCommerce, e-commerce, PayPal, Stripe, inventory, storefront, apps, app hosting, platforms, non-WordPress, deployment, migration, assessment, maintenance",
+					"keywords": "hosting, managed hosting, WordPress updates, updates, AWS, Cloudflare, CDN, DDoS, NGINX, SSL, Let's Encrypt, backups, Jetpack, New Relic, monitoring, uptime, WP Rocket, ManageWP, support, WooCommerce, e-commerce, PayPal, Stripe, inventory, storefront, apps, app hosting, platforms, non-WordPress, deployment, migration, assessment, maintenance",
 					"content": [
 						{
 							"_type": "lf_steps",
@@ -2452,13 +2452,6 @@
 									"title": "Backup and recovery",
 									"text": "Jetpack backs up the site daily so we can restore it if something goes wrong.",
 									"tags": "Jetpack"
-								},
-								{
-									"group": "Management",
-									"icon": "headset",
-									"title": "Technical support",
-									"text": "We track support requests in Zendesk.",
-									"tags": "Zendesk"
 								},
 								{
 									"group": "E-commerce",
@@ -2571,7 +2564,7 @@
 							"timeline_options": "As soon as possible\nIn 1–3 months\nIn 3–6 months\nJust exploring",
 							"notes_label": "What would you like your website or app to do?",
 							"notes_placeholder": "For example, let customers order online or book appointments.",
-							"submit_label": "Send request",
+							"submit_label": "Send message",
 							"footnote": "Only your name and email are required.",
 							"success_title": "Thanks, {name}. We're on it.",
 							"success_text": "We will review your request and reply to {email}.",
@@ -2611,7 +2604,7 @@
 							"_key": "consultation-summary",
 							"eyebrow": "",
 							"headline": "Website Consultation",
-							"intro": "Your first consultation is a free conversation about your site and goals. Everything after that is quoted.",
+							"intro": "Your first consultation is a free 30-minute conversation about your site and goals. After that, we can quote for:",
 							"items": [
 								{
 									"icon": "scan-search",
