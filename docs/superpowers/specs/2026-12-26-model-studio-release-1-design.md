@@ -2,7 +2,7 @@
 
 **Developer SDK, Playground, onboarding and Cloudflare integrations**
 
-Product and technical specification · 26 December 2026 · Fourth draft · Architecture approved · SDK under review
+Product and technical specification · 26 December 2026 · Implementation draft · SDK freeze pending
 
 **Cloudflare first, with a portable core.** Start locally, connect an approved model once and reuse it across EmDash plugins. Studio detects the services the host exposes, guides the first live run and explains how to recover when a connection changes.
 
@@ -30,7 +30,7 @@ The standalone examples use public imports. A blank install registers neither. O
 
 ### Reading guide
 
-Sections 02–06 cover installation, onboarding and connections. Sections 07–17 cover the SDK, Playground and integrations. Sections 18–25 specify provider, Cloudflare and data handling contracts. Sections 26–32 define acceptance, the three timed trials and distribution.
+Sections 02–06 cover installation, onboarding and connections. Sections 07–17 cover the SDK, Playground and integrations. Sections 18–25 specify provider, Cloudflare and data handling contracts. Sections 26–32 cover evidence and distribution. Sections 33–34 specify inspection and model lifecycle contracts.
 
 ## 02 · Scope and alternatives
 
@@ -125,7 +125,7 @@ Check automatically on an administrator’s first open and each visit to Connect
 
 No environment scans, credential inspection in the browser, remote health checks, model or schema fetches, resource creation, inference, conversion or test traffic. The same rule applies on reload and deep links. Treat inaccessible bindings as unknown. Real [Workers AI calls during development](https://developers.cloudflare.com/workers-ai/configuration/bindings/) can incur charges.
 
-The server-only adapter supplies `inspectConnection()` returning the transport and a per-service status with a safe reason code. Limit findings to **Detected**, **Missing**, **Incomplete**, **Unknown** or **Unsupported**. Treat conflicting transports as incomplete until the host selects one. The core combines findings with saved approval state. A missing or inconclusive required capability blocks the affected service only. It receives no Worker environment.
+The server-only adapter may supply `inspectConnection()` under section 33. Limit findings to **Detected**, **Missing**, **Incomplete**, **Unknown** or **Unsupported**. Treat conflicting transports as incomplete until the host selects one. The core combines findings with saved approval state. A missing or inconclusive required capability blocks the affected service only. The core receives no Worker environment.
 
 ## 06 · Managing connections
 
@@ -507,6 +507,8 @@ type ModelInfo = {
   maxOutputTokens?: number
   reasoning?: readonly string[]
   tuning: Options
+  executionProfile: ExecutionProfile
+  retiresAt?: number
 }
 type ModelCatalog = {
   models: readonly ModelInfo[]
@@ -520,6 +522,8 @@ interface StudioProvider extends ServiceIdentity {
   generateObject(request: RequestContext & {
     model: string
     tuning: Options
+    executionProfile: ExecutionProfile
+    retiresAt?: number
     instructions: string
     input: Record<string, unknown>
     schema: Record<string, unknown>
@@ -527,7 +531,7 @@ interface StudioProvider extends ServiceIdentity {
 }
 ```
 
-Static providers return a local catalog. Require unique IDs. Adapters report their contract version and non-secret effective route options. Pass the selected model’s exact `tuning` to generation. Omit unknown limits and usage. Zero means measured zero. Studio validates the unwrapped value.
+Require unique IDs. Static catalogs can be local. Use the exact approved tuning, profile and retirement timestamp from section 34. Omit unknown usage. Zero means measured zero.
 
 ### Eligibility
 
@@ -558,7 +562,7 @@ type ProviderError =
   | { code: "RATE_LIMITED", retryAfterSeconds?: number }
   | { code: "REFUSED" | "TIMEOUT" | "ABORTED" | "POLICY_DENIED"
       | "PROVIDER_UNAVAILABLE" | "UNSUPPORTED" | "INCOMPLETE"
-      | "INVALID_OUTPUT" | "PROVIDER_FAILED" }
+      | "INVALID_OUTPUT" | "PROVIDER_FAILED" | "MODEL_RETIRED" }
 ```
 
 **Conversion.** Check the returned format matches the request. Validate section 24’s strict result and size limits. The portable type and fake are required even when the Cloudflare feature is deferred.
@@ -583,7 +587,7 @@ Manage SDK services in **Connections** with `plugins:manage`. Recompute status f
 
 1. Save explicit setup enablement first. A new identity starts disabled. A valid saved selection takes precedence over the host default. Track a candidate separately.
 2. Show the exact synthetic input, instructions, schema, route and potential cost. Require explicit confirmation and the same freshness checks as a live run. Record only outcome, time, testing actor ID and candidate identity including model. A successful structured test proves only that sample. Evidence expires after **24 hours for saving**.
-3. Only the testing administrator can activate that candidate with matching current identity. Save approval, non-secret preferences and the approved capabilities and tuning per installation and service using compare-and-set. Reuse these after a cold start for review without remote discovery. On conflict keep the edit, reload and review. Approval is shared until changed, disabled or revoked. Disabling invalidates outstanding reviews, tests and approval even if re-enabled unchanged.
+3. Only the testing administrator can activate that candidate with matching current identity. Save approval, non-secret preferences, capabilities, tuning, `executionProfile` and `retiresAt` per installation and service using compare-and-set. Reuse these after a cold start for review without remote discovery. On conflict keep the edit, reload and review. Approval is shared until changed, disabled or revoked. Disabling invalidates outstanding reviews, tests and approval even if re-enabled unchanged.
 4. Conversion has separate approval, off by default. Disclose whole-document processing and direct routing. Approval permits authorized private API conversions. Playground still reviews each live run. No generation test is required for conversion.
 
 ### Full mode
@@ -596,7 +600,7 @@ Gateway covers SDK model calls and tests only. Label legacy calls separately. A 
 
 ### What Studio can compare
 
-Build a stable, server-owned identity from each service’s declared identity, adapter contract version, transport, effective destination and Gateway options, selected model and relevant capabilities, tuning, processing notice, `configRevision` and host policy. Adapters report effective Gateway options in `effectiveOptions`. Derive `destinationId` from a non-secret account reference for REST. Require a host alias for opaque bindings. Exclude credentials, transient usage, catalog order and labels. For conversion substitute its route, format support and image controls. Never expose raw account credentials.
+Build a stable, server-owned identity from each service’s declared identity, adapter contract version, transport, effective destination and Gateway options, selected model, capabilities, execution profile, retirement time, tuning, processing notice, `configRevision` and host policy. Adapters report effective Gateway options in `effectiveOptions`. Derive `destinationId` from a non-secret account reference for REST. Require a host alias for opaque bindings. Exclude credentials, transient usage, catalog order and labels. For conversion substitute its route, format support and image controls. Never expose raw account credentials.
 
 - Bind synthetic evidence and saved approval to the candidate identity. Compare it again on save and on every live request. Bind per-run reviews to that identity **plus** the current settings revision and section 11 fields. Changes to unrelated abilities leave model approval intact.
 - Detect changes visible in server configuration automatically. Missing identity or a blank notice disables that service. Preserve access to local work. Never substitute the previous approved identity after a failure.
@@ -623,7 +627,7 @@ Cloudflare is the first production provider. A host explicitly chooses a binding
 
 ### Structured generation
 
-Reuse the current model catalog and compatibility logic. Bound discovery and label stale or partial results. Only explicit refresh or setup may fetch model metadata. Suspend an affected approval if refreshed evidence contradicts it. Allow only supported first-party Workers AI inference models for tests and runs. Reject retired entries, third-party destinations and `dynamic/` routes before dispatch. Display paid-access notices when supplied. Never infer account access from a catalog listing.
+Use the isolated catalog and profile rules in section 34. Bound discovery and label stale or partial results. Only explicit refresh or setup may fetch model metadata. Suspend an affected approval if refreshed evidence contradicts it. Allow only supported first-party Workers AI inference models for tests and runs. Reject retired entries, third-party destinations and `dynamic/` routes before dispatch, including after quota waits. Display paid-access notices when supplied. Never infer account access from a catalog listing.
 
 Adapt schema format, reasoning parameters and token controls to the selected model. Use a provider-safe schema name. Do not invent a token cap. Reject requirements the adapter cannot express. Normalize original and chat-completion envelopes, including incomplete output, refusal, invalid JSON and valid JSON with the wrong structure.
 
@@ -686,6 +690,7 @@ Conversion uses a direct route outside Gateway. Disable it on Gateway-only sites
 | Authentication or permission lost | Host 401/403 or equivalent. Clear private data, examples and pending responses. Ask the user to sign in or check access. |
 | Unknown operation or ineligible surface | 404. No generic dispatch fallback. |
 | Stale review, incompatible client or settings conflict | 409. Show what changed, refresh and require a new decision. |
+| `MODEL_RETIRED` | 410. Invalidate affected approval. Show the model and prompt for a replacement. Never retry automatically. |
 | Request exceeds byte limit | 413. Explain the limit. Never truncate client data. |
 | `RATE_LIMITED` or host quota denial | 429. Show a safe retry time when known. Retrying is deliberate. |
 | `PROVIDER_FAILED`, `REFUSED`, `INCOMPLETE`, `INVALID_OUTPUT` | 502. Identify the failed stage. Show no partial payload. |
@@ -728,7 +733,7 @@ Rollback removes the optional SDK registration and restores the prior package. K
 
 | ID | Test and expected outcome |
 | --- | --- |
-| R1-07 | Run identical synthetic generation through controlled binding and REST transports. Cover direct and chat envelopes, tuning, abort, invalid JSON, truncation, 429, timeout and provider refusal. Verify one Studio attempt. |
+| R1-07 | Run identical synthetic generation through controlled binding and REST transports. Cover direct and chat envelopes, tuning, abort, invalid JSON, truncation, 429, timeout and provider refusal. Verify one Studio attempt. Compare request bodies across cold starts with metadata disabled. Cover scheduled retirement, upstream 410/5028 and a late failure after changing models. |
 | R1-08 | Inspect Gateway options and emitted metadata. Demonstrate no cache reuse, no direct fallback on denial, no secret exposure, and no prompt or response bodies in Studio diagnostics. Confirm unsupported Gateway plus REST configuration fails before transport. |
 | R1-09 | **Conditional.** Verify both conversion transports with synthetic HTML and authorized live checks. Prove embedded and Open Graph image suppression, whole-document consent, direct routing, selector behavior, bad format, size limits and item failures. No follow-on requests or writes. Missing proof defers Markdown. |
 | R1-10 | Upgrade and revert Lakefront against disposable data. Preserve saved settings, site-specific panels, plugin consent, existing route payloads and public rendering. Verify no unsolicited request on page load. |
@@ -772,9 +777,9 @@ Keep comparisons specific to the documented behaviors and versions reviewed. Reg
 | ID | Test and expected outcome |
 | --- | --- |
 | R1-18 | In both clients review A, edit to B and confirm. Send neither document to the provider. Repeat with A → B → A, a late review, overlapping requests, in-place nested edits and cancellation. Bypass the UI and submit valid B with A’s key. Expect 409 and zero external attempts. Double-click a fresh confirmation of B. Expect one call. |
-| R1-19 | Alter model, route or notice, then change only the operator revision with the same Gateway ID. Reject old synthetic evidence, saves, approvals and pending reviews. Repeat during a delayed quota check and after rollback. Prove unchanged remote identifiers alone cannot detect a dashboard edit. |
+| R1-19 | Alter model, route or notice, then change only the operator revision with the same Gateway ID. Reject old synthetic evidence, saves, approvals and pending reviews. Repeat after rollback and while quota is pending. Change only the execution profile. Cross a scheduled retirement during the wait. Prove unchanged remote identifiers alone cannot detect a dashboard edit. |
 | R1-20 | Compare input and output schemas, defaults, parsed values and results across the catalog, Form, JSON, test harness, HTTP, consent, MCP discovery and actual invocation. With only `html` supplied, expect `auto` and `markdown`. Exercise omissions, nested arrays, false, zero, output defaults and invalid unknown keys at every depth. Reject unstable defaults at registration. |
-| R1-21 | An independent fake passes the public provider suite offline on Node without Cloudflare or credentials. Test a fake converter. Assert one content-free quota check per live attempt including tests, none for offline work. Denial returns 429, timeout or throw returns 503, all with zero dispatch. |
+| R1-21 | An independent fake passes the provider suite offline without credentials. Verify optional inspection and sanitized diagnostics. Test a fake converter. Assert one content-free quota check per live attempt including tests, none for offline work. Denial returns 429, timeout or throw returns 503, all with zero dispatch. |
 | R1-22 | Exercise Admin, Editor and Author sessions, HTTP token scopes, MCP consent and role changes. Confirm Editor local access and denial of all FAQ modes. Missing or incompatible client and ability versions cannot approve or dispatch. |
 | R1-23 | Meet the independent under-30-minute integration target in section 31. Test a new feature separately from the packaged FAQ demonstration. |
 
@@ -789,8 +794,8 @@ Use only packed public exports. No Studio mock implementation or private fixture
 | ID | Test and expected outcome |
 | --- | --- |
 | R1-24 | Start fresh on Node and Workers. Exercise Local, Cloudflare and Advanced. Dismiss, reopen and change views. Verify no activation or provider traffic on page load, local work, recheck or navigation, even with credentials present. Prior sites retain their settings. |
-| R1-25 | Detect absent, aliased, partial, changed and unusable bindings, incomplete REST credentials, Search alone, conditional conversion and a required Gateway. A method stub cannot count as a passing test. A missing required Gateway blocks activation and direct fallback. Verify redaction and no secret enumeration. |
-| R1-26 | Resume before and after testing. Review after a cold start without remote discovery. Exercise expiry, failed replacement, concurrent edits and lost access. Refuse Editor access to Connections. Disable, disconnect and reconnect. Old reviews and test evidence must fail on every affected surface. Host resources and unrelated services remain intact. |
+| R1-25 | Detect absent, aliased, partial, changed and unusable bindings, incomplete REST credentials, Search alone, conditional conversion and a required Gateway. A method stub cannot count as a passing test. A missing required Gateway blocks activation and direct fallback. Replace A with B on the same transport. Neither cached rows, stale fallbacks, late results nor capability lookups may cross over. Repeat for each identity field. Verify redaction and no secret enumeration. |
+| R1-26 | Resume before and after testing. Reuse a persisted profile after a cold start without discovery. Reject malformed profiles. Exercise expiry, failed replacement, concurrent edits and lost access. Refuse Editor access to Connections. Disable, disconnect and reconnect. Old reviews and test evidence must fail on every affected surface. Host resources and unrelated services remain intact. |
 | R1-27 | An independent EmDash developer connects Workers AI, activates a model and completes a live generation in **under five minutes** using the protocol below. |
 
 ### R1-27 · First live result
@@ -799,7 +804,7 @@ Use only packed public exports. No Studio mock implementation or private fixture
 
 **Clock.** Start at first opening Studio. Include adding the missing AI binding, deployment, detection, discovery, model selection, reviewed synthetic test, activation and a separately confirmed Playground run of **Generate FAQs**. Stop when two validated FAQs from the fictional example are visible. Require less than 300 elapsed seconds, including waits, corrections and retries. A mock, activation badge or synthetic test alone cannot pass.
 
-**Evidence.** Record elapsed time by step, binding state, versions, sanitized outcomes and provider attempts. Expect two inference attempts on a clean pass. Report a second run with the binding already present separately. Keep unsuccessful trials. Never substitute a preconnected run for the missing-binding trial. Provisioning the Worker and installing Studio are outside this clock.
+**Evidence.** Report **total elapsed**, **active developer time** and **waiting time**. Partition elapsed time without double counting. Split waits into deployment, other infrastructure and inference. Count overlapping work as active. Only total elapsed determines pass. Record step timestamps, versions, outcomes and inference attempts (two on a clean pass). Keep failures. Report a separate prebound trial. Initial site provisioning and Studio installation precede both clocks.
 
 ## 31 · Release sequence and success
 
@@ -809,10 +814,14 @@ Each milestone ends in an independent demonstration. Use synthetic data througho
 | --- | --- |
 | 1. Foundation | An external extension registers Count words against the portable SDK. Exercise schema parity, unknown keys, permissions and output validation through the test harness, private HTTP and opt-in MCP. |
 | 2. Developer experience | Start locally, try the Playground, recover from a mock failure and reopen Connections. Demonstrate detection without provider traffic. |
-| 3. Shared platform | Install the independent FAQ plugin. Use a conforming fake, change the text during review, reject stale approval and confirm a fresh run using the shared client. |
+| 3. Shared platform | Install the independent FAQ plugin. Reject stale approvals and confirm a fresh run. Hold the internal SDK freeze review below. |
 | 4. Cloudflare | Connect binding and REST hosts separately. Verify a named Gateway, Advanced controls, reapproval and disconnection. |
 | 5. Distribution | Install the packed artifact on both clean hosts, rehearse Lakefront rollback and complete all three timed trials with the published guides. |
 | 6. Optional integrations | Verify Markdown on both transports or defer it. Evaluate the local Actions adapter separately. Neither experiment holds up milestones 1–5. |
+
+### Internal SDK freeze after milestone 3
+
+Review the packed public entrypoints, independent consumer and conformance results. Require isolated caches, round-tripped profiles and retirement checks with controlled adapters before freezing contracts. Record gaps. Any later breaking change reopens review. Live transport qualification follows in milestone 4.
 
 ### Three independent clocks
 
@@ -822,7 +831,7 @@ Each milestone ends in an independent demonstration. Use synthetic data througho
 
 **R1-23 · First original AI feature, <30 minutes.** Give an independent EmDash developer their own working native plugin, an Admin session and an installed Studio with an approved controlled provider. Start when they receive the public docs and a feature brief, such as extracting event details. They must define and register a new typed operation, add review and confirmation to their plugin, then display a validated result using the existing configuration. Stop at that result. Include builds and restarts. No prepared FAQ solution, new credentials or provider setup.
 
-Record elapsed time, environment, versions, errors and assistance without capturing source text. Require an unassisted pass for each. Failed attempts guide documentation fixes and a fresh independent trial. The prepared FAQ and a mock-only Playground run cannot satisfy R1-23.
+Record elapsed time, environment, versions, errors and assistance without capturing source text. Require an unassisted pass for each. Failed attempts guide documentation fixes and a fresh independent trial. Prepared examples cannot satisfy R1-23.
 
 ## 32 · Distribution and handoff
 
@@ -850,8 +859,60 @@ Import the factory from `emdash-studio/cloudflare`. For a required Gateway add `
 ### Distribution checklist
 
 - Start with EmDash 1.8, Astro 7.4.14 and Node 24. Verify React, Lingui and Kumo peers. Publish a tested matrix.
-- Audit [package exports and files](../../../plugins/emdash-studio/package.json). Include `site-intelligence-reviews.jsx`, missing from the current dry run, and all new modules, styles and declarations. Test the archive outside the workspace.
+- Audit [package exports and files](../../../plugins/emdash-studio/package.json). Include `site-intelligence-reviews.jsx` and all new modules, styles and declarations. Test the archive outside the workspace.
 - Ship quick starts for all setup modes, connection troubleshooting, external examples, SDK and error reference, provider suite, privacy, policy, migration and rollback guides, changelog, package identity and approved license. Use semantic versioning.
 - On Node 24 with pinned pnpm, run `pnpm typecheck`, `pnpm test`, `node --test plugins/emdash-studio/tests/*.test.mjs`, `pnpm build` and `pnpm test:browser` with populated local data. Check both clean admin builds.
 
 **Release decision.** Require R1-01–08, R1-10–16 and R1-18–27. R1-09 gates Markdown alone. R1-17 gates only an Actions compatibility claim. Record every outcome or gap. Retain the previous package and configuration. This design authorizes no publication, push, deployment or credential changes.
+## 33 · Connection inspection contract
+
+Expose these types from `emdash-studio/sdk`. The host may pass an adapter’s synchronous, server-only `inspectConnection` to `createStudio`. This hook must never make a network request. The provider contract and all normal approval checks still apply.
+
+```ts
+type ConnectionStatus =
+  | "detected" | "missing" | "incomplete" | "unknown" | "unsupported"
+
+interface ConnectionInspection {
+  transport: string
+  services: readonly {
+    id: string
+    status: ConnectionStatus
+    reason?: string
+  }[]
+}
+type InspectConnection = () => ConnectionInspection
+```
+
+### Third-party adapters
+
+Report one row with the configured provider ID and optional rows for declared capabilities. Use short, stable public identifiers. No raw environment, functions, account IDs, routes, tokens or exception messages enter the report. A provider without a hook shows **Unknown** with **Inspection unavailable**. An administrator can still explicitly test a fully configured provider. Absence of the hook proves neither availability nor failure. An installation without a provider remains local.
+
+### Safe results
+
+- Trust only the host’s allowlisted transport and service IDs. Strip extra fields. Use a closed set of reason codes and map each to Studio-owned copy. Drop unknown reasons. Never interpolate a provider string into diagnostic text.
+- Fail closed when a supplied hook throws, omits its required service, returns duplicates, reports the wrong transport or produces invalid data. Mark the affected connection unknown. Missing required capabilities prevent testing and dispatch. Keep optional services independent.
+- Recheck prerequisites before dispatch. A changed binding may not be visible as a changed destination, so retain the operator revision requirement from section 21. No automatic model lookup, test, activation or fallback.
+
+R1-21 and R1-25 must include a provider without inspection, one with a malformed report and an injected secret in a reason. The browser and run events must contain no secret.
+
+## 34 · Catalog and model lifecycle
+
+**Isolation.** Scope cached listings, failed refreshes, schema lookups and unlisted-model profiles to the plugin instance, current source, transport, destination, adapter version, configuration revision and route options. Replace the whole cache on identity change. An older request may finish only for its original caller. A failed lookup for B must never reveal A’s records. Reuse across equivalent wrappers requires a trusted stable origin. [Worker isolates may survive a binding change](https://developers.cloudflare.com/workers/runtime-apis/bindings/#making-changes-to-bindings).
+
+### Approved execution profile
+
+```ts
+type JsonValue = null | boolean | number | string |
+  readonly JsonValue[] | { readonly [key: string]: JsonValue }
+type ExecutionProfile = Readonly<Record<string, JsonValue>>
+```
+
+The adapter supplies a bounded, non-secret JSON object, possibly empty. Exclude functions, non-finite numbers, raw schemas, prompts and credentials. The core validates serialization and compares the canonical value with the approval. Adapters own the schema and validate their version before dispatch. Missing, corrupt or incompatible profiles require fresh testing.
+
+Persist the exact tested profile with the model. Cloudflare keeps token field choice, JSON Schema wrapper, reasoning and toggle semantics, supported controls, ranges and defaults. A cold runtime must produce the same request for the same input with **zero discovery calls**. Store no binding or provider instance.
+
+### Retirement
+
+Preserve optional `retiresAt` as UTC epoch milliseconds. Re-evaluate [known dates](https://developers.cloudflare.com/changelog/post/2026-11-05-planned-model-deprecations/) on cached reads, review, test, activation and each live request, including after waits immediately before dispatch. At or beyond the cutoff return `MODEL_RETIRED` and invalidate matching approval and test evidence.
+
+Map an authoritative [Workers AI 410 or error 5028](https://developers.cloudflare.com/workers-ai/platform/errors/) to the same outcome. Use the request’s own response. A delayed failure cannot revoke an unrelated replacement. Persist the invalidation, stop retries and require deliberate selection, testing and approval of an eligible model. Ordinary timeouts, permission errors and 404s cannot establish retirement.
