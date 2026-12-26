@@ -2,7 +2,8 @@ import { test, expect } from "@playwright/test";
 import { z } from "zod";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { fixture, fake, writing, admin } from "../../plugins/emdash-studio/tests/sdk-fixture.mjs";
+import { mock } from "node:test";
+import { fixture, fake, writing, admin, model } from "../../plugins/emdash-studio/tests/sdk-fixture.mjs";
 
 import writingExample, { faq } from "../../plugins/emdash-studio/examples/writing-tools/studio.mjs";
 
@@ -45,7 +46,7 @@ async function shell(entry, path, title) {
 	);
 }
 
-async function mount(page, user = admin, start = location, extra = []) {
+async function mount(page, user = admin, start = location, extra = [], settings) {
 	const consumer = start === faqURL;
 	const title = consumer ? "FAQ drafts" : "Model Studio";
 	const html = await shell(
@@ -67,30 +68,33 @@ async function mount(page, user = admin, start = location, extra = []) {
 			return { value: request.ability === "studio/model-test" ? { ok: true } : { text: "Live proposal" } };
 		},
 	});
-	const f = fixture({
-		provider,
-		inspectConnection: () => ({ transport: "fake", services: [{ id: provider.id, status: "detected" }] }),
-		extensions: consumer
-			? [writingExample]
-			: [
-					{
-						...writing,
-						abilities: [
-							...extra,
-							{
-								...writing.abilities[1],
-								label: "Echo text",
-								description: "Check a local result without sending text to a provider.",
-							},
-							{
-								...writing.abilities[0],
-								label: "Draft an answer",
-								description: "Create an answer from the supplied text.",
-							},
-						],
-					},
-				],
-	});
+	const f = fixture(
+		{
+			provider,
+			inspectConnection: () => ({ transport: "fake", services: [{ id: provider.id, status: "detected" }] }),
+			extensions: consumer
+				? [writingExample]
+				: [
+						{
+							...writing,
+							abilities: [
+								...extra,
+								{
+									...writing.abilities[1],
+									label: "Echo text",
+									description: "Check a local result without sending text to a provider.",
+								},
+								{
+									...writing.abilities[0],
+									label: "Draft an answer",
+									description: "Create an answer from the supplied text.",
+								},
+							],
+						},
+					],
+		},
+		settings,
+	);
 	const site = { user };
 	if (consumer) await f.activate();
 	await page.route("**/*", async (route) => {
@@ -387,4 +391,46 @@ test("a deep-linked nested JSON ability validates offline and keeps server failu
 	await run();
 	await expect(page.getByRole("region", { name: "Result" })).toContainText("true");
 	expect(calls).toEqual([]);
+});
+
+test("reopen setup and activate a tested replacement after retirement without any new provider work", async ({
+	page,
+}) => {
+	// Prepare a serialized installation from two minutes ago. Restore the
+	// clock before any browser, navigation or activation work starts.
+	const cutoff = Date.now() - 60_000;
+	const clock = mock.method(Date, "now", () => cutoff - 60_000);
+	const original = fixture({
+		provider: fake({
+			async listModels() {
+				return { completeness: "complete", models: [model("one", { retiresAt: cutoff }), model("two")] };
+			},
+		}),
+	});
+	try {
+		await original.activate("one");
+		await original.check("two");
+		expect((await original.status()).activeModel).toBe("one");
+	} finally {
+		clock.mock.restore();
+	}
+	const { calls, paths, issues } = await mount(page, admin, location, [], original.settings);
+	await button(page, "Continue locally").click();
+	await expect(button(page, "Run locally")).toBeVisible();
+	await page.goto(location);
+	await expect(button(page, "Run locally")).toBeVisible();
+	await button(page, "Setup guide").click();
+	await button(page, "Cloudflare").click();
+	await expect(button(page, "Activate model")).toBeVisible();
+	await button(page, "Advanced").click();
+	await button(page, "Recheck").click();
+	await expect(button(page, "Recheck")).toBeEnabled();
+	await expect(page.locator("dt").filter({ hasText: "Active model" }).locator("+ dd")).toHaveText("None");
+	await expect(page.locator("dt").filter({ hasText: "Candidate" }).locator("+ dd")).toHaveText("two");
+	await button(page, "Activate model").click();
+	await expect(page.locator("dt").filter({ hasText: "Active model" }).locator("+ dd")).toHaveText("two");
+	await expect(button(page, "Try in Playground")).toBeVisible();
+	expect(paths.filter((path) => path.startsWith("connections/"))).toEqual(["connections/activate"]);
+	expect(calls).toEqual([]);
+	expect(issues).toEqual([]);
 });
