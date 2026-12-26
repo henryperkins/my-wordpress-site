@@ -10,7 +10,7 @@ The preview is a local package for trusted native EmDash extensions. Its version
 
 - **SDK freeze.** The R1 contract baseline is [`8e62f43`](https://github.com/henryperkins/my-wordpress-site/tree/8e62f43bdbe583fa2dea3bd1d96d610222d9a403/plugins/emdash-studio). The review opened at milestone 3 and continued through adapter, distribution and browser verification. It covers `emdash-studio/sdk`, `/platform`, `/platform/admin`, `/client`, `/testing` and `/cloudflare`. The existing package root and `/admin` remain compatible. Preserve protocol 1 and the separate contract version for each ability. Breaking changes reopen the review.
 - **Review fixes.** The progress review led to registration-time defaults and independent checks of the active and candidate models. The final branch review found six more issues. Eight unit tests and two browser scenarios reproduced them before the fixes. They cover delayed retirement after promotion, partial model discovery, a late catalog lookup, invalid inspectors, nullable fields and the FAQ request example.
-- **Live qualification.** The owner authorized up to three synthetic inferences including the existing `default` Gateway after SDK review. No production content, new resources, remote preview upload, configuration change or deployment is authorized. The token, account ID and raw provider payloads must stay out of evidence.
+- **Live qualification.** Two synthetic requests passed after the SDK freeze. The Studio REST test validated structured output. An independent request reached the existing `default` Gateway. The deployed binding and binding-based Gateway integration still need qualification.
 - **Release gate.** R1-11 and the three timed trials require separate evidence. R1-09 and R1-17 are deferred. Neither is a prerequisite for shipping the rest. A passing control or a preview install cannot substitute for a live integration or an independent participant.
 
 ## Checks performed
@@ -29,7 +29,7 @@ The preview is a local package for trusted native EmDash extensions. Its version
 | R1-08 | Controlled | Checked required Gateway options, disabled cache and log requests, optional metadata allowlist and rejection of REST plus Gateway. No direct fallback or raw diagnostics. Effective Cloudflare policy requires R1-11. |
 | R1-09 | Deferred | No live HTML or image-processing test. No production Markdown action is supplied. |
 | R1-10 | Local | Replayed serialized synthetic enabled and disabled settings through prior → preview → SDK opt-in → prior. Compared 45 previous routes, nine built-ins, six default tools, theme fragments and settings. Seeded site tests cover public pages, site-specific panels and consent separately. No production CMS snapshot was used. |
-| R1-11 | Partial | See the live qualification record below. |
+| R1-11 | Partial | Studio REST and a standalone Gateway request passed. The live binding and SDK Gateway route remain open. See the live qualification record below. |
 | R1-12 | Controlled | Setup, test, activation, evidence expiry, failed replacement, stale revision, loss of access and disable/re-enable checked. Only the testing administrator can activate. |
 | R1-13 | Controlled | Editor sees schema metadata without model fixtures or review details. A portable test converter requires a separate grant and whole-input confirmation for interactive use. Legacy and SDK policies remain separate. |
 | R1-14 | Local | Installed the packaged FAQ plugin and writing extension separately. From each compiled admin, reviewed and displayed the controlled FAQ result in both clients with no MCP dependency. Checked browser imports and single dispatch. |
@@ -75,15 +75,17 @@ The root runner imports the Studio tests. Counts overlap. The browser launcher i
 
 ## Live Cloudflare qualification
 
-Only the metadata preflight has run. The server adapter received a successful catalog page and 12 successful schema responses. Coverage was partial by design. The bounded search is not a complete account inventory. Do not count these reads as inference. No inference has been attempted.
+On 26 December 2026, after the SDK review, two of the three authorized synthetic submissions went to `@cf/meta/llama-3.3-70b-instruct-fp8-fast`. Each client issued exactly one inference POST with no client retry. The earlier catalog preflight returned one page and 12 schemas. The Studio test repeated those bounded metadata reads. These reads do not count as inference. No CMS content, host approvals or credentials appear in the evidence.
 
-| Route | Authorized check | Required evidence |
+| Route | Result | Evidence and limits |
 | --- | --- | --- |
-| Direct REST | One reviewed synthetic model test from a disposable Studio instance | Validated `{ok:true}`, model, status, number of requests and sanitized outcome |
-| Real Worker binding | Existing callable test service only | Validated response from the deployed SDK through an actual binding. Neither test Worker exposed a usable binding during inspection. |
-| Existing `default` Gateway | Synthetic policy probe with no resource changes | Show route, options requested, response and what the evidence can actually prove. A standalone Gateway REST probe cannot certify Studio's binding-only Gateway path. |
+| Studio REST adapter · 13:55:34 UTC | Passed | A disposable Studio instance detected the connection, selected the model, reviewed and confirmed the fixed structured test. HTTP 200 in 805 ms. Studio validated `{ok:true}` in 811 ms including dispatch. Usage reported 60 input and 6 output tokens. The candidate became eligible for activation. No activation or write to site settings. Trace digest `9dc1bac51156`. |
+| Existing `default` Gateway · 13:55:41 UTC | Passed separately | A separate [Gateway REST request](https://developers.cloudflare.com/ai-gateway/usage/rest-api/) to `/ai/v1/chat/completions` with `cf-aig-gateway-id: default` returned HTTP 200 in 608 ms, the exact expected answer, Gateway trace headers and `cf-aig-cache-status: MISS`. Trace digest `1f6536d51e90`. |
+| Live Worker binding and SDK Gateway route | Unverified | Neither test Worker exposed a usable AI binding. No Worker upload, deployment or infrastructure change was authorized. The third submission was unused. Studio requires a binding with an existing non-default ID for its Gateway option. No live claim for either path. |
 
-The adapter requires a binding and a non-default ID for Gateway. The owner authorized a distinct policy probe of the existing `default` instance. The probe leaves the SDK restriction intact. The [Cloudflare REST API](https://developers.cloudflare.com/ai-gateway/usage/rest-api/) also accepts Gateway headers. The existing Gateway has caching, log collection, Logpush and multiple attempts configured. Apply [per-request retry controls](https://developers.cloudflare.com/ai-gateway/configuration/manage-gateway/), request cache bypass and disable logging for a synthetic probe. Do not change the Gateway. Never claim an absence of downstream exports from a successful response alone.
+The Gateway existed before the request. Authentication, cache, retries and logging settings matched before and after. The client requested [one attempt](https://developers.cloudflare.com/ai-gateway/configuration/request-handling/), [cache bypass](https://developers.cloudflare.com/ai-gateway/features/caching/) and [no log or payload collection](https://developers.cloudflare.com/ai-gateway/observability/logging/). A cache miss and a successful response cannot prove the number of billable backend attempts, storage behavior or the absence of downstream exports. The durations measure individual responses, excluding discovery. They do not measure onboarding.
+
+For a future R1-11 check, use a separately authorized test Worker running the reviewed SDK, first through the binding and then through a preconfigured named Gateway. Confirm request options and effective policy with the operator. Record only the date, model, route, status, validation outcome and sanitized trace.
 
 ## Independent trial protocol
 
