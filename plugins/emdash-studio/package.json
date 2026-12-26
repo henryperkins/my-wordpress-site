@@ -5,6 +5,14 @@
   "type": "module",
   "types": "./index.d.mts",
   "exports": {
+    "./testing": {
+      "types": "./testing.d.mts",
+      "default": "./testing.mjs"
+    },
+    "./sdk": {
+      "types": "./sdk.d.mts",
+      "default": "./sdk.mjs"
+    },
     ".": {
       "types": "./index.d.mts",
       "default": "./index.mjs"
@@ -18,6 +26,8 @@
     "*.mjs",
     "index.d.mts",
     "admin.d.mts",
+    "sdk.d.mts",
+    "testing.d.mts",
     "admin.jsx",
     "assistant.jsx",
     "brief-review.jsx",
