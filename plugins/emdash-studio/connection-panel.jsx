@@ -11,6 +11,9 @@ const services = {
 	schema: "Model schemas",
 };
 const remedies = {
+	"public-schema":
+		"Model discovery uses Cloudflare’s public model schemas. No prompt or credential is sent with that lookup.",
+	"configuration-invalid": "Select one transport and check host tuning.",
 	"binding-missing": "Add an AI binding to the Worker, deploy it, then recheck.",
 	"binding-incompatible": "Check that the host supplied a Workers AI binding with a run method.",
 	"rest-incomplete": "Set the account ID and API token on the server, then restart the host.",

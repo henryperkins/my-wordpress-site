@@ -106,10 +106,10 @@ export type ModelCatalog = {
 	completeness: "complete" | "partial" | "stale";
 };
 export type Usage = { inputTokens?: number; outputTokens?: number };
-export type RequestContext = { signal: AbortSignal; runId: string; ability: string };
+export type RequestContext = { signal: AbortSignal; runId: string; ability: string; extensionVersion?: string };
 
 export interface StudioProvider extends ServiceIdentity {
-	listModels(signal: AbortSignal): Promise<ModelCatalog>;
+	listModels(signal: AbortSignal, preferred?: readonly string[]): Promise<ModelCatalog>;
 	generateObject(
 		request: RequestContext & {
 			model: string;

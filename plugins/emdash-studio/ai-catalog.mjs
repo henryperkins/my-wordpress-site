@@ -114,6 +114,13 @@ function scope(key, ai) {
 	return state;
 }
 
+function ownProfile(ai, identity, profile) {
+	if (!matches(connection(ai), identity))
+		throw new AbilityError("The Workers AI connection changed. Request a fresh profile.", 409);
+	owners.set(profile, identity);
+	return profile;
+}
+
 export function assertCurrent(profile) {
 	if (profile?.retiresAt != null && Date.now() >= profile.retiresAt)
 		throw new AbilityError("This model has retired. Choose a current Workers AI text model.", 410);
@@ -224,7 +231,7 @@ export async function inspectModel(ai, catalog, name) {
 		throw new AbilityError("Choose a current Workers AI text model.");
 	const profile = await inspect(ai, row);
 	assertCurrent(profile);
-	return profile;
+	return ownProfile(ai, owners.get(catalog), profile);
 }
 
 export async function checkModel(ai, catalog, name, parameters) {
@@ -243,17 +250,20 @@ function validateProfile(model, parameters) {
 
 export async function requestProfile(ai, options) {
 	if (options.profile) {
+		const owner = owners.get(options.profile);
+		if (owner) ownProfile(ai, owner, options.profile);
 		assertCurrent(options.profile);
 		return options.profile;
 	}
+	const identity = connection(ai);
 	const listing = ai?.models && options.catalog ? await options.catalog(ai) : null;
 	const row = listing?.models.find((model) => model.name === options.model);
 	if (row) {
 		if (!["supported", "test"].includes(row.support))
 			throw new AbilityError("Choose a current Workers AI text model.");
-		return validateProfile(await inspect(ai, row), options.parameters);
+		return ownProfile(ai, identity, validateProfile(await inspect(ai, row), options.parameters));
 	}
 	const direct = await inspectUnlisted(ai, options.model, options.catalog);
-	if (direct) return validateProfile(direct, options.parameters);
+	if (direct) return ownProfile(ai, identity, validateProfile(direct, options.parameters));
 	return validateProfile(fallbackProfile(options.model, typeof ai?.schema === "function"), options.parameters);
 }

@@ -51,3 +51,30 @@ generate.review({ text: "test" });
 // @ts-expect-error Local operations have no external review.
 bindAbility<typeof count>("writing/count", { protocolVersion: 1, contractVersion: 1 });
 void result;
+
+import type { Ai } from "@cloudflare/workers-types";
+import { createWorkersAI } from "emdash-studio/cloudflare";
+import { createStudio } from "emdash-studio/platform";
+import { runProviderConformance, type ProviderCase } from "emdash-studio/testing";
+
+declare const env: { AI: Ai };
+const serviceInfo = { configRevision: "2026-r1", processingNotice: "Processed by Workers AI" };
+createStudio(
+	{},
+	{
+		extensions: [writing],
+		...createWorkersAI({
+			...serviceInfo,
+			binding: () => env.AI,
+			destinationId: "chosen-worker",
+			gateway: { id: "approved" },
+		}),
+	},
+);
+createWorkersAI({ ...serviceInfo, accountId: "account", apiToken: "secret" });
+// @ts-expect-error REST may never route to a Gateway.
+createWorkersAI({ ...serviceInfo, accountId: "account", apiToken: "secret", gateway: { id: "not-allowed" } });
+// @ts-expect-error Reject two transports.
+createWorkersAI({ ...serviceInfo, accountId: "account", apiToken: "secret", binding: env.AI });
+const scenario: ProviderCase = "wrong-profile";
+void [runProviderConformance, scenario];

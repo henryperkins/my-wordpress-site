@@ -15,7 +15,7 @@ const identity = z.object({
 	processingNotice: z.string().trim().min(1).max(2000),
 	effectiveOptions: parameters,
 });
-const modelSchema = z.object({
+export const modelSchema = z.object({
 	id: label,
 	label,
 	status: z.enum(["available", "unavailable", "retired"]),
@@ -44,6 +44,8 @@ export async function fingerprint(value) {
 const reasons = new Set([
 	"binding-missing",
 	"binding-incompatible",
+	"public-schema",
+	"configuration-invalid",
 	"rest-incomplete",
 	"gateway-required",
 	"gateway-invalid",
@@ -63,7 +65,7 @@ function inspect(service, hook) {
 		const result = hook();
 		if (result?.transport !== transport || !Array.isArray(result.services) || result.services.length > 8)
 			throw unavailable();
-		const allowed = new Set([id, "ai-gateway", "ai-search", "markdown"]);
+		const allowed = new Set([id, "ai-gateway", "ai-search", "markdown", "catalog", "schema"]);
 		const services = result.services.map(({ id, status, reason }) => {
 			if (!allowed.delete(id) || !statuses.has(status)) throw unavailable();
 			return { id, status, ...(reasons.has(reason) && { reason }) };
@@ -127,8 +129,8 @@ export async function checkSelection(choice, source, services, inherited) {
 	return model;
 }
 
-export async function readCatalog(provider, signal) {
-	const catalog = await provider.listModels(signal);
+export async function readCatalog(provider, signal, priorities = []) {
+	const catalog = await provider.listModels(signal, priorities);
 	if (
 		!["complete", "partial", "stale"].includes(catalog?.completeness) ||
 		!Array.isArray(catalog.models) ||

@@ -8,7 +8,7 @@ import {
 	checkSelection,
 	describe,
 	eligible,
-	expired,
+	modelSchema,
 	publicModel,
 	readCatalog,
 	selection,
@@ -44,9 +44,32 @@ const testRequest = mutation.extend({
 	reviewKey: z.string().length(64),
 });
 
+const digest = z.string().regex(/^[a-f0-9]{64}$/);
+const time = z.number().int().nonnegative();
+const choiceSchema = z.strictObject({
+	model: modelSchema,
+	key: digest,
+	actor: z.string().trim().min(1),
+	grant: z.uuid(),
+	at: time.optional(),
+	passed: z.boolean().optional(),
+});
+const savedState = z.strictObject({
+	enabled: z.boolean(),
+	source: digest.optional(),
+	active: choiceSchema.extend({ at: time, passed: z.literal(true) }).optional(),
+	candidate: choiceSchema.optional(),
+	lastTest: z.object({ model: z.string().max(200), at: time, passed: z.boolean() }).nullish(),
+});
+
 async function record(ctx) {
 	const entry = await ctx.settings.getVersioned(key);
-	return { revision: entry?.revision ?? null, value: entry?.value ?? { enabled: false } };
+	const stored = savedState.safeParse(entry ? entry.value : { enabled: false });
+	return {
+		revision: entry?.revision ?? null,
+		value: stored.success ? stored.data : { enabled: false },
+		invalid: !stored.success,
+	};
 }
 async function save(ctx, revision, value) {
 	const saved = await ctx.settings.compareAndSet(key, revision, value);
@@ -74,11 +97,11 @@ export function connectionManager(services, legacy) {
 	}
 
 	async function status(ctx) {
-		const { value, revision, service, enabled, ready, report, source, inherited } = await load(ctx);
+		const { value, revision, service, enabled, ready, report, source, inherited, invalid } = await load(ctx);
 		let active, candidate;
 		let state = !service
 			? "missing"
-			: !ready || (value.enabled && !enabled)
+			: invalid || !ready || (value.enabled && !enabled)
 				? "attention"
 				: enabled
 					? "enabled"
@@ -131,6 +154,7 @@ export function connectionManager(services, legacy) {
 				}
 			}
 			if (!matched) return;
+			if (next.lastTest?.model === choice.model.id) delete next.lastTest;
 			if ((await ctx.settings.compareAndSet(key, revision, next)).applied) return;
 		}
 		throw changed();
@@ -170,7 +194,17 @@ export function connectionManager(services, legacy) {
 		const { revision, source, inherited, value } = state;
 		let catalog;
 		try {
-			catalog = await bounded(ctx.request?.signal, 45000, (signal) => readCatalog(services.provider, signal));
+			const priorities = [
+				id,
+				value.active?.model.id,
+				value.candidate?.model.id,
+				inherited,
+				services.defaultModel,
+				...(services.allowedModels ?? []).slice(0, 8),
+			].filter(Boolean);
+			catalog = await bounded(ctx.request?.signal, 45000, (signal) =>
+				readCatalog(services.provider, signal, priorities),
+			);
 		} catch (error) {
 			throw providerError(error);
 		}
@@ -229,17 +263,38 @@ export function connectionManager(services, legacy) {
 			if (op === "review") return buildReview(ctx, testAbility, {}, candidate);
 			if (op === "test") {
 				let failure;
+				const start = Date.now();
+				const event = {
+					runId: crypto.randomUUID(),
+					mode: "test",
+					ability: testAbility.name,
+					extension: "studio",
+					version: testAbility.info.extensionVersion,
+					providerId: candidate.service.id,
+					model: candidate.model.id,
+				};
 				try {
 					const response = await dispatchModel(ctx, services, candidate, {
+						runId: event.runId,
 						ability: testAbility,
 						input: {},
 						surface: "settings",
 						review: ctx.input,
 					});
+					if (response.usage) event.usage = response.usage;
 					if (!testResult.safeParse(response.value).success) throw providerError({ code: "INVALID_OUTPUT" });
 				} catch (error) {
+					event.code = error instanceof StudioError ? error.code : "STUDIO_FAILED";
 					if (error.code === "REVIEW_CHANGED" || error.code === "MODEL_RETIRED") throw error;
 					failure = error;
+				} finally {
+					event.outcome = event.code ? "error" : "success";
+					event.elapsed = Date.now() - start;
+					try {
+						await services.onRun?.(event);
+					} catch {
+						/* Never repeat or change a test because reporting failed. */
+					}
 				}
 				const evidence = { at: Date.now(), passed: !failure };
 				await save(ctx, revision, {

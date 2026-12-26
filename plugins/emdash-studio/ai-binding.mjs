@@ -48,6 +48,11 @@ export async function publicSchema(name, request = fetch) {
 const origins = new WeakMap();
 export const bindingOrigin = (ai) => origins.get(ai) ?? ai;
 
+export function wrapBinding(binding, adapter) {
+	origins.set(adapter, bindingOrigin(binding));
+	return adapter;
+}
+
 export function nativeAI(binding, request = fetch) {
 	if (!binding?.models || typeof binding.schema === "function") return binding;
 	const adapter = {
@@ -70,6 +75,5 @@ export function nativeAI(binding, request = fetch) {
 			return publicSchema(name, request);
 		},
 	};
-	origins.set(adapter, binding);
-	return adapter;
+	return wrapBinding(binding, adapter);
 }

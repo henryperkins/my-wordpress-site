@@ -284,3 +284,56 @@ test("a transient provider error leaves the current verified profile active", as
 	await assert.rejects(f.call(post, input), { code: "TIMEOUT", status: 504 });
 	assert.equal((await f.status()).state, "active");
 });
+
+test("only sanitized synthetic outcomes are reported and malformed saved evidence fails closed", async () => {
+	const events = [];
+	const f = fixture({ onRun: (event) => events.push(event) });
+	await f.activate();
+	assert.equal(events.length, 1);
+	assert.equal(events[0].ability, "studio/model-test");
+	assert.equal(events[0].outcome, "success");
+	assert.equal(events[0].mode, "test");
+	assert.doesNotMatch(JSON.stringify(events), /Return a JSON|instructions|admin|executionProfile/);
+	const key = "sdk-model-v1";
+	const entry = JSON.parse(f.settings.entries.get(key));
+	delete entry.value.active.grant;
+	entry.value.lastTest.secret = "SECRET";
+	f.settings.entries.set(key, JSON.stringify(entry));
+	const status = await f.status();
+	assert.equal(status.activeModel, null);
+	assert.doesNotMatch(JSON.stringify(status), /SECRET/);
+	await assert.rejects(f.call(post, input));
+});
+
+test("test reporting cannot turn a rejected candidate into success or disclose provider failures", async () => {
+	const events = [];
+	const f = fixture({
+		provider: fake({
+			async generateObject() {
+				throw new Error("SECRET");
+			},
+		}),
+		onRun(event) {
+			events.push(event);
+			throw new Error("SECRET");
+		},
+	});
+	await assert.rejects(f.check(), { code: "PROVIDER_FAILED" });
+	assert.equal(events.length, 1);
+	assert.equal(events[0].outcome, "error");
+	assert.equal(events[0].code, "PROVIDER_FAILED");
+	assert.doesNotMatch(JSON.stringify(events), /SECRET|admin/);
+	assert.equal((await f.status()).canActivate, false);
+});
+
+test("a queued approval with an invalid stored timestamp or actor cannot authorize dispatch", async () => {
+	for (const change of [{ passed: false }, { actor: "" }, { at: null }, { grant: null }]) {
+		const f = fixture();
+		await f.activate();
+		const key = "sdk-model-v1";
+		const entry = JSON.parse(f.settings.entries.get(key));
+		Object.assign(entry.value.active, change);
+		f.settings.entries.set(key, JSON.stringify(entry));
+		await assert.rejects(f.call(post, input));
+	}
+});

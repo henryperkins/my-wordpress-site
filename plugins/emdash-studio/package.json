@@ -5,6 +5,10 @@
   "type": "module",
   "types": "./index.d.mts",
   "exports": {
+    "./cloudflare": {
+      "types": "./cloudflare.d.mts",
+      "default": "./cloudflare.mjs"
+    },
     "./platform/admin": {
       "types": "./platform-admin.d.mts",
       "default": "./platform-admin.jsx"
@@ -40,6 +44,7 @@
     "admin.d.mts",
     "sdk.d.mts",
     "testing.d.mts",
+    "cloudflare.d.mts",
     "platform-admin.d.mts",
     "platform-admin.jsx",
     "client.d.mts",

@@ -155,6 +155,7 @@ export async function dispatchModel(ctx, services, state, args) {
 		try {
 			response = await provider.generateObject({
 				...structuredClone(request),
+				extensionVersion: ability.info.extensionVersion,
 				signal,
 				runId,
 				ability: ability.name,
