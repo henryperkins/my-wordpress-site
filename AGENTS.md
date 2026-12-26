@@ -103,11 +103,26 @@ Tokens are in `src/styles/tokens.css` (`@layer base`). Override them in `src/sty
 
 ## Verification
 
-- For code changes, run `pnpm typecheck`, `pnpm test` (Node 24), and `pnpm build`. Run `pnpm test:browser` against a populated local instance for interface changes; `PLAYWRIGHT_BASE_URL` selects its URL (default `http://127.0.0.1:4332`). Enquiry tests intercept submissions. `pnpm deploy` publishes the Worker.
-- For dependency updates, also run `pnpm test:browser` against the production build (`pnpm build && pnpm preview --port 4333`). The dev server compiles component scripts on demand, so a build whose pages render without a body can pass every dev-server test.
-- For seed changes, also run `pnpm exec emdash seed seed/seed.json --validate` and check that every allowed block type has a renderer.
-- For interface changes, check the affected routes at desktop and mobile widths, light and night sections, keyboard focus, reduced motion and no-JavaScript behaviour. Preserve the skip link, labelled fields, ARIA state and legal print styles. Use local email simulation for form checks.
-- For documentation-only changes, check referenced paths, commands and `git diff --check`; a deployment is unnecessary.
+Match the checks to the change. A small edit doesn't wait for the whole browser suite.
+
+- **Every code change:** `pnpm typecheck` and `pnpm test` (Node 24).
+- **A change visitors or editors can see:** also the browser tests that cover it, in Chromium, for example `pnpm test:browser:seeded motion.spec.ts --project=chromium`. Look at the affected page once at desktop and phone width. Check night sections, keyboard focus, reduced motion, no-JavaScript behaviour or WebKit when the change touches them.
+- **Documentation only:** referenced paths, commands and `git diff --check`; a deployment is unnecessary.
+- **Seed changes:** also run `pnpm exec emdash seed seed/seed.json --validate` and check that every allowed block type has a renderer.
+- **Releases** (a push to `main`): nothing beyond the checks above. The deploy builds the site, loads its main pages and leaves production alone if one of them fails.
+- **Dependency, schema, enquiry, sign-in or caching changes:** also the whole browser suite in Chromium and WebKit. For dependency updates, run it against the production build (`pnpm build && pnpm preview --port 4333`). The dev server compiles component scripts on demand, so a build whose pages render without a body can pass every dev-server test.
+
+Always preserve the skip link, labelled fields, ARIA state and legal print styles. `pnpm test:browser` needs a populated local instance; `PLAYWRIGHT_BASE_URL` selects its URL (default `http://127.0.0.1:4332`). Enquiry tests intercept submissions. Use local email simulation for form checks. `pnpm deploy` publishes the Worker.
+
+### When to ask
+
+Make edits on a branch without asking first, and say what you changed. When `PRODUCT.md` already settles a fact, use it. Ask the owner only before you:
+
+- push to `main`, deploy, or change live content, menus or settings;
+- delete something that can't be restored, or spend money;
+- publish a price, claim or legal term that `PRODUCT.md` doesn't support.
+
+Put every open question in one message, and carry on with whatever doesn't depend on the answer.
 
 ## What not to do
 

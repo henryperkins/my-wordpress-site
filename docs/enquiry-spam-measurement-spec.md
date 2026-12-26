@@ -2,6 +2,8 @@
 
 **Codex implementation specification · 18 December 2026**
 
+**Released on 18 December 2026** in `9fe3112`. The instructions below not to push, deploy or enable anything applied only to that work.
+
 This specification records the incident and design. It does not authorize a deployment, a live CMS edit, an inbox change, a provider change, or any change to production data by itself. The reviewed checkout was `836fec1` (18 December 2026); treat the deployed Worker, EmDash database, published CMS revisions and dashboard settings as separate facts to verify before any release. Implementation and local verification are complete on branch `enquiry-spam-guard`, with the read-only preflight findings and owner-approved release gates recorded below. Do not apply `seed/seed.json` to a populated site.
 
 ## 1. Evidence reviewed

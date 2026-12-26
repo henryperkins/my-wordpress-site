@@ -71,9 +71,9 @@ The production Worker checks for pending migrations at startup. Set `CLOUDFLARE_
 
 ### Checked release
 
-Pushing or merging to `main` starts Workers Builds. Obtain approval for the exact tested revision, any live settings changes and the recovery plan before promotion. Use one checked workflow. An automatic release already runs the deploy command.
+Pushing or merging to `main` releases the site. Workers Builds runs the deploy command, so don't run it by hand as well. [AGENTS.md](AGENTS.md#verification) lists the checks for each kind of change.
 
-The Cloudflare release runs `astro build` and [the checked deployment script](scripts/deploy-checked.mjs). It uploads without traffic, checks six complete responses on the version preview URL, switches traffic and finally applies triggers. An error after the switch can leave the new version serving. Check the actual Worker version, traffic, custom domains, routes and cron after every attempt. A Worker rollback leaves CMS content, D1, R2 and theme choices in place.
+The Cloudflare release runs `astro build` and [the checked deployment script](scripts/deploy-checked.mjs). It uploads without traffic, checks six complete responses on the version preview URL, switches traffic and finally applies triggers. A successful build means all of that worked. If a build fails, check which Worker version is serving, because an error after the switch can leave the new one live. A Worker rollback leaves CMS content, D1, R2 and theme choices in place.
 
 The read-only command `node scripts/deploy-checked.mjs --check http://127.0.0.1:4337` checks an already running local preview. It expects the current home, blog, search, legal and 404 templates, a published blog entry in the listing and feed, and at least one result for “hosting”. Review those expectations if the public content or template structure changes. Running the script without arguments can promote production. The static private-review package simulates deliveries and must stay separate from the CMS build.
 
