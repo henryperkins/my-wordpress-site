@@ -3473,3 +3473,25 @@ test("the Playground runs its sample tools and workflow without calling a model"
 	await button("Run mock").click();
 	await expect(studio.getByText("9 source words · 2 FAQs · 4 answer words")).toBeVisible();
 });
+
+test("every Model Studio tab is in reach on a phone and underlined when selected", async ({ page }) => {
+	const { studio } = await openStudio(page);
+	await page.setViewportSize({ width: 390, height: 844 });
+	const row = studio.locator(".ms-tabs");
+	const tabs = row.getByRole("tab");
+	await expect(tabs).toHaveCount(7);
+	// Check before clicking: Playwright scrolls to a clipped tab, which a visitor cannot do.
+	for (const tab of await tabs.all()) await expect(tab).toBeInViewport({ ratio: 0.5 });
+
+	const underline = row.locator('> [role="presentation"]');
+	for (const name of ["Settings", "Theme"]) {
+		const tab = row.getByRole("tab", { name, exact: true });
+		await tab.click();
+		await expect
+			.poll(async () => {
+				const [a, b] = [(await tab.boundingBox())!, (await underline.boundingBox())!];
+				return Math.hypot(a.x - b.x, a.y + a.height - b.y);
+			})
+			.toBeLessThan(1);
+	}
+});

@@ -828,10 +828,19 @@
 		gap: 2px;
 	}
 }
-@container (max-width: 640px) {
+/* Show every line of tabs, each with its own underline. Kumo sizes the list for a single line. */
+@container (max-width: 860px) {
 	.ms-studio .ms-tabs {
 		flex-wrap: wrap;
-		row-gap: 2px;
+		justify-content: flex-start;
+		gap: 2px 8px;
+		height: auto;
+		padding-bottom: 2px;
+		overflow: visible;
+	}
+	.ms-studio .ms-tabs > [role="presentation"] {
+		top: calc(var(--active-tab-top) + var(--active-tab-height));
+		bottom: auto;
 	}
 }
 
