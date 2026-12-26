@@ -106,3 +106,12 @@ test("R1 review is required, and a replayable digest alone cannot guard a workfl
 	for (let i = 0; i < 2; i++) await dispatchModel(ctx, services, state, { ...args, review });
 	assert.equal(dispatched, 2);
 });
+test("a rejected asynchronous inspector is contained without logging its error", async () => {
+	const result = inspectInfrastructure({
+		async inspectWorkflows() {
+			throw Error("private diagnostic fixture");
+		},
+	});
+	assert.deepEqual(result, { status: "unknown" });
+	await new Promise((resolve) => setImmediate(resolve));
+});

@@ -10,7 +10,7 @@ The decision here concerns local technical feasibility only. Release qualificati
 
 | Decision | Observed locally | What still needs qualification |
 | --- | --- | --- |
-| One start per review | Competing confirmations with a substituted request ID lost. Matching retries returned the same run, including after acknowledgement loss and content deletion. | Authenticated private routes, real duplicate HTTP delivery and instance creation recovery. |
+| One start per review | A substituted request ID failed. Matching retries returned the same run after acknowledgement loss or content deletion. | Authenticated private routes, real duplicate HTTP delivery and instance creation recovery. |
 | Fresh authority | EmDash resolved a current actor, activation and scoped settings. Candidate selection survived. A new active grant, demotion, guard refusal, replaced binding, configuration change, quota timeout or policy change blocked a send. | Host enable, disable and reactivation lifecycle, authenticated reviewed execution and independent environments. |
 | Exact limits | Two synthetic calls used the same approved profile. The second consumed the first result. The two debits were 640 and 384, totaling 1,024 requested output tokens. Simulated counter loss stopped the second call. Both token field formats passed adapter tests. | The real direct binding, deployed profile compatibility and single upstream attempt. No monetary guarantee. |
 | Failure accounting | The run ledger distinguished all five transport cases. A refusal or truncation kept measured usage, including zero. A model retirement invalidated the current synthetic approval. | Deployed error envelopes, provider-reported usage and incident reconciliation. |
@@ -32,7 +32,7 @@ pnpm build
 git diff --check 8f2311d..HEAD
 ```
 
-The foundation suite passed **41 of 41**. The separate Studio suite passed **238 of 238**. The repository passed **413 of 413**, typecheck with zero diagnostics, the build and the whitespace check. The suites use separate test selections. Vite repeated the pre-existing warning about minified chunks above 500 kB.
+The foundation suite passed **51 of 51**. The separate Studio suite passed **238 of 238**. The repository passed **413 of 413**, typecheck with zero diagnostics, the build and the whitespace check. The suites use separate test selections. Vite repeated the pre-existing warning about minified chunks above 500 kB.
 
 ## Review findings and disposition
 
@@ -79,7 +79,7 @@ One local sample per configuration. Nearest-rank timings include the local Node-
 
 ## Foundation store under contention
 
-The second probe uses the foundation store and its conditional SQL. Each scenario ran three rounds. Per active client it loaded a prepared run, raced two claims, committed intent, rechecked ownership and persisted one synthetic result. Two summary polls ran concurrently, one on the active run and one on an existing terminal result. Each round also swept an expired result. Fixture insertion and verification are outside the timer.
+The second probe uses the foundation store and its conditional SQL at `d8e72cf`. Each scenario ran three rounds. Per active client it loaded a prepared run, raced two claims, committed intent, rechecked ownership and persisted one synthetic result. Two summary polls ran concurrently, one on the active run and one on an existing terminal result. Each round also swept an expired result. Fixture insertion and verification are outside the timer.
 
 **369 committed transitions, 369 rejected duplicate claims, 738 summary polls, 27 expired rows removed.** Every final cursor, reservation and saved value matched. No lost updates, unexpected conflicts, errors or expired backlog. The query plans used the expiry index and the unique run ID index. The probe measured storage operations alone. Provider call counts come from the separate executor tests.
 
@@ -97,7 +97,24 @@ The second probe uses the foundation store and its conditional SQL. Each scenari
 
 Latencies are nearest-rank p50 / p95. KiB is the retained size for polling and cleanup. The active snapshot starts at 4, 128 or 447 KiB to reserve 64 KiB for output and 1 KiB for metadata in the largest case. Values were bound through prepared statements. The measurements include local process communication. The reported CPU is aggregate Node process time for each scenario. Row counts are emulator metadata. The probe uses the same unique-key reads with `all()` to collect those counters.
 
-At 32 clients and 512 KiB retained, p95 for the full sequence was 5.68 seconds and summary p95 was 1.31 seconds in the recorded run. One earlier sample reached 5.28 seconds for the same sequence. There were only three sweep samples per scenario. This is insufficient for a production capacity estimate. Measure actual Worker CPU, deployed database queueing, storage costs and end-to-end latency before choosing polling defaults or claiming plan compatibility.
+At 32 clients and 512 KiB retained, p95 for the full sequence was 5.68 seconds and summary p95 was 1.31 seconds in the recorded run. One earlier sample reached 5.28 seconds for the same sequence. There were only three sweep samples per scenario. The final suite repeated the two-client 512 KiB smoke check after the review changes. These samples are insufficient for a production capacity estimate. Measure actual Worker CPU, deployed database queueing, storage costs and end-to-end latency before choosing polling defaults or claiming plan compatibility.
+
+## Independent review and follow-up
+
+At `2a03749` an independent reviewer ran all 41 initial checks and found cases outside that suite. The implementation pass reproduced each issue before correcting it. Ten additional regression tests passed in the final 51-test suite. The reviewer did not rerun the fixes, the full performance matrix or the repository suites.
+
+| Concern | What the new local checks establish |
+| --- | --- |
+| Stale preparation | A late mapper result cannot move to the next position. The expected run, cursor and revision must match. The fixed two-step plan checks the admitted input and prior committed result at preparation and dispatch. |
+| Serialized body | Both token field formats reject hidden serialization hooks, accessors and changes to nested data. Compare against the original wire body and freeze the verified request for the single call. |
+| Destination | A replacement binding before dispatch or during quota cannot inherit the grant. Check the adapter’s binding, method, destination, version and revision. On cold hosts, operators must still declare changes to the logical destination. |
+| Retirement | A complete 410 with usage remains a received failure even when EmDash revocation fails. The run records pending cleanup. D1 blocks the exact grant. Losing the active generation before recording the retirement prevents the old executor from revoking the current grant. |
+| Wake isolation | A local Workflow entered a wait. The harness simulated the reviewed result commit in D1. A preview generation, wrong owner and wrong step emitted no event. One authorized, content-free event resumed the instance, which read the committed cursor. The test observes the local checkpoint because Miniflare can report `running` during the wait. |
+| Passive inspection | A rejected asynchronous inspector produced `unknown` without an unhandled rejection or exposing its private diagnostic. |
+| Wire limits | Both identifiers must be UUIDs. The compact confirmation must fit before admission. An 81,920-byte normalized input passed with its metadata. An oversized request ID, wrapper or unexpected confirmation field failed. |
+| Current owner | Disabling the EmDash owner between review and confirmation prevented creation of a pinned run. Each later protected action requires another fresh read. |
+
+This is a local demonstration of the contracts. The recording binding uses a trusted synthetic adapter. A live service may still charge an in-flight call. Separate databases do not provide a shared transaction. A revocation that arrives after the final successful authority check cannot recall that request. The production host needs reconciliation for pending revocations and independent monitoring of its activation and maintenance state.
 
 ## Qualification still required
 

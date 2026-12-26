@@ -6,6 +6,7 @@ import { fake, model, modelName, writing } from "../../plugins/emdash-studio/tes
 import { disposableSite } from "./local-site.mjs";
 import { localRuns, draft, now, startOne } from "./local-runs.mjs";
 import { requestFor } from "./local-model.mjs";
+import { bindDirect } from "./provider.mjs";
 import { readExecution } from "./authority.mjs";
 import { createStore } from "./store.mjs";
 import { createJob, dispatchStep } from "./dispatch.mjs";
@@ -63,10 +64,13 @@ async function fixture(t, worker) {
 			},
 		},
 	};
+	const recorder = host.binding;
+	host.binding = Object.freeze({ run: (...args) => recorder.run(...args) });
+	bindDirect(provider, host.binding);
 	async function admit() {
 		const job = await createJob(owner, draft.input, host);
-		const runId = await startOne(store, job, owner);
-		assert(await store.prepare(runId, job.input, time));
+		const runId = await startOne(store, job, owner, (user, input) => createJob(user, input, host));
+		assert(await store.prepare(runId, job.input, time, await store.summary(owner, runId, time)));
 		return { runId, cursor: 0 };
 	}
 	return {
@@ -78,6 +82,7 @@ async function fixture(t, worker) {
 		admit,
 		calls,
 		quotas,
+		recorder,
 		advance(ms) {
 			time += ms;
 		},
@@ -108,7 +113,7 @@ test("one claim per step, no authority from a cached checkpoint, two exact limit
 	assert.equal(calls[0].body.max_tokens, 640);
 	assert.match(JSON.stringify(calls[0].body.messages), /Synthetic museum/);
 	assert.doesNotMatch(JSON.stringify(calls[0]), /forged/);
-	await store.prepare(ref.runId, first.payload.history[0].value, now);
+	assert(await store.prepare(ref.runId, first.payload.history[0].value, now, first));
 	await dispatchStep(forged, host);
 	assert.equal(calls.length, 1);
 	const result = await dispatchStep({ ...ref, cursor: 1 }, host);
@@ -141,7 +146,8 @@ test("lost counters cannot restore allowance after a committed result", async (t
 	const { host, admit, runtime, store, calls } = await fixture(t);
 	const ref = await admit();
 	await dispatchStep(ref, host);
-	await store.prepare(ref.runId, draft.input, now);
+	const saved = await store.read(ref.runId, now);
+	assert(await store.prepare(ref.runId, saved.payload.history[0].value, now, saved));
 	await runtime.db
 		.prepare("UPDATE runs SET reservedTokens=0, reservedCalls=0 WHERE runId=?")
 		.bind(ref.runId)
@@ -254,7 +260,7 @@ test("a late quota approval, changed binding or configuration cannot send", asyn
 	}
 });
 test("cancellation before intent fences the claim, after intent blocks further steps", async (t) => {
-	const { host, owner, store, admit, calls } = await fixture(t);
+	const { host, owner, store, admit, calls, recorder } = await fixture(t);
 	const before = await admit();
 	const quota = host.quota;
 	host.quota = async () => {
@@ -276,8 +282,8 @@ test("cancellation before intent fences the claim, after intent blocks further s
 	assert.equal(calls.length, 0);
 	host.store = store;
 	const during = await admit();
-	const send = host.binding.run;
-	host.binding.run = async (...args) => {
+	const send = recorder.run;
+	recorder.run = async (...args) => {
 		const response = await send(...args);
 		await store.cancel(owner, during.runId, now);
 		return response;
@@ -326,7 +332,7 @@ test("dropped acknowledgements never authorize another send", async (t) => {
 	}
 });
 test("the ledger distinguishes transport failure, refusal, incomplete and invalid output", async (t) => {
-	const { host, store, admit } = await fixture(t);
+	const { host, store, admit, recorder } = await fixture(t);
 	const usage = { prompt_tokens: 0, completion_tokens: 2 };
 	for (const [reply, code, delivery, reportsUsage = false] of [
 		[
@@ -345,7 +351,7 @@ test("the ledger distinguishes transport failure, refusal, incomplete and invali
 	]) {
 		const ref = await admit();
 		let attempts = 0;
-		host.binding.run = () => {
+		recorder.run = () => {
 			attempts++;
 			return reply();
 		};
@@ -443,4 +449,97 @@ test("local Workflows restart at dispatch reuses earlier data and cannot resend 
 	assert.equal(fx.calls.length, 1);
 	assert.equal(fx.quotas.length, 1);
 	assert.equal((await fx.store.read(ref.runId, host.now())).reservedTokens, 640);
+});
+test("a delayed preparation cannot assign an old value to the next step", async (t) => {
+	const { host, store, admit, calls } = await fixture(t);
+	const ref = await admit();
+	const previous = await store.read(ref.runId, now);
+	assert.equal((await dispatchStep(ref, host)).state, "running");
+	const current = await store.read(ref.runId, now);
+	const expected = current.payload.history[0].value;
+	assert.equal(await store.prepare(ref.runId, draft.input, now, previous), false);
+	assert.equal(await store.prepare(ref.runId, expected, now, previous), false);
+	assert.equal(await store.prepare(ref.runId, draft.input, now, current), false);
+	assert.equal(await store.prepare(ref.runId, { text: "different" }, now, current), false);
+	assert.equal(
+		await store.prepare(ref.runId, expected, now, { ...current, revision: current.revision - 1 }),
+		false,
+	);
+	assert.equal(await store.prepare(ref.runId, expected, now, current), true);
+	assert.equal((await dispatchStep({ ...ref, cursor: 1 }, host)).state, "succeeded");
+	assert.equal(calls.length, 2);
+	assert.match(JSON.stringify(calls[1].body.messages), /result 1/);
+});
+test("a replacement binding before dispatch cannot inherit an earlier approval", async (t) => {
+	const { host, admit, calls, quotas, store } = await fixture(t);
+	const ref = await admit();
+	let sent = 0;
+	host.binding = {
+		run() {
+			sent++;
+			return { response: { text: "wrong destination" } };
+		},
+	};
+	const status = await dispatchStep(ref, host);
+	assert.equal(sent, 0);
+	assert.equal(calls.length + quotas.length, 0);
+	assert.equal(status.state, "failed");
+	assert.equal((await store.read(ref.runId, now)).reservedCalls, 0);
+});
+test("retirement survives failed cleanup and blocks reuse of the same grant", async (t) => {
+	const { host, admit, store, recorder } = await fixture(t);
+	const ref = await admit(),
+		another = await admit();
+	let sent = 0;
+	recorder.run = () => {
+		sent++;
+		return Response.json({ usage: { prompt_tokens: 7, completion_tokens: 0 } }, { status: 410 });
+	};
+	const read = host.resolve;
+	host.resolve = async (id) => ({
+		...(await read(id)),
+		revoke: async () => {
+			throw Error("sensitive cleanup error");
+		},
+	});
+	await dispatchStep(ref, host);
+	const row = await store.read(ref.runId, now);
+	const [entry] = row.payload.history;
+	assert.equal(entry.delivery, "responded");
+	assert.equal(entry.error.code, "MODEL_RETIRED");
+	assert.deepEqual(entry.usage, { inputTokens: 7, outputTokens: 0 });
+	assert.equal(entry.revocation, "pending");
+	assert.doesNotMatch(JSON.stringify(entry), /sensitive/);
+	assert.equal(row.state, "failed");
+	host.resolve = read;
+	assert.equal((await dispatchStep(another, host)).state, "failed");
+	await assert.rejects(admit);
+	assert.equal(sent, 1);
+});
+test("an owner disabled after review cannot create a run at confirmation", async (t) => {
+	const { host, store, site, owner, runtime, calls } = await fixture(t);
+	const job = await createJob(owner, draft.input, host);
+	const receipt = await store.review(owner, crypto.randomUUID(), job, now);
+	await site.auth.updateUser(owner, { disabled: true });
+	await assert.rejects(() =>
+		store.start(owner, { ...receipt, confirmed: true }, job, now, () => createJob(owner, draft.input, host)),
+	);
+	assert.equal(
+		await runtime.db.prepare("SELECT count(*) AS n FROM runs WHERE runId IS NOT NULL").first("n"),
+		0,
+	);
+	assert.equal(calls.length, 0);
+});
+test("a retirement reply after cutover cannot revoke the new generation's grant", async (t) => {
+	const { host, admit, site, runtime, recorder, owner } = await fixture(t);
+	const ref = await admit();
+	const before = await readExecution(site.db, owner, site.services);
+	recorder.run = async () => {
+		await runtime.db.prepare("UPDATE controls SET generation='next'").run();
+		return new Response("", { status: 410 });
+	};
+	await dispatchStep(ref, host);
+	const current = await readExecution(site.db, owner, site.services);
+	assert.equal(current.grantKey, before.grantKey);
+	assert.equal(await host.store.blocked(before.grantKey), false);
 });

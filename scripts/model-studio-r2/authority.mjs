@@ -3,6 +3,7 @@ import { createKyselyAdapter } from "@emdash-cms/auth/adapters/kysely";
 import { createSettingsAccess, OptionsRepository } from "emdash";
 import { connectionManager } from "../../plugins/emdash-studio/connections.mjs";
 import { fingerprint } from "../../plugins/emdash-studio/model-policy.mjs";
+import { targetOf } from "./provider.mjs";
 import { requireActor } from "../../plugins/emdash-studio/sdk-runtime.mjs";
 
 export async function resolveAuthority(db, ownerId, services) {
@@ -28,12 +29,18 @@ export async function readExecution(db, ownerId, services) {
 		settings,
 	});
 	const grantKey = await fingerprint({ source, grant: choice.grant, selection: choice.key });
-	return { actor, source, grantKey, model, service, revoke };
+	return { actor, source, grantKey, model, service, revoke, target: targetOf(services.provider) };
 }
 
 export function inspectInfrastructure(services) {
 	try {
-		const status = services.inspectWorkflows?.()?.status;
+		const result = services.inspectWorkflows?.();
+		if (typeof result?.then === "function") {
+			// Match R1 synchronous inspection. Consume errors without recording their text.
+			void Promise.resolve(result).catch(() => {});
+			return { status: "unknown" };
+		}
+		const status = result?.status;
 		return {
 			status: ["detected", "missing", "incomplete", "unsupported"].includes(status) ? status : "unknown",
 		};

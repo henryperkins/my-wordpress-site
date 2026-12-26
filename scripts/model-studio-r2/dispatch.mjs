@@ -5,6 +5,7 @@ import { canonical } from "../../plugins/emdash-studio/json.mjs";
 import { expired, fingerprint } from "../../plugins/emdash-studio/model-policy.mjs";
 import { checkOutput, prepare } from "../../plugins/emdash-studio/sdk-runtime.mjs";
 import { prepareBounded, verifyBounded, sendOnce } from "./provider.mjs";
+import { matchesMapping } from "./store.mjs";
 
 function requireAllowed(condition) {
 	if (!condition) throw Error("Denied");
@@ -32,11 +33,13 @@ function request({ model, service }, { ability, policy }, input) {
 }
 async function materialize(state, input, host) {
 	const { ability, policy } = host;
+	requireAllowed(!(await host.store.blocked(state.grantKey)));
 	requireAllowed(
 		policy.enabled === true &&
 			policy.noRetries === true &&
 			policy.revision &&
 			policy.serviceId === state.service.id &&
+			state.target?.matches(state.service, host.binding) &&
 			!state.service.effectiveOptions.gatewayRequired &&
 			policy.workflow === host.plan.workflow &&
 			policy.version === host.plan.version &&
@@ -53,6 +56,7 @@ async function materialize(state, input, host) {
 	const pin = await fingerprint({
 		policy,
 		source: state.source,
+		target: state.target.key,
 		grantKey: state.grantKey,
 		ability: ability.info,
 		instructions: ability.instructions,
@@ -76,6 +80,7 @@ export async function createJob(owner, input, host) {
 
 async function authorize(row, host) {
 	const { draft, prepared } = row.payload;
+	requireAllowed(matchesMapping(row, prepared.input));
 	const state = await host.resolve(row.owner);
 	requireAllowed(state.actor.id === row.owner);
 	const current = await materialize(state, draft.input, host);
@@ -143,6 +148,7 @@ export async function dispatchStep({ runId, cursor }, host) {
 	if (row.state !== "ready_to_send") return status(row);
 	const { limit, input } = row.payload.prepared;
 	let claim,
+		retirement,
 		invoking = false,
 		writingIntent = false;
 	async function execute(signal) {
@@ -175,15 +181,22 @@ export async function dispatchStep({ runId, cursor }, host) {
 		verifyBounded(call, limit);
 		invoking = true;
 		const outcome = await sendOnce(call, signal, binding);
-		if (outcome.error?.code === "MODEL_RETIRED") await active.revoke();
-		return validate(host.ability, outcome);
+		if (outcome.error?.code !== "MODEL_RETIRED") return validate(host.ability, outcome);
+		// Capture the known delivery and counters before touching either database.
+		// A failure of the separate R1 grant cleanup cannot change a received reply.
+		retirement = { ...outcome, revocation: "pending" };
+		// A cutover removes the old executor's right to affect EmDash settings.
+		if (!(await store.blockGrant(active.grantKey))) return retirement;
+		await active.revoke();
+		return { ...outcome, revocation: "complete" };
 	}
 	let outcome;
 	try {
 		outcome = await bounded(undefined, 45000, execute);
 	} catch (error) {
 		const code = error?.code === "TIMEOUT" ? "TIMEOUT" : "POLICY_DENIED";
-		if (!claim) await store.failReady(row, now());
+		if (retirement) outcome = retirement;
+		else if (!claim) await store.failReady(row, now());
 		else if (invoking) outcome = { delivery: "unknown", error: { code } };
 		else if (!writingIntent) outcome = denied(code);
 	}

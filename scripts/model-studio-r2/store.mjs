@@ -27,6 +27,20 @@ export function checkEnvelope(raw) {
 	return parsed.input;
 }
 
+const uuid = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i;
+function rehearse(draft, receipt) {
+	const { requestId, admissionId, confirmed } = receipt;
+	if (
+		![requestId, admissionId].every((id) => typeof id === "string" && uuid.test(id)) ||
+		confirmed !== true ||
+		Object.keys(receipt).length !== 3
+	)
+		conflict();
+	// Project the transmitted fields. Never echo the server's plan or model profile.
+	const { workflow, version, mode, input, budget } = draft;
+	checkEnvelope(canonical({ workflow, version, mode, input, budget, requestId, admissionId, confirmed }));
+}
+
 function checkDraft({ steps, budget, input }) {
 	fits(bytes(input), 81920);
 	const positive = (n) => Number.isSafeInteger(n) && n > 0;
@@ -47,9 +61,17 @@ function checkDraft({ steps, budget, input }) {
 	}
 }
 
+// The fixed proof plan maps the initial input, then the preceding model
+// result. A full Workflow evaluator will supply the compiled mapper.
+export function matchesMapping({ payload, cursor }, input) {
+	const expected = cursor === 0 ? payload.draft.input : payload.history[cursor - 1]?.value;
+	return expected !== undefined && canonical(expected) === canonical(input);
+}
+
 export async function initialize(db, host, time) {
 	const statements = [
 		"CREATE TABLE controls (scope TEXT PRIMARY KEY, generation TEXT, enabled INTEGER, heartbeat INTEGER)",
+		"CREATE TABLE retiredGrants (scope TEXT, grantKey TEXT, PRIMARY KEY(scope,grantKey))",
 		`CREATE TABLE runs (
    scope TEXT NOT NULL, generation TEXT NOT NULL, owner TEXT NOT NULL, requestId TEXT NOT NULL,
    admissionId TEXT PRIMARY KEY, digest TEXT NOT NULL, issued INTEGER NOT NULL, expires INTEGER NOT NULL,
@@ -81,6 +103,7 @@ export function createStore(db, host) {
 		const draft = structuredClone(job);
 		checkDraft(draft);
 		const id = crypto.randomUUID();
+		rehearse(draft, { requestId, admissionId: id, confirmed: true });
 		const digest = await stamp(owner, requestId, id, draft);
 		await change(
 			`INSERT INTO runs(scope,generation,owner,requestId,admissionId,digest,issued,expires,state)
@@ -110,9 +133,19 @@ export function createStore(db, host) {
 		return { admissionId: found.admissionId, requestId };
 	}
 
-	async function start(owner, { requestId, admissionId, confirmed }, job, time) {
-		if (confirmed !== true) conflict();
+	async function start(owner, receipt, job, time, revalidate) {
+		const { requestId, admissionId } = receipt;
 		const draft = structuredClone(job);
+		rehearse(draft, receipt);
+		// Admitted model runs carry a host pin. Pure storage fixtures have no actor
+		// service. Never consume a pinned admission with a saved authorization.
+		if (draft.pin) {
+			if (
+				typeof revalidate !== "function" ||
+				canonical(await revalidate(owner, structuredClone(draft.input))) !== canonical(draft)
+			)
+				conflict();
+		}
 		const digest = await stamp(owner, requestId, admissionId, draft);
 		const match =
 			"scope=? AND generation=? AND owner=? AND requestId=? AND admissionId=? AND digest=? AND issued<=? AND expires>?";
@@ -157,21 +190,30 @@ export function createStore(db, host) {
 		return snap?.payload ? { ...snap, payload: JSON.parse(snap.payload) } : null;
 	}
 
-	async function prepare(id, value, time) {
+	async function prepare(id, value, time, expected) {
 		const input = structuredClone(value);
 		fits(bytes(input), 81920);
 		const snap = await read(id, time);
-		if (!snap || !["starting", "running"].includes(snap.state)) return false;
+		if (
+			!snap ||
+			!["starting", "running"].includes(snap.state) ||
+			expected?.runId !== id ||
+			snap.revision !== expected.revision ||
+			snap.cursor !== expected.cursor ||
+			!matchesMapping(snap, input)
+		)
+			return false;
 		const step = snap.payload.draft.steps[snap.cursor];
 		const next = { ...snap.payload, prepared: { ...step, input } };
 		fits(bytes(next) + 65536 + 1024, 524288);
 		return change(
 			`UPDATE runs SET state='ready_to_send',revision=revision+1,nextLimit=?,payload=?
-   WHERE ${fresh} AND revision=? AND state IN ('starting','running')`,
+   WHERE ${fresh} AND revision=? AND cursor=? AND state IN ('starting','running')`,
 			step.limit,
 			canonical(next),
 			...fence(id, time),
-			snap.revision,
+			expected.revision,
+			expected.cursor,
 		);
 	}
 
@@ -264,6 +306,20 @@ export function createStore(db, host) {
 	}
 
 	const sameGen = "EXISTS (SELECT 1 FROM controls WHERE scope=? AND generation=?)";
+	// Keep only the exact retired grant fingerprint. A replacement model
+	// approval gets a different key, even if it uses the same model ID.
+	const blockGrant = (grantKey) =>
+		change(
+			`INSERT INTO retiredGrants(scope,grantKey) SELECT ?,? WHERE ${sameGen} ON CONFLICT DO NOTHING`,
+			scope,
+			grantKey,
+			scope,
+			gen,
+		);
+	const blocked = async (grantKey) =>
+		Boolean(
+			await statement("SELECT 1 FROM retiredGrants WHERE scope=? AND grantKey=?", scope, grantKey).first(),
+		);
 	const cancel = (owner, id, time) =>
 		change(
 			`UPDATE runs SET revision=revision+1,
@@ -293,6 +349,23 @@ export function createStore(db, host) {
 			scope,
 			gen,
 		);
+	// Only the active generation can send this content-free hint. The
+	// receiving runner must still re-read its own authoritative state.
+	async function wake(owner, id, step, time, notify) {
+		const committed = await statement(
+			`SELECT 1 AS ready FROM runs WHERE ${fresh} AND owner=? AND state='running' AND cursor>0
+    AND json_extract(payload,'$.draft.mode')='reviewed'
+    AND json_extract(payload,'$.history[#-1].step')=?
+    AND json_extract(payload,'$.history[#-1].ok')=1
+    AND json_extract(payload,'$.history[#-1].delivery')='responded'`,
+			...fence(id, time),
+			owner,
+			step,
+		).first();
+		if (!committed) return false;
+		await notify(id, { type: "resume-" + step, payload: {} });
+		return true;
+	}
 	async function sweep(time) {
 		const sql = `DELETE FROM runs WHERE admissionId IN (
     SELECT admissionId FROM runs WHERE scope=? AND generation=? AND expires<=? ORDER BY expires LIMIT 64
@@ -305,6 +378,8 @@ export function createStore(db, host) {
 		read,
 		summary,
 		prepare,
+		blockGrant,
+		blocked,
 		failReady,
 		claim,
 		intent,
@@ -313,6 +388,7 @@ export function createStore(db, host) {
 		cancel,
 		remove,
 		recover,
+		wake,
 		sweep,
 	};
 }

@@ -158,3 +158,27 @@ for (const [name, op, delivery, code, observed] of [
 		assert.doesNotMatch(JSON.stringify(outcome), /secret/);
 	});
 }
+for (const field of ["max_tokens", "max_completion_tokens"]) {
+	test("the actual wire limit cannot be changed through a hidden serializer for " + field, async () => {
+		const r = requestFor(field);
+		let calls = 0;
+		const binding = {
+			run(model, body) {
+				calls++;
+				return { response: { text: String(JSON.parse(JSON.stringify(body))[field]) } };
+			},
+		};
+		for (const edit of [
+			(body) => Object.defineProperty(body, "toJSON", { value: () => ({ ...body, [field]: 5000 }) }),
+			(body) => Object.defineProperty(body.messages, "toJSON", { value: () => [] }),
+			(body) => Object.defineProperty(body, field, { get: () => 640, enumerable: true }),
+		]) {
+			const call = prepareBounded(r, 640);
+			edit(call.body);
+			const result = await sendOnce(call, signal(), binding);
+			assert.equal(calls, 0);
+			assert.equal(result.delivery, "not_sent");
+			assert.equal(result.error.code, "LIMIT_UNSUPPORTED");
+		}
+	});
+}

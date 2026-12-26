@@ -8,6 +8,34 @@ const unsupported = () => {
 };
 const positive = (n) => Number.isSafeInteger(n) && n > 0;
 
+// The trusted adapter pairs the provider with its own direct binding when
+// the host is built. Persist only the comparable destination, never the handle.
+// A cold host must declare a new revision for a changed logical destination.
+const directTargets = new WeakMap();
+const route = ({ id, transport, destinationId, adapterVersion, configRevision }) =>
+	canonical({ id, transport, destinationId, adapterVersion, configRevision });
+export function bindDirect(provider, binding) {
+	if (
+		directTargets.has(provider) ||
+		provider.id !== "workers-ai" ||
+		provider.transport !== "binding" ||
+		typeof binding?.run !== "function"
+	)
+		unsupported();
+	const key = route(provider),
+		run = binding.run;
+	directTargets.set(
+		provider,
+		Object.freeze({
+			key,
+			matches(service, candidate) {
+				return candidate === binding && candidate.run === run && route(service) === key;
+			},
+		}),
+	);
+}
+export const targetOf = (provider) => directTargets.get(provider);
+
 export function inspectBounded(request) {
 	const {
 		serviceId,
@@ -42,19 +70,48 @@ export function prepareBounded(request, reserved) {
 	if (!positive(reserved) || reserved < min || reserved > max) unsupported();
 	const body = buildBody({ ...approved, tuning: { ...approved.tuning, max_tokens: reserved } });
 	const call = Object.freeze({ body });
-	prepared.set(call, { model: approved.model, field, reserved, original: canonical(body) });
+	prepared.set(call, {
+		model: approved.model,
+		field,
+		reserved,
+		original: canonical(body),
+		wire: JSON.stringify(body),
+	});
 	verifyBounded(call, reserved);
 	return call;
 }
 
-export function verifyBounded(call, reserved) {
+// Inspect descriptors before reading any values. A hidden toJSON or getter can
+// cause the binding to serialize something different from the checked data.
+function inspectJson(value, seal = false) {
+	if (!value || typeof value !== "object") return;
+	const array = Array.isArray(value);
+	const prototype = Object.getPrototypeOf(value);
+	if (prototype !== null && prototype !== (array ? Array.prototype : Object.prototype)) unsupported();
+	for (const key of Reflect.ownKeys(value)) {
+		if (array && key === "length") continue;
+		const desc = Object.getOwnPropertyDescriptor(value, key);
+		if (
+			typeof key !== "string" ||
+			!desc.enumerable ||
+			!Object.hasOwn(desc, "value") ||
+			typeof desc.value === "function"
+		)
+			unsupported();
+		inspectJson(desc.value, seal);
+	}
+	if (seal) Object.freeze(value);
+}
+export function verifyBounded(call, reserved, seal = false) {
 	const proof = prepared.get(call);
 	if (!proof || proof.reserved !== reserved || !positive(reserved)) unsupported();
+	inspectJson(call.body, seal);
 	const alternate = proof.field === "max_tokens" ? "max_completion_tokens" : "max_tokens";
 	if (
 		call.body[proof.field] !== reserved ||
 		Object.hasOwn(call.body, alternate) ||
-		canonical(call.body) !== proof.original
+		canonical(call.body) !== proof.original ||
+		JSON.stringify(call.body) !== proof.wire
 	)
 		unsupported();
 }
@@ -123,7 +180,7 @@ export async function sendOnce(call, signal, binding) {
 	const proof = prepared.get(call);
 	const veto = (code) => ({ delivery: "not_sent", error: { code } });
 	try {
-		verifyBounded(call, proof?.reserved);
+		verifyBounded(call, proof?.reserved, true);
 	} catch {
 		return veto("LIMIT_UNSUPPORTED");
 	}

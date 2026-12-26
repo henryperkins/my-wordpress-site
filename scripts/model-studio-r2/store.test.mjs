@@ -1,4 +1,5 @@
 import test from "node:test";
+import { setTimeout as poll } from "node:timers/promises";
 import assert from "node:assert/strict";
 import { createStore, checkEnvelope } from "./store.mjs";
 import { localRuns, draft, now, owner, startOne } from "./local-runs.mjs";
@@ -88,7 +89,7 @@ test("the wrapper and normalized input fit the exact wire limit", () => {
 test("the claim debits exactly once, even with two store handles", async (t) => {
 	const { db, host, store } = await localRuns(t);
 	const id = await startOne(store);
-	await store.prepare(id, draft.input, now);
+	assert(await store.prepare(id, draft.input, now, await store.summary(owner, id, now)));
 	const snap = await store.read(id, now);
 	const stale = createStore(db, { ...host, generation: "preview" });
 	assert.equal(await stale.claim(snap, now), null);
@@ -118,7 +119,7 @@ test("budgets are checked before admission and again inside the atomic claim", a
 		});
 	}
 	const id = await startOne(store);
-	await store.prepare(id, draft.input, now);
+	assert(await store.prepare(id, draft.input, now, await store.summary(owner, id, now)));
 	const snap = await store.read(id, now);
 	await db.prepare("UPDATE runs SET reservedTokens=385 WHERE runId=?").bind(id).run();
 	assert.equal(await store.claim(snap, now), null);
@@ -156,7 +157,7 @@ test("a lost D1 reply recovers the same run from a primary read", async (t) => {
 test("a reservation alone cannot commit a provider response or migrate into another generation", async (t) => {
 	const { store, db } = await localRuns(t);
 	const id = await startOne(store);
-	await store.prepare(id, draft.input, now);
+	assert(await store.prepare(id, draft.input, now, await store.summary(owner, id, now)));
 	const claim = await store.claim(await store.read(id, now), now);
 	assert.equal(
 		await store.settle(claim, { delivery: "responded", ok: true, value: { text: "x" } }, now),
@@ -166,4 +167,105 @@ test("a reservation alone cannot commit a provider response or migrate into anot
 	assert.equal(await store.intent(claim, now), false);
 	assert.equal(await store.cancel(owner, id, now), false);
 	assert.equal(await store.sweep(now + 86400000), 0);
+});
+test("review and confirmation enforce UUIDs and the actual compact wire envelope", async (t) => {
+	const { db, store } = await localRuns(t);
+	for (const bad of ["x".repeat(98305), "unbound-id", "", 4]) {
+		await assert.rejects(() => store.review(owner, bad, draft, now));
+	}
+	const huge = { ...draft, workflow: "z".repeat(16385) };
+	await assert.rejects(() => store.review(owner, crypto.randomUUID(), huge, now), { code: "TOO_LARGE" });
+	assert.equal(await db.prepare("SELECT count(*) AS n FROM runs").first("n"), 0);
+	const text = "🍏\n";
+	const job = {
+		...draft,
+		input: { text: text + "a".repeat(81920 - Buffer.byteLength(JSON.stringify({ text }))) },
+	};
+	const receipt = await store.review(owner, crypto.randomUUID(), job, now);
+	const confirmation = { ...receipt, confirmed: true };
+	await assert.rejects(() => store.start(owner, { ...confirmation, extra: "b".repeat(16385) }, job, now));
+	await assert.rejects(() => store.start(owner, { ...confirmation, admissionId: "invalid" }, job, now));
+	assert.equal((await store.start(owner, confirmation, job, now)).state, "starting");
+});
+
+test("only an active generation can wake a waiting runner after a reviewed commit", async (t) => {
+	const { db, store, host, emulator } = await localRuns(t, {
+		script: `import {WorkflowEntrypoint} from "cloudflare:workers";
+   export class Wait extends WorkflowEntrypoint {
+    async run(event,step){
+     if(event.instanceId!==event.payload.runId)return {state:"inert"};
+     await step.do("before review",async()=>"ready");
+     await step.waitForEvent("wait for draft",{type:"resume-draft",timeout:"5 minutes"});
+     return step.do("read committed cursor",async()=>{
+      const info=await this.env.STUDIO_RUNS.prepare("SELECT cursor FROM runs JOIN controls USING(scope,generation) WHERE runId=? AND state='running' AND enabled=1").bind(event.instanceId).first();
+      return {cursor:info?.cursor??null};
+     });
+    }
+   }
+   export default {}`,
+		workflows: { TEST: { name: "waiting", className: "Wait" } },
+	});
+	const other = createStore(db, { ...host, generation: "preview" });
+	const reviewed = { ...draft, mode: "reviewed" };
+	const runId = await startOne(store, reviewed);
+	const events = [];
+	const env = await emulator.getBindings("local");
+	const instance = await env.TEST.create({ id: runId, params: { runId } });
+	async function reached(status) {
+		let info;
+		for (let i = 0; i < 150; i++) {
+			info = await instance.status();
+			// This Miniflare build can report running throughout waitForEvent.
+			// Use its local checkpoint output to observe the actual wait boundary.
+			if (
+				info.status === status ||
+				(status === "waiting" && info.status === "running" && info.__LOCAL_DEV_STEP_OUTPUTS?.[0] === "ready")
+			)
+				return info;
+			if (info.status === "errored") assert.fail(JSON.stringify(info.error));
+			await poll(40);
+		}
+		assert.fail("Expected " + status + ", got " + info.status);
+	}
+	const notify = async (ref, signal) => {
+		events.push({ ref, signal });
+		await (await env.TEST.get(ref)).sendEvent(signal);
+	};
+	const wake = (adapter, user = owner, step = "draft") => adapter.wake(user, runId, step, now, notify);
+	// Simulate the split boundary. The CF instance is waiting for a hint
+	// while the interactive result is committed in D1 by the reviewed route.
+	await db.prepare("UPDATE runs SET state='waiting_review' WHERE runId=?").bind(runId).run();
+	await reached("waiting");
+	assert.equal(await wake(store), false);
+	assert.equal(await wake(other), false);
+	const payload = {
+		draft: reviewed,
+		history: [
+			{
+				step: "draft",
+				ok: true,
+				delivery: "responded",
+				invocation: crypto.randomUUID(),
+				value: { text: "private result" },
+			},
+		],
+	};
+	await db
+		.prepare("UPDATE runs SET state='running',cursor=1,revision=revision+1,payload=? WHERE runId=?")
+		.bind(JSON.stringify(payload), runId)
+		.run();
+	const before = await store.read(runId, now);
+	assert.equal(await wake(other), false);
+	assert.equal(await wake(store, "other"), false);
+	assert.equal(await wake(store, owner, "verify"), false);
+	assert.equal(events.length, 0);
+	assert.deepEqual((await reached("waiting")).__LOCAL_DEV_STEP_OUTPUTS, ["ready"]);
+	assert.equal(await wake(store), true);
+	assert.deepEqual((await reached("complete")).output, { cursor: 1 });
+	assert.deepEqual(events, [{ ref: runId, signal: { type: "resume-draft", payload: {} } }]);
+	assert.deepEqual(await store.read(runId, now), before);
+	await db.prepare("UPDATE controls SET generation='preview'").run();
+	assert.equal(await wake(store), false);
+	assert.equal(await wake(other), false);
+	assert.equal(events.length, 1);
 });

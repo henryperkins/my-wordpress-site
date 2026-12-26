@@ -50,7 +50,7 @@ export async function localRuns(t, worker = {}) {
 	return { emulator, db, host, store: createStore(db, host) };
 }
 
-export async function startOne(store, job = draft, user = owner) {
+export async function startOne(store, job = draft, user = owner, revalidate) {
 	const review = await store.review(user, crypto.randomUUID(), job, now);
-	return (await store.start(user, { ...review, confirmed: true }, job, now)).runId;
+	return (await store.start(user, { ...review, confirmed: true }, job, now, revalidate)).runId;
 }
