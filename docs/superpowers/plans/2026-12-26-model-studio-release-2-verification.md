@@ -79,25 +79,25 @@ One local sample per configuration. Nearest-rank timings include the local Node-
 
 ## Foundation store under contention
 
-The second probe uses the foundation store and its conditional SQL at `d8e72cf`. Each scenario ran three rounds. Per active client it loaded a prepared run, raced two claims, committed intent, rechecked ownership and persisted one synthetic result. Two summary polls ran concurrently, one on the active run and one on an existing terminal result. Each round also swept an expired result. Fixture insertion and verification are outside the timer.
+The second probe uses the foundation store and its conditional SQL at `13bf5ab`, after the review fixes. Each scenario ran three rounds. Per active client it loaded a prepared run, raced two claims, committed intent, rechecked ownership and persisted one synthetic result. Two summary polls ran concurrently, one on the active run and one on an existing terminal result. Each round also swept an expired result. Fixture insertion and verification are outside the timer.
 
 **369 committed transitions, 369 rejected duplicate claims, 738 summary polls, 27 expired rows removed.** Every final cursor, reservation and saved value matched. No lost updates, unexpected conflicts, errors or expired backlog. The query plans used the expiry index and the unique run ID index. The probe measured storage operations alone. Provider call counts come from the separate executor tests.
 
 | KiB | Clients | Completed | Runs/s | Transition ms | Poll ms | Sweep ms | Node CPU ms | Rows read / written |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 4 | 1 | 3 | 7.29 | 132.2 / 157.8 | 59.2 / 71.7 | 43.4 / 50.9 | 303.4 | 60 / 12 |
-| 4 | 8 | 24 | 10.38 | 682.8 / 794.6 | 225.3 / 347.4 | 191.1 / 208.2 | 1570.9 | 354 / 75 |
-| 4 | 32 | 96 | 10.08 | 2732.5 / 3147.6 | 870.2 / 1350.6 | 428.7 / 473.1 | 4965.9 | 1362 / 291 |
-| 128 | 1 | 3 | 8.70 | 117.0 / 121.9 | 43.5 / 50.9 | 35.4 / 36.8 | 156.7 | 60 / 12 |
-| 128 | 8 | 24 | 9.16 | 781.0 / 892.2 | 238.8 / 347.7 | 224.3 / 325.4 | 1246.8 | 354 / 75 |
-| 128 | 32 | 96 | 9.95 | 2855.0 / 3193.5 | 836.5 / 1266.5 | 509.9 / 581.7 | 4806.3 | 1362 / 291 |
-| 512 | 1 | 3 | 6.09 | 160.3 / 184.3 | 49.7 / 57.1 | 42.8 / 43.0 | 186.3 | 60 / 12 |
-| 512 | 8 | 24 | 7.15 | 1007.1 / 1123.0 | 275.6 / 318.2 | 201.9 / 219.3 | 1564.3 | 354 / 75 |
-| 512 | 32 | 96 | 6.11 | 4471.9 / 5682.7 | 934.0 / 1313.4 | 557.6 / 600.3 | 7225.4 | 1362 / 291 |
+| 4 | 1 | 3 | 4.18 | 235.9 / 256.2 | 104.3 / 126.5 | 83.0 / 95.4 | 435.8 | 60 / 12 |
+| 4 | 8 | 24 | 5.37 | 1327.7 / 1623.4 | 461.1 / 546.8 | 273.5 / 481.4 | 2473.0 | 354 / 75 |
+| 4 | 32 | 96 | 5.54 | 4737.0 / 6955.8 | 1439.9 / 2221.2 | 736.3 / 1262.3 | 8484.7 | 1362 / 291 |
+| 128 | 1 | 3 | 4.70 | 209.4 / 228.2 | 70.2 / 95.5 | 58.8 / 63.4 | 251.8 | 60 / 12 |
+| 128 | 8 | 24 | 5.31 | 1361.3 / 1589.1 | 397.3 / 436.2 | 333.4 / 376.2 | 1909.3 | 354 / 75 |
+| 128 | 32 | 96 | 6.02 | 4691.0 / 5276.5 | 1403.6 / 2134.9 | 676.2 / 720.1 | 7232.8 | 1362 / 291 |
+| 512 | 1 | 3 | 3.97 | 262.5 / 266.3 | 87.1 / 113.8 | 75.7 / 91.0 | 342.6 | 60 / 12 |
+| 512 | 8 | 24 | 4.35 | 1684.1 / 1818.8 | 389.9 / 502.8 | 169.3 / 296.1 | 2304.6 | 354 / 75 |
+| 512 | 32 | 96 | 4.39 | 6361.8 / 7045.8 | 1164.1 / 1634.0 | 493.4 / 496.3 | 9250.7 | 1362 / 291 |
 
 Latencies are nearest-rank p50 / p95. KiB is the retained size for polling and cleanup. The active snapshot starts at 4, 128 or 447 KiB to reserve 64 KiB for output and 1 KiB for metadata in the largest case. Values were bound through prepared statements. The measurements include local process communication. The reported CPU is aggregate Node process time for each scenario. Row counts are emulator metadata. The probe uses the same unique-key reads with `all()` to collect those counters.
 
-At 32 clients and 512 KiB retained, p95 for the full sequence was 5.68 seconds and summary p95 was 1.31 seconds in the recorded run. One earlier sample reached 5.28 seconds for the same sequence. There were only three sweep samples per scenario. The final suite repeated the two-client 512 KiB smoke check after the review changes. These samples are insufficient for a production capacity estimate. Measure actual Worker CPU, deployed database queueing, storage costs and end-to-end latency before choosing polling defaults or claiming plan compatibility.
+At 32 clients with 512 KiB retained, transition p95 was 7.05 seconds and poll p95 was 1.63 seconds. Earlier transition samples reached 5.28 and 5.68 seconds. The final matrix reproduced every count from the earlier run at `d8e72cf`. Shared machine load was uncontrolled and each scenario measured just three sweeps. These timings cannot establish a performance regression or production capacity. Measure actual Worker CPU, deployed database queueing, storage costs and end-to-end latency before choosing polling defaults or claiming plan compatibility.
 
 ## Independent review and follow-up
 

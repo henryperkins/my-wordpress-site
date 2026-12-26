@@ -10,7 +10,7 @@ Product and technical scope · 26 December 2026 · Draft 2 · Architecture appro
 
 **Give an EmDash plugin author a repeatable way to turn several typed abilities into one feature.** The author owns the sequence and data mappings. Studio supplies validation, a testing interface and, on Cloudflare, a way to finish after the tab closes.
 
-Keep a portable core and qualify Cloudflare first. Unattended AI requires an explicit host policy, per-run caps on model calls and requested output tokens, and actual usage when available. The architecture is approved for foundation work. Public execution contracts stay provisional until the decision gate passes.
+Keep a portable core and qualify Cloudflare first. Unattended AI requires an explicit host policy, per-run caps on model calls and requested output tokens, and actual usage when available. Local foundation results support starting the portable SDK. Public execution contracts stay provisional through independent review in milestone 5.
 
 ### One feature that proves all three parts
 
@@ -231,7 +231,7 @@ Support keyboard operation, visible focus, narrow screens, light and dark themes
 
 ## 09 · Connections and first setup
 
-Call `inspectWorkflows()` independently of [R1 provider inspection](../../../plugins/emdash-studio/model-policy.mjs). Keep Workflow, storage and maintenance results in their own namespace. Compose the two reports only in the UI. A missing binding, throwing inspector or broken migration cannot invalidate an existing AI provider or change its identity.
+Call `inspectWorkflows()` independently of [R1 provider inspection](../../../plugins/emdash-studio/model-policy.mjs). Keep Workflow, storage and maintenance results in their own namespace. Compose the two reports only in the UI. A missing binding, throwing inspector or broken migration cannot invalidate an existing AI provider or change its identity. Inspect synchronously. Consume any rejected promise without logging its details and report `unknown`.
 
 ### Guide the operator
 
@@ -460,7 +460,7 @@ The private dispatch path described in section 27 preserves R1 public unions and
 
 ### Cloudflare checkpoints
 
-Use [`step.do`](https://developers.cloudflare.com/workflows/build/workers-api/) for all store reads, transitions and effects. Use stable names derived from a plan position and phase. Branch only on checkpointed control values. A replay loads committed state before new work and never downgrades a cursor. A pure step may recompute before a commit. Store results once.
+Use [`step.do`](https://developers.cloudflare.com/workflows/build/workers-api/) for all store reads, transitions and effects. Use stable names derived from a plan position and phase. Branch only on checkpointed control values. A replay loads committed state before new work and never downgrades a cursor. A pure step may recompute before a commit. Match the expected run, cursor and revision when saving a mapped input. Verify it against the admitted input and committed results. A late preparation cannot populate a later step.
 
 Set [retry behavior](https://developers.cloudflare.com/workflows/build/sleeping-and-retrying/) explicitly. Allow up to two retries of transient failures in safe steps, with exponential delay starting at one second. Give safe steps a 15-second wall timeout. Make validation, authorization, policy and guard failures terminal. One zero-retry, 60-second `step.do` owns the **entire** unattended dispatch, from the fresh read and reservation to the result commit. Never pass an acquired claim between checkpoints. Section 27 covers direct restarts at this step.
 
@@ -627,7 +627,7 @@ For each trial record total elapsed time, active developer time, infrastructure 
 
 ### Foundation exit criteria
 
-Milestone 1 is a go or stop decision. Resolve all five high-priority risks in sections 26–29 using repeatable local evidence and record unresolved platform assumptions. Require role and settings parity, durable uniqueness, no duplicate sends, exact token fields and accurate failure accounting. Keep the public execution interfaces provisional until independent review. Real Cloudflare qualification stays in milestones 4–6.
+Milestone 1 is a go or stop decision. Resolve all five high-priority risks in sections 26–29 using repeatable local evidence and record unresolved platform assumptions. Require role and settings parity, durable uniqueness, no duplicate sends, exact token fields and accurate failure accounting. The local foundation passed this decision gate. The verification record details its limits. Real Cloudflare qualification stays in milestones 4–6.
 
 Builders can choose internal module boundaries, SQL layout, visual spacing, polling intervals and test tooling within these contracts. Adding a new provider, distribution channel or graph language requires a separate scope decision.
 
@@ -665,7 +665,7 @@ One dedicated `step.do` callback performs the full section 16 sequence. Read fre
 
 ### Three independent identities
 
-1. **Provider configuration** covers source, adapter, destination, route, notice, policy and operator revision.
+1. **Provider configuration** covers source, adapter, destination, route, notice, policy and operator revision. The adapter owns the approved binding. Check it again on resume. A host replacing a logical destination must change its identity or revision, including across cold starts.
 2. **Active authorization** covers enabled status, exact active grant ID, selection key, execution profile, tuning, effective eligibility and retirement. Resolve fresh at dispatch. Promotion, revocation or reapproval of the same ID invalidates affected runs.
 3. **Candidate state** covers selection, testing and other settings edits. The settings revision still protects writes and R1 reviews. For durable checks compare the first two identities directly. Candidate-only changes must not break a run. A refresh that actually changes active eligibility still stops it.
 
@@ -689,7 +689,7 @@ interface BoundedGeneration {
 
 1. Before admission, validate model and profile compatibility. Require a positive safe-integer step limit within the supported range and the approved ceiling. Respect the model maximum and any lower saved tuning. If the approved request already implies a lower default, preserve it as a ceiling. Reject conflicting limits explicitly. Never silently change a reservation.
 2. Use a private copy of the approved tuning. Set only its logical `max_tokens` to the exact reserved value. Let the [Workers AI request builder](../../../plugins/emdash-studio/workers-profile.mjs) apply the pinned profile. Preserve schema format, other controls, instructions and reasoning settings. Compare before and after to catch mutations.
-3. Before intent and at the final send boundary, verify the **same** body has the profile’s exact field, `max_tokens` or `max_completion_tokens`, equal to the reservation. Reject missing, duplicate, wrong, fractional, clamped or inflated values. Make zero provider calls on failure. No reconstruction after verification.
+3. Before intent and at the final send boundary, verify the **same** body has the profile’s exact field, `max_tokens` or `max_completion_tokens`, equal to the reservation. Check the serialized body, reject custom serializers and accessors, then freeze it. Reject missing, duplicate, wrong, fractional, clamped or inflated values before invocation. No reconstruction after verification.
 4. Pass that body once to the approved binding with the existing signal. Capture delivery and usage through section 29. A preflight runs the first three checks with synthetic data and has no send capability.
 
 Test no configured limit, each field format, lower saved limits and a second step with a different reservation using the same immutable approval. Verify the approved request remains identical on subsequent ordinary R1 calls.
@@ -723,6 +723,8 @@ Extract only provider-reported nonnegative safe integer input and output counter
 A quota veto, rejected body or a provable abort before invocation is `not_sent`. Keep any existing reservation and record zero actual attempts. A broken response stream or timeout with no definitive response is `unknown`. A complete refusal or length stop differs from a broken transport.
 
 Commit delivery, validated result or sanitized error, usage and next state atomically. If acknowledgement is lost, read by invocation ID. Prefer the stored result. An unresolved send intent with no committed outcome follows the 90-second reconciliation rule. A reply establishes delivery evidence only. Billing remains provider-controlled.
+
+Preserve a retirement reply and usage independently of approval cleanup. Block the affected grant, record any pending revocation and reconcile it against the current generation. Never let an older deployment revoke a replacement grant.
 
 ## 30 · What the operator sees
 
