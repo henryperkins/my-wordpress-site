@@ -838,8 +838,8 @@ Two contact actions fixed to the bottom of a phone's screen, for long reading st
 
 ### Search
 Cmd/Ctrl+K opens search in a modal over the page. When it closes, focus returns to whatever had it. If nothing did, or that control is now hidden, focus goes to a visible header control: the menu button while the menu is collapsed, otherwise the logo's home link. It's Cloudflare's search component, restyled from inside (see `docs/plugin-ai-search.md`). Without JavaScript, the footer's Search link leads to /search.
-- **Panel:** a White panel under the header, 600px wide, with 14px corners, a Lake Mist border and the lg shadow, over a navy scrim with no blur. It rises 8px as it enters, like a dropdown.
-  - On phones (600px and below) it fills the screen. Its search row stands where the header was. The close button aligns with the menu button’s right edge.
+- **Panel:** a White panel under the header, 600px wide, with 14px corners, a Lake Mist border and the lg shadow, over a navy scrim with no blur. It rises 8px as it enters, like a dropdown. It closes at once, and the scrim fades out behind it.
+  - On phones (600px and below) it fills the screen, and the scrim closes with it. Its search row stands where the header was. The close button aligns with the menu button’s right edge.
   - On short screens (480px tall or less) it starts 12px from the top and uses the height.
 - **Search row:** the search glyph, the field in Source Sans 3 at 17px, and a close button (an icon button, 44px on touch). While the field has focus, the row's rule turns Current Teal.
 - **Results:** H5 titles over a summary of up to three lines in Ink 500 at 15px. Omit the path and date. The selected result takes a Teal 50 fill, a Current Teal edge and a Deep Water title. Favourite stars are round icon buttons in Ink 500.
@@ -1109,8 +1109,9 @@ The “columns” layout of a card grid names a situation the visitor recognises
 - **Do** tint every shadow and scrim Lake Navy, and keep cards flat unless they're interactive and hovered.
 - **Do** keep motion on the water curve, cubic-bezier(.22,.61,.36,1):
   - 140ms for hovers;
-  - 220ms for lifts and panels;
-  - 360ms for panel entrances with an 8px rise: a tab switch, an opened dropdown or tip. Pages themselves don't fade in; the first screen, with the hero as its largest paint, shows at once.
+  - 220ms for lifts, arrow nudges and whatever opens over the page: a dropdown, tip or search window with an 8px rise, or the phone menu;
+  - at most a 140ms fade to close them again;
+  - 360ms for a tab switch, with the same 8px rise. Pages themselves don't fade in; the first screen, with the hero as its largest paint, shows at once.
   Honour reduced motion.
 - **Do** put movement on hover (lifts, zooms, arrow nudges) inside `@media (hover:hover)`, so a tap never leaves a card raised or an arrow shifted. Colour changes don't need it.
 - **Do** keep every no-JavaScript path working: tabs stack, forms post, dropdowns open on hover or focus, the legal table of contents is a plain list, and Alex's invitations and the mobile contact bar give way to the written routes.

@@ -11,14 +11,16 @@
 .lf-icon{display:inline-flex;flex:none;width:20px;height:20px;line-height:0}
 .lf-icon>svg{display:block;width:100%;height:100%;overflow:visible}
 
-/* A navy scrim without blur: the header's is the only translucent surface. */
-.modal-backdrop{background:var(--scrim);-webkit-backdrop-filter:none;backdrop-filter:none}
+/* A navy scrim without blur: the header's is the only translucent surface. It leaves faster than it arrives. */
+.modal-backdrop{background:var(--scrim);-webkit-backdrop-filter:none;backdrop-filter:none;transition-duration:var(--dur-fast)}
+.modal-backdrop.open{transition-duration:var(--dur-base)}
 
-/* A panel floating under the header. It enters like a dropdown, rising 8px on the water curve. */
-.modal-container,.modal-container.open{transform:none}
+/* A panel floating under the header. It enters like a dropdown, rising 8px on the water curve, and leaves at once: the
+   snippet empties its results as it closes, so a panel that faded would show the popular searches in their place. */
+.modal-container,.modal-container.open{transform:none;transition:none}
 .modal-container{top:calc(var(--header-h) + var(--space-6));right:0;left:0;width:min(600px,calc(100% - 2 * var(--container-pad)));max-width:none;max-height:calc(100vh - var(--header-h) - var(--space-12));max-height:calc(100dvh - var(--header-h) - var(--space-12));margin-inline:auto;overflow:hidden}
-/* Make the field focusable as soon as the panel opens. The entrance animates opacity and position. */
-.modal-container.open{visibility:visible;transition-property:opacity;animation:lfw-enter var(--dur-slow) var(--ease-current)}
+/* Only the entrance animates, so the field can take focus as soon as the panel opens. */
+.modal-container.open{visibility:visible;animation:lfw-enter var(--dur-base) var(--ease-current)}
 @keyframes lfw-enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
 /* The search row. While the field has focus, its rule turns Current Teal, like a field's focus border. */
@@ -83,7 +85,7 @@ a.modal-result-item:focus-visible{outline:2px solid transparent;box-shadow:var(-
 .lfw-search-link>span:first-child{overflow-wrap:anywhere;text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:.28em;text-decoration-color:color-mix(in srgb,currentColor 35%,transparent);transition:text-decoration-color var(--dur-fast) var(--ease-current)}
 .lfw-search-link:hover{color:var(--text-link-hover)}
 .lfw-search-link:hover>span:first-child{text-decoration-color:currentColor}
-.lfw-search-link .lf-icon{width:18px;height:18px;transition:transform var(--dur-fast) var(--ease-current)}
+.lfw-search-link .lf-icon{width:18px;height:18px;transition:transform var(--dur-base) var(--ease-current)}
 @media (hover:hover){.lfw-search-link:hover .lf-icon{transform:translateX(3px)}}
 .lfw-search-link:focus-visible{outline:2px solid transparent;box-shadow:var(--ring-focus)}
 
@@ -137,8 +139,10 @@ a.modal-result-item:focus-visible{outline:2px solid transparent;box-shadow:var(-
 }
 
 /* Phones: the search takes the whole screen. Its row stands where the header was, rule included, with the close
-   button in the menu button's place and outline. Results get the room the keyboard leaves. */
+   button in the menu button's place and outline. Results get the room the keyboard leaves. The panel hides the whole
+   scrim, which would flash if it outlasted it. */
 @media (max-width:600px){
+  .modal-backdrop:not(.open){transition:none}
   .modal-container{top:0;width:100%;height:100vh;height:100dvh;max-height:none;border:0;border-radius:0;box-shadow:none}
   .modal-header{min-height:calc(var(--header-h) + 1px);padding:0 var(--container-pad)}
   .modal-content{padding:var(--space-2) calc(var(--container-pad) - var(--space-3))}
@@ -155,8 +159,7 @@ a.modal-result-item:focus-visible{outline:2px solid transparent;box-shadow:var(-
 }
 
 @media (prefers-reduced-motion:reduce){
-  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
-  /* Even a .01ms visibility transition leaves the panel hidden when the snippet focuses its field, and WebKit then
-     ignores the focus: Cmd/Ctrl+K, now the only way in, would open search without a cursor. Visibility flips at once. */
-  .modal-container{transition-property:opacity,transform}
+  /* No transitions, as in tokens.css. Even a .01ms one hides the field for a few frames, as visibility passes down to it
+     level by level. The snippet's focus is then ignored: Cmd/Ctrl+K, the only way in, opens search without a cursor. */
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important;scroll-behavior:auto!important}
 }

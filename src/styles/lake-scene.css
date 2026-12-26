@@ -61,11 +61,16 @@
 
 @media (prefers-reduced-motion: no-preference) {
 	.lake-switch__badge {
-		transition: border-color var(--dur-base) var(--ease-current), transform var(--dur-fast) var(--ease-current);
+		transition: background-color var(--dur-fast) var(--ease-current), border-color var(--dur-fast) var(--ease-current), color var(--dur-fast) var(--ease-current), transform var(--dur-instant) var(--ease-current);
 	}
 	.lake-switch:active .lake-switch__badge { transform: scale(.96); }
 	.lake-switch__badge svg { transition: transform var(--dur-slow) var(--ease-current); }
-	[data-night] .lake-switch__badge svg { transform: rotate(90deg); }
+	/* The moon turns gold as the button darkens. On the way back it inherits the label's colour, which is already easing:
+	   a transition of its own would trail behind in Safari. */
+	[data-night] .lake-switch__badge svg {
+		transform: rotate(90deg);
+		transition: color var(--dur-fast) var(--ease-current), transform var(--dur-slow) var(--ease-current);
+	}
 	.lake-switch__sun, .lake-switch__moon { transition: opacity var(--dur-base) var(--ease-current); }
 
 	.lake-bearings, .lake-needle { transform-origin: 300px 300px; }

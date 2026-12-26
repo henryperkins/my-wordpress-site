@@ -710,17 +710,17 @@
       {
         "name": "dur-fast",
         "value": "140ms",
-        "purpose": "Hover colour and border changes; chevron turns."
+        "purpose": "Hover colour and border changes, chevron turns and closing fades."
       },
       {
         "name": "dur-base",
         "value": "220ms",
-        "purpose": "Card lifts, arrow nudges, dropdown and tooltip entrances."
+        "purpose": "Card lifts, arrow nudges, and whatever opens over the page: dropdowns, tips, the search window and the phone menu."
       },
       {
         "name": "dur-slow",
         "value": "360ms",
-        "purpose": "Panel entrances with an 8px rise (a tab switch, an opened dropdown or tip) and the tab ink slide. Pages don't fade in."
+        "purpose": "A tab switch: the panel's 8px rise and the ink slide. Pages don't fade in."
       },
       {
         "name": "dur-tide",
@@ -943,7 +943,7 @@
       "Do choose photography from three subjects: lake-water textures, Chicago architecture, and real work. Real work means people working and, on /work, real client sites shown as screenshots.",
       "Do space light sections with the collapsing 96px/64px margins, and pad only night sections.",
       "Do tint every shadow and scrim Lake Navy, and keep cards flat unless they're interactive and hovered.",
-      "Do keep motion on the water curve, cubic-bezier(.22,.61,.36,1): 140ms for hovers; 220ms for lifts and panels; 360ms for panel entrances with an 8px rise: a tab switch, an opened dropdown or tip. Pages themselves don't fade in; the first screen, with the hero as its largest paint, shows at once. Honour reduced motion.",
+      "Do keep motion on the water curve, cubic-bezier(.22,.61,.36,1): 140ms for hovers; 220ms for lifts, arrow nudges and whatever opens over the page: a dropdown, tip or search window with an 8px rise, or the phone menu; at most a 140ms fade to close them again; 360ms for a tab switch, with the same 8px rise. Pages themselves don't fade in; the first screen, with the hero as its largest paint, shows at once. Honour reduced motion.",
       "Do put movement on hover (lifts, zooms, arrow nudges) inside @media (hover:hover), so a tap never leaves a card raised or an arrow shifted. Colour changes don't need it.",
       "Do keep every no-JavaScript path working: tabs stack, forms post, dropdowns open on hover or focus, the legal table of contents is a plain list, and Alex's invitations and the mobile contact bar give way to the written routes.",
       "Do put the written route first wherever Alex is offered: the coral action writes to Henry, and Alex's entry points are outline buttons with the phone icon, or plain links."

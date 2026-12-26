@@ -19,6 +19,7 @@
 	color: var(--deep-water);
 	background: var(--foam-white);
 	border: 1px solid var(--teal-300);
+	transition: background-color var(--dur-fast) var(--ease-current), color var(--dur-fast) var(--ease-current);
 }
 .cover-open:is(:hover, :focus-visible) svg { background: var(--deep-water); color: var(--foam-white); }
 .cover-open:focus-visible { outline: 3px solid var(--deep-water); outline-offset: 3px; }
@@ -142,6 +143,7 @@
 	width: 46px;
 	height: 46px;
 	border-radius: 50%;
+	transition: background-color var(--dur-fast) var(--ease-current), color var(--dur-fast) var(--ease-current);
 }
 .cover-directions .cover-next { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .cover-next .lf-icon { transform: rotate(180deg); }

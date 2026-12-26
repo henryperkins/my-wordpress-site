@@ -439,3 +439,115 @@ test("no hover movement applies on a touch screen", async ({ browser, baseURL })
 		await context.close();
 	}
 });
+
+// Each job has one pace: 140ms for colours and chevrons, 220ms for arrows and whatever opens over the page, 80ms for a
+// press. The browser reports how long a change ran as it ends, so a slow machine can't skew the reading.
+const paces = async (target: Locator, change: () => Promise<unknown>, expected: Record<string, number>) => {
+	const log = await target.evaluateHandle((el) => {
+		const took: Record<string, number> = {};
+		const note = (event: Event) => {
+			if (event.target !== el) return;
+			const { propertyName, elapsedTime } = event as TransitionEvent;
+			took[propertyName?.replace(/^border-\w+-color$/, "border-color") ?? "entrance"] = Math.round(elapsedTime * 1000);
+		};
+		el.addEventListener("transitionend", note);
+		el.addEventListener("animationend", note);
+		return took;
+	});
+	await change();
+	await expect.poll(() => log.jsonValue()).toEqual(expected);
+};
+const colours = { "background-color": 140, color: 140 };
+
+test("the project details label and chevron change over 140ms", async ({ page }) => {
+	await page.goto("/contact");
+	const summary = page.locator("[data-enquiry] .lfw-details summary");
+	await paces(summary, () => summary.hover(), { color: 140 });
+	await paces(summary.locator(".lf-icon"), () => summary.click(), { transform: 140 });
+});
+
+test("the round buttons on the home drawings and their covers change colour over 140ms", async ({ page }) => {
+	await page.goto("/");
+	const drawing = page.locator(".cover-open").nth(1);
+	await paces(drawing.locator("svg"), () => drawing.hover(), colours);
+	await drawing.click();
+	const cover = page.locator(".service-cover").nth(1);
+	const previous = cover.locator(".cover-prev");
+	await paces(previous, () => previous.hover(), colours);
+	// Only its fill changes. The arrow is already light.
+	const next = cover.locator(".cover-next");
+	await paces(next, () => next.hover(), { "background-color": 140 });
+});
+
+test("the day and night button changes colour over 140ms and answers a press in 80ms", async ({ page }) => {
+	await page.goto("/");
+	const button = page.locator(".lake-switch");
+	const badge = button.locator(".lake-switch__badge");
+	await paces(badge, () => button.hover(), { "background-color": 140, "border-color": 140 });
+	await paces(badge, () => page.mouse.down(), { transform: 80 });
+	// The label and icon cross with their fill. A gold moon would otherwise show on the white button first.
+	await paces(badge, () => page.mouse.up(), { ...colours, "border-color": 140, transform: 80 });
+	await button.press("Enter");
+	await atRest(button);
+	await paces(badge.locator("svg"), () => button.press("Enter"), { color: 140, transform: 360 });
+});
+
+test("search opens at a dropdown's pace", async ({ page }) => {
+	await page.goto("/");
+	const panel = page.locator("#lfw-ai-search .modal-container");
+	// The first use loads the window, so time the second.
+	await page.keyboard.press("Control+k");
+	await expect(panel.getByRole("combobox")).toBeFocused();
+	await page.keyboard.press("Escape");
+	await expect(panel).toBeHidden();
+	await paces(panel, () => page.keyboard.press("Control+k"), { entrance: 220 });
+});
+
+// The window stays in the page between uses, so only a second opening has a hidden field to reveal.
+test("search opens with a cursor every time under reduced motion", async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	await page.goto("/");
+	const panel = page.locator("#lfw-ai-search .modal-container");
+	for (const opening of ["first", "second", "third"]) {
+		await page.keyboard.press("Control+k");
+		await expect(panel.getByRole("combobox"), `the ${opening} opening`).toBeFocused();
+		await page.keyboard.press("Escape");
+		await expect(panel).toBeHidden();
+	}
+});
+
+test("an arrow in the search window moves at the pace of the site's others", async ({ page }) => {
+	await page.route("**/api/ai-search/search", (route) => route.fulfill({ json: { success: true, result: { chunks: [] } } }));
+	await page.goto("/");
+	await page.keyboard.press("Control+k");
+	const panel = page.locator("#lfw-ai-search .modal-container");
+	await panel.getByRole("combobox").fill("nothing");
+	const link = panel.getByRole("link", { name: "Send Henry a message" });
+	await paces(link.locator(".lf-icon"), () => link.hover(), { transform: 220 });
+});
+
+// The snippet empties its results as it closes, so a panel that fades shows the popular searches in their place.
+// Below 601px the panel hides the whole scrim, which would flash if it stayed behind.
+for (const [width, scrim] of [[1280, { opacity: 140, visibility: 140 }], [390, {}]] as const) {
+	test(`closing search takes the panel away at once at ${width}px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 844 });
+		await page.route("**/api/ai-search/search", (route) => route.fulfill({ json: {
+			success: true, result: { chunks: [{ id: "hosting", item: { key: "/hosting", metadata: { title: "Hosting" } } }] },
+		} }));
+		await page.goto("/");
+		await page.keyboard.press("Control+k");
+		const panel = page.locator("#lfw-ai-search .modal-container");
+		await panel.getByRole("combobox").fill("hosting");
+		await expect(panel.locator("a.modal-result-item")).toBeVisible();
+		await atRest(page.locator("#lfw-ai-search .modal-backdrop"));
+		expect(await panel.evaluate((el) => {
+			const backdrop = (el.getRootNode() as ShadowRoot).querySelector(".modal-backdrop")!;
+			el.querySelector<HTMLElement>(".lfw-search-close")!.click();
+			return {
+				panel: getComputedStyle(el).visibility,
+				scrim: Object.fromEntries(backdrop.getAnimations().map((animation) =>
+					[(animation as CSSTransition).transitionProperty, animation.effect!.getTiming().duration])),
+			};
+		})).toEqual({ panel: "hidden", scrim });
+	});
+}
