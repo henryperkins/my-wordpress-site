@@ -1,6 +1,8 @@
 import { PluginRouteError } from "emdash";
 import { StudioError } from "./sdk.mjs";
-import { compileExtensions, prepare, runLocal } from "./sdk-runtime.mjs";
+import { connectionManager } from "./connections.mjs";
+import { dispatchModel } from "./execution.mjs";
+import { checkOutput, compileExtensions, prepare, runLocal } from "./sdk-runtime.mjs";
 
 // Error messages crossing the host boundary must be authored by Studio.
 export function privateHandler(handler) {
@@ -15,7 +17,8 @@ export function privateHandler(handler) {
 	};
 }
 
-export function installSDK(registry, services) {
+export function installSDK(registry, services, legacy) {
+	const manager = connectionManager(services, legacy);
 	const abilities = compileExtensions(services.extensions);
 	for (const ext of services.extensions ?? []) {
 		registry.registerCategory({ slug: ext.id, label: ext.name, description: ext.name });
@@ -32,11 +35,14 @@ export function installSDK(registry, services) {
 					const prepared = await prepare(ability, ctx.user, value);
 					if (ability.kind === "local")
 						return runLocal(ability, prepared, ctx.request?.signal ?? new AbortController().signal);
-					throw new StudioError("PROVIDER_UNAVAILABLE", "Connect and approve a model in Studio.", 503);
+					const state = await manager.resolve(ctx);
+					const surface = ctx.request && new URL(ctx.request.url).pathname.endsWith("/mcp") ? "mcp" : "http";
+					const result = await dispatchModel(ctx, services, state, { ability, input: prepared.input, surface });
+					return checkOutput(ability, result.value);
 				}),
 			},
 			info,
 		);
 	}
-	return {};
+	return manager.routes(privateHandler);
 }
