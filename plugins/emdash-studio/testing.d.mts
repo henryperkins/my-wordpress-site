@@ -13,3 +13,19 @@ export function createTestStudio(options: {
 	run(name: string, value: unknown): Promise<unknown>;
 	calls: { name: string; input: unknown }[];
 };
+
+import type { StudioProvider, ProviderError } from "./sdk.mjs";
+export type ProviderCase =
+	| ProviderError["code"]
+	| "success"
+	| "no-usage"
+	| "invalid-output"
+	| "unknown-error"
+	| "wrong-profile"
+	| "wrong-revision"
+	| "retired"
+	| "cancelled";
+export type ProviderExample = { provider: StudioProvider; calls: unknown[] };
+export function runProviderConformance(
+	makeCase: (scenario: ProviderCase) => ProviderExample | Promise<ProviderExample>,
+): Promise<ProviderCase[]>;

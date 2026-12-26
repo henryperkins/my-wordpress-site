@@ -132,3 +132,12 @@ test("comparison preserves omissions, nested values and array order, ignoring ob
 	await handle.runReviewed(await handle.review(original), { items: [1, 2], foo: { count: 0, on: false } });
 	assert.equal(calls.filter((url) => url.endsWith("/run")).length, 1);
 });
+
+test("a lost EmDash role is distinct from a provider denial and never gets a retry", async (t) => {
+	const app = await mount(t);
+	const handle = bind();
+	const review = await handle.review(input);
+	app.user = { id: "admin", role: 40 };
+	await assert.rejects(handle.runReviewed(review, input), { status: 403, code: "PERMISSION_DENIED" });
+	assert.equal(app.generate.mock.callCount(), 0);
+});

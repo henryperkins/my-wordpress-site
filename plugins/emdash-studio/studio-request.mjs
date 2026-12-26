@@ -30,14 +30,24 @@ export async function studioRequest(path, body, signal) {
 	}
 	if (!response.ok || payload?.success !== true) {
 		const error = payload?.error;
-		throw clientError(
-			error?.code ?? "REQUEST_FAILED",
-			typeof error?.message === "string"
-				? error.message
-				: response.status === 403
-					? "You need permission to do this."
-					: "Studio could not complete this request.",
-			error?.details,
+		if (
+			!signal?.aborted &&
+			typeof window !== "undefined" &&
+			(response.status === 401 || (response.status === 403 && error?.code !== "POLICY_DENIED"))
+		) {
+			window.dispatchEvent(new Event("model-studio:access-lost"));
+		}
+		throw Object.assign(
+			clientError(
+				error?.code ?? "REQUEST_FAILED",
+				typeof error?.message === "string"
+					? error.message
+					: response.status === 403
+						? "You need permission to do this."
+						: "Studio could not complete this request.",
+				error?.details,
+			),
+			{ status: response.status },
 		);
 	}
 	return payload.data;

@@ -21,3 +21,5 @@ export function createTestStudio({ extensions, actor, permissions = [], fixtures
 		},
 	};
 }
+
+export { runProviderConformance } from "./provider-conformance.mjs";

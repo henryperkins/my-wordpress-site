@@ -210,9 +210,14 @@ export function PlatformAdmin({ embedded = false } = {}) {
 					if (id === check) fail(e);
 				});
 		}
+		function onAccessLost() {
+			fail(new Error("Access changed. Sign in again or ask an administrator to check access."));
+		}
+		window.addEventListener("model-studio:access-lost", onAccessLost);
 		window.addEventListener("focus", onFocus);
 		return () => {
 			controller.abort();
+			window.removeEventListener("model-studio:access-lost", onAccessLost);
 			window.removeEventListener("focus", onFocus);
 		};
 	}, [generation]);

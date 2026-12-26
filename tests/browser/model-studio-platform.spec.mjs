@@ -3,19 +3,21 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fixture, fake, writing, admin } from "../../plugins/emdash-studio/tests/sdk-fixture.mjs";
 
+import writingExample, { faq } from "../../plugins/emdash-studio/examples/writing-tools/studio.mjs";
+
 // Mount the same native page and handlers in a network-isolated browser. The
 // populated-site suite separately exercises EmDash's real login and routing.
 const { build } = createRequire(import.meta.resolve("wrangler"))("esbuild");
 const location = "http://127.0.0.1:4332/_emdash/admin/plugins/model-studio/studio";
 const root = "/_emdash/api/plugins/model-studio/";
-let html;
-test.beforeAll(async () => {
+const faqURL = "http://127.0.0.1:4332/_emdash/admin/plugins/writing-faq/faq";
+async function shell(entry, path, title) {
 	const { outputFiles, metafile } = await build({
 		stdin: {
 			contents: `import * as React from "react";
 			import {createRoot} from "react-dom/client";
-			import {pages} from "emdash-studio/platform/admin";
-			const Page = pages["/studio"];
+			import {pages} from "${entry}";
+			const Page = pages["${path}"];
 			createRoot(document.getElementById("app")).render(<React.StrictMode><Page /></React.StrictMode>);`,
 			resolveDir: process.cwd(),
 			loader: "jsx",
@@ -31,17 +33,25 @@ test.beforeAll(async () => {
 		/(ai-catalog|cloudflare|settings|connections|sdk-runtime)\.mjs/,
 	);
 	const source = (ext) => outputFiles.find((f) => f.path.endsWith(ext)).text;
-	html =
-		`<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Model Studio</title>
+	return (
+		`<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
 		<style>body{font-family:system-ui,sans-serif;margin:0;padding:20px;background:Canvas;color:CanvasText;color-scheme:light dark}` +
 		source(".css") +
 		`</style></head>
 		<body><main id="app"></main><script>` +
 		source(".js").replaceAll("</script", "<\\/script") +
-		`</script></body></html>`;
-});
+		`</script></body></html>`
+	);
+}
 
 async function mount(page, user = admin, start = location) {
+	const consumer = start === faqURL;
+	const title = consumer ? "FAQ drafts" : "Model Studio";
+	const html = await shell(
+		consumer ? "./plugins/emdash-studio/examples/faq-plugin/admin.tsx" : "emdash-studio/platform/admin",
+		consumer ? "/faq" : "/studio",
+		title,
+	);
 	const issues = [],
 		paths = [],
 		calls = [];
@@ -52,35 +62,39 @@ async function mount(page, user = admin, start = location) {
 	const provider = fake({
 		async generateObject(request) {
 			calls.push(request.ability);
+			if (request.ability === faq.name) return { value: faq.playground.examples[0].output };
 			return { value: request.ability === "studio/model-test" ? { ok: true } : { text: "Live proposal" } };
 		},
 	});
 	const f = fixture({
 		provider,
 		inspectConnection: () => ({ transport: "fake", services: [{ id: provider.id, status: "detected" }] }),
-		extensions: [
-			{
-				...writing,
-				abilities: [
+		extensions: consumer
+			? [writingExample]
+			: [
 					{
-						...writing.abilities[1],
-						label: "Echo text",
-						description: "Check a local result without sending text to a provider.",
-					},
-					{
-						...writing.abilities[0],
-						label: "Draft an answer",
-						description: "Create an answer from the supplied text.",
+						...writing,
+						abilities: [
+							{
+								...writing.abilities[1],
+								label: "Echo text",
+								description: "Check a local result without sending text to a provider.",
+							},
+							{
+								...writing.abilities[0],
+								label: "Draft an answer",
+								description: "Create an answer from the supplied text.",
+							},
+						],
 					},
 				],
-			},
-		],
 	});
 	const site = { user };
+	if (consumer) await f.activate();
 	await page.route("**/*", async (route) => {
 		const req = route.request();
 		const url = new URL(req.url());
-		if (req.isNavigationRequest() && url.origin + url.pathname === location)
+		if (req.isNavigationRequest() && url.origin + url.pathname === (consumer ? faqURL : location))
 			return route.fulfill({ contentType: "text/html", body: html });
 		if (url.origin !== new URL(location).origin || !url.pathname.startsWith(root)) {
 			issues.push("Unexpected request " + req.url());
@@ -102,8 +116,8 @@ async function mount(page, user = admin, start = location) {
 		}
 	});
 	await page.goto(start);
-	await expect(page).toHaveTitle("Model Studio");
-	await expect(page.getByRole("heading", { name: "Model Studio", exact: true })).toBeVisible();
+	await expect(page).toHaveTitle(title);
+	await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
 	return { calls, paths, issues, site };
 }
 async function shot(page, name) {
@@ -221,5 +235,38 @@ test("a registered deep link rechecks access and discards drafts on an account c
 	await expect(page.getByText(/private unpublished/)).toHaveCount(0);
 	expect(page.url()).not.toContain("private");
 	expect(calls).toEqual([]);
+	expect(issues).toEqual([]);
+});
+
+test("the independent FAQ plugin invalidates a pending edit and confirms the current draft once", async ({
+	page,
+}) => {
+	const { calls, paths, issues, site } = await mount(page, admin, faqURL);
+	await button(page, "Load museum example").click();
+	const field = page.getByLabel("Source text");
+	const input = await field.inputValue();
+	await button(page, "Review FAQ request").click();
+	await expect(button(page, "Generate FAQs")).toBeVisible();
+	await field.fill(input + " Edited.");
+	await field.fill(input);
+	await expect(button(page, "Generate FAQs")).toHaveCount(0);
+	expect(calls).toEqual(["studio/model-test"]);
+	await button(page, "Review FAQ request").click();
+	await expect(button(page, "Generate FAQs")).toBeVisible();
+	await button(page, "Cancel review").click();
+	await button(page, "Review FAQ request").click();
+	await button(page, "Generate FAQs").evaluate((button) => {
+		button.click();
+		button.click();
+	});
+	await expect(page.getByRole("heading", { name: "When does it open?" })).toBeVisible();
+	await expect(page.getByText("Five dollars.")).toBeVisible();
+	expect(calls).toEqual(["studio/model-test", faq.name]);
+	expect(paths.every((path) => path.startsWith("playground"))).toBe(true);
+	await shot(page, "faq");
+	site.user = { id: "editor", role: 40 };
+	await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+	await expect(page.getByRole("alert")).toContainText("administrator");
+	await expect(field).toHaveCount(0);
 	expect(issues).toEqual([]);
 });
