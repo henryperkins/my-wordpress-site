@@ -309,7 +309,7 @@ function Runner({ item, detail, connections }) {
 		try {
 			const value = parseDraft(raw);
 			const issue = validateDraft(schema, value);
-			if (issue) throw Object.assign(new Error(issue.path + " · " + issue.message), issue);
+			if (issue) throw Object.assign(new Error(issue.path + " · " + issue.message), { path: issue.path });
 			if (show) setNotice("Local checks passed. Server checks, including formats and permissions, are pending.");
 			return value;
 		} catch (error) {

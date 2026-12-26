@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { z } from "zod";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fixture, fake, writing, admin } from "../../plugins/emdash-studio/tests/sdk-fixture.mjs";
@@ -44,7 +45,7 @@ async function shell(entry, path, title) {
 	);
 }
 
-async function mount(page, user = admin, start = location) {
+async function mount(page, user = admin, start = location, extra = []) {
 	const consumer = start === faqURL;
 	const title = consumer ? "FAQ drafts" : "Model Studio";
 	const html = await shell(
@@ -75,6 +76,7 @@ async function mount(page, user = admin, start = location) {
 					{
 						...writing,
 						abilities: [
+							...extra,
 							{
 								...writing.abilities[1],
 								label: "Echo text",
@@ -269,4 +271,120 @@ test("the independent FAQ plugin invalidates a pending edit and confirms the cur
 	await expect(page.getByRole("alert")).toContainText("administrator");
 	await expect(field).toHaveCount(0);
 	expect(issues).toEqual([]);
+});
+
+test("cancel, run an example and exit without retaining a late result or a private draft", async ({ page }) => {
+	const { calls, paths, issues } = await mount(
+		page,
+		admin,
+		location + "?studioView=playground&ability=writing%2Flocal",
+	);
+	const field = page.getByRole("textbox", { name: "Text", exact: true });
+	await field.fill("Draft before cancellation");
+	await button(page, "JSON").press("Enter");
+	const raw = page.getByLabel("Input JSON");
+	await raw.fill("{");
+	await button(page, "Form").press("Enter");
+	await expect(raw).toBeFocused();
+	const before = paths.length;
+	await raw.fill('{"text":"Draft before cancellation"}');
+	await button(page, "Validate input").press("Enter");
+	await expect(page.getByRole("status").filter({ hasText: "Server checks" })).toBeVisible();
+	expect(paths.length).toBe(before);
+	// Simulate a completed transport whose response arrives after the user
+	// canceled. The browser may no longer be able to abort at this point.
+	await page.evaluate(() => {
+		const original = window.fetch;
+		window.fetch = async (...args) => {
+			const response = await original(...args);
+			if (String(args[0]).endsWith("/playground/writing/local/run")) {
+				window.fetch = original;
+				const data = await response.json();
+				await new Promise((resolve) => {
+					window.releasePending = resolve;
+				});
+				return Response.json(data);
+			}
+			return response;
+		};
+	});
+	await button(page, "Run locally").press("Enter");
+	await page.waitForFunction(() => !!window.releasePending);
+	await button(page, "Cancel").press("Enter");
+	await expect(page.getByText("Canceled.", { exact: true })).toBeVisible();
+	await page.getByLabel("Run mode").selectOption("example");
+	await button(page, "Show example").press("Enter");
+	const result = page.getByRole("region", { name: "Result" });
+	await expect(result).toContainText("Example · Validated");
+	await page.evaluate(() => window.releasePending());
+	await expect(result).toContainText("fixture");
+	await expect(result).not.toContainText("Draft before cancellation");
+	await button(page, "Abilities").press("Enter");
+	await button(page, "Playground").press("Enter");
+	await expect(field).toHaveValue("");
+	await expect(result).toContainText("No run yet");
+	expect(page.url()).not.toContain("Draft");
+	expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toContain("Draft before");
+	expect(calls).toEqual([]);
+	expect(issues).toEqual([]);
+});
+
+test("a deep-linked nested JSON ability validates offline and keeps server failures authoritative", async ({
+	page,
+}) => {
+	const ability = {
+		...writing.abilities[1],
+		name: "writing/inspect",
+		label: "Inspect",
+		input: z.strictObject({
+			html: z.string().regex(/^<article>/),
+			items: z.array(z.strictObject({ rank: z.number().int().default(0), active: z.boolean().default(false) })),
+		}),
+		output: z.strictObject({ checked: z.boolean() }),
+		playground: { enabled: true },
+		execute: ({ input }) => {
+			if (input.html.includes("fail")) throw new Error("hidden debug text");
+			return {
+				checked: input.html.includes("bad output")
+					? 42
+					: input.items[0]?.rank === 0 && input.items[0]?.active === false,
+			};
+		},
+	};
+	const { paths, calls } = await mount(
+		page,
+		admin,
+		location + "?studioView=playground&ability=writing%2Finspect",
+		[ability],
+	);
+	const field = page.getByLabel("Input JSON");
+	await expect(field).toBeVisible();
+	const before = paths.length;
+	const validate = () => button(page, "Validate input").press("Enter");
+	const run = () => button(page, "Run locally").press("Enter");
+	const write = (html, items = [{}]) => field.fill(JSON.stringify({ html, items }));
+	await write("<article>Noon", [{}, { rank: "no" }]);
+	await validate();
+	await expect(page.getByRole("alert")).toContainText("items[1].rank");
+	await expect(field).toBeFocused();
+	await write("Plain text");
+	await validate();
+	await expect(page.getByText(/Local checks passed/)).toBeVisible();
+	expect(paths.length).toBe(before);
+	await run();
+	const trace = page.locator(".sp-trace");
+	await expect(trace).toContainText("Inputfailed");
+	await expect(trace).toContainText("Executionskipped");
+	await expect(trace).toContainText("Outputskipped");
+	await write("<article>fail");
+	await run();
+	await expect(trace).toContainText("Executionfailed");
+	await expect(page.getByText("hidden debug text")).toHaveCount(0);
+	await write("<article>bad output");
+	await run();
+	await expect(trace).toContainText("Outputfailed");
+	await write("<article>Noon");
+	await run();
+	await expect(page.getByRole("region", { name: "Result" })).toContainText("true");
+	expect(calls).toEqual([]);
 });
