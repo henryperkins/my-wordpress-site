@@ -152,3 +152,85 @@ export type WorkflowEventHandler = (
 		usage?: Usage;
 	}>,
 ) => void | Promise<void>;
+
+export type RunRef = Readonly<{ runId: string }>;
+export type RunnerState = "absent" | "active" | "waiting" | "complete" | "failed" | "terminated" | "unknown";
+export interface DurableRunner {
+	ensure(ref: RunRef): Promise<"accepted" | "unknown">;
+	inspect(ref: RunRef): Promise<RunnerState>;
+	wake(ref: RunRef, stepId: string): Promise<void>;
+	terminate(ref: RunRef): Promise<void>;
+}
+export type ActivationPin = { generation: string; policyGeneration?: string | null };
+export type RunDraft = {
+	name: string;
+	version: string;
+	mode: WorkflowMode;
+	input: unknown;
+	first: string;
+	pin: ActivationPin;
+	limits: Record<string, number>;
+	budget?: { maxCalls: number; maxRequestedOutputTokens: number } | null;
+};
+export type Admission = {
+	owner: string;
+	requestId: string;
+	admissionId: string;
+	draft: RunDraft;
+	now: number;
+};
+export type RunSummary = {
+	runId: string;
+	name: string;
+	version: string;
+	mode: WorkflowMode;
+	state: string;
+	created: number;
+	updated: number;
+	expires: number;
+	revision: number;
+	cursor: number;
+	stepId: string | null;
+	reservedCalls: number;
+	reservedTokens: number;
+	attempts: number;
+};
+export type Snapshot = RunSummary &
+	ActivationPin & {
+		owner: string;
+		invocationId: string | null;
+		intent: number;
+		payload: {
+			draft: RunDraft;
+			steps: JournalEntry[];
+			prepared?: { id: string; input: unknown; limit?: number };
+			result?: unknown;
+		};
+	};
+export type Transition = { now: number } & (
+	| { type: "begin" | "intent" | "cancel" | "recover" | "remove" }
+	| { type: "advance"; entry: JournalEntry; nextStepId?: string | null }
+	| { type: "prepare"; prepared: { id: string; input: unknown; limit?: number } }
+	| { type: "claim"; invocationId: string }
+	| {
+			type: "settle";
+			entry: JournalEntry & {
+				invocationId: string;
+				delivery: "responded" | "not_sent" | "unknown";
+				reserved?: number;
+			};
+			nextStepId?: string | null;
+	  }
+	| { type: "succeed"; result: unknown }
+	| { type: "fail"; code: string }
+);
+export interface RunStore {
+	stage(
+		req: Omit<Admission, "admissionId">,
+	): Promise<{ admissionId: string; requestId: string; issued: number; expires: number }>;
+	admit(req: Admission): Promise<{ run: RunSummary; admitted: boolean }>;
+	read(id: string, now: number, owner?: string): Promise<Snapshot | null>;
+	commit(id: string, expected: Snapshot, change: Transition): Promise<"applied" | "conflict">;
+	list(owner: string, cursor?: string, now?: number): Promise<{ items: RunSummary[]; cursor: string | null }>;
+	sweep(now: number): Promise<{ removed: number; recovered: number; backlog: boolean }>;
+}

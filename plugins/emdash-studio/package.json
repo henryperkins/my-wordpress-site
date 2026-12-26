@@ -48,7 +48,8 @@
     "./workflows/client": {
       "types": "./workflow-client.d.mts",
       "default": "./workflow-client.mjs"
-    }
+    },
+    "./migrations/0001_studio_runs.sql": "./migrations/0001_studio_runs.sql"
   },
   "files": [
     "*.mjs",
@@ -80,7 +81,8 @@
     "site-intelligence.jsx",
     "workflows.d.mts",
     "workflow-testing.d.mts",
-    "workflow-client.d.mts"
+    "workflow-client.d.mts",
+    "migrations/0001_studio_runs.sql"
   ],
   "dependencies": {
     "@emdash-cms/auth": "^1.6.0",
