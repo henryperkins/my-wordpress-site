@@ -177,7 +177,7 @@ export function connectionManager(services, legacy) {
 		throw changed();
 	}
 
-	async function resolve(ctx, field = "active", snapshot) {
+	async function resolve(ctx, field = "active", snapshot, passive = false) {
 		const state = snapshot ?? (await load(ctx));
 		if (!state.enabled) throw state.value.enabled ? changed() : disabled();
 		const choice = state.value[field];
@@ -188,7 +188,7 @@ export function connectionManager(services, legacy) {
 			try {
 				return await checkSelection(choice, state.source, services, state.inherited);
 			} catch (error) {
-				if (error.code === "MODEL_RETIRED") await invalidate();
+				if (!passive && error.code === "MODEL_RETIRED") await invalidate();
 				throw error;
 			}
 		}

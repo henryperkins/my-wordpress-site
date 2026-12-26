@@ -78,13 +78,13 @@ export function createPolicy({ plans, store, services, host, now }) {
 		if (!ids.has(plan)) ids.set(plan, fingerprint(plan.identity));
 		return ids.get(plan);
 	};
-	async function resolve(owner, plan, live) {
+	async function resolve(owner, plan, live, passive = false) {
 		const ctx = await bounded(null, 5000, () => host.resolveOwner(owner));
 		if (ctx?.user?.id !== owner || ctx.user.disabled) fail("PERMISSION_DENIED", 403);
 		const actor = requireActor(ctx.user, "plugins:manage");
 		for (const step of plan?.steps ?? []) requireActor(ctx.user, step.ability.permission);
 		if (!live) return { actor, modelState: null };
-		const state = await connectionManager(services).resolve(ctx);
+		const state = await connectionManager(services).resolve(ctx, "active", undefined, passive);
 		const { service, choice, source, model } = state;
 		const grantKey = await fingerprint({ source, grant: choice.grant, selection: choice.key });
 		if (expired(model) || (await store.blocked(grantKey))) fail("MODEL_RETIRED", 410);
@@ -148,8 +148,8 @@ export function createPolicy({ plans, store, services, host, now }) {
 		});
 		return { key, policy };
 	}
-	async function preflight(owner) {
-		const { modelState } = await resolve(owner, null, true);
+	async function preflight(owner, passive = false) {
+		const { modelState } = await resolve(owner, null, true, passive);
 		return inspectPolicy(modelState);
 	}
 	async function materialize(owner, plan, body) {

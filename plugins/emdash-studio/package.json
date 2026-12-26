@@ -49,7 +49,11 @@
       "types": "./workflow-client.d.mts",
       "default": "./workflow-client.mjs"
     },
-    "./migrations/0001_studio_runs.sql": "./migrations/0001_studio_runs.sql"
+    "./migrations/0001_studio_runs.sql": "./migrations/0001_studio_runs.sql",
+    "./cloudflare/workflows": {
+      "types": "./cloudflare-workflows.d.mts",
+      "default": "./cloudflare-workflows.mjs"
+    }
   },
   "files": [
     "*.mjs",
@@ -82,7 +86,8 @@
     "workflows.d.mts",
     "workflow-testing.d.mts",
     "workflow-client.d.mts",
-    "migrations/0001_studio_runs.sql"
+    "migrations/0001_studio_runs.sql",
+    "cloudflare-workflows.d.mts"
   ],
   "dependencies": {
     "@emdash-cms/auth": "^1.6.0",
