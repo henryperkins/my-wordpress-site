@@ -1,4 +1,4 @@
-import { reportFor, periods } from "../scripts/measurement/period.mjs";
+import { reportFor } from "../scripts/measurement/period.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import seed from "../seed/seed.json" with { type: "json" };
@@ -94,13 +94,11 @@ test("text mode requires a separate, correctly formed public agent ID", () => {
 	assert.equal(textAgentId(text, voice), text);
 });
 
-test("the planning reports agree across both result sets and can move without shortening the baseline", () => {
-	for (const [name, [start, end]] of Object.entries(periods)) {
-		assert.equal(Date.parse(end) - Date.parse(start), 13 * 86400000);
-		assert.equal(reportFor(name).split("VALUES ('" + start + "', '" + end + "')").length, 3);
-	}
-	assert.equal(reportFor("2028-02-29", "2028-03-15").split("2028-02-29").length, 3);
-	for (const args of [["unknown"],["2027-02-29", "2027-03-01"],["2027-02-04", "2027-02-02"],["2027-01-05", "arbitrary"]]) {
-		assert.throws(() => reportFor(...args));
+test("report filters take two ordered calendar dates, independent of journey stages", () => {
+	for (const args of [
+		["baseline"], ["alex"], ["home"], ["2028-02-29"], ["2028-02-29", "2028-03-01", "extra"],
+		["2026-02-29", "2026-03-01"], ["2028-03-04", "2028-03-02"], ["2028-03-05", "arbitrary"],
+	]) {
+		assert.throws(() => reportFor(...args), /YYYY-MM-DD/);
 	}
 });

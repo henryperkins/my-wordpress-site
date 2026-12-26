@@ -1,14 +1,11 @@
 ---
-import { getEmDashCollection, getMenuWithCacheHint, search, SearchUnavailableError } from "emdash";
+import { getEmDashCollection, getMenuWithCacheHint, search } from "emdash";
 import Base from "../layouts/Base.astro";
-import Badge from "../components/Badge.astro";
 import Button from "../components/Button.astro";
-import Eyebrow from "../components/Eyebrow.astro";
 import Icon from "../components/Icon.astro";
 import SearchForm from "../components/SearchForm.astro";
 import copy from "../../seed/enquiry-copy.json";
 import { linkAttrs } from "../lib/menus";
-import { truncate } from "../lib/text";
 import { cachePage } from "../lib/cache";
 import { keepOutOfCache } from "../lib/content-response";
 import { loadPublishedSearchEntries, resultExcerpt, searchResultDestination, type SearchTextPart } from "../lib/search-results";
@@ -21,10 +18,8 @@ export const prerender = false;
 const query = (Astro.url.searchParams.get("q") ?? "").trim().slice(0, 200);
 const pathFor = (slug?: string | null) => (!slug || slug === "home" ? "/" : `/${slug}`);
 
-let results: { collection: string; path: string; title: string; excerpt: SearchTextPart[] }[] = [];
+let results: { path: string; title: string; excerpt: SearchTextPart[] }[] = [];
 let searchFailed = false;
-let searchTitle = "Search is temporarily unavailable";
-let searchMessage = "Please try again in a moment.";
 if (query) {
 	try {
 		const { items } = await search(query, { collections: ["pages", "posts"], status: "published", limit: 30 });
@@ -40,37 +35,31 @@ if (query) {
 			const current = destination && published.get(destination.path);
 			if (!destination || !current || seen.has(destination.path)) return [];
 			seen.add(destination.path);
-			return [{ collection: result.collection, path: destination.path, title: current.title, excerpt: resultExcerpt(result.collection, current, result.snippet, query) }];
+			return [{ path: destination.path, title: current.title, excerpt: resultExcerpt(result.collection, current, result.snippet, query) }];
 		});
 	} catch (error) {
 		console.error("[search]", error);
 		searchFailed = true;
-		if (error instanceof SearchUnavailableError) {
-			searchTitle = "Search isn't available on this host";
-			searchMessage = "Use the site menu to keep browsing.";
-		}
 		Astro.response.status = 503;
 	}
 }
 
-const popular = (await getMenuWithCacheHint("search_popular")).data?.items ?? [];
+const noResults = !!query && !searchFailed && !results.length;
+const popular = !query || noResults ? (await getMenuWithCacheHint("search_popular")).data?.items ?? [] : [];
 
-const ICONS: Record<string, string> = { home: "globe", services: "layout-template", hosting: "server", consultation: "clipboard-list", contact: "send", blog: "pen-line" };
-const browseResult = query ? undefined : await withPublishedContent(() => getEmDashCollection("pages", { status: "published", limit: 50 }));
+// A failed search can still offer working links from the published pages collection.
+const browseResult = !query || searchFailed
+	? await withPublishedContent(() => getEmDashCollection("pages", { status: "published", limit: 50 }))
+	: undefined;
 const browse = (browseResult?.entries ?? [])
-	.map((entry) => ({
-		href: pathFor(entry.id),
-		title: entry.data.title,
-		summary: entry.data.summary,
-		icon: ICONS[entry.id] ?? (entry.data.template === "legal" ? "file-text" : "panels-top-left"),
-	}))
-	.sort((a, b) => (a.href === "/" ? -1 : b.href === "/" ? 1 : a.title.localeCompare(b.title)));
+	.map((entry) => ({ href: pathFor(entry.id), title: entry.data.title, legal: entry.data.template === "legal" }))
+	.sort((a, b) => Number(b.href === "/") - Number(a.href === "/") || Number(a.legal) - Number(b.legal) || a.title.localeCompare(b.title));
 
 if (searchFailed) {
 	Astro.response.headers.set("Cache-Control", "no-store");
 	if (Astro.cache?.enabled) Astro.cache.set(false);
 } else if (browseResult?.error) {
-	// The browse cards failed to load: the page still offers search and popular searches, but this copy isn't cached.
+	// The page links failed to load: the page still offers search and popular searches, but this copy isn't cached.
 	keepOutOfCache(Astro, browseResult.error);
 } else {
 	// Collection tags also invalidate empty results after a new publication.
@@ -83,109 +72,55 @@ if (searchFailed) {
 ---
 
 <Base title={query ? `Search: ${query}` : "Search"} description="Search the site." canonical={query ? undefined : new URL("/search", Astro.url).href} robots={query ? "noindex" : undefined}>
-	<section class="lfw-search">
-		<div class="lfw-container">
-			<Eyebrow rule="leading">Search</Eyebrow>
-			<h1 class="lfw-vh">Search the site</h1>
-			<SearchForm query={query} autofocus={!query} />
-			{
-				!query && popular.length > 0 && (
-					<div class="lfw-suggest">
-						<span>Popular</span>
-						{popular.map((item) => (
-							<a class="lf-tag" {...linkAttrs(item)}>
-								{item.label}
-							</a>
-						))}
-					</div>
-				)
-			}
-		</div>
-	</section>
-
-	<section class="lfw-section">
-		<div class="lfw-container">
-			{
-				query && results.length > 0 && (
-					<div class="lfw-results">
-						<div class="lfw-results__bar">
-							<p class="lfw-results__meta" role="status">
-								{results.length} {results.length === 1 ? "result" : "results"} for <strong>“{query}”</strong>
-							</p>
-						</div>
-						{results.map((result) => (
-							<article class="lfw-result">
-								<div class="lfw-result__path">
-									<Badge>{result.collection === "posts" ? "Blog" : "Page"}</Badge>
-									<span>{result.path}</span>
-								</div>
-								<h2 class="lfw-result__heading">
-									<a class="lfw-result__title" href={result.path}>
-										{result.title}
-									</a>
-								</h2>
-								{result.excerpt.length > 0 && <p>{result.excerpt.map((part) => part.marked ? <mark>{part.text}</mark> : part.text)}</p>}
-							</article>
-						))}
-					</div>
-				)
-			}
-			{
-				query && searchFailed && (
-					<div class="lfw-empty lfw-empty--left" role="status">
-						<h2 class="lfw-h3">{searchTitle}</h2>
-						<p class="lfw-p">{searchMessage}</p>
-					</div>
-				)
-			}
-			{
-				query && !searchFailed && results.length === 0 && (
-					<div class="lfw-empty lfw-empty--left">
-						<span class="lfw-tile lfw-tile--lg">
-							<Icon name="search-x" size={28} />
-						</span>
-						<h2 class="lfw-h3">No results for “{query}”</h2>
-						<p class="lfw-p">Check the spelling, or try a broader term.</p>
-						{popular.length > 0 && (
-							<div class="lfw-suggest">
-								<span>Try</span>
-								{popular.map((item) => (
-									<a class="lf-tag" {...linkAttrs(item)}>
-										{item.label}
-									</a>
-								))}
-							</div>
-						)}
-						<Button href="/contact#enquiry" variant="link" iconRight="arrow-right">
-							{copy.button}
-						</Button>
-					</div>
-				)
-			}
-			{
-				!query && browse.length > 0 && (
-					<div class="lfw-browse">
-						<h2 class="lfw-h4">Browse the site</h2>
-						<div class="lfw-grid3">
-							{browse.map((item) => (
-								<a class="lf-card lf-card--pad-sm lf-card--interactive" href={item.href}>
-									<div class="lf-card__body">
-										<div class="lfw-browse__row">
-											<span class="lfw-tile">
-												<Icon name={item.icon} size={20} />
-											</span>
-											<div>
-												<b>{item.title}</b>
-												{item.summary && <span>{truncate(item.summary, 90)}</span>}
-											</div>
-										</div>
-									</div>
-								</a>
-							))}
-						</div>
-					</div>
-				)
-			}
-		</div>
+	<section class="lfw-search lfw-container">
+		<h1 class="lfw-vh">Search the site</h1>
+		<SearchForm query={query} autofocus={!query} />
+		{query && searchFailed && (
+			<div class="lfw-empty" role="status">
+				<h2 class="lfw-h3">Search isn’t available right now.</h2>
+				<p class="lfw-p">Try again in a few minutes.</p>
+			</div>
+		)}
+		{(noResults || popular.length > 0) && (
+			<div class:list={[noResults && "lfw-empty"]}>
+				{noResults && (
+					<Fragment>
+						<h2 class="lfw-h3">No results<span class="lfw-vh"> for “{query}”</span></h2>
+						<p class="lfw-p">Try fewer words or a different term.</p>
+					</Fragment>
+				)}
+				{popular.length > 0 && (
+					<nav class="lfw-suggest" aria-label="Popular searches">
+						{popular.map((item) => <a class="lf-tag" {...linkAttrs(item)}>{item.label}</a>)}
+					</nav>
+				)}
+				{noResults && <Button href="/contact#enquiry" variant="link" iconRight="arrow-right">{copy.button}</Button>}
+			</div>
+		)}
+		{results.length > 0 && (
+			<div class="lfw-results">
+				<p class="lfw-results__meta" role="status">
+					{results.length} {results.length === 1 ? "result" : "results"}<span class="lfw-vh"> for “{query}”</span>
+				</p>
+				{results.map((result) => (
+					<article class="lfw-result">
+						<h2 class="lfw-result__heading">
+							<a class="lfw-result__title" href={result.path}>{result.title}</a>
+						</h2>
+						{result.excerpt.length > 0 && <p>{result.excerpt.map((part) => part.marked ? <mark>{part.text}</mark> : part.text)}</p>}
+					</article>
+				))}
+			</div>
+		)}
+		{browse.length > 0 && (
+			<div class="lfw-browse">
+				<h2 class="lfw-h4" id="browse-pages">Browse pages</h2>
+				<nav aria-labelledby="browse-pages">
+					{browse.map((item) => (
+						<a href={item.href}>{item.title}<Icon name="arrow-right" size={18} /></a>
+					))}
+				</nav>
+			</div>
+		)}
 	</section>
 </Base>

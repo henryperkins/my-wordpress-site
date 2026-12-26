@@ -17,11 +17,6 @@ const items = value.items ?? [];
 
 <section class="lfw-section lfw-product-sec" id={value.anchor_id || undefined}>
 	<div class="lfw-container">
-		<nav class="lfw-crumbs" aria-label="Breadcrumb">
-			<a href="/">Home</a>
-			<Icon name="chevron-right" size={14} />
-			<span aria-current="page">{value.eyebrow || value.headline}</span>
-		</nav>
 		<div class="lfw-product">
 			<div class="lfw-product__summary">
 				{value.eyebrow && <Eyebrow rule="leading">{value.eyebrow}</Eyebrow>}

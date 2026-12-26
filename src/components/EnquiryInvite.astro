@@ -14,13 +14,10 @@ const invites = alex?.invitations;
 const voiceOnly = kind === "project" || kind === "availability" || kind === "unsure";
 ---
 <div class:list={["lfw-invite", voiceOnly && "lfw-invite--voice"]} data-invite={kind}>
-	{kind === "project" && <AlexTrigger service={service}>{invites?.project ?? "Talk it through with Alex"}</AlexTrigger>}
-	{kind === "availability" && <>
-		<p>Prefer to pick a time now?</p>
-		<AlexTrigger>{invites?.availability ?? "Check availability with Alex"}</AlexTrigger>
-	</>}
+	{kind === "project" && <AlexTrigger variant="link" service={service}>{invites?.project ?? "Talk it through with Alex"}</AlexTrigger>}
+	{kind === "availability" && <AlexTrigger variant="link">{invites?.availability ?? "Check availability with Alex"}</AlexTrigger>}
 	{kind === "growth" && <>
-		<GoLink href={projectHref("marketing")}>Write about your goals</GoLink>
+		<GoLink href={projectHref("marketing")}>Tell us about your goals</GoLink>
 		<AlexTrigger service="marketing">{invites?.growth ?? "Help me choose where to start"}</AlexTrigger>
 	</>}
 	{kind === "store" && <GoLink href={projectHref("wordpress", alex ? "store" : undefined)}>Tell us about your store</GoLink>}
@@ -58,6 +55,11 @@ const voiceOnly = kind === "project" || kind === "availability" || kind === "uns
 		border-radius: var(--radius-lg);
 	}
 	.lfw-invite[data-invite="unsure"] { margin-top: var(--space-8); }
+	.lfw-invite:is([data-invite="project"], [data-invite="availability"]) {
+		background: none;
+		margin: 0;
+		padding: 0;
+	}
 	.lfw-invite[data-invite="store"] { grid-column: 1 / -1; margin: 0; }
 	.lfw-invite :global(.lf-btn), .lfw-invite :global(.lfw-go) { min-block-size: 44px; }
 	:global(html:not(.js)) .lfw-invite--voice,

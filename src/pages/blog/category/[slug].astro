@@ -1,5 +1,5 @@
 ---
-import { decodeSlug, getEmDashCollection, getTaxonomyTermsWithCacheHint, getTermsForEntries } from "emdash";
+import { decodeSlug, getEmDashCollection, getTaxonomyTermsWithCacheHint } from "emdash";
 import Base from "../../../layouts/Base.astro";
 import BlogList from "../../../components/BlogList.astro";
 import PageIntro from "../../../components/PageIntro.astro";
@@ -25,9 +25,8 @@ if (!invalidCursor && Astro.cache?.enabled) {
 	Astro.cache.set(list.cacheHint);
 }
 
-const termsFor = await getTermsForEntries("posts", list.entries.map((entry) => entry.data.id), "category");
 const categories = termsResult.data.map((item: any) => ({ slug: item.slug, label: item.label, count: item.count }));
-const description = term.description || `Posts in ${term.label}.`;
+const description = term.description || `Plain-English guides to ${term.label} for small businesses.`;
 
 const basePath = categoryPath(term.slug);
 if (invalidCursor) invalidArchivePage(Astro);
@@ -35,6 +34,6 @@ else await cachePage(Astro);
 ---
 
 <Base title={cursor ? `${term.label} (older posts)` : term.label} description={description} canonical={cursor ? undefined : new URL(basePath, Astro.url).href} robots={cursor ? "noindex, follow" : undefined}>
-	<PageIntro eyebrow="Blog" title={term.label} lead={term.description} />
-	<BlogList posts={list.entries} termsFor={termsFor} categories={categories} active={term.slug} nextCursor={list.nextCursor} cursor={cursor} invalidCursor={invalidCursor} basePath={basePath} />
+	<PageIntro title={term.label} lead={term.description} />
+	<BlogList posts={list.entries} categories={categories} active={term.slug} nextCursor={list.nextCursor} cursor={cursor} invalidCursor={invalidCursor} basePath={basePath} />
 </Base>

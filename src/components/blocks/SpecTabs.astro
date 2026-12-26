@@ -5,7 +5,6 @@ import EnquiryInvite from "../EnquiryInvite.astro";
 import { journey } from "../../lib/enquiry-journey";
 import Icon from "../Icon.astro";
 import SectionHead from "../SectionHead.astro";
-import Tag from "../Tag.astro";
 import { list, slugify } from "../../lib/text";
 
 // Specs are grouped into tabs by their Group value. Each group's id is its anchor: "E-commerce" → /hosting#e-commerce.
@@ -56,12 +55,13 @@ const tabbed = groups.length > 1;
 					{group.specs.map((spec) => {
 						const tags = list(spec.tags);
 						return (
-							<div class="lf-card lf-card--pad-lg">
+							<div class="lf-card">
 								<div class="lf-card__body">
 									<div class="lfw-spechead">
 										<span class="lfw-tile">
 											<Icon name={spec.icon} size={22} />
 										</span>
+										<h3 class="lfw-card-title">{spec.title}</h3>
 										{spec.tip_label && spec.tip_text && (
 											<details class="lfw-tip">
 												<summary aria-label={spec.tip_label} title={spec.tip_label}>
@@ -74,15 +74,8 @@ const tabbed = groups.length > 1;
 											</details>
 										)}
 									</div>
-									<h3 class="lfw-card-title">{spec.title}</h3>
 									{spec.text && <p class="lfw-card-text">{spec.text}</p>}
-									{tags.length > 0 && (
-										<div class="lfw-tags">
-											{tags.map((tag) => (
-												<Tag size="sm">{tag}</Tag>
-											))}
-										</div>
-									)}
+									{tags.length > 0 && <p class="lfw-spec-tools">{tags.join(" · ")}</p>}
 								</div>
 							</div>
 						);

@@ -35,7 +35,7 @@
 
 .modal-content{padding:var(--space-2);overscroll-behavior:contain;scrollbar-color:var(--lake-mist) transparent;scrollbar-width:thin}
 
-/* Results: an H5 title, card text and the path. The selected result takes a Teal 50 fill and a Current Teal edge. */
+/* Results: an H5 title and summary. The selected result takes a Teal 50 fill and a Current Teal edge. */
 .modal-results{gap:2px}
 a.modal-result-item{gap:var(--space-3);padding:var(--space-3) calc(36px + 2 * var(--space-3)) var(--space-3) 11px;border-radius:var(--radius-md)}
 a.modal-result-item:hover{background:var(--surface-sunken)}
@@ -44,10 +44,7 @@ a.modal-result-item:hover .modal-result-title,a.modal-result-item.active .modal-
 a.modal-result-item:focus-visible{outline:2px solid transparent;box-shadow:var(--ring-focus)}
 .modal-result-content{gap:2px}
 .modal-result-title{font:700 var(--fs-h5)/1.35 var(--font-display);color:var(--text-strong);-webkit-line-clamp:2;overflow-wrap:anywhere;transition:color var(--dur-fast) var(--ease-current)}
-.modal-result-description{font:400 var(--fs-body-sm)/1.5 var(--font-body);color:var(--text-muted);overflow-wrap:anywhere}
-.modal-result-metadata{margin-top:2px}
-.modal-result-url{font:400 .875rem/1.4 var(--font-body);color:var(--text-muted)}
-.modal-result-url:hover{text-decoration:none}
+.modal-result-description{-webkit-line-clamp:3;font:400 var(--fs-body-sm)/1.5 var(--font-body);color:var(--text-muted);overflow-wrap:anywhere}
 .modal-favorite-button{border-radius:var(--radius-full);color:var(--text-muted)}
 .modal-favorite-button:hover{background:var(--action-ghost-bg-hover);color:var(--text-link)}
 .modal-favorite-button:focus-visible{outline:2px solid transparent;background:transparent;color:var(--text-link);box-shadow:var(--ring-focus)}
@@ -69,6 +66,7 @@ a.modal-result-item:focus-visible{outline:2px solid transparent;box-shadow:var(-
 .loading-text{font:inherit;color:inherit}
 .loading-text-animate{animation:none}
 .modal-empty-icon{display:none}
+.lfw-search-query{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .modal-empty-title,.lfw-search-title{font:700 var(--fs-h5)/1.35 var(--font-display);color:var(--text-strong);overflow-wrap:anywhere}
 .modal-empty-description,.lfw-search-text{font:inherit;color:inherit}
 .modal-container[data-lfw-state="idle"][data-lfw-popular] .modal-empty{display:none}

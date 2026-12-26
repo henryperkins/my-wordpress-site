@@ -94,6 +94,10 @@ const LAYOUTS = {
 		{ media: "(max-width: 973.913043px)", width: CONTAINER_WIDTH, height: `calc(${CONTAINER_WIDTH} * 0.75)` },
 		{ width: FEATURED_COLUMN, height: `calc(${FEATURED_COLUMN} * 0.75)` },
 	],
+	postPair: [
+		{ media: "(max-width: 678.260869px)", width: CARD_SINGLE, height: `calc(${CARD_SINGLE} * ${9 / 16})` },
+		{ width: CARD_DOUBLE, height: `calc(${CARD_DOUBLE} * ${9 / 16})` },
+	],
 	card: [
 		{ media: "(max-width: 678.260869px)", width: CARD_SINGLE, height: `calc(${CARD_SINGLE} * ${2 / 3})` },
 		{ media: "(max-width: 1027.999999px)", width: CARD_DOUBLE, height: `calc(${CARD_DOUBLE} * ${2 / 3})` },

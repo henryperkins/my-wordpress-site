@@ -54,7 +54,7 @@ for (const root of document.querySelectorAll<HTMLElement>("[data-enquiry]")) {
 			lead.textContent = introduction;
 		}
 		selection.hidden = !checked.length;
-		labels.textContent = checked.map((input) => input.value).join(", ");
+		labels.textContent = checked.map((input) => input.dataset.topicLabel || input.value).join(", ");
 		context.textContent = checked.some((input) => input.hasAttribute("data-enquiry-preset"))
 			? context.dataset.enquiryContext ?? "" : "";
 	};
@@ -120,9 +120,10 @@ for (const root of document.querySelectorAll<HTMLElement>("[data-enquiry]")) {
 	// The browser cuts text to fit maxlength without telling anyone.
 	const notes = form.querySelector<HTMLTextAreaElement>('textarea[name="notes"]');
 	const limit = form.querySelector<HTMLElement>("[data-enquiry-limit]");
+	const limitHint = limit?.textContent ?? "";
 	const syncLimit = () => {
 		if (!notes || !limit) return;
-		const message = notes.value.length < notes.maxLength ? "" : `You've reached the ${notes.maxLength.toLocaleString("en-US")}-character limit.`;
+		const message = notes.value.length < notes.maxLength ? limitHint : `You've reached the ${notes.maxLength.toLocaleString("en-US")}-character limit.`;
 		// Writing the same words again would announce them again.
 		if (limit.textContent !== message) limit.textContent = message;
 	};

@@ -249,7 +249,7 @@ test("the grid is the default and explicit destinations remain direct", async ({
 	await expect(page.locator("#growth")).toBeInViewport();
 });
 
-test("the menu receives Escape first and All four restores keyboard focus", async ({ page, browserName }) => {
+test("the menu receives Escape first and All topics restores keyboard focus", async ({ page, browserName }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await home(page);
 	const open = page.locator(".cover-open").nth(2);
@@ -261,7 +261,7 @@ test("the menu receives Escape first and All four restores keyboard focus", asyn
 	await page.keyboard.press("Escape");
 	await expect(menu).toHaveAttribute("aria-expanded", "false");
 	await expect(page.locator(".service-covers")).toBeVisible();
-	await page.locator(".cover-return").nth(2).click();
+	await page.locator('[data-cover="cover-apps"]').getByRole("button", { name: "All topics" }).click();
 	await expect(open).toBeFocused();
 	const link = page.locator(".lfw-path__go").nth(2);
 	if (browserName === "webkit" && process.platform === "win32") {

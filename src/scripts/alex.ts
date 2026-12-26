@@ -129,11 +129,11 @@ function prefill(form: HTMLFormElement, fields: AlexFields, call: symbol, topic?
 	}
 	if (filled) status.dataset.filled = "";
 	if (selection === "preserved") {
-		status.textContent = "We kept your service choices. Check your selected services, contact details and notes before sending.";
+		status.textContent = "We kept your service choices. Check your details before sending.";
 	} else {
 		status.textContent = preserved
-			? "Some details were already filled in or couldn’t be updated. Check your contact details and notes before sending."
-			: "Review your details before sending. Nothing has been submitted yet.";
+			? "We couldn’t add everything. Check your details before sending."
+			: "Check your details. This draft hasn’t been sent.";
 	}
 	const name = form.querySelector<HTMLInputElement>("input[name=name]");
 	const focusName = () => {
@@ -261,14 +261,14 @@ function handoffs(output: HTMLElement, currentOrigin?: () => ProjectOrigin) {
 		pageLink = undefined;
 	};
 	const reset = () => { discard(); removePage(); };
-	const showLink = (href: string, label: string, local = false) => {
+	const showLink = (href: string, label: string, tab: "new tab" | "another tab" | null = "new tab") => {
 		const link = document.createElement("a");
 		link.href = href;
 		link.textContent = label;
-		if (!local) {
+		if (tab) {
 			link.target = "_blank";
 			link.rel = "noopener";
-			link.textContent += " (new tab)";
+			link.textContent += ` (${tab})`;
 		}
 		output.appendChild(link);
 		return link;
@@ -312,17 +312,19 @@ function handoffs(output: HTMLElement, currentOrigin?: () => ProjectOrigin) {
 				const consultation = args.intent === "consultation";
 				const path = consultation ? "/consultation" : "/contact";
 				const local = location.pathname.replace(/\/$/, "") === path ? document.querySelector<HTMLFormElement>(formSelector) : null;
-				const label = consultation ? "Review consultation request"
-					: args.intent === "follow_up" ? "Review follow-up request" : "Review project enquiry";
+				const label = consultation ? "Review your consultation request"
+					: args.intent === "follow_up" ? "Review your follow-up" : "Review your message";
 				const preset = correction ?? origin;
 				const href = project ? projectHref(preset?.service, preset?.context) : path + "#enquiry";
-				const link = draftLink = showLink(local ? "#enquiry" : href, label, !!local);
-				if (!local && openReview(tabs, link)) link.textContent = label + " (review tab)";
+				// The other tab may be opened, reused or closed between clicks.
+				const link = draftLink = showLink(local ? "#enquiry" : href, label, local ? null : "another tab");
+				link.dataset.alexReviewLink = "";
 				review(link, { ...args, intent: args.intent }, local, call, pending.signal, stage, tabs, project ? correction : undefined);
 				clear = document.createElement("button");
 				clear.type = "button";
-				clear.textContent = "Clear draft";
-				clear.setAttribute("aria-description", "Removes the review link. Details in an open form stay there.");
+				clear.dataset.alexRemoveLink = "";
+				clear.textContent = "Remove link";
+				clear.setAttribute("aria-description", "Removes the draft link. Your form stays unchanged.");
 				clear.addEventListener("click", () => {
 					discard();
 					(pageLink ?? output.closest<HTMLElement>("#talk-with-alex"))?.focus({ preventScroll: true });

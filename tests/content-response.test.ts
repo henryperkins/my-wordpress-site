@@ -50,15 +50,39 @@ test("misses with an unrepresentable cache tag opt out after the 404 renders", a
 	}
 });
 
-test("content lookup errors opt out of shared caching and return 503", async (t) => {
+test("a failed page offers a retry and a way home without echoing details or caching the failure", async (t) => {
 	t.mock.method(console, "error", () => {});
-	const cacheCalls: unknown[] = [];
-	const context = { cache: { enabled: true, set: (hint: unknown) => cacheCalls.push(hint) } } as unknown as AstroGlobal;
-	const response = contentUnavailable(context, new Error("internal D1 details"));
-	assert.equal(response.status, 503);
-	assert.equal(response.headers.get("Cache-Control"), "no-store");
-	assert.deepEqual(cacheCalls, [false]);
-	assert.doesNotMatch(await response.text(), /internal D1 details/);
+	for (const path of ["/missing-data?private=value", "/"]) {
+		const cacheCalls: unknown[] = [];
+		const url = new URL(path, "https://example.test");
+		const context = {
+			url, request: new Request(url, { headers: { Accept: "text/html,application/xhtml+xml" } }),
+			cache: { enabled: true, set: (hint: unknown) => cacheCalls.push(hint) },
+		} as unknown as AstroGlobal;
+		const response = contentUnavailable(context, new Error("internal D1 details"));
+		assert.equal(response.status, 503);
+		assert.equal(response.headers.get("Cache-Control"), "no-store");
+		assert.equal(response.headers.get("Referrer-Policy"), "strict-origin");
+		assert.match(response.headers.get("Content-Type")!, /^text\/html/);
+		assert.deepEqual(cacheCalls, [false]);
+		const body = await response.text();
+		assert.doesNotMatch(body, /internal D1 details|private|missing-data|<script/);
+		assert.match(body, /<a href="">Reload page<\/a>/);
+		assert.equal(body.includes('href="/"'), path !== "/");
+	}
+});
+
+test("RSS and non-HTML requests still receive a plain, uncached 503", async (t) => {
+	t.mock.method(console, "error", () => {});
+	for (const [path, accept, format] of [["/rss.xml", "text/html", "text"], ["/blog", "application/json", "page"]] as const) {
+		const url = new URL(path, "https://example.test");
+		const context = { url, request: new Request(url, { headers: { Accept: accept } }) } as AstroGlobal;
+		const response = contentUnavailable(context, new Error("internal D1 details"), format);
+		assert.equal(response.status, 503);
+		assert.equal(response.headers.get("Cache-Control"), "no-store");
+		assert.match(response.headers.get("Content-Type")!, /^text\/plain/);
+		assert.equal(await response.text(), "This page is temporarily unavailable. Please try again.");
+	}
 });
 
 test("an unpublished home page is a 503 that no cache keeps", (t) => {

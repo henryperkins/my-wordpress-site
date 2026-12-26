@@ -20,16 +20,15 @@ export function installChat(section: HTMLElement, chat: HTMLElement, origin: () 
 	let conversation: TextConversation | undefined;
 	let timeout = 0;
 
+	const fallback = section.querySelector<HTMLAnchorElement>("[data-alex-written]");
 	function sync() {
 		const voice = section.hasAttribute("data-alex-active");
 		start.disabled = voice;
-		const formLink = section.querySelector<HTMLAnchorElement>("#lfw-alex-notice a");
 		const { service, context } = origin();
-		written.href = formLink?.getAttribute("href") ?? projectHref(service, context);
+		written.href = fallback?.getAttribute("href") ?? projectHref(service, context);
 	}
 	const observer = new MutationObserver(sync);
 	observer.observe(section, { attributes: true, attributeFilter: ["data-alex-active"] });
-	const fallback = section.querySelector("#lfw-alex-notice a");
 	if (fallback) observer.observe(fallback, { attributes: true, attributeFilter: ["href"] });
 	sync();
 
@@ -91,7 +90,7 @@ export function installChat(section: HTMLElement, chat: HTMLElement, origin: () 
 			window.clearTimeout(timeout);
 			conversation = session;
 			input.disabled = submit.disabled = false;
-			status.textContent = "Connected to Alex. You can ask for an editable draft.";
+			status.textContent = "Ask Alex to draft a message you can edit.";
 			if (document.activeElement === document.body || document.activeElement === start) input.focus();
 		} catch { fail(); }
 	});

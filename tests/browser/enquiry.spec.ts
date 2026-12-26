@@ -17,6 +17,21 @@ const messages = {
 	limit: "You've reached the 5,000-character limit.",
 };
 const phoneHint = "Include your area code.";
+const notesHint = "Up to 5,000 characters.";
+const timingLabel = "When do you need this?";
+
+// The visitor sees a short topic. Existing drafts and the inbox use the original value.
+const topicLabels = {
+	"WordPress Design": "New website or store",
+	Performance: "Speed and maintenance",
+	SEO: "Search visibility (SEO)",
+	Content: "Writing and content",
+	Analytics: "Visitor reports",
+	"Social Media": "Social media",
+	Hosting: "Hosting and care",
+	"Tech Consulting": "Tech advice",
+	"Digital Marketing": "Digital marketing",
+};
 
 // Intercept enhanced sends. The no-JS recovery test also checks local validation and a held inbox record.
 test.beforeEach(async ({ page }) => {
@@ -73,10 +88,12 @@ for (const [query, expected] of [
 		await page.evaluate(() => document.fonts.ready);
 		const heading = page.locator("#enquiry .lfw-sechead");
 		expect((await heading.boundingBox())!.y).toBeGreaterThanOrEqual((await page.getByRole("banner").boundingBox())!.height);
-		await expect(heading).toContainText("Henry will review your project and reply by email.");
+		await expect(heading.locator("h2")).toHaveText("Send a message");
+		await expect(heading.locator(".lfw-lead")).toHaveText("Henry will reply by email.");
 		await expect(page.getByText("Only your name and email are required.", { exact: true })).toHaveCount(1);
 		await expect(page.locator("#enquiry")).not.toContainText("unknown-service");
-		await expect(form.locator("[data-enquiry-labels]")).toHaveText(expected.join(", "));
+		await expect(form.locator("[data-enquiry-labels]")).toHaveText(expected.map(value => topicLabels[value]).join(", "));
+		await expect(form.locator("[data-enquiry-context]")).not.toBeVisible();
 		await expect(form.locator("[data-enquiry-selection]")).toBeVisible({ visible: expected.length > 0 });
 		await expect(form.locator("details")).not.toHaveAttribute("open");
 		await expect(form.locator('[name="website"]')).toBeHidden();
@@ -84,12 +101,14 @@ for (const [query, expected] of [
 		await expect(submit).toBeInViewport({ ratio: 1 });
 		const aside = page.locator("#enquiry aside");
 		expect((await aside.boundingBox())!.y).toBeGreaterThan((await form.boundingBox())!.y + (await form.boundingBox())!.height);
-		await expect(aside.getByRole("link", { name: "Book a consultation" })).toHaveAttribute("href", "/consultation#enquiry");
+		await expect(aside.getByRole("link")).toHaveCount(2);
+		await expect(aside.getByRole("link", { name: "henry@lakefrontdigital.io" })).toHaveAttribute("href", "mailto:henry@lakefrontdigital.io");
+		await expect(aside.getByRole("link", { name: "(773) 231-8020" })).toHaveAttribute("href", "tel:+17732318020");
 		await fillReply(form);
-		const notes = form.getByLabel(/What would you like your website or app to do.*Optional/);
-		await expect(notes).toHaveAttribute("placeholder", "For example, let customers order online or book appointments.");
+		const notes = form.getByLabel(/Message.*Optional/);
+		await expect(notes).toHaveAccessibleDescription(notesHint);
 		const summary = form.locator("summary");
-		await expect(summary).toHaveText("Add project details (optional)");
+		await expect(summary).toHaveText("Project details (optional)");
 		for (const field of [notes, summary, submit]) {
 			await page.keyboard.press("Tab");
 			await expect(field).toBeFocused();
@@ -104,13 +123,40 @@ for (const [query, expected] of [
 		expect(data.get("enquiry_token")).toMatch(UUID);
 		for (const key of ["notes", "website", "timeline", ENQUIRY_HONEYPOT]) expect(data.get(key)).toBe("");
 		for (const key of ["phone", "platform"]) expect(data.has(key)).toBe(false);
-		await expect(page.locator("[data-enquiry-done]")).toBeFocused();
+		const done = page.locator("[data-enquiry-done]");
+		await expect(done).toBeFocused();
+		await expect(done).toContainText(copy.confirmations.project.success_title);
+		await expect(done).toContainText(copy.confirmations.project.success_text.replace("{email}", "jordan@example.com"));
+		expect(page.url()).not.toContain("jordan");
 	});
 }
 
+test("direct form links show the primary action and group the two required fields on wide screens", async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	for (const path of ["/contact#enquiry", "/consultation#enquiry"]) {
+		for (const width of [390, 1440]) {
+			await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+			const form = await openEnquiry(page, path);
+			await page.evaluate(() => document.fonts.ready);
+			await expect(form.locator('button[type="submit"]')).toBeInViewport({ ratio: 1 });
+			await expect(form.locator("[required]")).toHaveCount(2);
+			const name = form.locator("input[name=name]");
+			const email = form.locator("input[name=email]");
+			await expect(name).toHaveAttribute("required", "");
+			await expect(email).toHaveAttribute("required", "");
+			const first = (await name.boundingBox())!;
+			const second = (await email.boundingBox())!;
+			if (width === 390) expect(second.y).toBeGreaterThan(first.y + first.height);
+			else expect(second.y).toBeCloseTo(first.y, 0);
+		}
+	}
+});
+
 test("consultation requests an email reply with optional topic and phone only", async ({ page }) => {
 	const form = await openEnquiry(page, "/consultation#enquiry");
-	await expect(page.locator("#enquiry .lfw-lead")).toHaveText("Henry will email you to arrange a time. Sending this form doesn’t reserve a slot.");
+	await expect(page.locator("#enquiry .lfw-sechead h2")).toHaveText("Request a consultation");
+	await expect(page.locator("#enquiry .lfw-lead")).toHaveText("Henry will email you to arrange a time. Nothing is booked yet.");
+	await expect(page.getByText("Only your name and email are required.", { exact: true })).toHaveCount(1);
 	await expect(form.locator("details, [name=website], [name=needs], [name=timeline], [name=platform]")).toHaveCount(0);
 	await expect(form.getByLabel(/Phone.*Optional/)).toBeVisible();
 	await expect(form.getByLabel(/What would you like to cover.*Optional/)).toBeVisible();
@@ -144,6 +190,9 @@ test("public forms keep only the existing fields, required attributes and zero t
 		expect(summary.hidden).toEqual(expect.arrayContaining(["subject", "page", "anchor", "enquiry_token"]));
 		expect(summary.controls).toEqual([...expectedFields].sort());
 		expect(summary.required).toEqual(["email", "name"]);
+		await expect(form.locator("[placeholder]:not([name=website])")).toHaveCount(0);
+		await expect(form.locator("textarea")).toHaveAccessibleDescription(notesHint);
+		await expectReadableMessage(form.getByText(notesHint, { exact: true }));
 
 		const thirdParty = await page.evaluate(() => ({
 			iframes: document.querySelectorAll("iframe").length,
@@ -176,9 +225,15 @@ test("editing a preset preserves a collapsed brief across validation, failure an
 	await expect(preset).toBeFocused();
 	await page.keyboard.press("Space");
 	await expect(selected).toBeHidden();
-	const website = details.getByLabel(/Current website/);
+	const website = details.getByLabel("Current website", { exact: true });
 	await website.fill("example.org");
-	await details.getByLabel(/Timeline/).selectOption("Just exploring");
+	const timing = details.getByLabel(timingLabel, { exact: true });
+	await expect(timing.locator("option:checked")).toHaveText("Choose one");
+	await timing.selectOption("Just exploring");
+	await expect(details.locator("legend").filter({ hasText: /Optional/i })).toHaveCount(0);
+	for (const [value, label] of Object.entries(topicLabels)) {
+		await expect(details.getByRole("checkbox", { name: label, exact: true })).toHaveValue(value);
+	}
 	await summary.press("Enter");
 	await submit.press("Enter");
 	await expect(details).toHaveAttribute("open");
@@ -187,9 +242,9 @@ test("editing a preset preserves a collapsed brief across validation, failure an
 	expect((await postedFields(sends[0])).getAll("needs")).toEqual([]);
 
 	await website.fill("example.com");
-	for (const label of ["SEO", "Hosting", "No site yet"]) await details.locator("label").filter({ hasText: label }).click();
-	await expect(selected.locator("strong")).toHaveText("SEO, Hosting");
-	await expect(selected).not.toContainText("A new website or store");
+	for (const label of [topicLabels.SEO, topicLabels.Hosting, "No site yet"]) await details.locator("label").filter({ hasText: label }).click();
+	await expect(selected.locator("strong")).toHaveText("Search visibility (SEO), Hosting and care");
+	await expect(selected).not.toContainText(topicLabels["WordPress Design"]);
 	await summary.press("Space");
 	await expect(website).toBeHidden();
 	await submit.press("Enter");
@@ -215,8 +270,8 @@ test("editing a preset preserves a collapsed brief across validation, failure an
 	await expect(details).not.toHaveAttribute("open");
 	await expect(preset).toBeChecked();
 	await expect(details.locator("input:checked")).toHaveCount(1);
-	await expect(selected.locator("strong")).toHaveText("WordPress Design");
-	await expect(selected).toContainText("A new website or store");
+	await expect(selected.locator("strong")).toHaveText(topicLabels["WordPress Design"]);
+	await expect(selected).not.toContainText("WordPress Design");
 	await expect(form.locator("[name=enquiry_token]")).not.toHaveValue(String(token));
 	await expect(form.locator("[aria-invalid=true]")).toHaveCount(0);
 	for (const name of ["name", "email", "website", "timeline", "notes"]) await expect(form.locator(`[name=${name}]`)).toHaveValue("");
@@ -345,7 +400,7 @@ test("enquiry actions and timeline options fit at 320px with doubled browser tex
 
 		if (path === "/contact") {
 			await form.locator("summary").click();
-			const { available, longest } = await form.getByLabel("Timeline", { exact: false }).evaluate((select: HTMLSelectElement) => {
+			const { available, longest } = await form.getByLabel(timingLabel, { exact: true }).evaluate((select: HTMLSelectElement) => {
 				const style = getComputedStyle(select);
 				const canvas = document.createElement("canvas").getContext("2d")!;
 				canvas.font = style.font;
@@ -364,7 +419,7 @@ test("tabbing in either direction brings the focused contact choice fully into v
 	await page.emulateMedia({ reducedMotion: "reduce" });
 	const form = await openEnquiry(page, "/contact");
 	await form.locator("summary").press("Enter");
-	const card = form.locator(".lf-choice--card").first();
+	const card = form.locator('label:has(input[name="needs"])').first();
 	const header = page.getByRole("banner");
 	for (const reverse of [false, true]) {
 		const headerBottom = (await header.boundingBox())!.height;
@@ -426,31 +481,33 @@ test("a phone number without its area code is explained, and a browser's +1 form
 	await expect(page.locator("[data-enquiry-done]")).toBeFocused();
 });
 
-test("the message box says it is full only while it is", async ({ page }) => {
+test("the message limit is visible up front and switches to a warning only while full", async ({ page }) => {
 	await page.route(enquiryPost, (route) => route.fulfill({ json: { ok: true } }));
 	const form = await openEnquiry(page, "/contact");
 	const notes = form.locator('textarea[name="notes"]');
 	const limit = form.getByText(messages.limit, { exact: true });
 	const height = async () => (await form.boundingBox())!.height;
 	await expect(limit).toHaveCount(0);
-	await expect(notes).toHaveAccessibleDescription("");
+	await expect(notes).toHaveAccessibleDescription(notesHint);
 	const empty = await height();
 	await fillReply(form);
 	await notes.focus();
 	await page.keyboard.insertText("x".repeat(4999));
 	await expect(notes).toHaveValue("x".repeat(4999));
 	await expect(limit).toHaveCount(0);
+	await expect(notes).toHaveAccessibleDescription(notesHint);
 
 	// The browser cuts a longer paste to fit without saying so.
 	await notes.fill("");
 	await page.keyboard.insertText("Line one\n" + "x".repeat(6000));
 	await expect.poll(async () => (await notes.inputValue()).length).toBe(5000);
 	await expectReadableMessage(limit);
+	await expect(form.getByText(notesHint, { exact: true })).toBeHidden();
 	await expect(notes).toHaveAccessibleDescription(messages.limit);
 	await expect(notes).not.toHaveAttribute("aria-invalid", "true");
 	await page.keyboard.press("Backspace");
 	await expect(limit).toHaveCount(0);
-	await expect(notes).toHaveAccessibleDescription("");
+	await expect(notes).toHaveAccessibleDescription(notesHint);
 	expect(await height()).toBe(empty);
 
 	await page.keyboard.insertText("xx");
@@ -459,6 +516,7 @@ test("the message box says it is full only while it is", async ({ page }) => {
 	await page.locator("[data-enquiry-again]").click();
 	await expect(notes).toHaveValue("");
 	await expect(limit).toHaveCount(0);
+	await expect(notes).toHaveAccessibleDescription(notesHint);
 });
 
 test("an invalid optional phone is explained and can be cleared before retrying", async ({ page }) => {
@@ -576,7 +634,8 @@ for (const failure of ["server", "offline", "non-json"] as const) {
 		await expect(done).toBeVisible();
 		await expect(done).toBeFocused();
 		await expect(done).toContainText(copy.confirmations.consultation.success_title);
-		await expect(done).toContainText(copy.confirmations.consultation.success_text);
+		await expect(done).toContainText(copy.confirmations.consultation.success_text.replace("{email}", "jordan@example.com"));
+		expect(page.url()).not.toContain("jordan");
 		await expect(form).toBeHidden();
 		await expect(done).not.toContainText(/\{name\}|\{email\}/);
 		expect(submittedTokens).toEqual([initialToken, initialToken, initialToken]);
@@ -660,7 +719,7 @@ test("a cleared draft overrides a link until a new request, which restores only 
 	await expect(page).toHaveURL(/\/contact\?service=wordpress#enquiry$/);
 	await expect(form.locator("details")).not.toHaveAttribute("open");
 	await expect(form.locator("[name=needs]:checked")).toHaveValue("WordPress Design");
-	await expect(form.locator("[data-enquiry-labels]")).toHaveText("WordPress Design");
+	await expect(form.locator("[data-enquiry-labels]")).toHaveText(topicLabels["WordPress Design"]);
 	await expect(form.locator("[name=website]")).toHaveValue("");
 	await expect(form.locator("[name=email]")).toHaveValue("");
 	await expect(form.locator("[name=enquiry_token]")).not.toHaveValue(token);
@@ -669,18 +728,36 @@ test("a cleared draft overrides a link until a new request, which restores only 
 test.describe("without JavaScript", () => {
 	test.use({ javaScriptEnabled: false });
 
+	for (const [path, confirmation] of [["/contact", copy.confirmations.project], ["/consultation", copy.confirmations.consultation]] as const) {
+		test(`${path} shows the message limit and a generic confirmation after a redirect`, async ({ page }) => {
+			await page.goto(path + "#enquiry");
+			const form = page.locator("[data-enquiry] form");
+			await expectReadableMessage(form.getByText(notesHint, { exact: true }));
+			await expect(form.locator("textarea")).toHaveAccessibleDescription(notesHint);
+			await page.goto(path + "?enquiry=sent#enquiry");
+			const done = page.locator("[data-enquiry-done]");
+			await expect(done).toBeVisible();
+			await expect(done).toContainText(confirmation.success_title);
+			await expect(done).toContainText(confirmation.success_text.replace("{email}", "you"));
+			await expect(done).not.toContainText(/\{email\}|@/);
+		});
+	}
+
 	test("an ordinary project POST sends the checked labels after closing, with or without edits", async ({ page }) => {
 		await page.route(enquiryPost, (route) => route.fulfill({ contentType: "text/plain", body: "Captured" }));
-		for (const expected of [["WordPress Design"], [], ["SEO", "Hosting"]]) {
+		for (const expected of [["WordPress Design"], [], ["SEO", "Hosting"]] as const) {
 			await page.goto("/contact?service=wordpress#enquiry");
 			const form = page.locator("[data-enquiry] form");
 			await fillReply(form);
 			await expect(form.locator("details")).not.toHaveAttribute("open");
 			await expect(form.locator("[data-enquiry-edit]")).toBeHidden();
-			await expect(form.locator("[data-enquiry-selection]")).toContainText("Initial selection");
+			await expect(form.locator("[data-enquiry-selection]")).toContainText("Your topic (change in project details)");
+			await expect(form.locator("[data-enquiry-labels]")).toHaveText(topicLabels["WordPress Design"]);
 			if (expected[0] !== "WordPress Design") {
 				await form.locator("summary").press("Enter");
-				for (const label of ["WordPress Design", ...expected]) await form.locator("label").filter({ hasText: label }).click();
+				for (const label of [topicLabels["WordPress Design"], ...expected.map(value => topicLabels[value])]) {
+					await form.locator("label").filter({ hasText: label }).click();
+				}
 				await form.locator("summary").press("Enter");
 			}
 			const sent = page.waitForRequest(enquiryPost);
@@ -722,7 +799,7 @@ test.describe("without JavaScript", () => {
 		expect(draftCookie?.value).toMatch(/;\s*SameSite=Lax\b/i);
 		await page.goto(response.headers().location);
 		await expect(page).toHaveURL(/\/contact\?enquiry=invalid#enquiry$/);
-		await expect(form.locator("[data-enquiry-labels]")).toHaveText(needs.join(", "));
+		await expect(form.locator("[data-enquiry-labels]")).toHaveText("New website or store, Speed and maintenance");
 		await expect(form.locator("details")).toHaveAttribute("open");
 		await expect(form.locator('[name="website"]')).toBeVisible();
 		await expect(form.locator('[name="website"]')).toHaveValue("example.com");

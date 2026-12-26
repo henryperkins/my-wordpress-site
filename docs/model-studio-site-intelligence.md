@@ -12,16 +12,16 @@ Imagine the owner wants people searching for **backups** to find the right servi
 
 | Sample page | Mentions in extracted copy | Title | Summary | Search keywords |
 | --- | ---: | --- | --- | --- |
-| Home | 4 | Absent | Absent | Absent |
-| Services | 4 | Absent | Absent | Absent |
-| Hosting | 4 | Absent | Present | Present |
+| Home | 3 | Absent | Absent | Absent |
+| Services | 2 | Absent | Absent | Absent |
+| Hosting | 1 | Absent | Absent | Present |
 | Contact, Website Consultation and Guides to getting found online | 0 each | Absent | Absent | Absent |
 
-**Services** is the interesting result. Its “Hosting and ongoing care” card mentions backups. **Hosting** already covers the term in both its summary and keywords. The owner might prefer a single detailed destination.
+**Services** mentions backups for both existing and new WordPress sites. Only **Hosting** includes the term in its search keywords. Its “Daily backups” section explains what happens when a site needs to be restored. The owner might prefer to keep that detail in one place.
 
 The sixth page is the draft `blog` entry, titled **Guides to getting found online** in EmDash. The example includes it, without editing the draft, so both tools cover the same six block pages.
 
-A later link check should inspect the whole source page. Two cards mentioning backups point to `/hosting` and `/hosting#specs`. A third card about apps points to `/hosting#apps` without using the word “backups”. Show all three placements under one destination. Preserve the section names so the editor can judge which link helps a reader.
+A link check should inspect the whole source page. The existing WordPress site card mentions backups and links to `/hosting#specs`. Two other cards link to `/hosting` and `/hosting#apps` without using the word “backups”. Show all three placements under one destination. Preserve the section names so the editor can judge which link helps a reader.
 
 The first check establishes **where the words appear**. Search ranking, actual query results and visitor behavior each need different evidence. Avoid a site score or a warning for every missing term.
 

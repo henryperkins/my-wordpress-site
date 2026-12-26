@@ -19,7 +19,7 @@ export const GET: APIRoute = async (context) => {
 		getEmDashCollection("posts", { status: "published", orderBy: { published_at: "desc" }, limit: 20 }),
 	);
 	// An empty feed reads as every post removed, and readers may keep it for the hour this response allows.
-	if (error) return contentUnavailable(context, error);
+	if (error) return contentUnavailable(context, error, "text");
 
 	const items = entries
 		.filter((post) => post.data.publishedAt)

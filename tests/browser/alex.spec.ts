@@ -1,6 +1,7 @@
 import { enquiryPost, enquiryOrAlexPost } from "./fixtures/enquiry";
 import { expect, test, type Page } from "@playwright/test";
 
+const callNotice = /Lakefront Digital’s AI assistant.*microphone.*ElevenLabs records and transcribes calls.*up to 10 minutes.*confirm a booking.*name, email, time and time zone with Cal.com/;
 const vendorScript = "https://elevenlabs.io/convai-widget/index.js";
 
 // A stand-in for the vendor's script, with the markup, state rules and size its compact widget had on 2026-11-23: an
@@ -12,7 +13,8 @@ const vendorStub = `
 			super();
 			this.attachShadow({ mode: "open" }).innerHTML = \`
 				<style>
-					._wrapper_1968y_18 { box-sizing: border-box; width: 266px; max-width: calc(100vw - 64px); height: 118px; }
+					._wrapper_1968y_18 { box-sizing: border-box; width: 266px; max-width: calc(100vw - 64px); min-height: 66px; }
+					._wrapper_1968y_18:has(._feedback_1968y_355:not([data-lfw-faded])) { min-height: 118px; }
 					._poweredBy_1968y_252 a, ._poweredBy_1968y_252 span { opacity: .5; }
 					._feedback_1968y_355 { opacity: 0; transition: all .1s; }
 					._feedback_1968y_355._show_1968y_340 { opacity: .5; }
@@ -20,7 +22,7 @@ const vendorStub = `
 				</style>
 				<div class="_wrapper_1968y_18 _compact_1968y_62 _open_1968y_57">
 					<div class="_poweredBy_1968y_252"><span>Powered by ElevenLabs</span> <a href="https://elevenlabs.io/agents">Agents</a></div>
-					<div class="_box_1968y_39"><button class="_btn_1968y_132" title="Talk with Alex">Talk with Alex</button></div>
+					<div class="_box_1968y_39"><button class="_btn_1968y_132" title="\${this.getAttribute("start-call-text")}">\${this.getAttribute("start-call-text")}</button></div>
 					<div class="_feedback_1968y_355">
 						<span class="_feedbackText_1968y_400">Is this response helpful?</span>
 						<button class="_btn_1968y_132" title="Yes"></button>
@@ -98,23 +100,22 @@ test("the assistant is a header button on wide screens and a menu link once the 
 	}
 });
 
-test("choosing Alex shows the disclosure before opening the idle voice controls", async ({ page }) => {
+test("the contact page discloses recording before the visitor opens the idle voice controls", async ({ page }) => {
 	const requests = await watchVendor(page);
 	await page.route(enquiryOrAlexPost, route => route.abort());
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.emulateMedia({ reducedMotion: "reduce" });
 	await page.goto("/contact");
-	await page.getByRole("radio", { name: /Talk with Alex/ }).check();
 	const reply = page.locator("#reply-alex");
-	await expect(reply).toContainText("ElevenLabs records and transcribes this call.");
-	const open = reply.getByRole("link", { name: "Open Alex’s call controls" });
-	await expect(open).toHaveAccessibleDescription(/ElevenLabs records and transcribes this call/);
+	await expect(reply.getByText(/ElevenLabs records and transcribes calls/)).toBeVisible();
+	const open = reply.getByRole("link", { name: "Talk with Alex", exact: true });
+	await expect(open).toHaveAccessibleDescription(/ElevenLabs records and transcribes calls/);
 	await expect(page.locator("elevenlabs-convai")).toBeHidden();
 	expect(requests).toEqual([]);
 	await open.click();
 	await expect(page).toHaveURL(/#talk-with-alex$/);
 	await expect(page.locator("#talk-with-alex")).toBeInViewport();
-	await expect(page.locator('elevenlabs-convai button[title="Talk with Alex"]')).toBeVisible();
+	await expect(page.locator('elevenlabs-convai button[title="Start voice call"]')).toBeVisible();
 	expect(requests).toEqual([vendorScript]);
 });
 
@@ -132,7 +133,7 @@ test("nothing loads from ElevenLabs until a visitor asks for the assistant", asy
 		await section.scrollIntoViewIfNeeded();
 		await page.getByRole("contentinfo").scrollIntoViewIfNeeded();
 		await expect(start).toBeVisible();
-		await expect(start).toHaveAccessibleName("Talk with Alex");
+		await expect(start).toHaveAccessibleName("Set up voice call");
 		await expect(widget).toBeHidden();
 		await page.waitForTimeout(500);
 		expect(requests).toEqual([]);
@@ -146,8 +147,8 @@ test("nothing loads from ElevenLabs until a visitor asks for the assistant", asy
 		expect(requests).toEqual([vendorScript]);
 		expect((await section.boundingBox())!.height).toBe(before);
 		// The keyboard continues on the widget's own start button.
-		await expect(widget.locator('button[title="Talk with Alex"]')).toBeFocused();
-		await expect(widget.locator('button[title="Talk with Alex"]')).toHaveAccessibleDescription("ElevenLabs records and transcribes this call. Calls use your microphone and can last up to 10 minutes. You can send Henry a message instead.");
+		await expect(widget.locator('button[title="Start voice call"]')).toBeFocused();
+		await expect(widget.locator('button[title="Start voice call"]')).toHaveAccessibleDescription(callNotice);
 		await page.unroute("https://elevenlabs.io/**");
 	}
 });
@@ -167,10 +168,12 @@ test("the menu's assistant link closes the menu, jumps to the band and loads the
 	expect(requests).toEqual([vendorScript]);
 });
 
-test("the Alex link leads to the band, and a failed load says so and leaves the contact form", async ({ page }) => {
+test("the Alex link leads to the band, and a failed script offers a retry and the contact form", async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: "reduce" });
 	await page.setViewportSize({ width: 1440, height: 900 });
-	await page.route(vendorScript, (route) => route.abort());
+	const requests = await watchVendor(page);
+	await page.route(vendorScript, route => route.fulfill({ contentType: "text/javascript", body: "" }), { times: 1 });
+	await page.route(vendorScript, route => route.abort(), { times: 1 });
 	await page.goto("/");
 	const launcher = page.getByRole("banner").getByRole("link", { name: "Talk with Alex" });
 	const section = page.getByRole("region", { name: "Talk with Alex" });
@@ -180,13 +183,164 @@ test("the Alex link leads to the band, and a failed load says so and leaves the 
 	await expect(section.locator("elevenlabs-convai")).toHaveAttribute("avatar-image-url", "/favicon.png");
 	const status = section.getByRole("status");
 	await expect(status).toHaveText("Alex isn’t available right now. Send Henry a message instead.");
+	await expect(section.getByRole("link", { name: "Send Henry a message" })).toHaveCount(1);
 	await expect(status).toBeVisible();
 	await expect(status.getByRole("link", { name: "Send Henry a message", exact: true })).toHaveAttribute("href", "/contact#enquiry");
 	// The start button is back, so the visitor can try again.
-	const start = section.getByRole("button", { name: "Talk with Alex" });
+	const start = section.getByRole("button", { name: "Try again" });
 	await expect(start).toBeVisible();
 	await expect(start).not.toHaveAttribute("aria-busy", "true");
+	// An empty script response must also leave a working retry.
+	await start.press("Enter");
+	await expect(start).toBeVisible();
+	await expect(status.getByRole("link")).toHaveAttribute("href", "/contact#enquiry");
+	await start.press("Enter");
+	await expect(section.locator("elevenlabs-convai button").first()).toBeFocused();
+	expect(requests).toEqual([vendorScript]);
 });
+
+test("a late Alex script waits for a retry even when it already built its controls", async ({ page }) => {
+	const release = Promise.withResolvers<void>();
+	let scripts = 0;
+	await page.clock.install();
+	await page.route(vendorScript, async route => {
+		scripts++;
+		await release.promise;
+		await route.fulfill({ contentType: "text/javascript", body: vendorStub });
+	});
+	await page.goto("/consultation");
+	const section = page.locator("#talk-with-alex");
+	const start = section.locator("[data-alex-start]");
+	try {
+		await start.press("Enter");
+		await expect.poll(() => scripts).toBe(1);
+		await page.clock.fastForward(10_100);
+		await expect(start).toHaveAccessibleName("Try again");
+	} finally {
+		release.resolve();
+	}
+	await page.evaluate(async () => { await customElements.whenDefined("elevenlabs-convai"); });
+	await page.clock.fastForward(250);
+	await expect(start).toHaveAccessibleName("Try again");
+	await expect(section.getByRole("status").getByRole("link")).toHaveAttribute("href", "/contact#enquiry");
+	await start.press("Enter");
+	await expect(section.locator("elevenlabs-convai button").first()).toBeFocused();
+	expect(scripts).toBe(1);
+});
+
+// ElevenLabs loads the settings separately after registering its element. A failed
+// fetch leaves an empty shadow root. Unmounting the element cancels that fetch.
+async function settingsFixture(page: Page) {
+	const settings = "https://api.us.elevenlabs.io/v1/convai/agents/test/widget";
+	let scripts = 0;
+	await page.clock.install();
+	await page.route(vendorScript, route => {
+		scripts++;
+		return route.fulfill({ contentType: "text/javascript", body: `
+			customElements.define("elevenlabs-convai", class extends HTMLElement {
+				root = this.attachShadow({ mode: "open" });
+				async connectedCallback() {
+					this.controller = new AbortController();
+					const signal = this.controller.signal;
+					try {
+						const response = await fetch("${settings}", { signal });
+						const data = await response.json();
+						if (signal.aborted) return;
+						const button = document.createElement("button");
+						button.textContent = button.title = data.label;
+						this.root.append(button);
+					} catch {
+						if (!signal.aborted) this.dataset.settingsFailed = "";
+					}
+				}
+				disconnectedCallback() {
+					this.controller.abort();
+					this.root.querySelector("button")?.remove();
+				}
+			});
+		` });
+	});
+	return { settings, scripts: () => scripts };
+}
+
+test("failed Alex settings time out and a keyboard retry reloads the settings without losing the form", async ({ page }) => {
+	const vendor = await settingsFixture(page);
+	let attempts = 0;
+	await page.route(vendor.settings, route => ++attempts === 1 ? route.abort() : route.fulfill({ json: { label: "Start voice call" } }));
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto("/contact?service=seo");
+	const notes = page.locator('[data-enquiry] textarea');
+	await notes.fill("Keep this draft");
+	const section = page.locator("#talk-with-alex");
+	const start = section.locator("[data-alex-start]");
+	await start.press("Enter");
+	await expect(section.locator("elevenlabs-convai")).toHaveAttribute("data-settings-failed", "");
+	await start.press("Enter");
+	await page.clock.fastForward(10_100);
+	await expect(start).not.toHaveAttribute("aria-busy", "true");
+	await expect(start).toHaveAccessibleName("Try again");
+	await expect(start).toBeFocused();
+	const status = section.getByRole("status");
+	await expect(status).toBeVisible();
+	const written = status.getByRole("link", { name: "Send Henry a message" });
+	await expect(written).toHaveAttribute("href", "#enquiry");
+	await written.click();
+	await expect(page).toHaveURL(/contact\?service=seo#enquiry$/);
+	await expect(notes).toHaveValue("Keep this draft");
+	await start.press("Enter");
+	await expect(section.getByRole("button", { name: "Start voice call" })).toBeFocused();
+	await expect(status).toHaveText("Alex is ready. Select Start voice call to begin.");
+	await expect(section.locator("[data-alex-written]")).toBeVisible();
+	await expect(section).not.toHaveAttribute("data-alex-active");
+	await expect(notes).toHaveValue("Keep this draft");
+	expect(attempts).toBe(2);
+	expect(vendor.scripts()).toBe(1);
+	expect(await callAlexTool(page, "show_enquiry_form", { intent: "project", notes: "Alternative" })).toBe("link_shown");
+	await expect(section.locator("[data-alex-action] a")).toHaveCount(1);
+});
+
+for (const timeout of [false, true]) {
+	test(`delayed Alex settings ${timeout ? "cannot replace a successful retry" : "can arrive before the timeout"}`, async ({ page }) => {
+		const vendor = await settingsFixture(page);
+		const release = Promise.withResolvers<void>();
+		const settled = Promise.withResolvers<void>();
+		let attempts = 0;
+		await page.route(vendor.settings, async route => {
+			const first = ++attempts === 1;
+			if (first) await release.promise;
+			await route.fulfill({ json: { label: first ? "First control" : "Retry control" } });
+			if (first) settled.resolve();
+		});
+		await page.goto("/consultation");
+		const section = page.locator("#talk-with-alex");
+		const start = section.locator("[data-alex-start]");
+		try {
+			await start.press("Enter");
+			await expect.poll(() => attempts).toBe(1);
+			await page.clock.fastForward(6_000);
+			await expect(start).toHaveAttribute("aria-busy", "true");
+			await expect(section.locator("elevenlabs-convai")).toBeHidden();
+			if (timeout) {
+				await page.clock.fastForward(4_100);
+				await expect(section.getByRole("status").getByRole("link")).toHaveAttribute("href", "/contact#enquiry");
+				await start.press("Enter");
+				await expect(section.getByRole("button", { name: "Retry control" })).toBeFocused();
+			}
+		} finally {
+			release.resolve();
+		}
+		await settled.promise;
+		const control = section.locator("elevenlabs-convai button");
+		await expect(control).toHaveText(timeout ? "Retry control" : "First control");
+		await page.clock.fastForward(11_000);
+		await expect(control).toBeFocused();
+		await expect(section.getByRole("status")).toHaveText("Alex is ready. Select Start voice call to begin.");
+		await expect(section.locator("elevenlabs-convai")).toHaveCount(1);
+		await expect(section).not.toHaveAttribute("data-alex-active");
+		expect(attempts).toBe(timeout ? 2 : 1);
+		expect(vendor.scripts()).toBe(1);
+	});
+}
 
 test("a failed call says what to do in plain words and brings the start button back", async ({ page }) => {
 	await watchVendor(page);
@@ -194,7 +348,7 @@ test("a failed call says what to do in plain words and brings the start button b
 		await page.goto(path);
 		const section = page.locator("#talk-with-alex");
 		await section.locator("[data-alex-start]").press("Enter");
-		const call = section.locator('elevenlabs-convai button[title="Talk with Alex"]');
+		const call = section.locator('elevenlabs-convai button[title="Start voice call"]');
 		await expect(call).toBeFocused();
 		await failCall(page, refused);
 		const status = section.getByRole("status");
@@ -266,8 +420,9 @@ test("the widget's faded-out controls leave the tab order until they show", asyn
 
 	// Faded out: the row is inert, so Tab passes from the start button straight out of the widget.
 	await expect(feedback).toHaveJSProperty("inert", true);
+	await expect(feedback).toBeHidden();
 	expect(await takesFocus()).toBe(false);
-	await widget.locator('button[title="Talk with Alex"]').focus();
+	await widget.locator('button[title="Start voice call"]').focus();
 	await page.keyboard.press("Tab");
 	await expect(widget).not.toBeFocused();
 	expect(await widget.evaluate((host) => host.shadowRoot!.activeElement)).toBeNull();
@@ -303,7 +458,7 @@ test("enquiry pages allow same-origin microphone capture and say how to unblock 
 		expect(response!.headers()["permissions-policy"]).toBe("camera=(), microphone=(self), geolocation=(), payment=()");
 		const section = page.locator("#talk-with-alex");
 		const start = section.locator("[data-alex-start]");
-		await expect(start).toHaveAccessibleDescription("ElevenLabs records and transcribes this call. Calls use your microphone and can last up to 10 minutes. You can send Henry a message instead.");
+		await expect(start).toHaveAccessibleDescription(callNotice);
 		await start.press("Enter");
 		const status = section.getByRole("status");
 		const blocked = "Your browser is blocking the microphone. Allow it in your browser settings, or send Henry a message.";
@@ -329,7 +484,7 @@ test("keyboard focus is visible on the loaded call button in both forced-colour 
 		await page.goto("/consultation");
 		await page.locator("[data-alex-start]").press("Enter");
 		const widget = page.locator("elevenlabs-convai");
-		const call = widget.getByRole("button", { name: "Talk with Alex" });
+		const call = widget.getByRole("button", { name: "Start voice call" });
 		await widget.getByRole("link", { name: "Agents" }).focus();
 		const before = await call.screenshot();
 		await page.keyboard.press("Tab");
@@ -349,7 +504,7 @@ test("the loaded call button keeps a 44px touch target down to 320px", async ({ 
 			await page.setViewportSize({ width, height: 844 });
 			await page.goto("/consultation");
 			await page.locator("[data-alex-start]").tap();
-			const call = page.locator("elevenlabs-convai").getByRole("button", { name: "Talk with Alex" });
+			const call = page.locator("elevenlabs-convai").getByRole("button", { name: "Start voice call" });
 			await expect(call).toBeVisible();
 			const box = (await call.boundingBox())!;
 			expect(box.height).toBeGreaterThanOrEqual(44);
@@ -430,6 +585,7 @@ test("a consultation stays on the page and existing typing wins over voice data"
 	await expect(email).toHaveValue("");
 	const link = page.locator("[data-alex-action] a");
 	await expect(link).toHaveAttribute("href", "#enquiry");
+	await expect(link).toHaveAccessibleName("Review your consultation request");
 	await link.focus();
 	await page.keyboard.press("Enter");
 	await expect(name).toBeFocused();
@@ -438,6 +594,12 @@ test("a consultation stays on the page and existing typing wins over voice data"
 	await expect(page.locator("[data-enquiry] textarea")).toHaveValue("Website: example.org\n<b>Check hosting</b>");
 	await expect(token).toHaveValue(original);
 	await expect(page).toHaveURL(/\/consultation#enquiry$/);
+	const remove = page.locator("[data-alex-action]").getByRole("button", { name: "Remove link" });
+	await expect(remove).toHaveAccessibleDescription("Removes the draft link. Your form stays unchanged.");
+	await remove.press("Enter");
+	await expect(link).toHaveCount(0);
+	await expect(name).toHaveValue("Typed name");
+	await expect(email).toHaveValue("robin+web@example.com");
 });
 
 test("a visitor can review a prefilled project in another tab without sending or exposing contact data", async ({ page, context }) => {
@@ -463,6 +625,7 @@ test("a visitor can review a prefilled project in another tab without sending or
 	})).toBe("link_shown");
 	const link = page.locator("[data-alex-action] a");
 	await expect(link).toHaveAttribute("href", "/contact#enquiry");
+	await expect(link).toHaveAccessibleName("Review your follow-up (another tab)");
 	const popup = page.waitForEvent("popup");
 	await link.click();
 	const form = await popup;
@@ -477,7 +640,7 @@ test("a visitor can review a prefilled project in another tab without sending or
 	await expect(form.locator("[data-enquiry] input[name=website]")).toHaveValue("example.com");
 	await expect(form.locator("[data-enquiry] input[name=website]")).toBeVisible();
 	await expect(form.locator("[data-enquiry] input[name=name]")).toBeFocused();
-	await expect(form.locator("[data-alex-review]")).toContainText("Nothing has been submitted");
+	await expect(form.locator("[data-alex-review]")).toHaveText("Check your details. This draft hasn’t been sent.");
 	await expect(form.locator("[data-enquiry] textarea")).toHaveValue(/^Personal follow-up requested.\nPreferred reply by phone./);
 	await expect(form.locator("[data-enquiry] textarea")).toHaveValue(/Phone: 3125550142\nTimeline: Early spring\nMove a site/);
 	expect(await form.evaluate(() => !window.opener)).toBe(true);
@@ -498,7 +661,7 @@ test("within one call Alex updates only untouched values and clears invalid acti
 	await link.click();
 	await expect(name).toHaveValue("Corrected");
 	await expect(email).toHaveValue("typed@example.invalid");
-	await expect(page.locator("[data-alex-review]")).toContainText("Check your contact details");
+	await expect(page.locator("[data-alex-review]")).toHaveText("We couldn’t add everything. Check your details before sending.");
 	await name.fill("");
 	await invoke("show_enquiry_form", { intent: "consultation", name: "Third" });
 	await link.click();
@@ -531,6 +694,7 @@ test("project review reveals later corrections, respects edits and sends once on
 	};
 	expect(await invoke("show_enquiry_form", brief)).toBe("link_shown");
 	await expect(link).toHaveAttribute("href", "#enquiry");
+	await expect(link).toHaveAccessibleName("Review your message");
 	await expect(website).toBeHidden();
 	await expect(website).toHaveValue("");
 	await expect(form.locator("[name=name]")).toHaveValue("");
@@ -564,7 +728,7 @@ test("project review reveals later corrections, respects edits and sends once on
 	await form.locator("summary").press("Space");
 	await invoke("show_enquiry_form", brief);
 	await link.press("Enter");
-	await expect(form.locator("[data-alex-review]")).toContainText("Check your contact details");
+	await expect(form.locator("[data-alex-review]")).toContainText("We couldn’t add everything");
 	await expect(website).toBeVisible();
 	await expect(website).toHaveValue("");
 	await expect(timeline).toHaveValue("As soon as possible");
@@ -651,5 +815,5 @@ test("reviewing a restored project preserves its website, notes and cleared fiel
 	await expect(form.locator("[name=notes]")).toHaveValue("Saved brief");
 	await expect(form.locator("[name=name]")).toHaveValue("");
 	await expect(form.locator("[name=email]")).toHaveValue("robin@example.com");
-	await expect(form.locator("[data-alex-review]")).toContainText("couldn’t be updated");
+	await expect(form.locator("[data-alex-review]")).toContainText("We couldn’t add everything");
 });

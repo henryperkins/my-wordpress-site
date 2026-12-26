@@ -40,8 +40,7 @@ for (const [width, density] of [[390, 1], [700, 1], [930, 1], [1440, 1], [930, 2
 			["/", [".lfw-hero img"]],
 			["/services#wordpress", [".lfw-panel.is-active .lfw-panel__media img"]],
 			["/consultation", [".lfw-product__media img"]],
-			["/contact", [".lfw-aside__img img"]],
-			["/blog", [".lfw-featured__media img", ".lfw-postcard .lf-card__media img"]],
+			["/blog", [".lfw-featured__media img", ".lfw-postcard:not(.lfw-featured) .lf-card__media img"]],
 		] as const) {
 			// Isolate the HTTP cache: another layout can need a wider copy of the same photo.
 			const context = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: density, reducedMotion: "reduce" });

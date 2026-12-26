@@ -6,7 +6,7 @@ import Eyebrow from "../Eyebrow.astro";
 import Icon from "../Icon.astro";
 import Photo from "../Photo.astro";
 import ServiceExample from "../ServiceExample.astro";
-import { cta, pad2, pairs, slugify } from "../../lib/text";
+import { cta, pairs, slugify } from "../../lib/text";
 
 // Each panel's id is its anchor, so /services#seo opens the SEO tab (scripts/tabs.ts).
 type Props = BlockComponentProps<Extract<PageContentBlock, { _type: "lf_service_tabs" }>>;
@@ -31,7 +31,6 @@ const services = (value.services ?? []).map((service, i) => {
 	return { ...service, id, example, features: pairs(service.features) };
 });
 const tabbed = services.length > 1;
-const total = pad2(services.length);
 ---
 
 <section class="lfw-section" id={value.anchor_id || undefined} data-tabs>
@@ -64,11 +63,6 @@ const total = pad2(services.length);
 			services.map((service, i) => (
 				<div class:list={["lfw-panel", i === 0 && "is-active"]} id={service.id} role={tabbed ? "tabpanel" : undefined} aria-labelledby={tabbed ? `${uid}-${service.id}` : undefined} tabindex={tabbed ? 0 : undefined}>
 					<div class="lfw-panel__copy">
-						{tabbed && (
-							<Eyebrow size="sm" tone="muted">
-								Service {pad2(i + 1)} of {total}
-							</Eyebrow>
-						)}
 						<h2 class="lfw-h2">{service.name}</h2>
 						{service.description && <p class="lfw-p">{service.description}</p>}
 						{service.features.length > 0 && (

@@ -43,7 +43,9 @@ compatibility fixes go:
   failures only as text ("HTTP error! status: 503", or the browser's fetch
   message), which the script reads; recheck that when upgrading the snippet.
 
-`/search` uses the same publication check. A native snippet that only repeats its heading falls back to the published summary/excerpt, or is omitted when no useful description exists. Text and search highlights are rendered as Astro text nodes and `<mark>` elements, rather than inserting CMS text as HTML. Successful search pages retain a one-minute edge lifetime and collection cache tags; query failures show an unavailable state with status 503 and no storage.
+`/search` uses the same publication check. Pages display the current summary to keep search keywords out of the description. Articles can display a matching passage, with the excerpt as a fallback. Omit text that repeats the title. Render matched text with Astro text nodes and `<mark>`. The dialog and the full results list omit paths.
+
+The page directory uses published titles without clipping the summaries used elsewhere. A failed search can still display this directory when the page collection loads. Successful searches retain a one-minute edge lifetime and collection tags. Query failures return HTTP 503 with caching disabled.
 
 Run the focused regression suite with Node 24:
 

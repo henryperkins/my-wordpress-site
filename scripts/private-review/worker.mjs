@@ -185,7 +185,7 @@ function resultsPage(source, q) {
 	const results = searchFor(q);
 	const count = results.length + (results.length === 1 ? " result" : " results");
 	const message =
-		'<p role="status" class="lfw-results__meta">' + count + " for <strong>“" + escape(q) + "”</strong></p>";
+		'<p role="status" class="lfw-results__meta">' + count + '<span class="lfw-vh"> for “' + escape(q) + '”</span></p>';
 	const articles = results
 		.map(
 			(p) =>
@@ -206,7 +206,7 @@ function resultsPage(source, q) {
 				'<div class="lfw-results">' +
 				message +
 				articles +
-				'<p class="lfw-p"><a href="/search">Browse the site</a></p></div></div></section>',
+				'<p class="lfw-p"><a href="/search">Browse pages</a></p></div></section>',
 		);
 }
 async function handle(request, env) {

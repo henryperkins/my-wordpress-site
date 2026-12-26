@@ -1,5 +1,5 @@
 ---
-import { getEmDashCollection, getEmDashEntry, getSeoMeta, getSiteSettings, getTaxonomyTermsWithCacheHint, getTermsForEntries } from "emdash";
+import { getEmDashCollection, getEmDashEntry, getSeoMeta, getSiteSettings, getTaxonomyTermsWithCacheHint } from "emdash";
 import Base from "../../layouts/Base.astro";
 import BlogList from "../../components/BlogList.astro";
 import PageBlocks from "../../components/PageBlocks.astro";
@@ -31,12 +31,11 @@ const entries = list.entries;
 // First page only: the newest post marked "Feature at the top of the blog", or else the newest post.
 const featured = cursor ? null : (entries.find((entry) => entry.data.featured) ?? entries[0] ?? null);
 const rest = featured ? entries.filter((entry) => entry.id !== featured.id) : entries;
-const termsFor = await getTermsForEntries("posts", entries.map((entry) => entry.data.id), "category");
 const categories = termsResult.data.map((term: any) => ({ slug: term.slug, label: term.label, count: term.count }));
-const total = categories.some((term) => term.count !== undefined) && !list.nextCursor && !cursor ? entries.length : undefined;
 
 const siteTitle = settings?.title || "Lakefront Digital";
 const title = page?.data.title || "Blog";
+const eyebrow = page?.data.eyebrow;
 const seo = page
 	? getSeoMeta(page, { siteTitle, siteUrl: Astro.url.origin, path: BLOG_PATH, defaultDescription: page.data.summary || undefined })
 	: null;
@@ -54,7 +53,7 @@ else await cachePage(Astro);
 	robots={cursor ? "noindex, follow" : seo?.robots}
 	content={page ? { collection: "pages", id: page.data.id, slug: "blog" } : undefined}
 >
-	<PageIntro eyebrow={page?.data.eyebrow || "Blog"} title={title} lead={page?.data.summary} titleAttrs={page?.edit.title ?? {}} />
-	<BlogList posts={rest} featured={featured} termsFor={termsFor} categories={categories} total={total} nextCursor={list.nextCursor} cursor={cursor} invalidCursor={invalidCursor} basePath={BLOG_PATH} />
+	<PageIntro eyebrow={eyebrow?.trim().toLowerCase() !== title.trim().toLowerCase() ? eyebrow : undefined} title={title} lead={page?.data.summary} titleAttrs={page?.edit.title ?? {}} />
+	<BlogList posts={rest} featured={featured} categories={categories} nextCursor={list.nextCursor} cursor={cursor} invalidCursor={invalidCursor} basePath={BLOG_PATH} />
 	{page && <PageBlocks page={page} embedded />}
 </Base>

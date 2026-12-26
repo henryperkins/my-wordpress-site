@@ -75,7 +75,7 @@ test("the longer consultation lines shorten only while that wording is unchanged
 	const previousTips = {
 		...tips,
 		eyebrow: "What helps the conversation",
-		steps: tips.steps.map(step => step.title === "Know your audience" ? { ...step, text: "Know who you want the site to reach." } : step),
+		steps: [{ title: "Know your audience", text: "Know who you want the site to reach." }],
 	};
 	const [shortTips] = enquiryBlocks("/consultation", [previousTips]);
 	assert.equal(shortTips.eyebrow, "");

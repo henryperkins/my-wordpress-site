@@ -14,11 +14,15 @@ test("managed hosting explains ongoing care and opens a written hosting enquiry 
 		await page.goto(baseURL + "/hosting");
 		const intro = page.locator("#managed-hosting");
 		await expect(page.locator("main h1")).toHaveText("Who looks after my site after launch?");
-		await expect(intro.locator(".lfw-lead")).toContainText("Henry is your point of contact");
+		await expect(intro.locator(".lfw-lead")).toContainText("Henry looks after your WordPress site");
 		await expect(intro.locator("h2")).toHaveText(["WordPress updates", "Daily backups", "24/7 monitoring"]);
-		await expect(intro.locator("li p")).toHaveText([/security updates/, /Jetpack .*each day.*restore/, /New Relic alerts us/]);
+		await expect(intro.locator("li p")).toHaveText([/security fixes/, /Jetpack .*restore/, /New Relic alerts us/]);
 		await expect(intro.locator(".harbor-light")).toHaveAttribute("aria-hidden", "true");
 		await expect(page.locator("#apps .lfw-offer")).toBeVisible();
+		await expect(page.locator("#apps a")).toHaveText("Tell us about your app");
+		await expect(page.locator(".lfw-offer .lfw-card-benefit")).toHaveCount(0);
+		await expect(page.locator("#hosting")).toContainText("99.9% of the time");
+		await expect(page.locator("#hosting")).not.toContainText(/CDN|DDoS|SSL|reverse proxy/);
 		await expect(page.locator("#management")).toBeVisible();
 		const action = intro.getByRole("link", { name: "Discuss my hosting" });
 		await expect(action).toHaveAttribute("href", "/contact?service=hosting#enquiry");
@@ -60,7 +64,7 @@ test("hosting offers keep the copy, whole button and arrow inside the card", asy
 		await page.evaluate(() => document.fonts.ready);
 		const offers = page.locator("main .lfw-offer");
 		expect(await offers.count()).toBeGreaterThan(0);
-		// Older sample content has a shorter action than the published app offer.
+		// Keep testing older, longer labels on existing CMS pages.
 		await offers.first().locator(".lf-btn__label").evaluate((label) => { label.textContent = "Request an app assessment"; });
 		for (const scale of [1, 2]) {
 			if (scale === 2) {

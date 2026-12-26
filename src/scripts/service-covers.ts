@@ -42,7 +42,7 @@ export function enableCovers(pattern: HTMLTemplateElement) {
 		const art = icon.querySelector<HTMLElement>(".route-print")!;
 		const title = card.querySelector("h3")!.textContent!.trim();
 		const open = pattern.content.querySelector("button")!.cloneNode(true) as HTMLButtonElement;
-		open.title = "Open cover · " + title;
+		open.title = "Show more · " + title;
 		open.setAttribute("aria-label", open.title);
 		icon.removeAttribute("aria-hidden");
 		icon.appendChild(open);
@@ -59,8 +59,8 @@ export function enableCovers(pattern: HTMLTemplateElement) {
 			const heading = page.querySelector("h2")!;
 			heading.id = card.id + "-title";
 			heading.textContent = title;
+			heading.setAttribute("aria-description", `Topic ${i + 1} of ${choices.length}`);
 			page.setAttribute("aria-labelledby", heading.id);
-			page.querySelector(".cover-index span")!.textContent = "0" + (i + 1) + " / 04";
 			const description = card.querySelector("p");
 			if (description) page.querySelector("p")!.textContent = description.textContent;
 			else page.querySelector("p")!.remove();
@@ -95,11 +95,11 @@ export function enableCovers(pattern: HTMLTemplateElement) {
 					button.remove();
 					continue;
 				}
-				const direction = n < i ? "Previous" : "Next";
+				const label = (n < i ? "Previous" : "Next") + " · " + choices[n].title;
 				if (n > i || i === cards.length - 1) {
-					page.querySelector(".cover-neighbor")!.textContent = direction + " · " + choices[n].title;
+					page.querySelector(".cover-neighbor")!.textContent = label;
 				}
-				button.setAttribute("aria-label", direction + " service, " + choices[n].title);
+				button.setAttribute("aria-label", label);
 				button.addEventListener("click", () => {
 					history.replaceState(history.state, "", "#" + cards[n].id);
 					jump(n, motion.matches ? "smooth" : "instant");

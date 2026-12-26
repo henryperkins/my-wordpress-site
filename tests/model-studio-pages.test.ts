@@ -137,7 +137,8 @@ test("legal pages read only their Portable Text body and flag headings that disr
 test("site intelligence keeps block, repeater and field locations and active layout copy only", () => {
 	const services = seed.content.pages.find((entry) => entry.slug === "services");
 	const report = readLakefrontPageIntelligence(services.data, { slug: "services" });
-	const match = report.passages.find((passage) => passage.text.includes("WordPress hosting, updates, backups"));
+	const match = report.passages.find((passage) => passage.text.includes("tailor app hosting"));
+	assert.ok(match);
 	assert.equal(match.location, "Block 5 · More ways we can help · Hosting and ongoing care");
 	assert.equal(match.field, "cards[1].text");
 	assert.equal(report.skipped, false);
@@ -226,24 +227,27 @@ test("the six-page Lakefront example matches the proposal table and evidence", a
 	assert.deepEqual(
 		result.entries.map((item) => [item.label, item.copy.count, item.fields.title.state, item.fields.summary.state, item.fields.keywords.state]),
 		[
-			["Home", 4, "absent", "absent", "absent"],
-			["Services", 4, "absent", "absent", "absent"],
-			["Hosting", 4, "absent", "present", "present"],
+			["Home", 3, "absent", "absent", "absent"],
+			["Services", 2, "absent", "absent", "absent"],
+			["Hosting", 1, "absent", "absent", "present"],
 		],
 	);
-	assert.deepEqual(result.counts, { checked: 6, skipped: 0, incomplete: 0, matching: 3, mentions: 12 });
+	assert.deepEqual(result.counts, { checked: 6, skipped: 0, incomplete: 0, matching: 3, mentions: 6 });
 	assert.deepEqual(
 		result.checked.filter((item) => !item.matched).map((item) => item.label),
 		["Contact", "Website Consultation", "Guides to getting found online"],
 	);
-	const services = result.entries.find((item) => item.label === "Services");
-	assert.equal(services.copy.passages[3].location, "Block 5 · More ways we can help · Hosting and ongoing care");
-	assert.match(services.copy.passages[3].text, /backups/);
-	const features = services.copy.passages.find((passage) => passage.field === "services[0].features");
+	const home = result.entries.find((item) => item.label === "Home");
+	const panel = home.copy.passages.find((passage) => passage.field === "panel_rows");
 	assert.equal(
-		features?.text,
-		"Speed | Find slow pages and make them load faster.\nSecurity | Fix security issues and keep software updated.\nMaintenance | Handle updates, backups and troubleshooting.",
+		panel?.text,
+		"Hosting | AWS\nBackups | Daily\nMonitoring | 24/7 alerts\nUptime target | 99.9%",
 	);
+	const services = result.entries.find((item) => item.label === "Services");
+	assert.equal(services.copy.passages[0].field, "cards[1].text");
+	assert.equal(services.copy.passages[1].location, "Block 4 · Services · A new WordPress site or store");
+	assert.equal(services.copy.passages[1].field, "services[3].description");
+	assert.match(services.copy.passages[1].text, /backups/);
 	const hosting = result.entries.find((item) => item.label === "Hosting");
 	assert.equal(hosting?.copy.passages[0].location, "Block 1 · Who looks after my site after launch? · Daily backups");
 	assert.equal(hosting?.copy.passages[0].field, "steps[1].title");
@@ -259,7 +263,8 @@ test("the six-page Lakefront example matches the proposal table and evidence", a
 		scope,
 		startedAt: "2026-12-18T00:00:00.000Z",
 	});
-	assert.ok(!singular.entries.some((item) => item.label === "Home"));
+	assert.deepEqual(singular.entries.map((item) => [item.label, item.copy.count]), [["Hosting", 2]]);
+	assert.deepEqual(singular.entries[0].copy.passages.map((item) => item.field), ["specs[6].title", "specs[6].text"]);
 });
 
 function entrySummary(entry) {

@@ -4,13 +4,14 @@
 -- quota) are excluded before counting. An aggregate table cannot identify individual
 -- spam after the fact.
 -- Reconcile any suspected spam period read-only against Forms records before reporting.
--- Use node scripts/measurement/period.mjs to set both inclusive Chicago date ranges.
+-- By default, include all retained days. To filter both queries by inclusive Chicago
+-- dates, use node scripts/measurement/period.mjs YYYY-MM-DD YYYY-MM-DD.
 -- Outcomes needs a separate review of genuine projects, bookings and distinct visitors.
 -- If there is no data, sums stay NULL. Verify coverage before treating a zero as measured.
-WITH period(first_day, last_day) AS (VALUES ('2027-01-04', '2027-01-17')),
-counts AS (
-  SELECT * FROM lf_enquiry_daily, period WHERE day BETWEEN first_day AND last_day
-    AND (placement <> 'server' OR route IN ('write', 'meet'))
+WITH counts AS (
+  SELECT * FROM lf_enquiry_daily
+  WHERE (placement <> 'server' OR route IN ('write', 'meet'))
+    /* date filter */
 )
 SELECT
   COUNT(DISTINCT day) AS days_with_activity,
@@ -32,11 +33,11 @@ FROM counts;
 
 -- The second result supplies Placements. Deliberately no summed "conversions":
 -- accepted bookings and separately approved briefs can describe one project.
-WITH period(first_day, last_day) AS (VALUES ('2027-01-04', '2027-01-17'))
 SELECT page, placement, route, device,
   SUM(CASE WHEN event = 'cta_seen' THEN total ELSE 0 END) AS seen,
   SUM(CASE WHEN event = 'cta_selected' THEN total ELSE 0 END) AS selected
-FROM lf_enquiry_daily, period
-WHERE day BETWEEN first_day AND last_day AND event IN ('cta_seen','cta_selected')
+FROM lf_enquiry_daily
+WHERE event IN ('cta_seen','cta_selected')
+  /* date filter */
 GROUP BY page, placement, route, device
 ORDER BY page, placement, route, device;

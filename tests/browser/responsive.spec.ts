@@ -91,7 +91,7 @@ test("at double text size the article help card and its consultation link fit th
 test("the published actions and contact choices wrap at word boundaries with doubled text", async ({ page }) => {
 	await page.setViewportSize({ width: 320, height: 820 });
 	for (const [path, selector] of [
-		["/", ".lfw-cover .lf-btn__label"],
+		["/", ".lfw-cover .lf-btn__label, [data-alex-start] .lf-btn__label"],
 		["/blog/on-page-optimization", ".lfw-help .lf-btn__label"],
 		["/consultation", ".lfw-form__foot .lf-btn__label"],
 		["/contact", ".lf-choice__label, .lf-choice__desc"],
@@ -245,6 +245,17 @@ test("the home page reflows with enlarged text", async ({ page }) => {
 		}));
 		expect(collisions, "step numbers stay clear of their titles").toEqual([]);
 	}
+});
+
+test("a long search and its recovery links fit at 320px with doubled text", async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 640 });
+	const query = "z".repeat(200);
+	await page.goto("/search?q=" + query);
+	await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+	await expect(page.getByRole("searchbox")).toHaveValue(query);
+	await expect(page.locator(".lfw-empty h2")).toHaveAccessibleName(`No results for “${query}”`);
+	await expect(page.locator(".lfw-empty a[href='/contact#enquiry']")).toBeVisible();
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
 
 test("all page text follows a doubled browser font size at 390px", async ({ page, browserName }) => {

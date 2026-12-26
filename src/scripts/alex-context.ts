@@ -15,22 +15,21 @@ const questions: Record<Service, string> = {
 // Capture a finite service preset before navigating away from the active tab.
 // The question is a suggestion for the visitor. No message is sent on their behalf.
 export function alexContext(section: HTMLElement) {
-	const written = section.querySelector<HTMLAnchorElement>("#lfw-alex-notice a");
+	const written = section.querySelector<HTMLAnchorElement>("[data-alex-written]");
+	const intro = section.querySelector<HTMLElement>("[data-topic-intro]");
+	const originalIntro = intro?.textContent ?? "";
 	const suggestion = section.querySelector<HTMLElement>("[data-alex-question]");
 	const example = section.querySelector<HTMLElement>("[data-alex-example]");
 	const share = section.querySelector<HTMLInputElement>("[data-alex-share]");
 	const path = location.pathname.replace(/\/$/, "");
 	const project = path === "/contact";
 	const onForm = project || path === "/consultation";
-	const invitations: Record<string, string> | undefined = section.dataset.invitations && JSON.parse(section.dataset.invitations);
 	const suggestions: Record<string, string> | undefined = section.dataset.questions && JSON.parse(section.dataset.questions);
-	const startLabel = section.querySelector<HTMLElement>("[data-alex-start] .lf-btn__label");
-	const initial = startLabel?.textContent;
 	let origin: ProjectOrigin = {};
 	const source = (trigger?: HTMLElement): ProjectOrigin => {
 		if (project) {
 			const checked = document.querySelectorAll<HTMLElement>("[data-enquiry] [data-service-key]:checked");
-			const service = !invitations || checked.length === 1 ? serviceKey(checked[0]?.dataset.serviceKey) : undefined;
+			const service = !suggestions || checked.length === 1 ? serviceKey(checked[0]?.dataset.serviceKey) : undefined;
 			const hint = document.querySelector<HTMLElement>("[data-enquiry]")?.dataset.projectHint;
 			return { service, context: projectHint(service, hint) };
 		}
@@ -43,7 +42,7 @@ export function alexContext(section: HTMLElement) {
 		const article = document.querySelector<HTMLElement>("[data-article-service]");
 		const anchor = location.hash.slice(1);
 		const service = serviceKey(trigger?.dataset.service) ?? serviceKey(article?.dataset.articleService);
-		if (service || !invitations) return { service: service ?? pageService(path, panel?.id, anchor) };
+		if (service || !suggestions) return { service: service ?? pageService(path, panel?.id, anchor) };
 		// Retain the previous launcher's exact context when it moves focus
 		// to the assistant and the page no longer has its service fragment.
 		if (anchor === "talk-with-alex") return origin;
@@ -64,17 +63,14 @@ export function alexContext(section: HTMLElement) {
 		if (written && !onForm) {
 			const href = projectHref(service, context);
 			written.href = href;
-			const alternatives = section.querySelectorAll<HTMLAnchorElement>("[data-alex-status] a, [data-alex-written]");
-			for (const link of alternatives) link.href = href;
-		}
-		if (startLabel && invitations && initial) {
-			const topic = service === "wordpress" || service === "hosting" ? service : undefined;
-			startLabel.textContent = topic && !context ? invitations[topic] : initial;
+			const fallback = section.querySelector<HTMLAnchorElement>("[data-alex-status] a");
+			if (fallback) fallback.href = href;
 		}
 		if (example && suggestion) {
 			const question = (context && suggestions?.[context]) ?? (service && questions[service]);
 			suggestion.textContent = question ?? "";
 			example.hidden = !question;
+			if (intro) intro.textContent = question ? intro.dataset.topicIntro! : originalIntro;
 		}
 	};
 	const setActive = (active: boolean) => {

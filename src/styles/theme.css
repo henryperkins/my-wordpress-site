@@ -92,14 +92,17 @@ search-modal-snippet {
 .lfw-form__foot .lf-btn--lg {
   padding-inline: clamp(var(--space-2), 50vw - 5em, 26px);
 }
-/* Each choice reserves 64px for borders, padding, the icon and its gap. */
+/* Fit short topics in two columns on phones, then stack them as text grows. */
 .lfw-choices {
-  --choice-min: max(168px, 6em + 64px);
+  --choice-min: max(140px, 7em + 30px);
+  row-gap: 4px;
 }
 .lfw-choices--2,
 .lfw-choices--4 {
-  --choice-min: max(120px, 3em + 64px);
+  --choice-min: max(104px, 4em + 30px);
 }
+.lfw-choices .lf-choice { min-height: 44px; padding-block: 10px; }
+.lfw-choices .lf-choice > input { inset: 0; width: 100%; height: 100%; }
 
 @media (max-width: 375px) {
   .lfw-legal__help .lf-card__body {
@@ -161,7 +164,7 @@ search-modal-snippet {
 @container field (width < 14em) {
   /* The example can wrap to five lines with the CMS system font at 200%.
      Allow for the textarea's padding and borders. Keep manual resizing. */
-  [data-project-copy] textarea {
+  [data-project-copy] textarea[placeholder] {
     min-height: max(112px, calc(5lh + 24px));
   }
 
@@ -268,7 +271,7 @@ search-modal-snippet {
 
   /* The target is measured from inside the chip's 1px border, so add it back. */
   .lfw-suggest a.lf-tag::after {
-    inset: calc((var(--hit) - var(--space-8)) / -2 - 1px) calc(var(--space-1) * -1 - 1px);
+    inset: min(-1px, calc((100% - var(--hit)) / 2)) calc(var(--space-1) * -1 - 1px);
   }
 
   /* Suggestion rows sit 12px apart, so neighbouring chips' 44px targets
@@ -305,7 +308,7 @@ search-modal-snippet {
    heights. Enquiry actions can also use a second line at large text sizes. */
 .lfw-hero__ctas .lf-btn,
 .lfw-invite .lf-btn,
-.lfw-alex[data-guided] .lf-btn,
+.lfw-alex .lf-btn,
 .lfw-sechead--row > .lf-btn,
 .lfw-help > .lf-btn,
 .lfw-offer > .lf-btn,
@@ -330,7 +333,7 @@ search-modal-snippet {
 
 .lfw-hero__ctas .lf-btn__label,
 .lfw-invite .lf-btn__label,
-.lfw-alex[data-guided] .lf-btn__label,
+.lfw-alex .lf-btn__label,
 .lfw-help > .lf-btn .lf-btn__label,
 .lfw-offer > .lf-btn .lf-btn__label,
 .lfw-sechead--row > .lf-btn .lf-btn__label {
@@ -387,6 +390,7 @@ h4,
 
 /* Link-style actions in route rows, cards and the 404's quick links wrap a long label instead of running past the edge. */
 .lfw-route__go,
+.lfw-empty > .lf-btn--link,
 .lfw-404__links .lf-btn--link,
 .lf-card .lf-btn--link {
   white-space: normal;

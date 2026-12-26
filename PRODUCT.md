@@ -134,7 +134,7 @@ lakefrontdigital.io is the marketing site for Lakefront Digital (Lakefront Digit
   - Site: lakefrontdigital.io.
   - Contact through henry@lakefrontdigital.io and (773) 231-8020.
   - Home base: Chicago, Illinois.
-- **Tagline:** "Chicago · Serving small businesses across the US". The owner chose it on 2026-11-05 (it replaced "Empower Your Business Online"), and it's set in Site Settings. It's the footer's line under the logo, and articles' help cards and the RSS feed use it too.
+- **Tagline:** "Chicago · Serving small businesses across the US". The owner chose it on 2026-11-05 (it replaced "Empower Your Business Online"), and it's set in Site Settings. It appears under the footer logo and in the RSS feed.
 - **Voice:**
   - "We" is the business voice. One founder does all the client work, so never claim a team, staff or colleagues.
   - Use "we" for descriptions and form messages; do not imply employees or a team.

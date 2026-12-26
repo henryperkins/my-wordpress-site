@@ -57,13 +57,16 @@ const service = contextual ? origin?.service : Astro.url.searchParams.get("servi
 const needs = lines(value.needs)
 	.map((line) => {
 		const [key = "", label = "", description = "", context] = cells(line);
-		return { key: slugify(key || label), label: label || key, description, context };
+		// The saved label stays stable across drafts, retries and inbox records.
+		// A title-only choice can use its short context as the public wording.
+		const title = !description && context ? context : label || key;
+		return { key: slugify(key || label), label: label || key, title, description, context };
 	})
 	.filter((need, i, all) => need.label && all.findIndex((item) => item.label === need.label) === i);
 const preset = needs.find((need) => need.key === service);
 // A cleared draft is intentional. The original link only becomes the default again on reset.
 const selected = needs.filter((need) => saved ? saved.needs.includes(need.label) : need === preset);
-const context = preset?.context ?? (preset?.key === "wordpress" ? "A new website or store" : "");
+const context = preset?.description ? (preset.context ?? (preset.key === "wordpress" ? "A new website or store" : "")) : "";
 const query = contextual ? projectQuery(preset?.key, origin?.context) : "";
 const againQuery = contextual ? query : preset ? `?service=${preset.key}` : "";
 const project = contextual ? projectIntroductions(value) : undefined;
@@ -71,15 +74,21 @@ const introduction = project?.[projectTopic(selected.map(need => need.key), orig
 const platforms = lines(value.platform_options);
 const timelines = lines(value.timeline_options);
 const hasDetails = showWebsite || timelines.length > 0 || needs.length > 0 || platforms.length > 0;
-const showDetails = saved && (saved.website || saved.timeline || saved.needs.length || saved.platform || Object.keys(errors).length);
+const showDetails = saved && (saved.website || saved.timeline || saved.needs.length || saved.platform
+	|| ["website", "timeline", "needs", "platform"].some(key => errors[key]));
 const validation = (name: string, note?: "hint" | "limit") => ({
 	"aria-invalid": errors[name] ? "true" as const : undefined,
 	"aria-describedby": `${note ? `${uid}-${name}-${note} ` : ""}${uid}-${name}-error`,
 });
 const columns = (n: number) => (n === 4 ? "lfw-choices--4" : n === 2 ? "lfw-choices--2" : undefined);
-const successTitle = value.success_title || "Thanks, {name}. We're on it.";
-const successText = value.success_text || `We'll review your ${noun} and reply to {email}.`;
+const successTitle = value.success_title || (noun === "message" ? "Message sent" : "Request sent");
+const successText = value.success_text || "Henry will reply to {email}.";
 const asideItems = value.aside ? (value.aside_items ?? []) : [];
+// EmDash supplies a bundled photo by default. Keep a list of direct contact
+// links text-only, while honoring uploaded images and full editorial asides.
+const directLinks = !value.aside_eyebrow && asideItems.length > 0
+	&& asideItems.every(item => !item.note && /^(mailto|tel):/i.test(item.url ?? ""));
+const showPhoto = value.image || !directLinks;
 // The page's cache hints already include footer_contact.
 const emailHref = menuEmail(await getMenu("footer_contact"));
 const offerEmail = status === "failed" && !!emailHref;
@@ -105,8 +114,6 @@ const offerEmail = status === "failed" && !!emailHref;
 					</div>
 				</noscript>}
 				{value.footnote && <p>{value.footnote}</p>}
-				{journey("alex") && page.replace(/\/$/, "") === "/contact" && !Astro.locals.enquiryChooser && <EnquiryInvite kind="project" service={serviceKey(preset?.key)} />}
-				{journey("availability") && page.replace(/\/$/, "") === "/consultation" && <EnquiryInvite kind="availability" />}
 			</div>
 			<div class="lf-card lf-card--pad-lg">
 				<div class="lf-card__body">
@@ -135,46 +142,47 @@ const offerEmail = status === "failed" && !!emailHref;
 						{needs.length > 0 && (
 							<div class="lfw-selection" data-enquiry-selection hidden={!selected.length}>
 								<div aria-live="polite">
-									<div data-enquiry-initial>Initial selection (edit in project details below)</div>
+									<div data-enquiry-initial>Your topic (change in project details)</div>
 									<span data-enquiry-context={contextual ? "" : context}>{!contextual && preset && selected.includes(preset) && context}</span>
-									<strong data-enquiry-labels>{selected.map((need) => need.label).join(", ")}</strong>
+									<strong data-enquiry-labels>{selected.map((need) => need.title).join(", ")}</strong>
 								</div>
 								<Button variant="link" data-enquiry-edit aria-label="Change selected services" aria-controls={`${uid}-details`} hidden>Change</Button>
 							</div>
 						)}
 
-						<Field id={`${uid}-name`} label="Your name" error="name" message={errors.name}>
-							<div class="lf-control">
-								<input class="lf-input" id={`${uid}-name`} name="name" type="text" autocomplete="name" placeholder="Jordan Reyes" maxlength="120" required value={saved?.name ?? ""} {...validation("name")} />
-							</div>
-						</Field>
-						<Field id={`${uid}-email`} label="Email address" error="email" message={errors.email}>
-							<div class="lf-control">
-								<input class="lf-input" id={`${uid}-email`} name="email" type="email" autocomplete="email" placeholder="you@example.com" maxlength="200" required value={saved?.email ?? ""} {...validation("email")} />
-							</div>
-						</Field>
+						<div class="lfw-reply-fields">
+							<Field id={`${uid}-name`} label="Your name" error="name" message={errors.name}>
+								<div class="lf-control">
+									<input class="lf-input" id={`${uid}-name`} name="name" type="text" autocomplete="name" maxlength="120" required value={saved?.name ?? ""} {...validation("name")} />
+								</div>
+							</Field>
+							<Field id={`${uid}-email`} label="Email address" error="email" message={errors.email}>
+								<div class="lf-control">
+									<input class="lf-input" id={`${uid}-email`} name="email" type="email" autocomplete="email" maxlength="200" required value={saved?.email ?? ""} {...validation("email")} />
+								</div>
+							</Field>
+						</div>
 						{showPhone && (
 							<Field id={`${uid}-phone`} label="Phone" optional hint="Include your area code." error="phone" message={errors.phone}>
 								<div class="lf-control">
-									<Icon name="phone" size={18} class="lf-control__icon" />
-									<input class="lf-input lf-input--with-icon" id={`${uid}-phone`} name="phone" type="tel" autocomplete="tel" placeholder="(312) 555-0142" maxlength="40" value={saved?.phone ?? ""} {...validation("phone", "hint")} />
+									<input class="lf-input" id={`${uid}-phone`} name="phone" type="tel" autocomplete="tel" maxlength="40" value={saved?.phone ?? ""} {...validation("phone", "hint")} />
 								</div>
 							</Field>
 						)}
 						<Field id={`${uid}-notes`} label={value.notes_label || "Project notes"} optional error="notes" message={errors.notes}>
 							<textarea class="lf-input" id={`${uid}-notes`} name="notes" rows="3" {...validation("notes", "limit")} maxlength="5000" placeholder={value.notes_placeholder || undefined}>{saved?.notes ?? ""}</textarea>
-							<p class="lf-field__hint" id={`${uid}-notes-limit`} aria-live="polite" data-enquiry-limit></p>
+							<p class="lf-field__hint" id={`${uid}-notes-limit`} aria-live="polite" data-enquiry-limit>Up to 5,000 characters.</p>
 						</Field>
 
 						{hasDetails && (
 							<details id={`${uid}-details`} class="lfw-details" open={Boolean(showDetails)}>
 								<summary>
-									<span>Add project details (optional)</span>
+									<span>Project details (optional)</span>
 									<Icon name="chevron-down" size={18} />
 								</summary>
 								<div class="lfw-details__fields">
 									{showWebsite && (
-										<Field id={`${uid}-website`} label="Current website" optional error="website" message={errors.website}>
+										<Field id={`${uid}-website`} label="Current website" error="website" message={errors.website}>
 											<div class="lf-control">
 												<Icon name="globe" size={18} class="lf-control__icon" />
 												<input class="lf-input lf-input--with-icon" id={`${uid}-website`} name="website" {...validation("website")} type="text" inputmode="url" autocomplete="url" placeholder="yourbusiness.com" maxlength="200" value={saved?.website ?? ""} />
@@ -182,10 +190,10 @@ const offerEmail = status === "failed" && !!emailHref;
 										</Field>
 									)}
 									{timelines.length > 0 && (
-										<Field id={`${uid}-timeline`} label="Timeline" optional error="timeline" message={errors.timeline}>
+										<Field id={`${uid}-timeline`} label="When do you need this?" error="timeline" message={errors.timeline}>
 											<div class="lf-control">
 												<select class:list={["lf-input", !saved?.timeline && "is-placeholder"]} id={`${uid}-timeline`} name="timeline" {...validation("timeline")}>
-													<option value="">Choose a timeline</option>
+													<option value="">Choose one</option>
 													{timelines.map((option) => (
 														<option value={option} selected={saved?.timeline === option}>{option}</option>
 													))}
@@ -197,14 +205,14 @@ const offerEmail = status === "failed" && !!emailHref;
 									{
 										needs.length > 0 && (
 											<fieldset class="lfw-fieldset">
-												<legend>{value.needs_label || "What do you need?"} <span class="lf-field__optional">Optional</span></legend>
+												<legend>{value.needs_label || "What do you need?"}</legend>
 												<div class="lfw-choices">
 													{needs.map((need) => (
-														<label class="lf-choice lf-choice--card">
-															<input type="checkbox" name="needs" {...validation("needs")} value={need.label} data-service-key={serviceKey(need.key)} checked={selected.includes(need)} data-enquiry-preset={need === preset ? "true" : undefined} data-visitor-edit={saved ? "" : undefined} />
+														<label class="lf-choice">
+															<input type="checkbox" name="needs" {...validation("needs")} value={need.label} data-topic-label={need.title} data-service-key={serviceKey(need.key)} checked={selected.includes(need)} data-enquiry-preset={need === preset ? "true" : undefined} data-visitor-edit={saved ? "" : undefined} />
 															<span class="lf-choice__box" aria-hidden="true" />
 															<span class="lf-choice__text">
-																<span class="lf-choice__label">{need.label}</span>
+																<span class="lf-choice__label">{need.title}</span>
 																{need.description && <span class="lf-choice__desc">{need.description.replace(/\s+·\s+/g, "\u00a0· ").replace(/(\p{L})-(?=\p{L})/gu, "$1\u2011")}</span>}
 															</span>
 														</label>
@@ -217,10 +225,10 @@ const offerEmail = status === "failed" && !!emailHref;
 									{
 										platforms.length > 0 && (
 											<fieldset class="lfw-fieldset">
-												<legend>{value.platform_label || "Platform"} <span class="lf-field__optional">Optional</span></legend>
+												<legend>{value.platform_label || "Platform"}</legend>
 												<div class:list={["lfw-choices", columns(platforms.length)]}>
 													{platforms.map((option) => (
-														<label class="lf-choice lf-choice--radio lf-choice--card">
+														<label class="lf-choice lf-choice--radio">
 															<input type="radio" name="platform" {...validation("platform")} value={option} checked={saved?.platform === option} />
 															<span class="lf-choice__box" aria-hidden="true" />
 															<span class="lf-choice__text">
@@ -238,7 +246,9 @@ const offerEmail = status === "failed" && !!emailHref;
 						)}
 
 						<div class="lfw-form__foot">
-							<Button type="submit" size="lg" iconRight="send">{value.submit_label || `Send ${noun}`}</Button>
+							<Button type="submit" size="lg">{value.submit_label || `Send ${noun}`}</Button>
+							{journey("alex") && page.replace(/\/$/, "") === "/contact" && !Astro.locals.enquiryChooser && <EnquiryInvite kind="project" service={serviceKey(preset?.key)} />}
+							{journey("availability") && page.replace(/\/$/, "") === "/consultation" && <EnquiryInvite kind="availability" />}
 						</div>
 						<span class="lfw-vh" role="status" data-enquiry-progress={`Sending your ${noun}…`}></span>
 					</form>
@@ -247,7 +257,7 @@ const offerEmail = status === "failed" && !!emailHref;
 
 			{
 				value.aside && (
-					<aside class="lfw-aside" aria-label={value.aside_eyebrow || "Other ways to start"}>
+					<aside class="lfw-aside" aria-label={value.aside_eyebrow || "Contact Henry directly"}>
 						{value.aside_eyebrow && <Eyebrow rule="leading">{value.aside_eyebrow}</Eyebrow>}
 						{asideItems.length > 0 && (
 							<ul class="lfw-contact-list">
@@ -265,9 +275,9 @@ const offerEmail = status === "failed" && !!emailHref;
 								})}
 							</ul>
 						)}
-						<div class="lfw-aside__img">
+						{showPhoto && <div class="lfw-aside__img">
 							<Photo image={value.image} photo={value.photo} fallback="dock" decorative={!value.image} layout="aside" />
-						</div>
+						</div>}
 					</aside>
 				)
 			}

@@ -23,12 +23,3 @@ export const readingTime = (blocks?: PortableTextBlock[] | null): number => {
 	const words = text.replace(CJK, " ").split(/\s+/).filter(Boolean).length;
 	return Math.max(1, Math.ceil(words / WORDS_PER_MINUTE + cjk / CJK_PER_MINUTE));
 };
-
-/** Initials for a byline without an avatar: "Jordan Reyes" → "JR". */
-export const initials = (name: string): string =>
-	name
-		.split(/\s+/)
-		.filter(Boolean)
-		.slice(0, 2)
-		.map((part) => part[0]!.toUpperCase())
-		.join("");

@@ -98,6 +98,16 @@ for (const root of document.querySelectorAll<HTMLElement>("[data-tabs]")) {
 	observer.observe(list);
 	if (mobileLabel) observer.observe(mobileLabel);
 	root.dataset.tabsReady = "";
+	// Wide screens already have these links in the tab strip. Keep the shortcuts
+	// for the compact selector, stacked panels and any different editor links.
+	const routes = root.previousElementSibling;
+	const shortcuts = routes?.querySelectorAll<HTMLAnchorElement>(".lfw-shortcuts a");
+	if (selector && routes && shortcuts?.length && [...shortcuts].every(link =>
+		link.origin === location.origin && link.pathname === location.pathname.replace(/\/$/, "") && !link.search
+		&& tabs.some((tab, i) => link.hash === "#" + panels[i]!.id && tab.textContent?.trim() === link.textContent?.trim())
+	)) {
+		routes.setAttribute("data-tab-shortcuts", "");
+	}
 	document.fonts?.ready.then(layout);
 	layout();
 	requestAnimationFrame(() => ink?.classList.add("is-animated"));

@@ -147,11 +147,13 @@ test("the Chicago cover keeps both actions in view with System sans on compact s
 	await expect(hero.locator(".lfw-hero__body")).toHaveCSS("row-gap", "16px");
 });
 
-test("the October hosting rule retains the brand teal beside its lighter night label", async ({ page }) => {
+test("the night hosting panel leads with the question and lists backup timing once", async ({ page }) => {
 	await page.goto("/");
-	const eyebrow = page.locator("#hosting .lf-eyebrow");
-	await expect(eyebrow.locator(".lf-eyebrow__rule")).toHaveCSS("background-color", "rgb(39, 136, 145)");
-	await expect(eyebrow).toHaveCSS("color", "rgb(115, 175, 188)");
+	const hosting = page.locator('#hosting[data-theme="night"]');
+	await expect(hosting.locator(".lf-eyebrow")).toHaveCount(0);
+	await expect(hosting.getByRole("heading", { name: "What does hosting include?" })).toHaveCSS("color", "rgb(247, 250, 249)");
+	expect((await hosting.innerText()).match(/backups/gi)).toHaveLength(1);
+	await expect(hosting.getByText("Daily", { exact: true })).toBeVisible();
 });
 
 test("the October consultation heading retains its two lines at 430px", async ({ page }) => {
@@ -220,11 +222,30 @@ test("illustrated starting points remain direct links without scripts", async ({
 		await expect(page).toHaveURL(/\/contact\?service=hosting#enquiry$/);
 		await expect(page.locator('#enquiry input[data-enquiry-preset="true"]')).toBeChecked();
 		await expect(page.locator("#enquiry details")).not.toHaveAttribute("open");
-		await expect(page.locator("[data-enquiry-selection]")).toContainText("Initial selection");
-		await expect(page.locator("[data-enquiry-labels]")).toHaveText("Hosting");
+		await expect(page.locator("[data-enquiry-selection]")).toContainText("Your topic (change in project details)");
+		await expect(page.locator("[data-enquiry-labels]")).toHaveText("Hosting and care");
 	} finally {
 		await context.close();
 	}
+});
+
+test("illustrated topics keep the current position and next destination available to keyboard users", async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	await page.goto("/");
+	const titles = await page.locator(".lfw-paths--prints h3").allTextContents();
+	const open = page.getByRole("button", { name: "Show more · " + titles[0].trim(), exact: true });
+	await open.press("Enter");
+	const topics = page.locator(".service-cover");
+	await expect(topics).toHaveCount(4);
+	await expect(topics.first().locator("h2")).toBeFocused();
+	await expect(topics.first().locator("h2")).toHaveAccessibleDescription("Topic 1 of 4");
+	await topics.first().getByRole("button", { name: "Next · " + titles[1].trim(), exact: true }).press("Enter");
+	const next = topics.nth(1);
+	await expect(next.locator("h2")).toBeFocused();
+	await expect(next.locator("h2")).toHaveAccessibleDescription("Topic 2 of 4");
+	await expect(next.locator(".cover-prev")).toHaveAccessibleName("Previous · " + titles[0].trim());
+	await next.getByRole("button", { name: "All topics" }).press("Enter");
+	await expect(open).toBeFocused();
 });
 
 test("every illustrated starting point leads to the promised service", async ({ page }) => {
@@ -240,13 +261,9 @@ test("every illustrated starting point leads to the promised service", async ({ 
 		await expect(page.locator('#enquiry input[name="needs"]:checked')).toHaveCount(1);
 		await expect(page.locator('#enquiry input[name="needs"]:checked')).toHaveValue(expected);
 		await expect(page.locator("#enquiry details")).not.toHaveAttribute("open");
-		await expect(page.locator("[data-enquiry-labels]")).toHaveText(expected);
+		await expect(page.locator("[data-enquiry-labels]")).toHaveText(service === "wordpress" ? "New website or store" : "Hosting and care");
 		await expect(page.locator("[data-enquiry-labels]")).toBeInViewport();
-		if (service === "wordpress") {
-			await expect(page.locator("[data-enquiry-selection]")).toContainText("A new website or store");
-		} else {
-			await expect(page.locator("[data-enquiry-context]")).toBeEmpty();
-		}
+		await expect(page.locator("[data-enquiry-context]")).toBeEmpty();
 		if (name === "Talk about your app") {
 			await page.locator("#enquiry summary").press("Enter");
 			await page.locator('#enquiry label').filter({ hasText: /^No$/ }).click();
@@ -259,7 +276,7 @@ test("every illustrated starting point leads to the promised service", async ({ 
 	await expect(page).toHaveURL(/\/services#growth$/);
 	await page.evaluate(() => document.fonts.ready);
 	await expect(page.locator("#growth")).toBeInViewport();
-	await page.locator("#growth").getByRole("link", { name: "Explore SEO" }).click();
+	await page.locator("#growth").getByRole("link", { name: "SEO", exact: true }).click();
 	await expect(page).toHaveURL(/\/services#seo$/);
 	await expect(page.locator("#seo")).toBeVisible();
 });

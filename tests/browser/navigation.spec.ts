@@ -102,7 +102,7 @@ test("a fresh fragment lands without a moving target before later smooth navigat
 	await expect(root).toHaveAttribute("data-test-initial-scroll", "auto");
 	await expect(page.locator("#growth")).toBeInViewport();
 	await expect(root).toHaveCSS("scroll-behavior", "smooth");
-	await page.locator("#growth").getByRole("link", { name: "Explore SEO" }).click();
+	await page.locator("#growth").getByRole("link", { name: "SEO", exact: true }).click();
 	await expect(page).toHaveURL(/\/services#seo$/);
 	await expect(page.locator("#seo")).toBeInViewport();
 	await page.goBack();
@@ -370,20 +370,27 @@ for (const width of [390, 1440]) {
 test("consultation explanation precedes its photo and preparation follows the form", async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto("/consultation");
-	const summary = await page.locator(".lfw-product__summary").boundingBox();
+	const summary = page.locator(".lfw-product__summary");
 	const photo = await page.locator(".lfw-product__media").boundingBox();
-	expect(summary!.y).toBeLessThan(photo!.y);
+	expect((await summary.boundingBox())!.y).toBeLessThan(photo!.y);
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText("Website Consultation");
 	await expect(page.locator(".lfw-product__intro")).toHaveText("Your first consultation is a free 30-minute conversation about your site and goals. After that, we can quote for:");
-	await expect(page.getByRole("heading", { name: "Start with a conversation about your site." })).toBeVisible();
-	await expect(page.getByRole("link", { name: "Ask about consulting" })).toHaveAttribute("href", "/contact?service=consulting#enquiry");
-	await expect(page.getByText("Decide what you want the site to do.")).toBeVisible();
-	await expect(page.getByText("Name the people you want to reach.")).toBeVisible();
-	await expect(page.getByText("What helps the conversation")).toHaveCount(0);
+	await expect(summary.locator("li")).toHaveText([
+		"A review of your website", "Business planning", "Recommended changes", "A plan for growth",
+	]);
+	const action = summary.getByRole("link");
+	await expect(action).toHaveCount(1);
+	await expect(action).toHaveAccessibleName("Request a consultation");
+	await expect(action).toHaveAttribute("href", "#enquiry");
+	await expect(page.locator("#enquiry").getByRole("heading")).toBeVisible();
+	const prep = page.getByRole("heading", { name: "Before we talk (optional)", exact: true });
+	await expect(prep).toBeVisible();
+	await expect(page.locator("section").filter({ has: prep }).locator("ul li")).toHaveText([
+		"Your website address, if you have one", "What you want your site to do", "One question for Henry",
+	]);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
 	const form = await page.locator("#enquiry").boundingBox();
-	const prep = await page.getByRole("heading", { name: /Preparation tips/i }).boundingBox();
-	expect(form!.y).toBeLessThan(prep!.y);
+	expect(form!.y + form!.height).toBeLessThanOrEqual((await prep.boundingBox())!.y);
 	await expect(page.getByText("Sample White Papers", { exact: true })).toHaveCount(0);
 });
 
@@ -402,6 +409,32 @@ test("a search with no results offers the message form", async ({ page }) => {
 	await expect(page.locator(".lfw-empty").getByRole("link", { name: "Send Henry a message" })).toHaveAttribute("href", "/contact#enquiry");
 });
 
+test("a missing page offers search and direct page links without JavaScript", async ({ browser, baseURL }) => {
+	const page = await browser.newPage({ baseURL, javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
+	try {
+		const response = await page.goto("/outdated-link");
+		expect(response?.status()).toBe(404);
+		await expect(page.getByRole("heading", { level: 1 })).toHaveText("We can’t find that page.");
+		await expect(page.locator("main")).not.toContainText("/outdated-link");
+		const search = page.getByRole("searchbox", { name: "Search the site" });
+		await search.fill("hosting");
+		await page.getByRole("button", { name: "Search", exact: true }).click();
+		await expect(page).toHaveURL(/\/search\?q=hosting$/);
+		await expect(search).toHaveValue("hosting");
+		await expect(page.locator(".lfw-result__title").first()).toBeVisible();
+		await expect(page.locator(".lfw-results .lf-badge, .lfw-result__path")).toHaveCount(0);
+		await page.goBack();
+		await page.getByRole("link", { name: "Browse pages" }).click();
+		const pages = page.getByRole("navigation", { name: "Browse pages" });
+		await expect(pages.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
+		await expect(pages.getByRole("link", { name: "Website Consultation" })).toBeInViewport();
+		await pages.getByRole("link", { name: "Hosting" }).click();
+		await expect(page).toHaveURL(/\/hosting$/);
+	} finally {
+		await page.close();
+	}
+});
+
 test("the Home starting point matches the WordPress icon on Services", async ({ page }) => {
 	await page.goto("/");
 	const card = page.locator(".lfw-path").filter({ has: page.getByRole("heading", { name: "A new website or store" }) });
@@ -414,10 +447,11 @@ test("service links reveal accessible Analytics and SEO examples", async ({ page
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto("/services#analytics");
 	await expect(page.getByRole("table", { name: "Sample data" })).toBeVisible();
-	await expect(page.getByRole("row", { name: /Organic search.*45%/ })).toBeVisible();
+	await expect(page.getByRole("row", { name: /Unpaid search results.*45%/ })).toBeVisible();
+	await expect(page.getByRole("row", { name: /Direct or unknown.*30%/ })).toBeVisible();
 
 	await page.getByRole("combobox", { name: "Services", exact: true }).selectOption("seo");
-	await expect(page.getByText("Sample title tag")).toBeVisible();
+	await expect(page.locator("#seo figcaption")).toHaveText(/Example.*Page title for search results/s);
 	await expect(page.getByText("Bike repair in Chicago | Example Cycle Shop")).toBeVisible();
 });
 
@@ -449,5 +483,9 @@ test("without JavaScript navigation and every service remain available", async (
 	await expect(page.getByRole("navigation", { name: "Menu", exact: true })).toBeVisible();
 	await expect(page.locator('[data-tabs] [role="tabpanel"]:visible')).toHaveCount(6);
 	await expect(page.locator("[data-tab-select]")).toBeHidden();
+	await expect(page.locator('[data-tabs] .lfw-benefit')).toHaveCount(0);
+	await expect(page.locator('[data-tabs]')).not.toContainText(/Service \d+ of \d+/);
+	await page.locator("#growth").getByRole("link", { name: "Social media" }).click();
+	await expect(page.locator("#social")).toBeInViewport();
 	await context.close();
 });

@@ -16,7 +16,7 @@ The illustrated Chicago header removes up to 24 CSS pixels of vertical space on 
 
 Scroll a little way down Chicago, switch to night and scroll back. The sailboat, its wake, clouds, gulls and compass follow distance. The switch still owns day and night. The existing wide-screen entrance and pointer response use their original transform animations. A panel hero, an uploaded photo, a different bundled photo or a later hero keeps its existing rendering.
 
-On the way to the services grid, watch each drawing come together. The text link keeps its original destination. With covers enabled, activating the drawing opens an illustrated version of that same CMS card. Choose **All four** or press Escape to return to the original button. The controls for previous and next replace the selected fragment in the same history entry. Back closes the sequence and Forward reopens it. Ordinary scrolling never writes to history.
+On the way to the services grid, watch each drawing come together. The text link keeps its original destination. With covers enabled, activating the drawing opens an illustrated version of that same CMS card. Choose **All topics** or press Escape to return to the original button. The controls for previous and next replace the selected fragment in the same history entry. Back closes the sequence and Forward reopens it. Ordinary scrolling never writes to history.
 
 | Direct fragment | Compact drawing | Expanded cover |
 | --- | --- | --- |

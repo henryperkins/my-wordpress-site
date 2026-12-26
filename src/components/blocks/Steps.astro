@@ -60,22 +60,28 @@ function stepDescription(text: string) {
 					{count > 0 && (
 						<div class="lfw-stepsplit__list">
 							{value.list_title && <h3 class="lfw-stepsplit__h">{value.list_title}</h3>}
-							<ol class="lfw-stepsplit__steps" role="list">
-								{steps.map((step, i) => {
-									const { body, ending, clause } = stepDescription(step.text ?? "");
-									return (
-										<li class="lfw-stepsplit__step">
-											<span class="lfw-stepsplit__n" aria-hidden="true">{pad2(i + 1)}</span>
-											<div class="lfw-stepsplit__body">
-												<StepTitle class="lfw-stepsplit__title">{step.title}</StepTitle>
-												{step.text && (
-													<p class="lfw-stepsplit__text">{body}{ending && <span class={clause ? "lfw-stepsplit__clause" : "lfw-stepsplit__phrase"}>{ending}</span>}</p>
-												)}
-											</div>
-										</li>
-									);
-								})}
-							</ol>
+							{steps.every(step => !step.text) ? (
+								<ul class="lfw-outline" role="list">
+									{steps.map(step => <li>{step.title}</li>)}
+								</ul>
+							) : (
+								<ol class="lfw-stepsplit__steps" role="list">
+									{steps.map((step, i) => {
+										const { body, ending, clause } = stepDescription(step.text ?? "");
+										return (
+											<li class="lfw-stepsplit__step">
+												<span class="lfw-stepsplit__n" aria-hidden="true">{pad2(i + 1)}</span>
+												<div class="lfw-stepsplit__body">
+													<StepTitle class="lfw-stepsplit__title">{step.title}</StepTitle>
+													{step.text && (
+														<p class="lfw-stepsplit__text">{body}{ending && <span class={clause ? "lfw-stepsplit__clause" : "lfw-stepsplit__phrase"}>{ending}</span>}</p>
+													)}
+												</div>
+											</li>
+										);
+									})}
+								</ol>
+							)}
 						</div>
 					)}
 				</div>

@@ -20,16 +20,15 @@ const TRANSLATIONS = {
 };
 
 const COPY = {
-	noResults: (query: string) => `No results for “${query}”`,
-	noResultsHint: "Check the spelling, or try a broader term.",
+	noResultsHint: "Try fewer words or a different term.",
 	slow: "Taking longer than usual.",
-	searchPage: "See results on the search page",
+	searchPage: "Use site search",
 	retry: "Try again",
 	errors: {
-		unavailable: ["Search is temporarily unavailable", "Try again in a moment, or use the search page."],
-		network: ["Search couldn’t connect", "Check your connection, then try again."],
-		offline: ["You’re offline", "Reconnect, then try again."],
-		busy: ["Too many searches at once", "Wait a moment, then try again."],
+		unavailable: ["We couldn’t load results.", ""],
+		network: ["Search couldn’t connect", "Check your internet connection."],
+		offline: ["You’re offline", "Reconnect to the internet."],
+		busy: ["Too many searches at once", "Wait a moment before searching again."],
 	},
 } as const;
 
@@ -177,7 +176,11 @@ if (modal) {
 			const emptyText = results.querySelector<HTMLElement>(".modal-empty-description");
 			if (emptyTitle && emptyText && emptyTitle.dataset.lfwQuery === undefined) {
 				emptyTitle.dataset.lfwQuery = emptyText.textContent?.trim() ?? "";
-				emptyTitle.textContent = COPY.noResults(emptyTitle.dataset.lfwQuery);
+				// Announce the completed query without repeating the visible field.
+				const query = document.createElement("span");
+				query.className = "lfw-search-query";
+				query.textContent = ` for “${emptyTitle.dataset.lfwQuery}”`;
+				emptyTitle.appendChild(query);
 				emptyText.textContent = COPY.noResultsHint;
 			}
 
@@ -195,7 +198,7 @@ if (modal) {
 				const query = currentQuery();
 				if (query && (kind === "unavailable" || kind === "network")) actions.appendChild(searchPageLink(query));
 				failed.dataset.lfwFailure = kind;
-				failed.replaceChildren(paragraph("lfw-search-title", title), paragraph("lfw-search-text", text), actions);
+				failed.replaceChildren(paragraph("lfw-search-title", title), ...(text ? [paragraph("lfw-search-text", text)] : []), actions);
 			}
 
 			// A slow answer offers the /search page, which runs on the site's own full-text index.

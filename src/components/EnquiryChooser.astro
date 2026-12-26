@@ -1,12 +1,10 @@
 ---
 import type { BlockComponentProps } from "emdash/ui";
 import type { PageContentBlock } from "../../emdash-env";
-import { splitHeadline } from "../lib/headline";
 import { href } from "../lib/text";
 import message from "../contact-art/message.svg?raw";
 import consultation from "../contact-art/consultation.svg?raw";
 import alex from "../contact-art/alex.svg?raw";
-import Button from "./Button.astro";
 import Icon from "./Icon.astro";
 
 type Props = BlockComponentProps<Extract<PageContentBlock, { _type: "lf_service_tabs" }>>;
@@ -28,114 +26,62 @@ export function hasEnquiryChooser(path: string, blocks: PageContentBlock[]) {
 }
 
 const { value } = Astro.props;
-const title = splitHeadline(value.label, value.label?.match(/get in touch\?$/i)?.[0]);
 const prints: Record<string, string> = { message, consultation, alex };
 ---
 
 <section class="lfw-chooser" id={value.anchor_id} aria-labelledby="contact-question">
 	<div class="lfw-container">
-		<div>
-			<h1 id="contact-question">{title.before}{title.highlight && <span>{title.highlight}</span>}{title.after}</h1>
-			<div class="methods" role="radiogroup" aria-labelledby="contact-question">
+		<div class="methods">
+			<h1 id="contact-question">{value.label}</h1>
+			{/* The written alternative stays visible alongside Alex. Only activating
+			    the Alex link loads the call controls. Starting the call is separate. */}
+			<ul role="list">
 				{value.services.map(item => (
-					<label data-method={item.slug}>
-						<Icon name={item.icon} size={25} />
-						<span><strong>{item.tab_label}</strong>{item.benefits && <span>{item.benefits}</span>}</span>
-						<input type="radio" name="contact-method" value={item.slug} checked={item.slug === "message"}
-							aria-controls={`reply-${item.slug}`} />
-					</label>
+					<li id={`reply-${item.slug}`}>
+						<a href={href(item.primary_cta_url)}
+							aria-labelledby={`method-${item.slug}`}
+							aria-describedby={item.slug === "alex" ? "lfw-alex-notice" : `outcome-${item.slug}`}
+							data-alex-trigger={item.slug === "alex" ? "" : undefined}>
+							<span class="print" aria-hidden="true" set:html={prints[item.slug]} />
+							<span>
+								<strong id={`method-${item.slug}`}>{item.primary_cta_label}</strong>
+								<span id={`outcome-${item.slug}`}>{item.description}</span>
+							</span>
+							<Icon name="arrow-right" size={20} />
+						</a>
+					</li>
 				))}
-			</div>
-		</div>
-		<div class="replies" aria-live="polite" aria-atomic="true">
-			{value.services.map(item => (
-				<div class="reply" id={`reply-${item.slug}`}>
-					<div class="postmark" aria-hidden="true" set:html={prints[item.slug]} />
-					<h2>{item.name}</h2>
-					<p>{item.description}</p>
-					<Button href={href(item.primary_cta_url)} size="lg"
-						variant={item.slug === "alex" ? "outline" : "primary"}
-						iconLeft={item.slug === "alex" ? "phone" : undefined}
-						iconRight={item.slug === "alex" ? undefined : "arrow-right"}
-						data-alex-trigger={item.slug === "alex" ? "" : undefined}
-						aria-describedby={item.slug === "alex" ? "lfw-alex-notice" : undefined}>
-						{item.primary_cta_label}
-					</Button>
-					{item.slug === "alex" && <a class="write" href={href(item.secondary_cta_url)}>{item.secondary_cta_label}</a>}
-				</div>
-			))}
+			</ul>
 		</div>
 	</div>
 </section>
 
 <style>
-	.lfw-chooser { overflow-wrap: anywhere; border-bottom: 1px solid var(--border-default); scroll-margin-top: var(--header-cover); }
-	.lfw-container {
-		display: grid; grid-template-columns: 47% 46%; gap: 7%; align-items: center;
-		min-height: min(84svh, 800px); padding-block: 48px;
+	.lfw-chooser { scroll-margin-top: var(--header-cover); padding-top: clamp(32px, 5vw, 64px); }
+	.methods { max-width: 720px; margin-inline: auto; overflow-wrap: anywhere; container-type: inline-size; }
+	h1 { margin: 0 0 var(--space-6); font: 800 clamp(2.125rem, 4.3vw, 4rem)/1.08 var(--font-display); letter-spacing: -.039em; text-wrap: balance; }
+	ul { margin: 0; padding: 0; list-style: none; border-bottom: 1px solid var(--teal-200); }
+	li { border-top: 1px solid var(--teal-200); }
+	a {
+		display: grid; grid-template-columns: 72px 1fr auto; align-items: center; gap: 20px;
+		padding: 16px 12px 16px 0; min-height: 44px; text-decoration: none; color: var(--deep-water);
 	}
-	h1, h2, p { margin: 0; text-wrap: pretty; }
-	h1 { max-width: 17ch; font: 800 clamp(2.8rem, 4.3vw, 4rem)/1.08 var(--font-display); letter-spacing: -.039em; text-wrap: balance; }
-	h1 span { display: inline-block; max-width: 100%; color: var(--teal-600); }
-	.methods { margin-top: 34px; border-bottom: 1px solid var(--teal-200); container-type: inline-size; }
-	label { display: flex; align-items: center; gap: 20px; padding: 20px 14px; border-top: 1px solid var(--teal-200); cursor: pointer; }
-	label :global(.lf-icon) { color: var(--deep-water); }
-	label strong { display: block; font: 800 1.19rem/1.3 var(--font-display); letter-spacing: -.015em; }
-	label span span { display: block; margin-top: 4px; font: 400 1.15rem/1.32 var(--font-body); color: var(--ink-700); }
-	label:hover strong { text-decoration: underline; text-underline-offset: .18em; }
-	label:has(:checked) { background: var(--teal-50); }
-	label:has(:focus-visible) { outline: 3px solid var(--deep-water); outline-offset: -3px; }
-	input { flex: none; width: 20px; height: 20px; margin: 0 0 0 auto; accent-color: var(--deep-water); cursor: pointer; }
-	@media (forced-colors: none) {
-		input { appearance: none; border: 2px solid var(--deep-water); border-radius: 50%; }
-		input:checked { background: var(--deep-water); box-shadow: inset 0 0 0 3px var(--teal-50); }
+	.print :global(svg) { width: 100%; display: block; }
+	strong { display: block; font: 800 1.1875rem/1.3 var(--font-display); letter-spacing: -.015em; }
+	strong + span { display: block; margin-top: 4px; font: var(--type-body); color: var(--ink-700); text-wrap: pretty; }
+	a:is(:hover, :focus-visible) { background: var(--teal-50); }
+	a:is(:hover, :focus-visible) strong { text-decoration: underline; text-underline-offset: .18em; }
+	a:focus-visible { outline: 3px solid var(--deep-water); outline-offset: -3px; }
+	:global(html:not(.js)) #reply-alex { display: none; }
+	@container (width < 30rem) {
+		a { grid-template-columns: 46px 1fr auto; padding: 16px 0; gap: 12px; }
+		strong { font-size: 1.0625rem; }
+		strong + span { font-size: 1rem; line-height: 1.4; }
 	}
-	.replies { display: grid; align-items: center; }
-	.reply { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
-	.postmark { width: clamp(162px, 27svh, 269px); align-self: center; position: relative; isolation: isolate; margin-bottom: 8px; }
-	.postmark :global(svg) { display: block; width: 100%; }
-	.postmark::before, .postmark::after { content: ""; position: absolute; border-radius: 50%; z-index: -1; }
-	.postmark::before { inset: 4%; background: var(--teal-50); border: 1px solid var(--teal-200); }
-	.postmark::after { inset: -1%; border: 2px dotted var(--foam-aqua); }
-	h2 { font: 800 clamp(1.55rem, 2.3vw, 2rem)/1.25 var(--font-display); letter-spacing: -.032em; }
-	p { max-width: 44ch; font: 400 clamp(1.1875rem, 1.6vw, 1.5rem)/1.45 var(--font-body); color: var(--ink-700); }
-	.reply :global(.lf-btn) { height: auto; min-height: 52px; max-width: 100%; padding: 12px 22px; gap: 14px; white-space: normal; margin-top: 8px; line-height: 1.25; text-wrap: balance; }
-	.write { display: inline-flex; align-items: center; min-height: 44px; color: var(--deep-water); font: var(--type-button); text-underline-offset: .25em; }
-	/* Native radios handle arrow keys and leave both written routes usable
-	   without scripting. Only the separate Alex link can load the widget. */
-	@supports selector(:has(*)) {
-		.lfw-chooser:not(:has([value="message"]:checked)) #reply-message,
-		.lfw-chooser:not(:has([value="consultation"]:checked)) #reply-consultation,
-		.lfw-chooser:not(:has([value="alex"]:checked)) #reply-alex { display: none; }
+	@container (width < 16rem) {
+		a { grid-template-columns: 1fr auto; }
+		.print { display: none; }
 	}
-	@supports not selector(:has(*)) {
-		.methods { display: none; }
-		.replies { gap: 32px; }
-	}
-	:global(html:not(.js)) [data-method="alex"], :global(html:not(.js)) #reply-alex { display: none; }
-	@media (max-width: 1040px) {
-		.lfw-container { grid-template-columns: 47% 48%; gap: 5%; }
-		label { gap: 13px; padding: 16px 10px; }
-	}
-	@media (max-width: 760px) {
-		.lfw-container { grid-template-columns: 100%; max-width: 600px; min-height: auto; gap: 24px; padding-block: 30px 26px; }
-		h1 { font-size: clamp(2.125rem, 9.5vw, 3.125rem); }
-		.methods { margin-top: 20px; }
-		label { gap: 12px; padding: 13px 10px; }
-		label :global(.lf-icon) { width: 21px !important; height: 21px !important; }
-		label strong, label span span { font-size: 1.0625rem; }
-		.reply { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 12px; align-items: center; }
-		h2 { grid-area: 1/1; font-size: 1.5rem; }
-		.postmark { grid-area: 1/2; width: 78px; margin: 0; }
-		p, .reply :global(a) { grid-column: 1/-1; justify-self: start; }
-		p { font-size: 1.125rem; line-height: 1.4; }
-		.reply :global(.lf-btn) { margin-top: 6px; }
-	}
-	/* Give enlarged text room for whole words even on narrow phones. */
-	@container (width < 13rem) {
-		label { padding-inline: 5px; gap: 8px; }
-		label :global(.lf-icon) { display: none; }
-	}
-	@media (forced-colors: active) { .postmark { forced-color-adjust: none; } }
+	@media (forced-colors: active) { .print { forced-color-adjust: none; } }
 	@media print { .lfw-chooser { display: none; } }
 </style>

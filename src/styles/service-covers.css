@@ -60,23 +60,17 @@
 	--line: color-mix(in srgb, var(--harbor-gold) 48%, var(--paper));
 }
 .cover-in { display: grid; grid-template: auto 1fr auto / minmax(0, 1fr); }
-.cover-head, .cover-foot, .cover-index, .cover-return, .cover-shortcuts, .cover-directions {
+.cover-head, .cover-foot, .cover-return, .cover-shortcuts, .cover-directions {
 	display: flex;
 	align-items: center;
 	gap: 12px;
 }
 .cover-head, .cover-foot {
 	flex-wrap: wrap;
-	justify-content: space-between;
 	padding-block: clamp(10px, 2svh, 22px);
 }
 .cover-head { border-bottom: 1px solid var(--line); }
-.cover-foot { border-top: 1px solid var(--line); }
-.cover-index { font-size: .8125rem; text-transform: uppercase; letter-spacing: .12em; color: var(--detail); }
-/* Keep small type clear even on the darkest flecks of the gold paper. */
-.service-cover[data-cover="cover-growth"] .cover-index { color: var(--ink); }
-.cover-index::before { content: ""; width: 34px; height: 2px; background: var(--detail); }
-.cover-index span { font-variant-numeric: tabular-nums; letter-spacing: .075em; }
+.cover-foot { border-top: 1px solid var(--line); justify-content: space-between; }
 .cover-return { min-height: 44px; gap: 9px; }
 .cover-return:is(:hover,:focus-visible) { text-decoration: underline; text-underline-offset: .25em; }
 .cover-body {
@@ -119,7 +113,7 @@
 }
 .cover-actions .lf-btn__label { min-width: 0; }
 /* Leave room for the pair on one line in the full-width desktop grid. */
-.cover-actions:has([data-alex-trigger]) .lf-btn { padding-inline: var(--space-6); }
+.cover-actions:has([data-alex-trigger]) .lf-btn { padding-inline: var(--space-5); }
 .cover-plate {
 	position: relative;
 	justify-self: center;
@@ -165,8 +159,6 @@
 	.cover-copy h2 { font-size: clamp(2.125rem, 9.5vw, 3.125rem); }
 	.cover-copy p { font-size: 1.125rem; }
 	.cover-neighbor { display: none; }
-	.cover-index { gap: 8px; font-size: .75rem; }
-	.cover-index::before { width: 22px; }
 	.cover-directions { gap: 8px; }
 	.cover-shortcuts { font-size: .875rem; }
 }
@@ -204,7 +196,6 @@
 @media (max-width: 359px) {
 	.cover-head, .cover-foot { font-size: .875rem; }
 	.cover-open svg { width: 15px; height: 15px; padding: 4px; }
-	.cover-index::before { display: none; }
 	.cover-shortcuts { gap: 10px; }
 }
 @media (min-width: 1081px) and (min-height: 700px) and (hover: hover) and (pointer: fine)

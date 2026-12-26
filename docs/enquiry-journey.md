@@ -55,13 +55,13 @@ The staged home hero uses the lead for the introduction to Henry and the note fo
 
 ### Homepage introduction
 
-The optional `pages.home_alex_intro` field controls the paragraph under **How can I help?** on the homepage. Use EmDash to edit just this field. Preserve the hero and every other block. An empty field uses the shared introduction below. The [seed](../seed/seed.json) supplies this text for fresh installations. A code deployment leaves existing CMS values untouched. The [spoken greeting](alex-intake.md#conversation-rules) is configured in ElevenLabs.
+The optional `pages.home_alex_intro` field controls the paragraph under **Talk with Alex** on the homepage. Use EmDash to edit just this field. Preserve the hero and every other block. An empty field uses the shared introduction below. When a suggested question appears, the default introduction keeps just the permission reminder. A custom introduction stays intact. The [seed](../seed/seed.json) supplies this text for fresh installations. A code deployment leaves existing CMS values untouched. The [spoken greeting](alex-intake.md#conversation-rules) is configured in ElevenLabs.
 
 > Ask questions, draft a message or check free consultation times. Alex asks before sending or booking.
 
 ## Alex and the written handoff
 
-- An invitation loads the controls. Only **Start voice call** starts a voice session. The site identifies Alex as AI, discloses recording and transcription, and describes the name, email, time and time zone shared with Cal.com after confirmation.
+- An invitation or **Set up voice call** loads the controls. Only **Start voice call** starts a voice session. The site identifies Alex as AI, discloses recording and transcription, and describes the name, email, time and time zone shared with Cal.com after confirmation.
 - Give a visitor who declines recording a direct written path. Keep the privacy link and Cal.com explanation. Verify microphone denial and widget failure in both form contexts.
 - At `problems`, opening Services leaves the initial Performance tab unselected for enquiries. A tab choice, service invitation or direct service fragment can supply local context. The question stays on screen. A voice call defaults to `general`. Only checking **Share this topic with Alex** sends the [topic code](alex-intake.md#topic-contract) for one call. Changing topic or ending the call clears this choice.
 - A changed project topic can replace the original preset on review. Contact details and notes stay in memory. A review requires a click. Different pages use a same-origin tab to keep the call open. Existing form edits, including intentionally cleared fields, take precedence over corrections. A draft never auto-submits. A separate page link leaves the draft and its five-minute deadline intact.
@@ -77,7 +77,7 @@ Configure that agent separately for text only. Require the draft-only instructio
 
 ## Measurement and decisions
 
-The [measurement implementation](december-preparation.md) is controlled independently of the invitation stage. The production setting stays at `baseline`. Mark the December cutover when comparing periods. The six changes ship together, so a difference in totals cannot identify the effect of any one change. Preserve the 4–17 January 2027 baseline for the deployed experience. Leave any 19 January–1 February experiment subject to separate approval and the December evidence. The historical `alex` report name only selects the second date window.
+The [measurement implementation](december-preparation.md) is controlled independently of the invitation stage. The production setting `PUBLIC_LAKEFRONT_METRICS=baseline` enables the optional counters. Reporting dates never restrict releases. When comparing periods, note any changes to the site, agent or collection settings during each period. The six December changes shipped together, so a difference in totals cannot identify the effect of any one change.
 
 Check each route with five small-business owners. Aim for at least four finding each route unaided and all five understanding when recording, delivery and appointment confirmation happen. Record misunderstood or abandoned interactions. Record physical iPhone Safari and Android Chrome checks separately from browser emulation.
 
@@ -92,7 +92,7 @@ The proposed business metric is **qualified enquiries × 100 ÷ distinct eligibl
 
 Reconcile in EmDash and Cal.com privately. Use one project in its first enquiry window, update cumulative stages and allow equal follow-up time. A booking plus a brief can yield one enquiry and one confirmed consultation. Never sum them as two leads. Track accepted consultations separately by confirmation date. Review hosting and ongoing care outcomes at equal 30-, 60- and 90-day intervals.
 
-The [read-only SQL](../scripts/measurement/report.sql) provides daily event totals by window. Use `node scripts/measurement/period.mjs baseline` or `node scripts/measurement/period.mjs alex` to print both SELECTs. Supply two explicit YYYY-MM-DD dates to move a window. The generator makes no connection. The new placement codes are `mobile_bar`, `ecommerce`, `growth`, `unsure` and `chooser`.
+Run `pnpm --silent journey:report` to print both [read-only queries](../scripts/measurement/report.sql) for all retained days. To filter both queries, use `pnpm --silent journey:report YYYY-MM-DD YYYY-MM-DD` with the first and last Chicago dates, inclusive. Supply the same date twice for one day. These dates replace the former `baseline`, `alex` and `home` report presets. The generator makes no connection. The placement codes include `mobile_bar`, `ecommerce`, `growth`, `unsure` and `chooser`.
 
 - Only count distinct eligible human visitors across each entire Chicago window after checking consent coverage and excluding staff, bots, QA and previews. [Cloudflare visits](https://developers.cloudflare.com/web-analytics/data-metrics/high-level-metrics/) and [unique IPs](https://developers.cloudflare.com/analytics/faq/about-analytics/) do not establish this. Never sum daily uniques. Keep the rate blank if the denominator is unavailable. The event table stores no person key.
 - Use comparable form starts and saves only. A server save may come from an unmeasured or earlier start. Reviewed saves already belong to the written total. The optional text pilot can produce a reviewed save. It never generates voice connection events.

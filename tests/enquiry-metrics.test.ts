@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
+import { reportFor } from "../scripts/measurement/period.mjs";
 import { isBrowserCount, pageGroup, type BrowserCount } from "../src/lib/enquiry-metrics.ts";
 import { chicagoDay, excluded, measurementMode, readCounts, writeCounts } from "../src/lib/metric-store.ts";
 import { GET as skipCounting } from "../src/pages/api/skip-counting.ts";
@@ -107,26 +108,27 @@ test("the report marks direct Alex outcomes as unmeasured and counts reviewed fo
 	const db = new DatabaseSync(":memory:");
 	const sql = (file: string) => readFileSync(new URL("../scripts/measurement/" + file + ".sql", import.meta.url), "utf8");
 	db.exec(sql("schema"));
-	const [outcomes, placements] = sql("report").split(";");
+	const [outcomes, placements] = reportFor("2028-02-29", "2028-03-03").split(";");
 	const summary = () => db.prepare(outcomes).get()!;
 	assert.equal(summary().project_forms, null);
 	const insert = db.prepare("INSERT INTO lf_enquiry_daily VALUES(?, ?, ?, ?, ?, ?, ?)");
-	insert.run("2027-01-03", "form_saved", "contact", "server", "write", "unknown", 15);
-	insert.run("2027-01-04", "form_saved", "contact", "server", "write", "unknown", 4);
-	insert.run("2027-01-17", "review_saved", "contact", "server", "write", "unknown", 2);
-	insert.run("2027-01-18", "review_saved", "contact", "server", "write", "unknown", 3);
-	insert.run("2027-01-07", "review_saved", "consultation", "server", "meet", "unknown", 1);
-	insert.run("2027-01-07", "alex_opened", "consultation", "assistant", "alex", "mobile", 1);
+	insert.run("2028-02-28", "form_saved", "contact", "server", "write", "unknown", 15);
+	insert.run("2028-02-29", "form_saved", "contact", "server", "write", "unknown", 4);
+	insert.run("2028-03-03", "review_saved", "contact", "server", "write", "unknown", 2);
+	insert.run("2028-03-04", "review_saved", "contact", "server", "write", "unknown", 3);
+	insert.run("2028-03-01", "review_saved", "consultation", "server", "meet", "unknown", 1);
+	insert.run("2028-03-01", "alex_opened", "consultation", "assistant", "alex", "mobile", 1);
 	for (const event of ["voice_saved", "booking_attempt", "booking_confirmed", "alert_failed"]) {
-		assert.throws(() => insert.run("2027-01-08", event, "consultation", "server", "alex", "unknown", 1), /CHECK/);
+		assert.throws(() => insert.run("2028-03-02", event, "consultation", "server", "alex", "unknown", 1), /CHECK/);
 	}
 	// A report run against the earlier table layout must still ignore direct Alex records.
 	db.exec("PRAGMA ignore_check_constraints = ON");
-	insert.run("2027-01-08", "alert_failed", "consultation", "server", "alex", "unknown", 1);
-	insert.run("2027-01-08", "voice_saved", "consultation", "server", "alex", "unknown", 1);
+	insert.run("2028-03-02", "alert_failed", "consultation", "server", "alex", "unknown", 1);
+	insert.run("2028-03-02", "voice_saved", "consultation", "server", "alex", "unknown", 1);
 	db.exec("PRAGMA ignore_check_constraints = OFF");
-	insert.run("2027-01-07", "cta_seen", "home", "hero", "write", "mobile", 17);
-	insert.run("2027-01-07", "cta_selected", "home", "hero", "write", "mobile", 3);
+	insert.run("2028-03-01", "cta_seen", "home", "hero", "write", "mobile", 17);
+	insert.run("2028-03-01", "cta_selected", "home", "hero", "write", "mobile", 3);
+	insert.run("2028-03-04", "cta_seen", "home", "hero", "write", "mobile", 7);
 	const row = summary();
 	assert.equal(row.project_forms, 6);
 	assert.equal(row.email_consults, 1);
@@ -139,5 +141,14 @@ test("the report marks direct Alex outcomes as unmeasured and counts reviewed fo
 	assert.equal(row.days_with_activity, 3);
 	assert.equal("conversions" in row, false);
 	assert.deepEqual(db.prepare(placements).all().map(r => Object.values(r)), [["home", "hero", "write", "mobile", 17, 3]]);
+
+	const [allOutcomes, allPlacements] = reportFor().split(";");
+	assert.equal(reportFor(), sql("report"));
+	const totals = db.prepare(allOutcomes).get()!;
+	assert.equal(totals.project_forms, 24);
+	assert.equal(totals.days_with_activity, 5);
+	assert.equal(db.prepare(allPlacements).get()!.seen, 24);
+	const [singleDay] = reportFor("2028-02-29", "2028-02-29").split(";");
+	assert.equal(db.prepare(singleDay).get()!.project_forms, 4);
 	db.close();
 });

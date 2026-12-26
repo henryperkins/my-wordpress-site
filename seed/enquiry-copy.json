@@ -10,9 +10,9 @@
 	"mobile": "Message Henry",
 	"homepage": "Work directly with Henry, from your first question to ongoing website care. Tell me what you need, or let Alex help you figure it out.",
 	"alex": {
-		"heading": "How can I help?",
+		"heading": "Talk with Alex",
 		"intro": "Ask questions, draft a message or check free consultation times. Alex asks before sending or booking.",
-		"written": "send Henry a message",
+		"topicIntro": "Alex asks before sending or booking.",
 		"questions": {
 			"app": "Can you deploy and manage my application?",
 			"store": "Can you manage my online store?"
@@ -22,29 +22,27 @@
 			"project": "Draft a message with Alex",
 			"performance": "Talk through the slowdown with Alex",
 			"growth": "Explore growth options with Alex",
-			"wordpress": "Talk through your website idea with Alex",
-			"hosting": "Ask Alex about hosting and ongoing care",
 			"availability": "Check availability with Alex"
 		}
 	},
 	"confirmations": {
 		"project": {
-			"success_title": "Your message has been sent.",
-			"success_text": "Henry will review your message and reply by email. If he needs more details, he’ll ask you then."
+			"success_title": "Message sent",
+			"success_text": "Henry will reply to {email}."
 		},
 		"consultation": {
-			"success_title": "Your consultation request has been sent.",
-			"success_text": "Henry will email you to arrange a time. Your request doesn’t reserve a place on his calendar."
+			"success_title": "Request sent",
+			"success_text": "Henry will email {email} to arrange a time. Nothing is booked yet."
 		}
 	},
 	"project": {
-		"reply": "Henry will review your message and reply by email.",
-		"general": ["Tell Henry what you need", "A sentence is enough to get started."],
-		"wordpress": ["Tell Henry about your website idea", "What would you like your new website to do?"],
-		"hosting": ["Tell Henry about your current website", "What would you like help looking after?"],
-		"performance": ["What’s slowing your website down?", "Tell Henry where you notice the slowdown."],
-		"seo": ["What would you like more people to find?", "Which services, products or pages would you like people to discover?"],
-		"store": ["Tell Henry about your online store", "What would you like customers to be able to buy or do online?"],
-		"app": ["Tell Henry what you need", "What does your app do, and what would you like help running or maintaining?"]
+		"reply": "Henry will reply by email.",
+		"general": ["Send a message", "Henry will reply by email."],
+		"wordpress": ["What should your new site do?", "For example, take bookings or sell products."],
+		"hosting": ["What would you like us to manage?", "For example, hosting, updates or backups."],
+		"performance": ["Where is your site slow?", "Name a page or say when you notice it."],
+		"seo": ["What should more people find?", "Name a service, product or page."],
+		"store": ["What will you sell online?", "Mention any payment or delivery needs."],
+		"app": ["How can we help with your app?", "Include what it runs on, if you know."]
 	}
 }

@@ -53,6 +53,8 @@ test("AI search keeps named dialog and grid semantics across result states", asy
 	await input.fill("hosting");
 	const grid = dialog.getByRole("grid", { name: "Search results" });
 	await expect(grid.getByRole("row")).toHaveCount(2);
+	await expect(grid.locator(".modal-result-url")).toHaveCount(0);
+	await expect(grid.getByRole("row").first()).toContainText("Website services");
 	await expect(grid.getByRole("gridcell")).toHaveCount(4);
 	await expect(grid.getByRole("button")).toHaveCount(2);
 	await expect(input).toHaveAttribute("aria-expanded", "true");
@@ -71,7 +73,8 @@ test("AI search keeps named dialog and grid semantics across result states", asy
 	await expect(input).not.toHaveAttribute("aria-activedescendant", /./);
 	releaseEmptyResults();
 	await expect(dialog.getByRole("status")).toContainText("No results for “nothing”");
-	await expect(dialog.getByRole("status")).toContainText("Check the spelling, or try a broader term.");
+	await expect(dialog.locator(".modal-empty-title")).toHaveText("No results for “nothing”");
+	await expect(dialog.getByRole("status")).toContainText("Try fewer words or a different term.");
 	await expect(popular.getByRole("link").first()).toBeVisible();
 	await expect(ask).toBeVisible();
 	await expect(ask).toHaveAttribute("href", "/contact#enquiry");
@@ -80,7 +83,7 @@ test("AI search keeps named dialog and grid semantics across result states", asy
 	await expect(dialog.getByRole("grid")).toHaveCount(0);
 
 	await input.fill("failure");
-	await expect(dialog.getByRole("alert")).toContainText("Search is temporarily unavailable");
+	await expect(dialog.getByRole("alert")).toContainText("We couldn’t load results.");
 	await expect(dialog.getByRole("alert")).not.toContainText("503");
 	await expect(popular).toBeHidden();
 	await expect(input).toHaveAttribute("aria-expanded", "false");
@@ -324,7 +327,7 @@ test("popular searches run in the modal, and a slow answer offers the search pag
 	await expect(input).toBeFocused();
 	await expect(input).toHaveValue(second);
 	await expect(dialog.getByRole("status")).toContainText("Searching");
-	const fallback = dialog.getByRole("link", { name: "See results on the search page" });
+	const fallback = dialog.getByRole("link", { name: "Use site search" });
 	await expect(fallback).toBeHidden();
 	await expect(fallback).toHaveAttribute("href", `/search?q=${encodeURIComponent(second)}`, { timeout: 8000 });
 	await expect(dialog.getByRole("status")).toContainText("Taking longer than usual.");
@@ -350,8 +353,8 @@ test("search failures say what happened and offer a way on", async ({ page, cont
 	const input = dialog.getByRole("combobox", { name: "Search", exact: true });
 	await input.fill("hosting");
 	const alert = dialog.getByRole("alert");
-	await expect(alert).toContainText("Search is temporarily unavailable");
-	await expect(alert.getByRole("link", { name: "See results on the search page" })).toHaveAttribute("href", "/search?q=hosting");
+	await expect(alert).toContainText("We couldn’t load results.");
+	await expect(alert.getByRole("link", { name: "Use site search" })).toHaveAttribute("href", "/search?q=hosting");
 	mode = "working";
 	await alert.getByRole("button", { name: "Try again" }).click();
 	await expect(dialog.getByRole("grid").getByRole("row")).toHaveCount(2);
@@ -370,20 +373,28 @@ test("search failures say what happened and offer a way on", async ({ page, cont
 	await expect(dialog.getByRole("grid").getByRole("row")).toHaveCount(2);
 });
 
-// Route rows stretch their link over the whole row. Pressing a button-style link drops it 1px with a transform, which
-// would shrink that stretched target to the link itself mid-click, so a row must answer a click on its title or text.
-test("a route row follows its link from anywhere on the row", async ({ page }) => {
-	await page.setViewportSize({ width: 1440, height: 900 });
+test("Growth uses the service tabs on desktop and direct links beside the mobile selector", async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: "reduce" });
-	for (const part of [".lfw-route__title", ".lfw-route__text"]) {
-		await page.goto("/services");
-		const row = page.locator(".lfw-route").filter({ has: page.locator(".lfw-route__go") }).first();
-		const destination = new URL((await row.locator(".lfw-route__go").getAttribute("href"))!, page.url());
-		await row.scrollIntoViewIfNeeded();
-		const box = (await row.locator(part).boundingBox())!;
-		await page.mouse.click(box.x + 6, box.y + box.height / 2);
-		await expect(page, `a click on the row's ${part}`).toHaveURL(destination.href);
-	}
+	await page.setViewportSize({ width: 1440, height: 844 });
+	await page.goto("/services#growth");
+	const services = page.locator("#growth .lfw-shortcuts");
+	await expect(services).toBeHidden();
+	await expect(page.getByRole("tab", { name: "SEO", exact: true })).toBeVisible();
+	await page.setViewportSize({ width: 390, height: 844 });
+	await expect(services).toBeVisible();
+	const names = ["SEO", "Content", "Social media", "Analytics"];
+	await expect(services.getByRole("listitem")).toHaveText(names);
+	await expect(services.getByRole("link")).toHaveText(names);
+	const seo = services.getByRole("link", { name: "SEO", exact: true });
+	await seo.focus();
+	await expect(seo).toBeFocused();
+	const item = services.getByRole("listitem").first();
+	const box = (await item.boundingBox())!;
+	expect(box.height).toBeGreaterThanOrEqual(44);
+	// The empty space beside the short label is part of the target.
+	await page.mouse.click(box.x + box.width - 6, box.y + box.height / 2);
+	await expect(page).toHaveURL(/\/services#seo$/);
+	await expect(page.locator("#seo")).toBeInViewport();
 });
 
 // A linked card's link names where it goes; the card around it is only the bigger target. A screen reader then hears

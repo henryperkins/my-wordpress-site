@@ -2,11 +2,11 @@
 	"alex": {
 		"contact": {
 			"contact-form": {
-				"eyebrow": "Send a message",
-				"headline": "Tell us what you need",
-				"lead": "A sentence is enough to get started. Henry will review your message and reply by email.",
-				"notes_label": "What would you like help with?",
-				"notes_placeholder": "For example, someone built my site and I need help maintaining it."
+				"eyebrow": "",
+				"headline": "Send a message",
+				"lead": "Henry will reply by email.",
+				"notes_label": "Message",
+				"notes_placeholder": ""
 			}
 		}
 	},
@@ -40,12 +40,12 @@
 		"services": {
 			"services-tabs": {
 				"services": {
-					"performance": { "primary_cta_label": "Write about site speed", "secondary_cta_label": "Talk through the problem", "secondary_cta_url": "#talk-with-alex" },
-					"social": { "primary_cta_label": "Ask about social integration" },
-					"analytics": { "primary_cta_label": "Ask about your analytics" },
+					"performance": { "primary_cta_label": "Ask about site speed", "secondary_cta_label": "Talk through the problem", "secondary_cta_url": "#talk-with-alex" },
+					"social": { "primary_cta_label": "Ask about social media" },
+					"analytics": { "primary_cta_label": "Ask about analytics" },
 					"wordpress": { "primary_cta_label": "Tell us about your new site" },
-					"seo": { "primary_cta_label": "Ask about search visibility" },
-					"content": { "primary_cta_label": "Discuss your content" }
+					"seo": { "primary_cta_label": "Ask about SEO" },
+					"content": { "primary_cta_label": "Ask about content" }
 				}
 			}
 		},
@@ -56,7 +56,7 @@
 	"availability": {
 		"consultation": {
 			"consultation-form": {
-				"lead": "Henry will email you to arrange a time. Sending this form doesn’t reserve a slot.",
+				"lead": "Henry will email you to arrange a time. Nothing is booked yet.",
 				"submit_label": "Request a time by email"
 			}
 		}
@@ -72,23 +72,23 @@
 			"home-services": {
 				"headline": "Does any of this sound familiar?",
 				"cards": {
-					"layout-template": { "title": "I have an idea. What might it cost?", "text": "We’ll quote the build and ongoing care based on what your site or store needs to do.", "link_label": "Tell us about your idea" },
-					"settings": { "title": "Someone built my site. Who can maintain it?", "text": "We can take over updates, backups and day-to-day care for an existing WordPress site.", "link_label": "Explore ongoing care", "link_url": "/hosting#management" },
-					"code-xml": { "title": "Who can look after my app?", "text": "We can host your app or non-WordPress site. We’ll agree on what to manage before we quote.", "link_label": "Tell us about your app" },
-					"chart-column": { "title": "My website isn’t bringing in customers.", "text": "We can look at how people find your site and what might stop them from getting in touch.", "link_label": "Ask Alex about growth", "link_url": "#talk-with-alex" }
+					"layout-template": { "title": "I have an idea. What might it cost?", "text": "We’ll quote the cost to build your site and keep it running.", "link_label": "Tell us about your idea" },
+					"settings": { "title": "Someone built my site. Who can maintain it?", "text": "We can take over hosting, updates and backups for your WordPress site.", "link_label": "Explore ongoing care", "link_url": "/hosting#management" },
+					"code-xml": { "title": "Who can look after my app?", "text": "We can run your app or non-WordPress site. We’ll agree on the work before quoting.", "link_label": "Tell us about your app" },
+					"chart-column": { "title": "My website isn’t bringing in customers.", "text": "We check how visitors find you and what might stop them from getting in touch.", "link_label": "Ask Alex about growth", "link_url": "#talk-with-alex" }
 				}
 			},
 			"home-hosting": {
-				"headline": "What am I paying for with hosting?",
-				"lead": "Henry handles WordPress updates and security fixes. We back up your site daily so we can restore it, and round-the-clock monitoring alerts us to problems.",
+				"headline": "What does hosting include?",
+				"lead": "Henry handles WordPress updates and security fixes.",
 				"checklist": "",
 				"panel_label": "Managed WordPress hosting",
-				"panel_title": "A typical setup",
-				"panel_rows": "Hosting | AWS\nBackups | Daily with Jetpack\nMonitoring | 24/7 alerts from New Relic\nUptime target | 99.9%",
+				"panel_title": "",
+				"panel_rows": "Hosting | AWS\nBackups | Daily\nMonitoring | 24/7 alerts\nUptime target | 99.9%",
 				"secondary_cta_label": "Discuss my hosting"
 			},
 			"home-consultation": {
-				"lead": "Your first consultation is a free conversation with Henry about your site and goals. Everything after that is quoted.",
+				"lead": "Your first consultation with Henry is free. We’ll spend 30 minutes on your site and goals, then quote any further work.",
 				"cta_label": "Request a consultation",
 				"note": "Henry will email you to arrange a time.",
 				"list_title": "What a quote can include"
@@ -98,7 +98,7 @@
 			},
 			"home-cta": {
 				"headline": "What do you need from your website?",
-				"text": "A sentence is enough to start. Henry will reply by email. If you’d prefer to talk, your first consultation is free.",
+				"text": "A sentence is enough. Henry will reply by email.",
 				"cta_label": "Send Henry a message"
 			}
 		}

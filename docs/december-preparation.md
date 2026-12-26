@@ -2,7 +2,7 @@
 
 December 15, 2026 · Local preparation only
 
-**Historical preparation record.** The [staged journey](enquiry-journey.md) contains the revised four lead stages, primary measure, reporting windows and remaining decisions. Its draft qualification rule covers all Lakefront services.
+**Historical preparation record.** The [staged journey](enquiry-journey.md) contains the revised four lead stages, primary measure, reporting instructions and remaining decisions. Its draft qualification rule covers all Lakefront services.
 
 This preparation step left the homepage, form requirements, service links, consultation booking and Alex greeting unchanged. It did not start a baseline, deploy a Worker or change production data. Collection defaults to off in an unconfigured build. See the [published Alex release](alex-intake.md#published-release) for later changes and the [current recording settings](alex-intake.md#knowledge-and-privacy) for the distinction between active settings and proposals.
 
@@ -101,6 +101,6 @@ A later authorized release would create the [aggregate table](../scripts/measure
 
 For home placements, `new_site`, `site_move` and `apps` identify the three illustrated enquiry routes. The latter two share the Hosting preset. The classification uses fixed illustration keys and section identities, never the link label. Report `alex_opened` separately from `call_started` because the initial button only loads a call control.
 
-The [read-only report](../scripts/measurement/report.sql) contains two result sets for Outcomes, Journey and Placements. Set both date ranges to the same inclusive Chicago days. Treat an empty period as unknown and check coverage before reporting zeros. Compare comparable periods. On small samples report counts and use task checks to assess clarity.
+The [read-only report](../scripts/measurement/report.sql) contains two result sets for Outcomes, Journey and Placements. It covers all retained totals unless you [choose a date range](enquiry-journey.md#measurement-and-decisions) for both queries. Treat an empty period as unknown and check coverage before reporting zeros. On small samples report counts and use task checks to assess clarity.
 
 **Rollback.** Refresh the private deployment, agent, procedure, menu and CMS revision reference immediately before any release. For a measurement-only release restore the recorded Worker version or a normal build. Verify that measurement markers disappear and the collector stops accepting counts. Keep the hourly expiry check in place while paused. If rolling back to code that lacks cleanup, restore the cleanup before any totals reach their expiry date. If a later change also modifies Alex and site callbacks, restore compatible agent and procedure versions before reverting dependent site code. Restore CMS revisions separately only when those pages changed. Never restore an entire database over new enquiries.

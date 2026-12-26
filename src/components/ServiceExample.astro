@@ -8,49 +8,37 @@ interface Props {
 const { variant } = Astro.props;
 
 const captions = {
-	performance: { title: "Performance review checklist", icon: "gauge" },
-	social: { title: "Social features by page location", icon: "share-2" },
-	analytics: { title: "Website traffic sources", icon: "activity" },
-	seo: { title: "Page title for search", icon: "search" },
+	performance: { title: "What we check", icon: "gauge" },
+	social: { title: "Where to add social links", icon: "share-2" },
+	analytics: { title: "Where visitors come from", icon: "activity" },
+	seo: { title: "Page title for search results", icon: "search" },
 	content: { title: "Service page outline", icon: "file-text" },
 };
 const { title, icon } = captions[variant];
 
 const performanceChecks = [
-	{ label: "Mobile loading", detail: "Measure when the main content loads." },
-	{ label: "Images", detail: "Check that images are sized for each screen." },
-	{ label: "Page stability", detail: "Look for content that shifts as the page loads." },
+	{ label: "Mobile speed", detail: "How soon can people read the page?" },
+	{ label: "Images", detail: "Are photos sized for each screen?" },
+	{ label: "Layout", detail: "Do buttons move as the page loads?" },
 ];
 
 const socialPlacements = [
-	{ label: "Profile link", detail: "Site footer · Link to the business’s social profile." },
-	{ label: "Share link", detail: "Blog post footer · Share the current article." },
-	{ label: "Social feed", detail: "Home page · See a preview of recent posts." },
+	{ label: "Site footer", detail: "Link to your profiles." },
+	{ label: "Blog posts", detail: "Let readers share an article." },
+	{ label: "Homepage", detail: "Show recent posts from your accounts." },
 ];
 
 const trafficSources = [
-	{ label: "Organic search", share: 45 },
-	{ label: "Direct", share: 30 },
-	{ label: "Referral", share: 15 },
-	{ label: "Social", share: 10 },
-];
-
-const titleParts = {
-	service: "Bike repair",
-	location: "Chicago",
-	business: "Example Cycle Shop",
-};
-const pageTitle = `${titleParts.service} in ${titleParts.location} | ${titleParts.business}`;
-const titleNotes = [
-	{ label: "Service", text: titleParts.service },
-	{ label: "Location", text: titleParts.location },
-	{ label: "Business name", text: titleParts.business },
+	{ label: "Unpaid search results", share: 45 },
+	{ label: "Direct or unknown", share: 30 },
+	{ label: "Links from other sites", share: 15 },
+	{ label: "Social media", share: 10 },
 ];
 
 const contentSections = [
-	{ label: "Repairs we offer", detail: "List common fixes, like flat tires and brake adjustments." },
-	{ label: "What to bring", detail: "Tell riders what to bring to the appointment." },
-	{ label: "Book a repair", detail: "Give riders a clear way to book." },
+	{ label: "Repairs we offer", detail: "Flat tires and brake adjustments." },
+	{ label: "What to bring", detail: "Your bike and the key to any wheel locks." },
+	{ label: "Book a repair", detail: "Choose a drop-off time." },
 ];
 ---
 
@@ -58,29 +46,15 @@ const contentSections = [
 	<figcaption class="caption">
 		<span class="caption-icon"><Icon name={icon} size={22} /></span>
 		<span>
-			<span class="example-label">Illustrative example</span>
+			<span class="example-label">Example</span>
 			<strong class="example-title">{title}</strong>
 		</span>
 	</figcaption>
 
 	<div class="body">
-		{variant === "performance" && (
-			<ul class="rows" role="list">
-				{performanceChecks.map(({ label, detail }) => (
-					<li class="row check-row">
-						<span class="check-box" aria-hidden="true"></span>
-						<div>
-							<strong>{label}</strong>
-							<p>{detail}</p>
-						</div>
-					</li>
-				))}
-			</ul>
-		)}
-
-		{variant === "social" && (
+		{(variant === "performance" || variant === "social") && (
 			<dl class="rows">
-				{socialPlacements.map(({ label, detail }) => (
+				{(variant === "performance" ? performanceChecks : socialPlacements).map(({ label, detail }) => (
 					<div class="row">
 						<dt>{label}</dt>
 						<dd>{detail}</dd>
@@ -91,7 +65,7 @@ const contentSections = [
 
 		{variant === "analytics" && (
 			<table class="traffic">
-				<caption>Sample data</caption>
+				<caption class="lfw-vh">Sample data</caption>
 				<thead>
 					<tr>
 						<th scope="col">Source</th>
@@ -119,17 +93,9 @@ const contentSections = [
 		{variant === "seo" && (
 			<>
 				<div class="sample">
-					<p class="sample-label">Sample title tag</p>
-					<p class="sample-title">{pageTitle}</p>
+					<p class="sample-title">Bike repair in Chicago | Example Cycle Shop</p>
 				</div>
-				<dl class="rows title-notes">
-					{titleNotes.map(({ label, text }) => (
-						<div class="row title-note">
-							<dt>{label}</dt>
-							<dd>{text}</dd>
-						</div>
-					))}
-				</dl>
+				<p class="row">The title names the service, city and business.</p>
 			</>
 		)}
 
@@ -240,31 +206,10 @@ const contentSections = [
 		color: var(--ink-600);
 	}
 
-	.check-row {
-		display: grid;
-		grid-template-columns: auto minmax(0, 1fr);
-		gap: var(--space-3);
-	}
-
-	.check-box {
-		inline-size: 0.875rem;
-		block-size: 0.875rem;
-		margin-block-start: 0.25em;
-		border: 1px solid var(--deep-water);
-		border-radius: var(--radius-xs);
-		background: var(--teal-50);
-	}
-
 	.traffic {
 		inline-size: 100%;
 		border-collapse: collapse;
 		text-align: start;
-	}
-
-	.traffic caption {
-		padding-block: var(--space-2);
-		text-align: start;
-		color: var(--ink-600);
 	}
 
 	.traffic :is(th, td) {
@@ -323,19 +268,8 @@ const contentSections = [
 		font: var(--type-h5);
 	}
 
-	.title-notes,
 	.outline {
 		margin-block-start: var(--space-1);
-	}
-
-	.title-note {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: space-between;
-		gap: 0 var(--space-3);
-	}
-
-	.outline {
 		padding-inline-start: 1.5em;
 	}
 

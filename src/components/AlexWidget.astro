@@ -1,7 +1,6 @@
 ---
 import AlexText from "./AlexText.astro";
 import copy from "../../seed/enquiry-copy.json";
-import Eyebrow from "./Eyebrow.astro";
 import { journey, messageHref, textAgentId } from "../lib/enquiry-journey";
 import Button from "./Button.astro";
 import { alexAgentId, alexCallMinutes } from "../lib/elevenlabs";
@@ -15,42 +14,37 @@ const guided = journey("alex");
 const textAgent = guided ? textAgentId(import.meta.env.PUBLIC_LAKEFRONT_TEXT_AGENT_ID, alexAgentId) : undefined;
 const schedule = journey("availability") && Astro.url.pathname.replace(/\/$/, "") === "/consultation";
 const introduction = schedule
-	? "Tell Alex your time zone and a day. You’ll hear the open times for a 30-minute video consultation before you choose."
+	? "Give Alex a day and your time zone to find a free 30-minute video consultation."
 	: Astro.props.intro?.trim() || copy.alex.intro;
 
-// The band every page ends on: the assistant's start button, and the vendor's widget once a visitor asks for it.
-// Nothing loads from ElevenLabs before then. The header's launcher and the menu's link (Header.astro) jump here and
-// ask too. The slot is the size of the vendor's compact widget from the start, so neither the band nor the footer
-// moves when the widget takes the button's place. The assistant needs JavaScript; without it the band is not shown.
+// Invitations load the controls. Only the widget's own button starts a call.
 ---
 
 <section id="talk-with-alex" class="lfw-alex" aria-labelledby="lfw-alex-title" tabindex="-1" data-guided={guided ? "" : undefined}
-	data-invitations={guide && JSON.stringify(guide.invitations)} data-questions={guide && JSON.stringify(guide.questions)}>
+	data-questions={guide && JSON.stringify(guide.questions)}>
 	<div class="lfw-container lfw-alex__in">
-		{guided && (
-			<div class="lfw-alex__guide">
-				<Eyebrow rule="leading">Talk with Alex</Eyebrow>
-				<h2 id="lfw-alex-title" class="lfw-h2">{schedule ? "Find a time with Henry" : copy.alex.heading}</h2>
-				<p class="lfw-p">{introduction}</p>
-				{guide && !schedule && (
-					<div class="lfw-alex__example" data-alex-example hidden>
-						<p>“<span id="lfw-alex-question" data-alex-question></span>”</p>
-						<label><input type="checkbox" autocomplete="off" data-alex-share aria-describedby="lfw-alex-question" /> Share this topic with Alex</label>
-					</div>
-				)}
-			</div>
-		)}
-		<div class="lfw-alex__info">
-			{!guided && <h2 id="lfw-alex-title" class="lfw-card-title">Talk with Alex</h2>}
-			<p class="lfw-p" id={guided ? "lfw-alex-notice" : undefined}>Alex is Lakefront Digital’s AI assistant. <span id={guided ? undefined : "lfw-alex-notice"}>ElevenLabs records and transcribes this call. Calls use your microphone and can last up to {alexCallMinutes} minutes.{!schedule && <> You can <a href={messageHref(Astro.url.pathname)} data-alex-written>{copy.alex.written}</a> instead.</>}</span></p>
-			{guided ? <p class="lfw-p">A booking shares your name, email, time and time zone with Cal.com after you confirm. <a href={schedule ? "#enquiry" : "/consultation#enquiry"}>Arrange a time by email</a> or read our <a href="/privacy">privacy policy</a>.</p>
-				: <p class="lfw-p">For a free 30-minute video consultation with Henry, Alex can share your name, email, time and time zone with Cal.com after you confirm. You can also <a href="/consultation#enquiry">arrange a time by email</a> or read our <a href="/privacy">privacy policy</a>.</p>}
-			<p role="status" class="lfw-alex-status lfw-vh" data-alex-status></p>
-			<div class="lfw-p lfw-alex-action" data-alex-action aria-live="polite"></div>
+		<div class="lfw-alex__guide">
+			<h2 id="lfw-alex-title" class={guided ? "lfw-h2" : "lfw-card-title"}>{schedule ? "Find a time with Henry" : copy.alex.heading}</h2>
+			<div class="lfw-alex-action" data-alex-action aria-live="polite"></div>
+			{guided && <p class="lfw-p" data-topic-intro={introduction === copy.alex.intro ? guide?.topicIntro : undefined}>{introduction}</p>}
+			{guide && !schedule && (
+				<div class="lfw-alex__example" data-alex-example hidden>
+					<p>“<span id="lfw-alex-question" data-alex-question></span>”</p>
+					<label><input type="checkbox" autocomplete="off" data-alex-share aria-describedby="lfw-alex-question" /> Share this topic with Alex</label>
+				</div>
+			)}
+			{schedule
+				? <a class="lfw-alex__alternative" href="#enquiry">Request a time by email</a>
+				: <a class="lfw-alex__alternative" href={messageHref(Astro.url.pathname)} data-alex-written>{copy.button}</a>}
 		</div>
-		<div class="lfw-alex__slot">
-			<Button variant="outline" iconLeft="phone" class="lfw-alex__start" data-alex-start aria-describedby="lfw-alex-notice">Talk with Alex</Button>
-			<elevenlabs-convai agent-id={alexAgentId} avatar-image-url="/favicon.png" variant="compact" start-call-text={guided ? "Start voice call" : undefined} dynamic-variables={JSON.stringify({ visitor_topic: "general" })}></elevenlabs-convai>
+		<div class="lfw-alex__info">
+			<p id="lfw-alex-notice">Alex is Lakefront Digital’s AI assistant. You’ll need a microphone. ElevenLabs records and transcribes calls, which last up to {alexCallMinutes} minutes.</p>
+			<p><span id="lfw-alex-booking">When you confirm a booking, we share your name, email, time and time zone with Cal.com.</span> <a href="/privacy">Privacy policy</a></p>
+			<p role="status" class="lfw-alex-status lfw-vh" data-alex-status></p>
+			<div class="lfw-alex__slot">
+				<Button variant="outline" iconLeft="phone" class="lfw-alex__start" data-alex-start aria-describedby="lfw-alex-notice lfw-alex-booking">Set up voice call</Button>
+				<elevenlabs-convai agent-id={alexAgentId} avatar-image-url="/favicon.png" variant="compact" start-call-text="Start voice call" dynamic-variables={JSON.stringify({ visitor_topic: "general" })}></elevenlabs-convai>
+			</div>
 		</div>
 		{textAgent && <AlexText agent={textAgent} />}
 	</div>
@@ -66,8 +60,10 @@ const introduction = schedule
 	const status = section?.querySelector<HTMLElement>("[data-alex-status]");
 	const start = section?.querySelector<HTMLButtonElement>("[data-alex-start]");
 	const notice = section?.querySelector<HTMLElement>("#lfw-alex-notice");
+	const booking = section?.querySelector<HTMLElement>("#lfw-alex-booking");
+	const written = section?.querySelector<HTMLAnchorElement>("[data-alex-written]");
 
-	if (section && widget && status && start && notice) {
+	if (section && widget && status && start && notice && booking) {
 		const action = section.querySelector<HTMLElement>("[data-alex-action]");
 		const context = section.hasAttribute("data-guided") ? alexContext(section) : undefined;
 		const closeVoice = action && registerAlexTools(widget, action, context?.current, context?.shared);
@@ -103,19 +99,20 @@ const introduction = schedule
 		const label = start.querySelector<HTMLElement>(".lf-btn__label");
 		const idleLabel = label?.textContent ?? "";
 		let state: "idle" | "loading" | "ready" = "idle";
-		let slow = 0;
+		let loadTimeout = 0;
+		let scriptPending = false;
 
 		// Progress is for screen readers, which can't see the button change; a failure is for everyone.
 		const say = (message: string, visible = false) => {
 			status.textContent = message;
 			status.classList.toggle("lfw-vh", !visible);
 		};
-		// A failure always comes with the written route. The notice's link, where there is one, already carries the topic.
+		// A failure always comes with the written route. Keep the visitor’s topic when one is selected.
 		const fail = (before: string, label = "send Henry a message", after = ".") => {
 			// Writing the same words again would announce them again.
 			if (status.textContent === before + label + after) return;
 			const link = document.createElement("a");
-			link.href = notice.querySelector("a")?.getAttribute("href") ?? "/contact#enquiry";
+			link.href = written?.getAttribute("href") ?? "/contact#enquiry";
 			link.textContent = label;
 			say(before, true);
 			status.appendChild(link);
@@ -130,41 +127,62 @@ const introduction = schedule
 			const asked = widget.shadowRoot?.querySelector('[class^="_inlineFeedback_"]');
 			fail(`The call was cut off. ${asked ? "Answer the question below to call again" : "Try again"}, or `);
 		};
-		const busy = (on: boolean) => {
-			if (on) start.setAttribute("aria-busy", "true");
-			else start.removeAttribute("aria-busy");
-			if (label) label.textContent = on ? "Loading Alex…" : idleLabel;
+		const unavailable = () => {
+			window.clearTimeout(loadTimeout);
+			state = "idle";
+			start.removeAttribute("aria-busy");
+			if (label) label.textContent = "Try again";
+			fail("Alex isn’t available right now. ", "Send Henry a message", " instead.");
+			// Disconnecting the registered element cancels its separate settings request.
+			// Keep the node, its shadow observer and the existing call and draft listeners.
+			if (customElements.get(widget.localName)) widget.remove();
 		};
 
 		const load = () => {
 			if (state !== "idle" || section.hasAttribute("data-text-active")) return;
 			state = "loading";
-			busy(true);
+			start.setAttribute("aria-busy", "true");
+			if (label) label.textContent = "Loading Alex…";
 			say("Loading Alex…");
+			// Cover both the script and its settings. A retry remounts the widget to
+			// request fresh settings without registering the same custom element twice.
+			loadTimeout = window.setTimeout(unavailable, 10_000);
+			if (!widget.isConnected) {
+				start.parentElement?.appendChild(widget);
+				// A late script may have built the controls before the retry. Reattaching
+				// an existing button doesn't trigger the shadow root's mutation observer.
+				checkReady(widget.shadowRoot);
+			}
+			// A late script can still execute after its tag is removed. Share the
+			// in-flight download, but let a failed or empty response be retried.
+			if (customElements.get(widget.localName) || scriptPending) return;
+			scriptPending = true;
 			const script = document.createElement("script");
 			script.src = "https://elevenlabs.io/convai-widget/index.js";
-			script.addEventListener("error", () => {
-				window.clearTimeout(slow);
+			const settled = () => {
+				scriptPending = false;
+				if (customElements.get(widget.localName)) return;
 				script.remove();
-				state = "idle";
-				busy(false);
-				fail("Alex isn’t available right now. ", "Send Henry a message", " instead.");
-			}, { once: true });
+				if (state === "loading") unavailable();
+			};
+			script.addEventListener("load", settled, { once: true });
+			script.addEventListener("error", settled, { once: true });
 			document.head.appendChild(script);
-			slow = window.setTimeout(() => say("Alex is taking longer than usual to load.", true), 10000);
 		};
 
 		const firstButton = (root: ShadowRoot) => [...root.querySelectorAll<HTMLElement>("button")]
 			.find((button) => button.getClientRects().length > 0 && !button.closest("[inert]"));
 
-		const ready = (root: ShadowRoot) => {
+		const checkReady = (root: ShadowRoot | null) => {
+			if (state !== "loading" || !root?.querySelector("button")) return;
 			state = "ready";
-			window.clearTimeout(slow);
+			window.clearTimeout(loadTimeout);
 			const hadFocus = document.activeElement === start;
 			section.dataset.alexReady = "";
 			start.hidden = true;
-			busy(false);
-			say("Call controls loaded.");
+			start.removeAttribute("aria-busy");
+			if (label) label.textContent = idleLabel;
+			say("Alex is ready. Select Start voice call to begin.");
 			// Reading permission never opens the microphone or prompts the visitor.
 			// The form link stays available in browsers without microphone permission queries.
 			void navigator.permissions?.query({ name: "microphone" as PermissionName }).then((permission) => {
@@ -180,11 +198,13 @@ const introduction = schedule
 			// A visitor who asked from the keyboard carries on at the widget's own start button.
 			const first = firstButton(root);
 			// ID references do not cross the shadow boundary.
-			first?.setAttribute("aria-description", notice.textContent ?? "");
+			first?.setAttribute("aria-description", `${notice.textContent} ${booking.textContent}`);
 			if (hadFocus) first?.focus();
 		};
 
 		void customElements.whenDefined("elevenlabs-convai").then(() => {
+			// A slow script may register after the timeout. Wait for an explicit retry.
+			if (state === "idle") widget.remove();
 			const root = widget.shadowRoot;
 			if (!root) return;
 
@@ -204,10 +224,8 @@ const introduction = schedule
 				@media (pointer: coarse) {
 					button { min-height: 44px !important; }
 				}
-				/* On short phones reclaim the empty feedback row until it is shown. */
-				@media (max-width: 480px) and (max-height: 700px) {
-					[class^="_feedback_"][data-lfw-faded]:not([class*="_show_"]) { display: none !important; }
-				}
+				/* Reserve space for feedback only while the vendor actually offers it. */
+				[class^="_feedback_"][data-lfw-faded]:not([class*="_show_"]) { display: none !important; }
 				@media (prefers-reduced-motion: reduce) {
 					button { transition: none !important; }
 					[class^="_avatarImage_"] { transform: none !important; opacity: 1 !important; transition: none !important; }
@@ -252,7 +270,7 @@ const introduction = schedule
 					element.setAttribute("inert", "");
 				}
 				// The widget draws itself a moment after its script runs; it takes the start button's place once it has.
-				if (state !== "ready" && root.querySelector("button")) ready(root);
+				checkReady(root);
 				if (context && section.hasAttribute("data-alex-active")) {
 					const idle = root.querySelector('button[title="Start voice call"]');
 					if (!idle) sawCallControls = true;
@@ -295,85 +313,23 @@ const introduction = schedule
 		scroll-margin-block-start: calc(var(--header-cover) + 8px);
 		border-block: 1px solid var(--border-default);
 		background: var(--surface-sunken);
+		overflow-wrap: anywhere;
 	}
 	.lfw-alex__in {
 		display: grid;
-		grid-template-columns: 1fr auto;
-		align-items: center;
-		gap: 16px;
-		padding-block: 24px;
-	}
-	.lfw-alex__in .lfw-p {
-		margin-top: 6px;
-	}
-	/* The vendor's compact widget is 266 by 118px (256px wide on a 320px screen), with room above its box for a
-	   feedback row it shows after a call. The slot keeps that size from the start. */
-	.lfw-alex__slot {
-		display: grid;
-		align-content: center;
-		justify-items: end;
-		inline-size: 266px;
-		max-inline-size: 100%;
-		min-block-size: 118px;
-	}
-	[data-invitations] .lfw-alex__slot { inline-size: 100%; }
-	.lfw-alex__slot :global(elevenlabs-convai) {
-		display: none;
-		position: static;
-	}
-	.lfw-alex[data-alex-ready] .lfw-alex__slot :global(elevenlabs-convai) {
-		display: block;
-	}
-	/* The button class sets its own display, which outranks the hidden attribute. */
-	.lfw-alex[data-alex-ready] :global(.lfw-alex__start) {
-		display: none;
-	}
-	.lfw-alex__slot :global([aria-busy="true"]) {
-		opacity: 0.72;
-		cursor: progress;
-	}
-	.lfw-alex-action:empty {
-		margin: 0;
-	}
-	.lfw-alex-action:not(:empty),
-	.lfw-alex-status:not(.lfw-vh) {
-		margin: 6px 0 0;
-	}
-	:global(html:not(.js)) .lfw-alex {
-		display: none;
-	}
-	@media (max-width: 700px) {
-		/* Stacked, the slot's own spare room separates the text from the button. */
-		.lfw-alex__in {
-			grid-template-columns: minmax(0, 1fr);
-			row-gap: 0;
-		}
-		.lfw-alex__slot {
-			justify-items: start;
-		}
-	}
-	@media print {
-		.lfw-alex, :global(.lfw-alex-trigger) {
-			display: none;
-		}
-	}
-</style>
-
-<style>
-	[data-guided] .lfw-alex__in {
 		grid-template-columns: minmax(0, 1fr) minmax(0, .9fr);
-		grid-template-rows: auto auto;
-		gap: 0 var(--space-12);
-		align-items: start;
-		padding-block: var(--space-12);
-		overflow-wrap: anywhere;
+		gap: var(--space-12);
+		padding-block: var(--space-10);
 	}
-	.lfw-alex__guide { grid-row: span 2; }
-	[data-guided][data-text-active] :is(.lfw-alex__slot, .lfw-alex__example) { display: none; }
-	.lfw-alex__guide h2 { margin-block: var(--space-3) var(--space-4); }
-	.lfw-alex__example { margin-top: var(--space-3); color: var(--text-strong); font: var(--type-body-sm); }
-	.lfw-alex__example p { margin: 0; font-weight: var(--fw-bold); }
-	.lfw-alex__example label {
+	.lfw-alex__guide h2 { margin: 0 0 var(--space-3); }
+	.lfw-alex__guide p, .lfw-alex__info p { margin: 0; }
+	.lfw-alex__info, .lfw-alex__example, .lfw-alex-action { font: var(--type-body-sm); }
+	.lfw-alex__info p { max-width: 65ch; }
+	.lfw-alex__info p + p:not(.lfw-vh) { margin-top: var(--space-2); }
+	.lfw-alex-status { font-weight: var(--fw-bold); }
+	.lfw-alex__example { margin-top: var(--space-3); color: var(--text-strong); }
+	.lfw-alex__example p { font-weight: var(--fw-bold); }
+	.lfw-alex__example label, .lfw-alex__alternative {
 		display: inline-flex;
 		align-items: center;
 		gap: var(--space-2);
@@ -381,20 +337,12 @@ const introduction = schedule
 		cursor: pointer;
 	}
 	.lfw-alex__example input { width: 18px; height: 18px; margin: 0; accent-color: var(--text-strong); }
-	[data-guided] .lfw-alex__info { border-top: 1px solid var(--border-default); padding-top: var(--space-3); }
-	[data-guided] .lfw-alex__info .lfw-p { font: var(--type-body-sm); }
-	[data-guided] .lfw-alex__slot { justify-items: start; align-self: start; }
-	.lfw-alex-action:not(:empty) { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-	.lfw-alex-action :global(button) {
-		color: var(--text-strong);
-		font: inherit;
-		border: 0;
-		background: transparent;
-		text-decoration: underline;
-		cursor: pointer;
-		min-height: 44px;
-	}
-	[data-guided] .lfw-alex-action :global(a) {
+	.lfw-alex__alternative { font: var(--type-body-sm); font-weight: var(--fw-bold); }
+	/* A failure includes its own written route. A review link opens the prepared form. */
+	.lfw-alex:has([data-alex-status] :global(a)) [data-alex-written],
+	.lfw-alex-action:has(:global([data-alex-review-link])) ~ :is(.lfw-alex__alternative, .lfw-p) { display: none; }
+	.lfw-alex-action:not(:empty) { display: flex; flex-wrap: wrap; gap: 0 var(--space-2); margin-block: var(--space-2); }
+	.lfw-alex-action :global(a) {
 		display: inline-flex;
 		align-items: center;
 		min-height: 44px;
@@ -404,20 +352,52 @@ const introduction = schedule
 		border: 1px solid var(--border-default);
 		border-radius: var(--radius-md);
 	}
+	.lfw-alex-action :global([data-alex-remove-link]) {
+		padding-inline: 0;
+		color: var(--text-link);
+		font: inherit;
+		border: 0;
+		background: transparent;
+		text-decoration: underline;
+		text-underline-offset: .2em;
+		cursor: pointer;
+		min-height: 44px;
+	}
+	/* The compact control is 66px tall (74px on touch screens). Its attribution sits just below it. */
+	.lfw-alex__slot {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		justify-items: start;
+		align-content: start;
+		margin-top: var(--space-4);
+		min-block-size: 86px;
+	}
+	@media (pointer: coarse) {
+		.lfw-alex__slot { min-block-size: 94px; }
+	}
+	.lfw-alex__slot :global(elevenlabs-convai) { display: none; position: static; }
+	.lfw-alex[data-alex-ready] .lfw-alex__slot :global(elevenlabs-convai) { display: block; }
+	.lfw-alex[data-alex-ready] :global(.lfw-alex__start),
+	.lfw-alex[data-text-active] :is(.lfw-alex__slot, .lfw-alex__example),
+	:global(html:not(.js)) .lfw-alex { display: none; }
+	.lfw-alex__slot :global([aria-busy="true"]) { opacity: .72; cursor: progress; }
 	@media (max-width: 800px) {
-		[data-guided] .lfw-alex__in { grid-template-columns: minmax(0,1fr); padding-block: var(--space-8); }
-		.lfw-alex__guide { grid-row: auto; margin-bottom: var(--space-3); }
+		.lfw-alex__in {
+			grid-template-columns: minmax(0, 1fr);
+			gap: var(--space-2);
+			padding-block: var(--space-6);
+		}
+		.lfw-alex__info { border-top: 1px solid var(--border-default); padding-top: var(--space-3); }
+		.lfw-alex__guide h2 { margin-bottom: var(--space-2); }
 	}
 	@media (max-width: 480px) and (max-height: 700px) {
-		[data-guided] .lfw-alex__in { padding-block: var(--space-3); }
-		[data-guided] .lfw-alex__slot { align-content: start; }
-		.lfw-alex__guide h2 { margin-block: 6px var(--space-2); }
-		.lfw-alex__guide { margin-bottom: var(--space-2); }
-		[data-guided] .lfw-alex__info { padding-top: var(--space-1); }
-		.lfw-alex__in .lfw-p, .lfw-alex__example { margin-top: var(--space-1); }
+		.lfw-alex__in { padding-block: var(--space-3); gap: var(--space-1); }
+		.lfw-alex__guide h2 { margin-bottom: var(--space-1); }
+		.lfw-alex__info { padding-top: var(--space-1); }
+		.lfw-alex__example, .lfw-alex__info p + p:not(.lfw-vh) { margin-top: var(--space-1); }
+		.lfw-alex__slot { margin-top: var(--space-2); }
 	}
-	@media (max-width: 360px) and (max-height: 630px) {
-		.lfw-alex__guide:has(.lfw-alex__example:not([hidden])) :global(.lf-eyebrow) { display: none; }
-		.lfw-alex__guide:has(.lfw-alex__example:not([hidden])) h2 { margin-block: 0 var(--space-1); }
+	@media print {
+		.lfw-alex, :global(.lfw-alex-trigger) { display: none; }
 	}
 </style>

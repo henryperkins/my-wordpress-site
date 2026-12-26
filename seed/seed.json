@@ -1978,7 +1978,7 @@
 					"title": "Home",
 					"template": "blocks",
 					"home_alex_intro": "Ask questions, draft a message or check free consultation times. Alex asks before sending or booking.",
-					"summary": "We build, host and look after small-business websites and apps across the US. Your first consultation is free.",
+					"summary": "We build, host and look after websites and apps for small businesses across the US.",
 					"keywords": "web design, WordPress, WooCommerce, hosting, managed WordPress hosting, website management, website maintenance, SEO, content, analytics, social media, Chicago, small business",
 					"content": [
 						{
@@ -2044,18 +2044,15 @@
 							"anchor_id": "hosting",
 							"night": true,
 							"no_photo": true,
-							"eyebrow": "Hosting and management",
-							"headline": "Your site, looked after every day.",
-							"lead": "Managed hosting, WordPress updates, daily backups and round-the-clock monitoring.",
-							"checklist": "AWS hosting\nCloudflare protection\nNGINX caching\nJetpack daily backups\nNew Relic monitoring\nWooCommerce stores",
+							"headline": "What does hosting include?",
+							"lead": "Henry handles WordPress updates and security fixes.",
 							"primary_cta_label": "View hosting details",
 							"primary_cta_url": "/hosting",
 							"secondary_cta_label": "Move your site to us",
 							"secondary_cta_url": "/contact?service=hosting#enquiry",
 							"photo": "ripple",
-							"panel_label": "Example hosting setup",
-							"panel_title": "yourbusiness.com",
-							"panel_rows": "Uptime target | 99.9%\nSSL | Let’s Encrypt\nCDN | Cloudflare\nMonitoring | New Relic · 24/7",
+							"panel_label": "Managed WordPress hosting",
+							"panel_rows": "Hosting | AWS\nBackups | Daily\nMonitoring | 24/7 alerts\nUptime target | 99.9%",
 							"photo_first": false
 						},
 						{
@@ -2067,27 +2064,23 @@
 							"eyebrow": "Website Consultation",
 							"headline": "Know where your site stands and what to do next.",
 							"highlight": "what to do next.",
-							"lead": "We look at your site together and talk through what your business needs next.",
+							"lead": "Your first consultation with Henry is free. We’ll spend 30 minutes on your site and goals, then quote any further work.",
 							"cta_label": "Book a consultation",
 							"cta_url": "/consultation#enquiry",
-							"note": "First consultation free. Everything after that is quoted.",
-							"list_title": "What we can work through",
+							"note": "Henry will email you to arrange a time.",
+							"list_title": "What a quote can include",
 							"steps": [
 								{
-									"title": "Website analysis",
-									"text": "Review how the site looks, performs and gets found today."
+									"title": "A review of your site’s design, speed and search visibility"
 								},
 								{
-									"title": "Business planning",
-									"text": "Work out what your site needs to do for the business."
+									"title": "A plan for how your site can support your business"
 								},
 								{
-									"title": "Recommendations for your goals",
-									"text": "Identify specific changes that match your goals."
+									"title": "Specific changes to help you reach your goals"
 								},
 								{
-									"title": "Growth roadmap",
-									"text": "Explain what to do next and what can wait."
+									"title": "Which changes to make first and what can wait"
 								}
 							]
 						},
@@ -2099,11 +2092,8 @@
 							"night": false,
 							"no_photo": true,
 							"photo_first": true,
-							"eyebrow": "One point of contact",
 							"headline": "One person, accountable for your site.",
-							"body": "Lakefront Digital is run by Henry Perkins in Chicago. He handles planning, delivery and ongoing care himself, so you deal with the same person throughout.",
-							"person_name": "Henry Perkins",
-							"person_detail": "Lakefront Digital · Chicago",
+							"body": "Henry Perkins runs Lakefront Digital in Chicago. He plans, builds and looks after your site himself.",
 							"photo": "willis-fog"
 						},
 						{
@@ -2129,16 +2119,14 @@
 				"data": {
 					"title": "Services",
 					"template": "blocks",
-					"summary": "Websites and stores, managed WordPress hosting, app hosting and growth services for small businesses across the US. Start a project or book a free first consultation.",
+					"summary": "We build websites and stores, host apps and look after WordPress sites.",
 					"keywords": "website performance, speed, security, maintenance, social media, analytics, Google Analytics, WordPress, e-commerce, SEO, keywords, link building, local SEO, content, blog, tech consulting, digital marketing, hosting, apps, app hosting, deployment, migrations, growth, ongoing care",
 					"content": [
 						{
 							"_type": "lf_page_intro",
 							"_version": 1,
 							"_key": "services-intro",
-							"eyebrow": "Websites, hosting, and growth",
-							"headline": "Help with your website, from build to everyday care",
-							"lead": "We build websites and stores, manage existing WordPress sites and host apps. We also help small businesses get found through SEO, content, social media and analytics. Based in Chicago, serving clients across the US.",
+							"headline": "Websites, hosting and ongoing care",
 							"night": false
 						},
 						{
@@ -2151,28 +2139,28 @@
 								{
 									"icon": "layout-template",
 									"title": "A new website or store",
-									"text": "WordPress and WooCommerce, with hosting and ongoing care.",
+									"text": "WordPress or WooCommerce, with care after launch.",
 									"link_label": "Plan a new site",
 									"link_url": "/services#wordpress"
 								},
 								{
 									"icon": "settings",
 									"title": "An existing WordPress site",
-									"text": "Move to managed hosting, with updates, backups and monitoring.",
+									"text": "We can take over hosting, updates and backups.",
 									"link_label": "Explore managed hosting",
 									"link_url": "/hosting#specs"
 								},
 								{
 									"icon": "code-xml",
 									"title": "An app or another platform",
-									"text": "We deploy your app on infrastructure we manage and keep it running.",
+									"text": "We deploy your app and keep it running.",
 									"link_label": "Explore app hosting",
 									"link_url": "/hosting#apps"
 								},
 								{
 									"icon": "chart-column",
 									"title": "A site that needs more customers",
-									"text": "SEO, content, social media and analytics to help people find you.",
+									"text": "Help people find your business online.",
 									"link_label": "See growth services",
 									"link_url": "/services#growth"
 								}
@@ -2183,37 +2171,31 @@
 							"_version": 1,
 							"_key": "services-growth",
 							"anchor_id": "growth",
-							"eyebrow": "Growth services",
-							"headline": "Help people find you and understand what you offer",
-							"lead": "Start with what your site needs most: search, content, social media or analytics.",
+							"headline": "Growth and site care",
 							"layout": "rows",
 							"cards": [
 								{
 									"icon": "search",
 									"title": "SEO",
-									"text": "Review keywords, page titles and descriptions, links and local search visibility.",
-									"link_label": "Explore SEO",
+									"link_label": "SEO",
 									"link_url": "/services#seo"
 								},
 								{
 									"icon": "pen-line",
 									"title": "Content",
-									"text": "Explain your services, publish useful articles and keep pages current.",
-									"link_label": "Explore content",
+									"link_label": "Content",
 									"link_url": "/services#content"
 								},
 								{
 									"icon": "share-2",
 									"title": "Social media",
-									"text": "Connect your profiles, sharing tools and feeds with your website.",
-									"link_label": "Explore social media",
+									"link_label": "Social media",
 									"link_url": "/services#social"
 								},
 								{
 									"icon": "chart-line",
 									"title": "Analytics",
-									"text": "Set up Google Analytics and review where visitors come from and what they do.",
-									"link_label": "Explore analytics",
+									"link_label": "Analytics",
 									"link_url": "/services#analytics"
 								}
 							]
@@ -2228,11 +2210,9 @@
 									"slug": "performance",
 									"tab_label": "Performance",
 									"icon": "gauge",
-									"name": "Website performance and maintenance",
-									"description": "We find what's slowing your site down, fix performance and security problems, and keep it maintained.",
-									"features": "Speed | Find slow pages and make them load faster.\nSecurity | Fix security issues and keep software updated.\nMaintenance | Handle updates, backups and troubleshooting.",
-									"benefits": "A clearer view of what needs attention, and someone to handle the upkeep.",
-									"primary_cta_label": "Start a project",
+									"name": "Site speed and maintenance",
+									"description": "We find and fix slow pages, keep WordPress up to date and handle security problems.",
+									"primary_cta_label": "Ask about site speed",
 									"primary_cta_url": "/contact?service=performance#enquiry",
 									"secondary_cta_label": "Book a consultation",
 									"secondary_cta_url": "/consultation#enquiry",
@@ -2242,11 +2222,9 @@
 									"slug": "social",
 									"tab_label": "Social media",
 									"icon": "share-2",
-									"name": "Connect your website and social media",
-									"description": "We link your website to your social profiles, add sharing buttons and embed feeds where they help.",
-									"features": "Profile links | Help visitors find your social accounts.\nSharing tools | Let visitors share your content.\nEmbedded feeds | Show recent posts from your social accounts on your site.",
-									"benefits": "Make it easier for visitors to move between your website and social accounts.",
-									"primary_cta_label": "Start a project",
+									"name": "Connect your site to social media",
+									"description": "We can link your profiles, add sharing buttons and show recent posts on your site.",
+									"primary_cta_label": "Ask about social media",
 									"primary_cta_url": "/contact?service=social#enquiry",
 									"secondary_cta_label": "Book a consultation",
 									"secondary_cta_url": "/consultation#enquiry",
@@ -2256,11 +2234,9 @@
 									"slug": "analytics",
 									"tab_label": "Analytics",
 									"icon": "chart-line",
-									"name": "Understand how people use your site",
-									"description": "We set up Google Analytics, explain the reports, and review how visitors find and use your website.",
-									"features": "Analytics setup | Track traffic sources and visitor activity.\nHelp with reports | Learn what the numbers mean for your business.\nRegular reviews | See what is changing and where to focus next.",
-									"benefits": "Use what visitors do on your site to guide the next improvements.",
-									"primary_cta_label": "Start a project",
+									"name": "Understand your visitors",
+									"description": "We set up Google Analytics and show you where visitors come from and what they do on your site.",
+									"primary_cta_label": "Ask about analytics",
 									"primary_cta_url": "/contact?service=analytics#enquiry",
 									"secondary_cta_label": "Book a consultation",
 									"secondary_cta_url": "/consultation#enquiry",
@@ -2270,11 +2246,9 @@
 									"slug": "wordpress",
 									"tab_label": "WordPress",
 									"icon": "layout-template",
-									"name": "A new WordPress website or store",
-									"description": "We build a site around your business, make it work on phones and desktops, and add WooCommerce if you need a store. Hosting and ongoing care follow the build.",
-									"features": "Website design | Pages that explain your business and help visitors take the next step.\nWooCommerce stores | Product pages, a storefront and payment setup.\nOngoing care | Hosting, updates, backups and maintenance after launch.",
-									"benefits": "One point of contact for the build and the care that follows.",
-									"primary_cta_label": "Start a project",
+									"name": "A new WordPress site or store",
+									"description": "We design your site, set up WooCommerce and payments if you sell online, then handle hosting, updates and backups.",
+									"primary_cta_label": "Tell us about your new site",
 									"primary_cta_url": "/contact?service=wordpress#enquiry",
 									"secondary_cta_label": "Book a consultation",
 									"secondary_cta_url": "/consultation#enquiry",
@@ -2285,10 +2259,8 @@
 									"tab_label": "SEO",
 									"icon": "search",
 									"name": "Help people find you in search",
-									"description": "We review your keywords, page titles and descriptions, content and links, including how your business shows up in local search.",
-									"features": "Keywords and pages | Match page titles, descriptions and content to what people search for.\nLinks | Find opportunities for relevant links to your site.\nLocal search | Improve the details people find when they search for businesses like yours.",
-									"benefits": "A focused plan for improving search visibility, based on your business and your site.",
-									"primary_cta_label": "Start a project",
+									"description": "We review your page titles, content, links and local listings against what your customers search for.",
+									"primary_cta_label": "Ask about SEO",
 									"primary_cta_url": "/contact?service=seo#enquiry",
 									"secondary_cta_label": "Book a consultation",
 									"secondary_cta_url": "/consultation#enquiry",
@@ -2298,11 +2270,9 @@
 									"slug": "content",
 									"tab_label": "Content",
 									"icon": "pen-line",
-									"name": "Clear, useful content for your site",
-									"description": "We write blog posts, sharpen your messaging and update existing pages so visitors understand what you offer.",
-									"features": "Blog posts | Answer questions your customers ask.\nConsistent messaging | Explain your business clearly on every page.\nContent updates | Keep pages accurate and up to date.",
-									"benefits": "Content that helps visitors understand what you do and take the next step.",
-									"primary_cta_label": "Start a project",
+									"name": "Website content",
+									"description": "We write articles, explain your services and keep your pages up to date.",
+									"primary_cta_label": "Ask about content",
 									"primary_cta_url": "/contact?service=content#enquiry",
 									"secondary_cta_label": "Book a consultation",
 									"secondary_cta_url": "/consultation#enquiry",
@@ -2319,21 +2289,21 @@
 								{
 									"icon": "lightbulb",
 									"title": "Tech consulting",
-									"text": "Help with platform choices and technical decisions. The first consultation is free; further work is quoted.",
+									"text": "Talk through a technical decision with Henry. The first consultation is free.",
 									"link_label": "Book a consultation",
 									"link_url": "/consultation#enquiry"
 								},
 								{
 									"icon": "server",
 									"title": "Hosting and ongoing care",
-									"text": "WordPress hosting, updates, backups and monitoring. App hosting is scoped to your app.",
+									"text": "We look after WordPress sites and tailor app hosting to what you run.",
 									"link_label": "View hosting details",
 									"link_url": "/hosting"
 								},
 								{
 									"icon": "megaphone",
 									"title": "Digital marketing",
-									"text": "Plan and run marketing work around your goals, with the scope agreed first.",
+									"text": "We agree on the work with you, then plan and run your campaigns.",
 									"link_label": "Discuss your goals",
 									"link_url": "/contact?service=marketing#enquiry"
 								}
@@ -2349,7 +2319,7 @@
 				"data": {
 					"title": "Hosting",
 					"template": "blocks",
-					"summary": "Managed hosting and ongoing care for WordPress sites, WooCommerce stores and apps. WordPress care includes updates, daily backups and monitoring; app hosting is scoped to your app.",
+					"summary": "Managed hosting and ongoing care for WordPress sites, WooCommerce stores and apps.",
 					"keywords": "hosting, managed hosting, WordPress updates, updates, AWS, Cloudflare, CDN, DDoS, NGINX, SSL, Let's Encrypt, backups, Jetpack, New Relic, monitoring, uptime, WP Rocket, ManageWP, support, WooCommerce, e-commerce, PayPal, Stripe, inventory, storefront, apps, app hosting, platforms, non-WordPress, deployment, migration, assessment, maintenance",
 					"content": [
 						{
@@ -2360,22 +2330,22 @@
 							"layout": "split",
 							"headline": "Who looks after my site after launch?",
 							"highlight": "after launch?",
-							"lead": "Henry is your point of contact for managed WordPress hosting.",
+							"lead": "Henry looks after your WordPress site.",
 							"steps": [
 								{
 									"icon": "refresh-cw",
 									"title": "WordPress updates",
-									"text": "We handle new releases and security updates for your WordPress site."
+									"text": "We install new releases and security fixes."
 								},
 								{
 									"icon": "database",
 									"title": "Daily backups",
-									"text": "Jetpack saves a copy each day so we can restore your site if something goes wrong."
+									"text": "Jetpack saves a copy so we can restore your site."
 								},
 								{
 									"icon": "activity",
 									"title": "24/7 monitoring",
-									"text": "New Relic alerts us when it detects a problem so we can investigate."
+									"text": "New Relic alerts us to problems."
 								}
 							],
 							"cta_label": "Discuss my hosting",
@@ -2388,8 +2358,8 @@
 							"anchor_id": "apps",
 							"icon": "code-xml",
 							"headline": "Apps and other platforms",
-							"text": "We deploy and run apps and non-WordPress sites on infrastructure we manage. What we handle depends on the app, so tell us what it runs on and what you need. We’ll assess it and agree the scope before quoting.",
-							"cta_label": "Request an app assessment",
+							"text": "We host apps and sites built outside WordPress. Tell us what yours runs on so we can agree on the work before we quote.",
+							"cta_label": "Tell us about your app",
 							"cta_url": "/contact?service=hosting#enquiry"
 						},
 						{
@@ -2397,88 +2367,83 @@
 							"_version": 1,
 							"_key": "hosting-specs",
 							"anchor_id": "specs",
-							"eyebrow": "WordPress and WooCommerce",
 							"headline": "What our WordPress hosting includes",
 							"specs": [
 								{
 									"group": "Hosting",
 									"icon": "cloud",
-									"title": "Infrastructure on AWS",
-									"text": "Your site runs on AWS infrastructure sized for its traffic.",
+									"title": "Server capacity",
+									"text": "We size your hosting for the traffic your site gets.",
 									"tags": "AWS"
 								},
 								{
 									"group": "Hosting",
 									"icon": "globe",
 									"title": "Availability",
-									"text": "Cloudflare's CDN and redundancy back our 99.9% uptime target.",
-									"tags": "Cloudflare",
-									"tip_label": "What is a CDN?",
-									"tip_text": "A network of servers that keeps copies of your site close to each visitor."
+									"text": "We aim to keep your site online 99.9% of the time.",
+									"tags": "Cloudflare"
 								},
 								{
 									"group": "Hosting",
 									"icon": "shield-check",
-									"title": "Security and backups",
-									"text": "Let's Encrypt handles SSL, Jetpack runs daily backups, and Cloudflare blocks DDoS attacks.",
-									"tags": "Let's Encrypt, Jetpack, Cloudflare"
+									"title": "Security",
+									"text": "We encrypt connections and help block attacks that could overwhelm your site.",
+									"tags": "Let’s Encrypt, Cloudflare"
 								},
 								{
 									"group": "Hosting",
 									"icon": "zap",
-									"title": "Caching and delivery",
-									"text": "NGINX acts as a reverse proxy and cache, with Cloudflare's CDN in front.",
-									"tags": "NGINX, Cloudflare",
-									"tip_label": "What is a reverse proxy?",
-									"tip_text": "A server in front of WordPress that answers repeat requests from a fast cache."
+									"title": "Faster pages",
+									"text": "We save copies of pages so visitors can load them faster.",
+									"tags": "NGINX, Cloudflare"
 								},
 								{
 									"group": "Management",
 									"icon": "refresh-cw",
 									"title": "Updates and performance",
-									"text": "WP Rocket speeds up pages, and ManageWP keeps WordPress updated.",
+									"text": "We update WordPress and tune page speed.",
 									"tags": "WP Rocket, ManageWP"
 								},
 								{
 									"group": "Management",
 									"icon": "activity",
 									"title": "Monitoring",
-									"text": "New Relic watches the site and alerts us 24/7.",
+									"text": "We investigate when an alert signals a problem.",
 									"tags": "New Relic"
 								},
 								{
 									"group": "Management",
 									"icon": "history",
 									"title": "Backup and recovery",
-									"text": "Jetpack backs up the site daily so we can restore it if something goes wrong.",
+									"text": "We can restore your site from a daily backup.",
 									"tags": "Jetpack"
 								},
 								{
 									"group": "E-commerce",
 									"icon": "shopping-cart",
 									"title": "Store setup",
-									"text": "We build your store on WooCommerce.",
+									"text": "We set up your products and checkout.",
 									"tags": "WooCommerce"
 								},
 								{
 									"group": "E-commerce",
 									"icon": "credit-card",
 									"title": "Payments",
-									"text": "Take payments through PayPal and Stripe.",
+									"text": "Let customers pay by card or PayPal.",
 									"tags": "PayPal, Stripe"
 								},
 								{
 									"group": "E-commerce",
 									"icon": "package",
-									"title": "Inventory management",
-									"text": "WooCommerce's built-in tools handle inventory.",
+									"title": "Inventory",
+									"text": "Track stock as orders come in.",
 									"tags": "WooCommerce"
 								},
 								{
 									"group": "E-commerce",
 									"icon": "store",
 									"title": "Storefront design",
-									"text": "We design the storefront with themes and plugins from ThemeForest and the WordPress Directory.",
+									"text": "We build your storefront with WordPress themes and plugins.",
 									"tags": "ThemeForest, WordPress Directory"
 								}
 							]
@@ -2489,8 +2454,7 @@
 							"_key": "hosting-offer",
 							"icon": "server",
 							"headline": "Move your WordPress site to us",
-							"text": "Hosting, WordPress updates, daily backups, monitoring and maintenance, with one point of contact throughout.",
-							"benefit": "We’ll review your current site and quote the move and ongoing care.",
+							"text": "We’ll review your current site and quote the move and ongoing care.",
 							"cta_label": "Ask about moving your site",
 							"cta_url": "/contact?service=hosting#enquiry"
 						}
@@ -2504,7 +2468,7 @@
 				"data": {
 					"title": "Contact",
 					"template": "blocks",
-					"summary": "Start a project for a new website, an existing WordPress site, an app or growth services. Only your name and email are required; we reply by email and quote after reviewing it.",
+					"summary": "Send Henry a message, request a free first consultation or talk with Alex.",
 					"keywords": "contact, start a project, consultation, Alex, AI assistant, quote, estimate, email, phone, WordPress, hosting, SEO, apps, app hosting, growth, migration, new website",
 					"content": [
 						{
@@ -2512,15 +2476,14 @@
 							"_version": 1,
 							"_key": "contact-options",
 							"anchor_id": "contact-options",
-							"label": "How would you like to get in touch?",
+							"label": "Get in touch",
 							"services": [
 								{
 									"slug": "message",
 									"tab_label": "Send a message",
 									"icon": "mail",
-									"benefits": "I’d rather write.",
-									"name": "Henry will reply by email",
-									"description": "Only your name and email are required. A rough idea of what you need is enough to start.",
+									"name": "Send Henry a message",
+									"description": "Ask a question or describe your project.",
 									"primary_cta_label": "Send Henry a message",
 									"primary_cta_url": "#enquiry"
 								},
@@ -2528,9 +2491,8 @@
 									"slug": "consultation",
 									"tab_label": "Request a consultation",
 									"icon": "calendar",
-									"benefits": "I’d like to meet with Henry.",
-									"name": "Arrange a time with Henry",
-									"description": "Henry will email you to find a time. This request doesn’t reserve a slot. The first conversation is free. Further work is quoted.",
+									"name": "Request a consultation",
+									"description": "Henry will email you to arrange your free first call (30 minutes).",
 									"primary_cta_label": "Request a consultation",
 									"primary_cta_url": "/consultation#enquiry"
 								},
@@ -2538,10 +2500,9 @@
 									"slug": "alex",
 									"tab_label": "Talk with Alex",
 									"icon": "phone",
-									"benefits": "I’d like help from an AI assistant.",
-									"name": "Talk it through with Alex",
-									"description": "Alex is Lakefront Digital’s AI assistant. ElevenLabs records and transcribes this call. Opening the controls doesn’t start a call. You can edit a draft before sending it.",
-									"primary_cta_label": "Open Alex’s call controls",
+									"name": "Talk with Alex",
+									"description": "Our AI assistant can help you write a message. ElevenLabs records and transcribes calls.",
+									"primary_cta_label": "Talk with Alex",
 									"primary_cta_url": "#talk-with-alex",
 									"secondary_cta_label": "Write to Henry instead",
 									"secondary_cta_url": "#enquiry"
@@ -2554,36 +2515,34 @@
 							"_key": "contact-form",
 							"anchor_id": "enquiry",
 							"subject": "Project enquiry",
-							"eyebrow": "Start a project",
-							"headline": "Tell us about your project",
-							"lead": "Henry will review your project and reply by email.",
-							"needs_label": "What do you need?",
-							"needs": "wordpress | WordPress Design | Design · E-commerce · Maintenance | A new website or store\nperformance | Performance | Speed · Security · Maintenance\nseo | SEO | Keywords · Links · Local\ncontent | Content | Blog · Messaging · Updates\nanalytics | Analytics | Setup · Training · Reports\nsocial | Social Media | Profiles · Sharing · Feeds\nhosting | Hosting | WordPress sites and apps\nconsulting | Tech Consulting | Expert guidance\nmarketing | Digital Marketing | Promote · Engage · Convert",
-							"platform_label": "Is your current site built on WordPress?",
+							"eyebrow": "",
+							"headline": "Send a message",
+							"lead": "Henry will reply by email.",
+							"needs_label": "What do you need help with?",
+							"needs": "wordpress | WordPress Design |  | New website or store\nperformance | Performance |  | Speed and maintenance\nseo | SEO |  | Search visibility (SEO)\ncontent | Content |  | Writing and content\nanalytics | Analytics |  | Visitor reports\nsocial | Social Media |  | Social media\nhosting | Hosting |  | Hosting and care\nconsulting | Tech Consulting |  | Tech advice\nmarketing | Digital Marketing |  | Digital marketing",
+							"platform_label": "Do you use WordPress?",
 							"platform_options": "Yes\nNo\nNot sure\nNo site yet",
 							"timeline_options": "As soon as possible\nIn 1–3 months\nIn 3–6 months\nJust exploring",
-							"notes_label": "What would you like your website or app to do?",
-							"notes_placeholder": "For example, let customers order online or book appointments.",
+							"notes_label": "Message",
+							"notes_placeholder": "",
 							"submit_label": "Send message",
 							"footnote": "Only your name and email are required.",
-							"success_title": "Thanks, {name}. We're on it.",
-							"success_text": "We will review your request and reply to {email}.",
+							"success_title": "Message sent",
+							"success_text": "Henry will reply to {email}.",
 							"aside": true,
-							"aside_eyebrow": "Other ways to start",
+							"aside_eyebrow": "",
 							"aside_items": [
 								{
-									"icon": "calendar",
-									"title": "Book a consultation",
-									"note": "Your first consultation is free",
-									"url": "/consultation#enquiry"
+									"icon": "mail",
+									"title": "henry@lakefrontdigital.io",
+									"url": "mailto:henry@lakefrontdigital.io"
 								},
 								{
-									"icon": "map-pin",
-									"title": "Chicago, Illinois",
-									"note": "Lakefront Digital home base"
+									"icon": "phone",
+									"title": "(773) 231-8020",
+									"url": "tel:+17732318020"
 								}
-							],
-							"photo": "shore"
+							]
 						}
 					]
 				}
@@ -2595,7 +2554,7 @@
 				"data": {
 					"title": "Website Consultation",
 					"template": "blocks",
-					"summary": "A free first consultation about your site and goals. Website analysis, business planning, recommendations and a growth roadmap are quoted after that.",
+					"summary": "Talk with Henry about your site and goals for 30 minutes at no charge. Further work is quoted.",
 					"keywords": "website consultation, website analysis, business plan, strategy, recommendations, growth roadmap, preparation tips",
 					"content": [
 						{
@@ -2608,7 +2567,7 @@
 							"items": [
 								{
 									"icon": "scan-search",
-									"label": "Website analysis"
+									"label": "A review of your website"
 								},
 								{
 									"icon": "clipboard-list",
@@ -2616,17 +2575,15 @@
 								},
 								{
 									"icon": "lightbulb",
-									"label": "Recommendations for your goals"
+									"label": "Recommended changes"
 								},
 								{
 									"icon": "route",
-									"label": "Growth roadmap"
+									"label": "A plan for growth"
 								}
 							],
 							"primary_cta_label": "Request a consultation",
 							"primary_cta_url": "#enquiry",
-							"secondary_cta_label": "Ask about consulting",
-							"secondary_cta_url": "/contact?service=consulting#enquiry",
 							"photo": "window"
 						},
 						{
@@ -2635,45 +2592,34 @@
 							"_key": "consultation-form",
 							"anchor_id": "enquiry",
 							"subject": "Website consultation request",
-							"eyebrow": "Request a consultation",
-							"headline": "Start with a conversation about your site.",
-							"lead": "Henry will email you to arrange a time. Sending this form doesn’t reserve a slot.",
+							"eyebrow": "",
+							"headline": "Request a consultation",
+							"lead": "Henry will email you to arrange a time. Nothing is booked yet.",
 							"show_phone": true,
 							"show_website": false,
 							"notes_label": "What would you like to cover?",
-							"notes_placeholder": "For example, reaching more local customers.",
+							"notes_placeholder": "",
 							"submit_label": "Request a time by email",
 							"footnote": "Only your name and email are required.",
-							"success_title": "Your consultation request has been sent.",
-							"success_text": "Henry will email you to arrange a time. Your request doesn’t reserve a place on his calendar.",
+							"success_title": "Request sent",
+							"success_text": "Henry will email {email} to arrange a time. Nothing is booked yet.",
 							"aside": false
 						},
 						{
 							"_type": "lf_steps",
 							"_version": 1,
 							"_key": "consultation-tips",
-							"eyebrow": "",
-							"headline": "Preparation tips",
+							"layout": "split",
+							"headline": "Before we talk (optional)",
 							"steps": [
 								{
-									"title": "Identify goals",
-									"text": "Decide what you want the site to do."
+									"title": "Your website address, if you have one"
 								},
 								{
-									"title": "Gather data",
-									"text": "Have your current website address ready, if you have one."
+									"title": "What you want your site to do"
 								},
 								{
-									"title": "Know your audience",
-									"text": "Name the people you want to reach."
-								},
-								{
-									"title": "Prepare questions",
-									"text": "Bring one question you want answered."
-								},
-								{
-									"title": "Review competitors",
-									"text": "Pick one or two sites you think do this well."
+									"title": "One question for Henry"
 								}
 							]
 						}
@@ -3251,7 +3197,7 @@
 					"title": "Privacy Policy",
 					"template": "legal",
 					"eyebrow": "Legal",
-					"summary": "How Lakefront Digital collects, uses, and protects personal information when you use our website and services.",
+					"summary": "What we collect when you use our website or services, how we use and protect your information, and your choices.",
 					"keywords": "privacy, personal information, cookies, Cloudflare, Google Tag Manager, enquiry measurement, Global Privacy Control, Do Not Track, Alex, ElevenLabs, Cal.com, anti-abuse, spam, data retention, security, your rights",
 					"effective_date": "2026-12-18T00:00:00.000Z",
 					"body": [
@@ -3284,7 +3230,7 @@
 								{
 									"_type": "span",
 									"_key": "s2",
-									"text": "Lakefront Digital LLC (“Lakefront Digital,” “we,” “us”) operates ",
+									"text": "Lakefront Digital LLC (“Lakefront Digital,” “we,” “us”) runs ",
 									"marks": []
 								},
 								{
@@ -3298,7 +3244,7 @@
 								{
 									"_type": "span",
 									"_key": "s5",
-									"text": " and provides web design, hosting, and consulting services. This policy explains what personal information we collect, how we use it, and the choices you have.",
+									"text": " and provides web design, hosting and consulting services.",
 									"marks": []
 								}
 							]
@@ -3326,7 +3272,7 @@
 								{
 									"_type": "span",
 									"_key": "s9",
-									"text": "Information you give us:",
+									"text": "For inquiries and consultation bookings,",
 									"marks": [
 										"strong"
 									]
@@ -3334,7 +3280,7 @@
 								{
 									"_type": "span",
 									"_key": "sa",
-									"text": " your name, email address, phone number, website, project details, and anything else you include when you send an enquiry or book a consultation.",
+									"text": " we collect whatever you share, including your name, email address, phone number, website and project details.",
 									"marks": []
 								}
 							],
@@ -3350,7 +3296,7 @@
 								{
 									"_type": "span",
 									"_key": "sc",
-									"text": "Client information:",
+									"text": "For client work,",
 									"marks": [
 										"strong"
 									]
@@ -3358,7 +3304,7 @@
 								{
 									"_type": "span",
 									"_key": "sd",
-									"text": " billing contacts, and the account access and content you share so we can deliver your project.",
+									"text": " we collect billing contacts and the account access and content you share for the project.",
 									"marks": []
 								}
 							],
@@ -3374,7 +3320,7 @@
 								{
 									"_type": "span",
 									"_key": "sf",
-									"text": "Technical information:",
+									"text": "When you visit,",
 									"marks": [
 										"strong"
 									]
@@ -3382,7 +3328,7 @@
 								{
 									"_type": "span",
 									"_key": "sg",
-									"text": " IP address, browser and device type, pages requested, and referring pages, recorded automatically by our hosting and security providers.",
+									"text": " our hosting and security providers automatically record your IP address, browser and device type, pages requested and the pages you came from.",
 									"marks": []
 								}
 							],
@@ -3398,7 +3344,7 @@
 								{
 									"_type": "span",
 									"_key": "sSpamCollectLabel",
-									"text": "Anti-abuse record:",
+									"text": "To filter spam and limit repeat submissions,",
 									"marks": [
 										"strong"
 									]
@@ -3406,7 +3352,7 @@
 								{
 									"_type": "span",
 									"_key": "sSpamCollectText",
-									"text": " when you submit a public enquiry form, we store a short-lived record to limit repeated submissions and filter spam. It contains a SHA-256 hash of your normalized email address (trimmed and lowercased) together with the form ID, an opaque submission ID, and a timestamp. It does not contain your raw email address, form answers, links, cookies, IP address, or browser or device details.",
+									"text": " we keep a temporary record when you submit a public inquiry form. It holds the time, a reference that reveals no answers and one code. We use SHA-256 to combine the form’s ID with your email address, first removing spaces from both ends of the address and converting it to lowercase. The record excludes your actual email address, form answers, links, cookies, IP address, browser and device details.",
 									"marks": []
 								}
 							],
@@ -3422,7 +3368,7 @@
 								{
 									"_type": "span",
 									"_key": "s2k",
-									"text": "Conversations with our AI assistant:",
+									"text": "If you use Alex,",
 									"marks": [
 										"strong"
 									]
@@ -3430,7 +3376,7 @@
 								{
 									"_type": "span",
 									"_key": "s2l",
-									"text": " if you choose to talk with Alex, we collect what you say or type, including any name, email address, phone number, company, and project details you share. Calls are recorded and transcribed.",
+									"text": " our AI assistant, we collect what you say or type, including any name, email address, phone number, company or project details you share. ElevenLabs records and transcribes calls.",
 									"marks": []
 								}
 							],
@@ -3460,7 +3406,7 @@
 								{
 									"_type": "span",
 									"_key": "sk",
-									"text": "We use personal information to:",
+									"text": "We use personal information to",
 									"marks": []
 								}
 							]
@@ -3474,7 +3420,7 @@
 								{
 									"_type": "span",
 									"_key": "sm",
-									"text": "Reply to enquiries and prepare proposals",
+									"text": "reply to inquiries and prepare proposals",
 									"marks": []
 								}
 							],
@@ -3490,7 +3436,7 @@
 								{
 									"_type": "span",
 									"_key": "sSchedule",
-									"text": "Arrange consultations by email or through Cal.com",
+									"text": "arrange consultations by email or through Cal.com",
 									"marks": []
 								}
 							],
@@ -3506,7 +3452,7 @@
 								{
 									"_type": "span",
 									"_key": "so",
-									"text": "Deliver, support, and bill for the services you engage us for",
+									"text": "deliver, support and bill for the services you hire us for",
 									"marks": []
 								}
 							],
@@ -3522,7 +3468,7 @@
 								{
 									"_type": "span",
 									"_key": "sq",
-									"text": "Keep our site, and the sites we host, secure",
+									"text": "keep our site and the sites we host secure",
 									"marks": []
 								}
 							],
@@ -3538,7 +3484,7 @@
 								{
 									"_type": "span",
 									"_key": "sSpamUse",
-									"text": "Limit spam and abuse on our enquiry forms",
+									"text": "limit spam and abuse on our inquiry forms",
 									"marks": []
 								}
 							],
@@ -3554,7 +3500,7 @@
 								{
 									"_type": "span",
 									"_key": "ss",
-									"text": "Meet legal, tax, and accounting obligations",
+									"text": "meet legal, tax and accounting requirements.",
 									"marks": []
 								}
 							],
@@ -3570,7 +3516,7 @@
 								{
 									"_type": "span",
 									"_key": "su",
-									"text": "We don't sell or rent personal information.",
+									"text": "We don’t sell or rent personal information.",
 									"marks": []
 								}
 							]
@@ -3599,7 +3545,7 @@
 									"_type": "span",
 									"_key": "sy",
 									"marks": [],
-									"text": "We use Cloudflare Web Analytics to see how visitors find and use our site. It sets no cookies or local storage, doesn't follow you across other sites, and records only basic details such as the page, referrer, browser, device type and country. Cloudflare may also set cookies needed to protect the site. We don't use advertising cookies."
+									"text": "Cloudflare Web Analytics shows how visitors find and use our site. It records only basic details such as the page visited, the page you came from, browser, device type and country. It sets no cookies, saves nothing in local storage and doesn’t track you across sites. Cloudflare may set necessary security cookies. We don’t use advertising cookies."
 								}
 							]
 						},
@@ -3612,7 +3558,7 @@
 								{
 									"_type": "span",
 									"_key": "sGtm",
-									"text": "We use Google Tag Manager to manage scripts on the site. We have no tags configured in it. Loading it can still send a request to Google and save an entry called _gcl_ls in your browser’s local storage.",
+									"text": "We use Google Tag Manager for site scripts, with no tags set up. Loading it may still contact Google and save an entry called _gcl_ls in your browser’s local storage.",
 									"marks": []
 								}
 							]
@@ -3626,7 +3572,7 @@
 								{
 									"_type": "span",
 									"_key": "sDraft",
-									"text": "If a form needs a correction or can’t be sent, we may use a temporary cookie to recover the draft. We keep the draft for up to 30 minutes. The cookie contains a random key and no form answers.",
+									"text": "If a form needs correction or won’t send, we may use a temporary cookie to recover your draft. We keep the draft for up to 30 minutes. The cookie holds a random key and no form answers.",
 									"marks": []
 								}
 							]
@@ -3640,7 +3586,7 @@
 								{
 									"_type": "span",
 									"_key": "sStatus",
-									"text": "Our optional enquiry counters are off.",
+									"text": "Our optional inquiry counters are off.",
 									"marks": [
 										"strong"
 									]
@@ -3648,7 +3594,7 @@
 								{
 									"_type": "span",
 									"_key": "sCounts",
-									"text": " If we turn them on, they’ll help us see how often people use each contact option. They can count when a contact link appears or is selected, a form is started or saved, a visitor opens or connects to Alex, or a draft is reviewed. They can also count failed email alerts for saved forms.",
+									"text": " If enabled, they can count contact link views and selections, form starts and saves, and failed email alerts for saved forms. They can also count when people open or connect to Alex or review a draft.",
 									"marks": []
 								}
 							]
@@ -3662,7 +3608,7 @@
 								{
 									"_type": "span",
 									"_key": "sTotals",
-									"text": "These counters group actions into daily totals by page, location on the page, contact option and device type. They use no cookies, local storage or visitor IDs. The totals contain no names, email addresses, form answers, recordings, transcripts or conversation IDs.",
+									"text": "We group daily totals by page, position on the page, contact option and device type. The counters use no cookies, local storage or visitor IDs. Totals contain no names, email addresses, form answers, recordings, transcripts or conversation IDs.",
 									"marks": []
 								}
 							]
@@ -3676,7 +3622,7 @@
 								{
 									"_type": "span",
 									"_key": "sExclusion",
-									"text": "We exclude enquiries and bookings sent directly through Alex because those requests don’t carry your browser’s privacy preferences. If you review a draft from Alex and send it yourself through a website form, the same privacy choices apply as for any other written enquiry.",
+									"text": "These counts exclude inquiries and bookings sent directly through Alex because those requests don’t include your browser’s privacy settings. If you review a draft from Alex and send it yourself through a website form, the usual privacy choices for written inquiries apply.",
 									"marks": []
 								}
 							]
@@ -3704,7 +3650,7 @@
 								{
 									"_type": "span",
 									"_key": "s15",
-									"text": "We share personal information only:",
+									"text": "We share personal information only in these cases.",
 									"marks": []
 								}
 							]
@@ -3718,7 +3664,7 @@
 								{
 									"_type": "span",
 									"_key": "s17",
-									"text": "With service providers that help us run our business, such as Cloudflare (hosting, security, analytics, and email delivery) and our email provider. They may use it only to provide their services to us.",
+									"text": "With providers that help run our business, including our email provider and Cloudflare (hosting, security, analytics and email delivery). They may use it only to provide their services to us.",
 									"marks": []
 								}
 							],
@@ -3734,7 +3680,7 @@
 								{
 									"_type": "span",
 									"_key": "s2n",
-									"text": "With ElevenLabs, which runs our AI assistant and processes the audio and text of your conversations with it.",
+									"text": "With ElevenLabs, which runs Alex and processes the audio and text of your conversations with Alex.",
 									"marks": []
 								}
 							],
@@ -3756,7 +3702,7 @@
 								{
 									"_type": "span",
 									"_key": "sCal",
-									"text": "With Cal.com to check available times for a consultation. Once you confirm a booking through Alex, we send Cal.com your name, email address, chosen time and time zone. You can also ",
+									"text": "With Cal.com to check available consultation times. When you confirm a booking through Alex, we send Cal.com your name, email address, chosen time and time zone. You can ",
 									"marks": []
 								},
 								{
@@ -3770,7 +3716,7 @@
 								{
 									"_type": "span",
 									"_key": "sAlt",
-									"text": " without using Alex.",
+									"text": " without Alex.",
 									"marks": []
 								}
 							],
@@ -3822,7 +3768,7 @@
 								{
 									"_type": "span",
 									"_key": "s19",
-									"text": "When the law requires it, or to protect our rights and the safety of others.",
+									"text": "When required by law or to protect our rights and the safety of others.",
 									"marks": []
 								}
 							],
@@ -3838,7 +3784,7 @@
 								{
 									"_type": "span",
 									"_key": "s1b",
-									"text": "As part of a merger, acquisition, or sale of our business.",
+									"text": "As part of a merger, acquisition or sale of our business.",
 									"marks": []
 								}
 							],
@@ -3868,7 +3814,7 @@
 								{
 									"_type": "span",
 									"_key": "s1j",
-									"text": "When we build, host, or maintain a website for a client, we handle the personal information on that site, such as orders and form submissions, only on the client's instructions and to provide our services. The client's privacy policy governs that information, so please contact them with questions about it.",
+									"text": "On client websites we build, host or maintain, we handle personal information such as orders and form submissions only as the client directs and only to provide our services. The client’s privacy policy applies. Contact the client with questions.",
 									"marks": []
 								}
 							]
@@ -3896,7 +3842,7 @@
 								{
 									"_type": "span",
 									"_key": "s1n",
-									"text": "We keep enquiries that don't become projects for up to two years, and client records for as long as we work together and afterwards as tax and accounting rules require. When we no longer need information, we delete or anonymize it.",
+									"text": "We keep inquiries that don’t lead to projects for up to two years. We keep client records while we work together and afterward as tax and accounting rules require. We delete or anonymize information we no longer need.",
 									"marks": []
 								}
 							]
@@ -3910,7 +3856,7 @@
 								{
 									"_type": "span",
 									"_key": "sRetention",
-									"text": "If we enable enquiry measurement, we’ll keep daily totals for up to 90 days. We automatically delete older totals from the reporting table. This limit applies only to the counters. It doesn’t change how long we keep enquiries, calendar records or calls with Alex.",
+									"text": "If we enable inquiry counters, we’ll keep daily totals for up to 90 days, then automatically delete them from our reporting records. This limit applies only to totals. It doesn’t change how long we keep inquiries, calendar records or calls with Alex.",
 									"marks": []
 								}
 							]
@@ -3924,7 +3870,7 @@
 								{
 									"_type": "span",
 									"_key": "sSpamRetention",
-									"text": "We automatically delete anti-abuse records within 24 hours.",
+									"text": "We automatically delete spam prevention records within 24 hours.",
 									"marks": []
 								}
 							]
@@ -3938,7 +3884,7 @@
 								{
 									"_type": "span",
 									"_key": "sLogging",
-									"text": "Cloudflare leaves query strings, the part of a web address after the question mark, out of new request URLs in our Worker logs. Those logs can still contain technical details such as IP addresses.",
+									"text": "Cloudflare leaves out everything after the question mark when recording a new request’s web address in our Worker logs. These logs may still include IP addresses and other technical details.",
 									"marks": []
 								}
 							]
@@ -3966,7 +3912,7 @@
 								{
 									"_type": "span",
 									"_key": "s1r",
-									"text": "We protect information with encryption in transit, access controls, and reputable providers. No method of transmission or storage is completely secure, so we can't guarantee absolute security.",
+									"text": "We encrypt information as it travels, limit access and use reputable providers. We can’t guarantee complete security because all ways of sending or storing information carry some risk.",
 									"marks": []
 								}
 							]
@@ -3994,7 +3940,7 @@
 								{
 									"_type": "span",
 									"_key": "sSignals",
-									"text": "If your browser sends a Global Privacy Control (GPC) or Do Not Track (DNT) signal, we skip the optional enquiry counts. You can still send an enquiry or book a consultation.",
+									"text": "We skip the optional inquiry counts if your browser sends a Global Privacy Control (GPC) or Do Not Track (DNT) signal. You can still send an inquiry or book a consultation.",
 									"marks": []
 								}
 							]
@@ -4014,7 +3960,7 @@
 								{
 									"_type": "span",
 									"_key": "s1v",
-									"text": "You can ask us to access, correct, or delete the personal information we hold about you, or to stop contacting you. Email ",
+									"text": "You can ask to see, correct or delete the personal information we hold about you. You can also ask us to stop contacting you. Email ",
 									"marks": []
 								},
 								{
@@ -4028,7 +3974,7 @@
 								{
 									"_type": "span",
 									"_key": "s1y",
-									"text": " and we'll respond within 30 days. Depending on where you live, you may have additional rights under local law.",
+									"text": " and we’ll respond within 30 days. You may have additional rights where you live under local law.",
 									"marks": []
 								}
 							]
@@ -4056,7 +4002,7 @@
 								{
 									"_type": "span",
 									"_key": "s22",
-									"text": "Our site and services are for people 18 and older. We don't knowingly collect personal information from children.",
+									"text": "Our site and services are for people 18 and older. We don’t knowingly collect personal information from children.",
 									"marks": []
 								}
 							]
@@ -4084,7 +4030,7 @@
 								{
 									"_type": "span",
 									"_key": "s26",
-									"text": "We're based in Illinois, in the United States. Our providers may process information in the United States and other countries.",
+									"text": "We’re based in Illinois, USA. Our providers may process information in the United States and other countries.",
 									"marks": []
 								}
 							]
@@ -4112,7 +4058,7 @@
 								{
 									"_type": "span",
 									"_key": "s2a",
-									"text": "We may update this policy. Changes take effect when posted, and we'll update the effective date at the top of this page.",
+									"text": "We may update this policy. Changes take effect when posted. We’ll update the effective date at the top of this page.",
 									"marks": []
 								}
 							]
@@ -4183,7 +4129,7 @@
 				"status": "draft",
 				"data": {
 					"title": "SEO and content strategy for small businesses",
-					"excerpt": "Nine building blocks for small-business SEO, from keyword research and on-page work to planning, publishing and promoting content.",
+					"excerpt": "Choose search terms, plan your content and help readers find it.",
 					"photo": "loop-night",
 					"featured": true,
 					"content": [
@@ -4648,7 +4594,7 @@
 				"status": "draft",
 				"data": {
 					"title": "On-page optimization",
-					"excerpt": "What to fix on your own pages, from titles and headings to URLs and content, so search engines understand them and people find them.",
+					"excerpt": "Make each page easier to find with clear titles, headings and links.",
 					"photo": "window",
 					"featured": false,
 					"content": [

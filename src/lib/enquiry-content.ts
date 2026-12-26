@@ -9,7 +9,6 @@ const meeting = "/consultation#enquiry";
 const app = "/contact?service=hosting&context=app#enquiry";
 const previous = copy.previous;
 const hero = revisions.home.home["home-hero"];
-const contact = revisions.alex.contact["contact-form"];
 const speed = revisions.context.services["services-tabs"].services.performance;
 const request = (label?: string | null, url?: string | null) =>
 	label === previous.consultation && url === meeting ? copy.consultation : label;
@@ -68,7 +67,7 @@ export function enquiryBlocks(pathname: string, blocks: PageContentBlock[]): Pag
 		}
 		if (path === "/consultation" && block._type === "lf_enquiry" && key === "consultation-form"
 			&& block.headline === "Start with a free first consultation") {
-			return { ...block, headline: "Start with a conversation about your site." };
+			return { ...block, headline: copy.consultation };
 		}
 		if (path === "/consultation" && block._type === "lf_steps" && key === "consultation-tips") {
 			const eyebrow = block.eyebrow === "What helps the conversation" ? "" : block.eyebrow;
@@ -81,7 +80,6 @@ export function enquiryBlocks(pathname: string, blocks: PageContentBlock[]): Pag
 			return {
 				...block,
 				...confirmation(block),
-				headline: block.headline === contact.headline ? copy.project.general[0] : block.headline,
 				aside_items: block.aside_items?.map(item => ({ ...item, title: request(item.title, item.url) ?? item.title })),
 			};
 		}
@@ -95,7 +93,7 @@ export function projectIntroductions(block: Pick<Enquiry, "headline" | "lead">) 
 	const { reply, general, ...topics } = copy.project;
 	const intro = (key: keyof typeof topics) => [topics[key][0], topics[key][1] + " " + reply];
 	return {
-		general: [block.headline ?? general[0], block.lead ?? general[1] + " " + reply],
+		general: [block.headline ?? general[0], block.lead ?? general[1]],
 		wordpress: intro("wordpress"), hosting: intro("hosting"), performance: intro("performance"),
 		seo: intro("seo"), store: intro("store"), app: intro("app"),
 	};

@@ -24,12 +24,19 @@ if (!verify) {
 		test.skip(!baseURL || !["localhost", "127.0.0.1"].includes(new URL(baseURL).hostname));
 		await page.goto("/privacy");
 		const policy = page.locator(".lfw-legal__body");
-		for (const disclosure of ["optional enquiry counters are off", "90 days", "Global Privacy Control",
-			"Do Not Track", "directly through Alex", "Google Tag Manager", "_gcl_ls", "Cal.com",
-			"ElevenLabs", "Cloudflare Web Analytics", "query strings"]) {
+		for (const disclosure of ["optional inquiry counters are off", "Global Privacy Control", "Do Not Track",
+			"directly through Alex", "Google Tag Manager", "_gcl_ls", "Cal.com", "ElevenLabs", "Cloudflare Web Analytics",
+			"SHA-256", "Worker logs", "after the question mark", "up to 30 minutes", "within 14 days",
+			"up to two years", "up to 90 days", "within 24 hours", "respond within 30 days"]) {
 			await expect(policy).toContainText(disclosure);
 		}
+		await expect(policy.getByRole("link", { name: /standard Tag Manager request logs/ }))
+			.toHaveAttribute("href", "https://support.google.com/tagmanager/answer/9323295?hl=en");
 		await expect(policy.getByRole("link", { name: "arrange a consultation by email" })).toHaveAttribute("href", "/consultation#enquiry");
+		// The contact card is hidden in print. The policy itself must still tell people how to exercise their rights.
+		await page.emulateMedia({ media: "print" });
+		await expect(policy.locator('a[href="mailto:henry@lakefrontdigital.io"]').last()).toBeVisible();
+		await expect(policy.locator('a[href="tel:+17732318020"]')).toBeVisible();
 	});
 
 	test("a normal build does not enable collection on a preview", async ({ page, baseURL }) => {
@@ -124,9 +131,7 @@ if (verify) test.describe("anonymous enquiry measurement", () => {
 			if ((e.target as Element).closest("a")) e.preventDefault();
 		}));
 		await page.locator("#reply-message a").click();
-		await page.getByRole("radio", { name: /Request a consultation/ }).check();
 		await page.locator("#reply-consultation a").click();
-		await page.getByRole("radio", { name: /Talk with Alex/ }).check();
 		await page.locator("#reply-alex [data-alex-trigger]").click();
 		await expect.poll(() => rows.filter(([action]) => action === "alex_opened").length).toBe(1);
 		await page.locator("[data-header] .lfw-alex-trigger").click();
