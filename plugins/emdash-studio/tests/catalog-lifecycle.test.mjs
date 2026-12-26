@@ -178,3 +178,31 @@ test("a prechecked execution profile remains bound to its original connection", 
 	a.configRevision = "r2";
 	await assert.rejects(requestProfile(a, { catalog, model, profile }), /connection/i);
 });
+
+test("a late unlisted lookup cannot evict the replacement catalog or its capability cache", async () => {
+	const catalog = catalogService();
+	const pending = Promise.withResolvers();
+	const a = { models: () => pending.promise, schema: async () => schema(40) };
+	let reads = 0,
+		inspections = 0;
+	const b = {
+		async models() {
+			if (++reads > 1) throw new Error("B is now offline");
+			return [row(model)];
+		},
+		async schema() {
+			inspections++;
+			return schema(90);
+		},
+	};
+	const options = { catalog, model: other };
+	const first = requestProfile(a, options);
+	const listing = await catalog(b);
+	const profile = await requestProfile(b, options);
+	pending.resolve([row(model)]);
+	assert.deepEqual((await first).ranges.max_tokens, [1, 40]);
+	assert.equal(await catalog(b), listing);
+	assert.equal(await requestProfile(b, options), profile);
+	assert.equal(reads, 1);
+	assert.equal(inspections, 1);
+});

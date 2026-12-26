@@ -550,3 +550,41 @@ test("an explicitly selected model wins the metadata budget even with two lists 
 	const refreshed = await f.action("discover");
 	assert.ok(refreshed.models.some((m) => m.id === selected && m.eligible));
 });
+
+for (const soleModel of [false, true]) {
+	test(
+		"a failed schema lookup preserves newly discovered retirement for " +
+			(soleModel ? "the only model" : "one model in a partial catalog"),
+		async (t) => {
+			t.mock.timers.enable({ apis: ["Date"], now: cutoff - 1000 });
+			let scheduled = false;
+			const ai = binding({
+				async models() {
+					return [
+						row(direct, scheduled ? { deprecation_date: new Date(cutoff).toISOString() } : {}),
+						...(soleModel ? [] : [row(named)]),
+					];
+				},
+				async schema(id) {
+					if (id === direct && scheduled) throw new Error("Schema unavailable");
+					return control(id);
+				},
+			});
+			const site = fixture(connect(ai));
+			await site.activate(direct);
+			if (!soleModel) await site.check(named);
+			scheduled = true;
+			const listing = await site.action("discover");
+			assert.equal(listing.completeness, "partial");
+			const model = listing.models.find((m) => m.id === direct);
+			assert.equal(model?.retiresAt, cutoff);
+			assert.equal(model.eligible, false);
+			t.mock.timers.tick(1000);
+			const cold = fixture(connect(ai), site.settings);
+			assert.equal((await cold.status()).activeModel, null);
+			await assert.rejects(cold.call(post, input));
+			if (!soleModel) assert.equal((await cold.action("activate")).activeModel, named);
+			assert.equal(ai.runs.length, soleModel ? 1 : 2);
+		},
+	);
+}

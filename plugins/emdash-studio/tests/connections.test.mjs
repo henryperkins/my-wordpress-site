@@ -450,3 +450,88 @@ test("a retired candidate cannot hide a working approved model or offer activati
 	await assert.rejects(f.action("activate"), { code: "MODEL_RETIRED" });
 	assert.equal((await f.status()).activeModel, "one");
 });
+
+test("late retirement follows a retested grant from candidate to active and leaves the next candidate intact", async () => {
+	const provider = fake();
+	const first = fixture({ provider });
+	await first.activate("one");
+	await first.check("two");
+	const second = fixture({ provider }, first.settings);
+	const started = Promise.withResolvers();
+	const pending = Promise.withResolvers();
+	const generate = provider.generateObject;
+	let calls = 0;
+	provider.generateObject = (req) => {
+		calls++;
+		if (calls === 1) {
+			started.resolve();
+			return pending.promise;
+		}
+		return generate(req);
+	};
+	const { reviewKey, reviewedAt } = await first.action("review");
+	const retest = first.action("test", { reviewKey, reviewedAt, confirmed: true });
+	await started.promise;
+	assert.equal((await second.action("activate")).activeModel, "two");
+	await second.check("one");
+	pending.reject({ code: "MODEL_RETIRED" });
+	await assert.rejects(retest, { code: "MODEL_RETIRED" });
+
+	const cold = fixture({ provider }, first.settings);
+	const after = await cold.status();
+	assert.equal(after.activeModel, null);
+	assert.equal(after.candidate, "one");
+	assert.equal(after.canActivate, true);
+	assert.equal(after.lastTest.model, "one");
+	await assert.rejects(cold.call(post, input));
+	assert.equal((await cold.action("activate")).activeModel, "one");
+	assert.equal(calls, 2, "only the retest and the new candidate's test can dispatch");
+});
+
+test("only an omitted inspector permits testing without inspection", async () => {
+	const provider = fake();
+	const state = await fixture({ provider }).status();
+	assert.equal(state.inspection.services[0].reason, "inspection-unavailable");
+	assert.equal(state.ready, true);
+	for (const inspectConnection of [null, false, 0, "", {}]) {
+		const site = fixture({ provider, inspectConnection });
+		const report = await site.status();
+		assert.equal(report.inspection.services[0].reason, "inspection-failed");
+		assert.equal(report.ready, false);
+		await assert.rejects(site.action("enable"));
+	}
+});
+
+test("a rejected inspector fails closed without leaking an unhandled provider error", async () => {
+	const provider = fake();
+	const site = fixture({ provider });
+	await site.activate();
+	let attempts = 0;
+	provider.generateObject = provider.listModels = () => {
+		attempts++;
+		throw new Error("unexpected call");
+	};
+	for (const inspectConnection of [
+		async () => {
+			throw new Error("PRIVATE_DIAGNOSTIC");
+		},
+		() => ({
+			then(_resolve, reject) {
+				reject(new Error("PRIVATE_DIAGNOSTIC"));
+			},
+		}),
+		async () => ({ transport: "fake", services: [{ id: provider.id, status: "detected" }] }),
+	]) {
+		const faulty = fixture({ provider, inspectConnection }, site.settings);
+		const state = await faulty.status();
+		assert.equal(state.inspection.services[0].reason, "inspection-failed");
+		assert.equal(state.ready, false);
+		assert.equal(state.activeModel, null);
+		assert.doesNotMatch(JSON.stringify(state), /PRIVATE_DIAGNOSTIC/);
+		await assert.rejects(faulty.call(post, input));
+		await assert.rejects(faulty.action("discover"));
+	}
+	// An unobserved provider rejection would fail the Node test on the next turn.
+	await new Promise((resolve) => setImmediate(resolve));
+	assert.equal(attempts, 0);
+});

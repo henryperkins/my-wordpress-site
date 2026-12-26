@@ -146,21 +146,32 @@ export function connectionManager(services, legacy) {
 
 	// A late provider response can only revoke the exact grant used by its call.
 	async function revoke(ctx, snapshot, choice) {
+		// An administrator can promote a tested candidate in another tab while its retest
+		// is in flight. Track the original grants across both slots, never by ID alone.
+		const grants = new Set(
+			[snapshot.value.active, snapshot.value.candidate]
+				.filter((item) => item?.model.id === choice.model.id)
+				.map((item) => item.grant),
+		);
 		for (let attempt = 0; attempt < 3; attempt++) {
 			const { revision, value } = await record(ctx);
 			if (value.source !== snapshot.source) return;
 			const next = { ...value };
 			let matched = false;
 			for (const field of ["active", "candidate"]) {
-				// Include an active grant and its matching retest, but never a later replacement.
-				const previous = snapshot.value[field];
-				if (previous?.model.id === choice.model.id && next[field]?.grant === previous.grant) {
+				if (grants.has(next[field]?.grant)) {
 					delete next[field];
 					matched = true;
 				}
 			}
 			if (!matched) return;
-			if (next.lastTest?.model === choice.model.id) delete next.lastTest;
+			if (
+				next.lastTest?.model === choice.model.id &&
+				![next.active, next.candidate].some(
+					(item) => item?.model.id === choice.model.id && item.at === next.lastTest.at,
+				)
+			)
+				delete next.lastTest;
 			if ((await ctx.settings.compareAndSet(key, revision, next)).applied) return;
 		}
 		throw changed();

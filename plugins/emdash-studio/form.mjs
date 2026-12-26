@@ -38,8 +38,17 @@ const field = (path, key) => (path ? path + "." + key : key);
 // guards and authorization are always checked by the service before dispatch.
 export function validateDraft(schema, value, path = "") {
 	const problem = (message) => ({ path: path || "input", message });
-	if (schema.anyOf && !schema.anyOf.some((branch) => !validateDraft(branch, value, path)))
-		return problem("Choose a supported value.");
+	// Zod can represent nullable inputs with a type list or with anyOf.
+	// Keep the specific nested error when the non-null branch fails.
+	if (Array.isArray(schema.type)) {
+		const branches = schema.type.map((type) => ({ ...schema, type }));
+		return validateDraft({ anyOf: branches }, value, path);
+	}
+	if (schema.anyOf) {
+		const issues = schema.anyOf.map((branch) => validateDraft(branch, value, path));
+		if (issues.every(Boolean))
+			return issues.find((issue) => issue.path !== (path || "input")) ?? problem("Choose a supported value.");
+	}
 	if (schema.enum && !schema.enum.includes(value)) return problem("Choose an available option.");
 	if (Object.hasOwn(schema, "const") && schema.const !== value) return problem("Use the declared value.");
 	switch (schema.type) {
@@ -107,5 +116,11 @@ export function sample(schema, depth = 0) {
 	if (schema.type === "array") return [sample(schema.items ?? {}, depth + 1)];
 	if (schema.type === "boolean") return false;
 	if (schema.type === "number" || schema.type === "integer") return schema.minimum ?? 0;
-	return schema.type === "string" ? "Example" : null;
+	if (schema.type === "string") {
+		// Bound allocation even when an extension specifies a huge minimum.
+		const length = Math.min(schema.minLength ?? 0, 4096);
+		const text = length > 7 ? "Example request body" : "Example";
+		return text.padEnd(length, " with synthetic input.").slice(0, schema.maxLength ?? 4096);
+	}
+	return null;
 }

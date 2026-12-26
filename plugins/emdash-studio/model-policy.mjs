@@ -60,9 +60,16 @@ const statuses = new Set(["detected", "missing", "incomplete", "unknown", "unsup
 function inspect(service, hook) {
 	const { id, transport } = service;
 	const fallback = (reason) => ({ transport, services: [{ id, status: "unknown", reason }] });
-	if (!hook) return { report: fallback("inspection-unavailable"), ready: true };
+	if (hook === undefined) return { report: fallback("inspection-unavailable"), ready: true };
 	try {
+		if (typeof hook !== "function") throw unavailable();
 		const result = hook();
+		if (typeof result?.then === "function") {
+			// Inspectors must be synchronous. Discard a late rejection here so
+			// provider details cannot reach the host's unhandled rejection logger.
+			void Promise.resolve(result).catch(() => {});
+			throw unavailable();
+		}
 		if (result?.transport !== transport || !Array.isArray(result.services) || result.services.length > 8)
 			throw unavailable();
 		const allowed = new Set([id, "ai-gateway", "ai-search", "markdown", "catalog", "schema"]);

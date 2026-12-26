@@ -54,6 +54,18 @@ function compatible(data, tuning) {
 	return !tuningProblem(profile, tuning);
 }
 
+function unavailableModel(row, status = "unavailable") {
+	return {
+		id: row.name,
+		label: row.name,
+		status,
+		structuredOutput: "none",
+		tuning: {},
+		executionProfile: {},
+		...(row.retiresAt !== undefined && { retiresAt: row.retiresAt }),
+	};
+}
+
 function modelInfo(row, info, tuning) {
 	const { capabilities: cap } = info ?? {};
 	if (!cap) return null;
@@ -113,14 +125,7 @@ export async function listWorkersModels(ai, tuning, signal, preferred = []) {
 	const candidates = [];
 	for (const row of eligible) {
 		if (row.support === "retired" || row.support === "unsupported") {
-			models.push({
-				id: row.name,
-				label: row.name,
-				status: row.support === "retired" ? "retired" : "unavailable",
-				structuredOutput: "none",
-				tuning: {},
-				executionProfile: {},
-			});
+			models.push(unavailableModel(row, row.support === "retired" ? "retired" : "unavailable"));
 			continue;
 		}
 		// Bound metadata fan-out. Always re-check the candidate and active model first.
@@ -138,31 +143,17 @@ export async function listWorkersModels(ai, tuning, signal, preferred = []) {
 				try {
 					schema = await ai.schema(row.name);
 				} catch (error) {
-					if (error?.code === "MODEL_RETIRED")
-						return {
-							id: row.name,
-							label: row.name,
-							status: "retired",
-							structuredOutput: "none",
-							tuning: {},
-							executionProfile: {},
-						};
+					if (error?.code === "MODEL_RETIRED") return unavailableModel(row, "retired");
 				}
 				if (!schema) {
 					partial = true;
-					return null;
+					// A schedule supplied by model search remains authoritative
+					// even when capability discovery fails. Suspend this choice.
+					return row.retiresAt === undefined ? null : unavailableModel(row);
 				}
 				const info = fromSchema(schema, metadata.get(row.name), fallbackProfile(row.name, true).capabilities);
 				const current = modelInfo(row, info, tuning);
-				if (!current)
-					return {
-						id: row.name,
-						label: row.name,
-						status: "unavailable",
-						structuredOutput: "none",
-						tuning: {},
-						executionProfile: {},
-					};
+				if (!current) return unavailableModel(row);
 				if (current.retiresAt !== undefined && Date.now() >= current.retiresAt) current.status = "retired";
 				return current;
 			}),

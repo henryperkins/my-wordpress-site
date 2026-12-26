@@ -201,9 +201,8 @@ async function inspect(ai, model) {
 	}
 }
 
-async function inspectUnlisted(ai, name, catalog) {
+async function inspectUnlisted(ai, name, cache) {
 	if (typeof ai?.schema !== "function") return null;
-	const cache = scope(typeof catalog === "function" ? catalog : ai, ai).profiles;
 	const now = Date.now();
 	if (cache) {
 		const cached = cache.get(name);
@@ -256,14 +255,21 @@ export async function requestProfile(ai, options) {
 		return options.profile;
 	}
 	const identity = connection(ai);
-	const listing = ai?.models && options.catalog ? await options.catalog(ai) : null;
+	// Capture the owner before yielding. A late unlisted lookup belongs to
+	// this call, even if another connection has taken over the catalog.
+	const state = typeof ai?.schema === "function"
+		? scope(typeof options.catalog === "function" ? options.catalog : ai, ai)
+		: null;
+	const pending = ai?.models && options.catalog ? options.catalog(ai) : null;
+	const sequence = state?.sequence;
+	const listing = await pending;
 	const row = listing?.models.find((model) => model.name === options.model);
 	if (row) {
 		if (!["supported", "test"].includes(row.support))
 			throw new AbilityError("Choose a current Workers AI text model.");
 		return ownProfile(ai, identity, validateProfile(await inspect(ai, row), options.parameters));
 	}
-	const direct = await inspectUnlisted(ai, options.model, options.catalog);
+	const direct = await inspectUnlisted(ai, options.model, state?.sequence === sequence ? state?.profiles : null);
 	if (direct) return ownProfile(ai, identity, validateProfile(direct, options.parameters));
 	return validateProfile(fallbackProfile(options.model, typeof ai?.schema === "function"), options.parameters);
 }

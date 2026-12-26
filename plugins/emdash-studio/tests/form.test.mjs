@@ -48,3 +48,46 @@ test("arrays and unsupported layouts stay editable as JSON with indexed error pa
 	assert.equal(validateDraft(nested, { items: "bad" }).path, "items");
 	assert.equal(validateDraft(nested, null).path, "input");
 });
+
+test("nullable wire types keep local type checking, bounds and the precise nested path", () => {
+	const shape = z.strictObject({
+		rows: z.array(
+			z.strictObject({
+				enabled: z.boolean().nullable(),
+				count: z.int().min(0).nullable(),
+				more: z.strictObject({ note: z.string().min(3) }).nullable(),
+			}),
+		),
+	});
+	const schema = z.toJSONSchema(shape, { target: "draft-7", io: "input" });
+	const good = { enabled: null, count: null, more: null };
+	for (const [value, badPath] of [
+		[good, null],
+		[{ enabled: false, count: 0, more: { note: "abc" } }, null],
+		[{ ...good, enabled: "false" }, "rows[1].enabled"],
+		[{ ...good, enabled: 0 }, "rows[1].enabled"],
+		[{ ...good, count: -1 }, "rows[1].count"],
+		[{ ...good, more: { note: "" } }, "rows[1].more.note"],
+		[{ ...good, more: { note: "abc", extra: true } }, "rows[1].more.extra"],
+	]) {
+		const input = { rows: [good, value] };
+		const problem = validateDraft(schema, input);
+		assert.equal(problem?.path ?? null, badPath);
+		assert.equal(!problem, shape.safeParse(input).success);
+	}
+});
+
+test("synthetic API payloads satisfy the writing extension and bounded scalar lengths", async () => {
+	const { faq } = await import("../examples/writing-tools/studio.mjs");
+	for (const shape of [
+		faq.input,
+		z.strictObject({ code: z.string().length(2) }),
+		z.strictObject({ note: z.string().min(30).max(31), tag: z.string().max(0) }),
+	]) {
+		const schema = z.toJSONSchema(shape, { target: "draft-7", io: "input" });
+		const example = sample(schema);
+		assert.equal(shape.safeParse(example).success, true);
+		assert.equal(validateDraft(schema, example), null);
+	}
+	assert.doesNotMatch(JSON.stringify(sample(z.toJSONSchema(faq.input))), /museum|noon|dollars/i);
+});

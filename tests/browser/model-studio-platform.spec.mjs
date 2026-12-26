@@ -204,6 +204,28 @@ test("local setup, draft recovery, fixed mock and a separately approved live ope
 	expect(issues).toEqual([]);
 });
 
+test("the FAQ API example uses a valid synthetic body and never copies a private draft", async ({ page }) => {
+	const { calls, issues } = await mount(
+		page,
+		admin,
+		location + "?studioView=playground&ability=writing%2Fgenerate-faq",
+		[faq],
+	);
+	await page.getByText("API example", { exact: true }).click();
+	const pre = page.locator("details").filter({ hasText: "Copy API example" }).locator("pre");
+	const payload = await pre.textContent();
+	expect(payload).toContain("POST /_emdash/api/plugins/model-studio/abilities/writing/generate-faq/run");
+	expect(payload).not.toMatch(/museum|noon/);
+	expect(faq.input.safeParse(JSON.parse(payload.split("\n\n")[1])).success).toBe(true);
+	await page.getByLabel("Run mode").selectOption("live");
+	await page
+		.getByRole("textbox", { name: "Content", exact: true })
+		.fill("Private content for a reviewed example.");
+	await expect(pre).toHaveText(payload, { useInnerText: false });
+	expect(calls).toEqual([]);
+	expect(issues).toEqual([]);
+});
+
 test("narrow dark layout and Editor access preserve the local path", async ({ page }) => {
 	await page.setViewportSize({ width: 375, height: 812 });
 	await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
@@ -342,7 +364,13 @@ test("a deep-linked nested JSON ability validates offline and keeps server failu
 		label: "Inspect",
 		input: z.strictObject({
 			html: z.string().regex(/^<article>/),
-			items: z.array(z.strictObject({ rank: z.number().int().default(0), active: z.boolean().default(false) })),
+			items: z.array(
+				z.strictObject({
+					rank: z.number().int().default(0),
+					active: z.boolean().default(false),
+					flag: z.boolean().nullable().optional(),
+				}),
+			),
 		}),
 		output: z.strictObject({ checked: z.boolean() }),
 		playground: { enabled: true },
@@ -371,7 +399,10 @@ test("a deep-linked nested JSON ability validates offline and keeps server failu
 	await validate();
 	await expect(page.getByRole("alert")).toContainText("items[1].rank");
 	await expect(field).toBeFocused();
-	await write("Plain text");
+	await write("<article>Noon", [{ flag: null }, { flag: "yes" }]);
+	await validate();
+	await expect(page.getByRole("alert")).toContainText("items[1].flag");
+	await write("Plain text", [{ flag: null }, { flag: false }]);
 	await validate();
 	await expect(page.getByText(/Local checks passed/)).toBeVisible();
 	expect(paths.length).toBe(before);
