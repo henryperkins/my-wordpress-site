@@ -59,7 +59,7 @@ export async function bounded(parent, ms, work) {
 	}
 }
 
-async function permit(services, args, signal) {
+export async function permit(services, args, signal) {
 	if (!services.quota) return;
 	let result;
 	try {
@@ -145,6 +145,18 @@ export async function dispatchApproved(ctx, services, state, args, operation, se
 	});
 }
 
+export function approvedModelRequest(ability, model, input) {
+	return {
+		model: model.id,
+		tuning: model.tuning,
+		executionProfile: model.executionProfile,
+		retiresAt: model.retiresAt,
+		instructions: ability.instructions,
+		input,
+		schema: ability.info.output_schema,
+	};
+}
+
 export async function dispatchModel(ctx, services, state, args) {
 	const { ability, input, surface } = args;
 	const { model } = state;
@@ -156,15 +168,7 @@ export async function dispatchModel(ctx, services, state, args) {
 			throw retired();
 		}
 		if (provider !== services.provider) throw changed();
-		const request = {
-			model: model.id,
-			tuning: model.tuning,
-			executionProfile: model.executionProfile,
-			retiresAt: model.retiresAt,
-			instructions: ability.instructions,
-			input,
-			schema: ability.info.output_schema,
-		};
+		const request = approvedModelRequest(ability, model, input);
 		let response;
 		try {
 			response = await provider.generateObject({

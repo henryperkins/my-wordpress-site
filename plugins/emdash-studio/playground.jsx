@@ -61,7 +61,7 @@ function Field({ schema, value, path, label, update, issue }) {
 	);
 }
 
-function Fields({ schema, value, update, issue, prefix = "" }) {
+export function Fields({ schema, value, update, issue, prefix = "" }) {
 	return Object.entries(schema.properties ?? {}).map(([key, type]) => {
 		const path = prefix ? prefix + "." + key : key;
 		const required = schema.required?.includes(key);

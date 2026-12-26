@@ -36,11 +36,29 @@
     "./admin": {
       "types": "./admin.d.mts",
       "default": "./admin.jsx"
+    },
+    "./workflows": {
+      "types": "./workflows.d.mts",
+      "default": "./workflows.mjs"
+    },
+    "./workflows/testing": {
+      "types": "./workflow-testing.d.mts",
+      "default": "./workflow-testing.mjs"
+    },
+    "./workflows/client": {
+      "types": "./workflow-client.d.mts",
+      "default": "./workflow-client.mjs"
+    },
+    "./migrations/0001_studio_runs.sql": "./migrations/0001_studio_runs.sql",
+    "./cloudflare/workflows": {
+      "types": "./cloudflare-workflows.d.mts",
+      "default": "./cloudflare-workflows.mjs"
     }
   },
   "files": [
     "*.mjs",
     "PLATFORM.md",
+    "WORKFLOWS.md",
     "index.d.mts",
     "admin.d.mts",
     "sdk.d.mts",
@@ -65,7 +83,17 @@
     "editor.jsx",
     "site-intelligence-core.mjs",
     "site-intelligence.mjs",
-    "site-intelligence.jsx"
+    "site-intelligence.jsx",
+    "workflows.d.mts",
+    "workflow-testing.d.mts",
+    "workflow-client.d.mts",
+    "migrations/0001_studio_runs.sql",
+    "cloudflare-workflows.d.mts",
+    "workflow-playground.jsx",
+    "workflow-review.jsx",
+    "workflow-runs.jsx",
+    "workflow-connection.jsx",
+    "workflow-timeline.jsx"
   ],
   "dependencies": {
     "@emdash-cms/auth": "^1.6.0",

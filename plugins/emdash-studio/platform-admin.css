@@ -369,3 +369,161 @@
 		padding: 5px;
 	}
 }
+
+/* Ordered workflow steps stay readable in the embedded and standalone shells. */
+.ms-platform .wf-editor {
+	padding: 0;
+	border: 0;
+	min-inline-size: 0;
+}
+.ms-platform .wf-divider {
+	border-top: 1px solid var(--sp-line);
+}
+.ms-platform .wf-page aside {
+	padding-block-start: 4px;
+}
+.ms-platform .wf-page .sp-group button {
+	align-items: flex-start;
+	padding: 11px;
+}
+.ms-platform .wf-page .sp-group button span {
+	gap: 2px;
+}
+.ms-platform .wf-page .sp-group button svg {
+	margin-block-start: 2px;
+}
+.ms-platform .wf-timeline ol {
+	list-style: none;
+	padding: 0;
+	position: relative;
+}
+.ms-platform .wf-timeline li {
+	position: relative;
+	padding-block: 4px;
+}
+.ms-platform .wf-timeline li:not(:last-child)::before {
+	content: "";
+	position: absolute;
+	inset: 35px auto -19px 14px;
+	border-inline-start: 1px solid var(--sp-line);
+	pointer-events: none;
+}
+.ms-platform .wf-timeline li > details > summary {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	list-style: none;
+	padding-block: 8px;
+	font-size: 0.88rem;
+}
+.ms-platform .wf-timeline li > details > summary::-webkit-details-marker {
+	display: none;
+}
+.ms-platform .wf-marker {
+	flex: none;
+	width: 29px;
+	height: 29px;
+	border-radius: 50%;
+	color: var(--sp-subtle);
+	background: var(--sp-base);
+	border: 1px solid var(--sp-line);
+	display: grid;
+	place-items: center;
+	font-variant-numeric: tabular-nums;
+	font-size: 0.82rem;
+	z-index: 1;
+}
+.ms-platform .wf-marker svg {
+	width: 16px;
+	height: 16px;
+}
+.ms-platform [data-state="passed"] .wf-marker {
+	background: var(--sp-ink);
+	border-color: transparent;
+	color: var(--sp-base);
+}
+.ms-platform [data-state="fixture"] .wf-marker {
+	background: var(--sp-tint);
+	color: var(--sp-link);
+}
+.ms-platform :is([data-state="failed"], [data-state="outcome_unknown"]) .wf-marker {
+	color: var(--sp-error);
+	border-color: currentColor;
+}
+.ms-platform :is(.wf-info, .wf-status) {
+	display: grid;
+	gap: 2px;
+}
+.ms-platform .wf-info {
+	flex: 1;
+}
+.ms-platform .wf-status {
+	font-size: 0.8rem;
+	text-align: end;
+	max-width: 32%;
+	font-variant-numeric: tabular-nums;
+}
+.ms-platform :is(.wf-info, .wf-status) small {
+	font-size: 0.78rem;
+	font-weight: 400;
+}
+.ms-platform .wf-toggle {
+	width: 14px;
+	height: 14px;
+	flex: none;
+}
+.ms-platform details[open] > summary > .wf-toggle {
+	transform: rotate(90deg);
+}
+.ms-platform .wf-step-body {
+	margin-inline-start: 39px;
+	padding-block: 4px 10px;
+}
+.ms-platform .wf-result {
+	background: var(--sp-tint);
+	border-radius: 8px;
+	padding: 14px;
+	gap: 8px;
+}
+.ms-platform .wf-result pre {
+	background: var(--sp-base);
+}
+.ms-platform .wf-usage table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 0.8rem;
+	font-variant-numeric: tabular-nums;
+}
+.ms-platform .wf-usage caption {
+	text-align: start;
+	font-weight: 600;
+}
+.ms-platform .wf-usage :is(th, td) {
+	padding: 8px 3px;
+	text-align: end;
+	border-bottom: 1px solid var(--sp-line);
+}
+.ms-platform .wf-usage th:first-child {
+	text-align: start;
+}
+.ms-platform .wf-page dd {
+	margin: 0;
+}
+@container (max-width:475px) {
+	.ms-platform .wf-page .sp-properties {
+		grid-template-columns: 1fr;
+		gap: 3px;
+	}
+	.ms-platform .wf-page .sp-properties dd {
+		margin-block-end: 8px;
+	}
+	.ms-platform .wf-timeline li > details > summary {
+		gap: 7px;
+	}
+	.ms-platform .wf-step-body {
+		margin-inline-start: 24px;
+	}
+	.ms-platform .wf-page .sp-choice button {
+		padding-inline: 6px;
+	}
+}

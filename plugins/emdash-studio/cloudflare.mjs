@@ -1,3 +1,4 @@
+import { registerDirect } from "./worker-target.mjs";
 import { publicSchema } from "./ai-binding.mjs";
 import { tuning as controls } from "./ai-preferences.mjs";
 import { buildBody, listWorkersModels } from "./workers-profile.mjs";
@@ -36,7 +37,12 @@ export function createWorkersAI(options) {
 		...tuning,
 		gatewayRequired: usesGateway,
 		...(usesGateway &&
-			validGateway && { gatewayId: id, skipCache: true, collectLog: false, ...(environment && { environment }) }),
+			validGateway && {
+				gatewayId: id,
+				skipCache: true,
+				collectLog: false,
+				...(environment && { environment }),
+			}),
 	});
 	function getBinding() {
 		return useBinding ? resolve(binding) : null;
@@ -49,7 +55,8 @@ export function createWorkersAI(options) {
 		const services = [];
 		try {
 			const ai = getBinding();
-			if (conflict || !parsed.success) services.push(finding("workers-ai", "incomplete", "configuration-invalid"));
+			if (conflict || !parsed.success)
+				services.push(finding("workers-ai", "incomplete", "configuration-invalid"));
 			else if (useBinding) {
 				services.push(
 					!ai
@@ -77,7 +84,9 @@ export function createWorkersAI(options) {
 		}
 		if (usesGateway)
 			services.push(
-				validGateway ? finding("ai-gateway", "detected") : finding("ai-gateway", "incomplete", "gateway-invalid"),
+				validGateway
+					? finding("ai-gateway", "detected")
+					: finding("ai-gateway", "incomplete", "gateway-invalid"),
 			);
 		if (aiSearch !== undefined) {
 			try {
@@ -102,7 +111,11 @@ export function createWorkersAI(options) {
 		name: "Workers AI",
 		configRevision,
 		processingNotice,
-		destinationId: useBinding ? options.destinationId : restReady ? "account/" + accountId : "rest-unconfigured",
+		destinationId: useBinding
+			? options.destinationId
+			: restReady
+				? "account/" + accountId
+				: "rest-unconfigured",
 		transport,
 		adapterVersion: "1",
 		effectiveOptions: effect,
@@ -165,5 +178,6 @@ export function createWorkersAI(options) {
 			return parseGeneration(result);
 		},
 	});
+	if (useBinding && !usesGateway) registerDirect(provider, resolveConnection);
 	return { provider, inspectConnection };
 }

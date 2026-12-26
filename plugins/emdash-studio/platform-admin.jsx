@@ -1,6 +1,8 @@
 import * as React from "react";
-import { Code, GearSix, ListBullets, Plugs } from "@phosphor-icons/react";
+import { Code, GearSix, ListBullets, Plugs, TreeStructure } from "@phosphor-icons/react";
 import { studioRequest } from "./studio-request.mjs";
+import { WorkflowConnection } from "./workflow-connection.jsx";
+import { WorkflowPlayground } from "./workflow-playground.jsx";
 import { ConnectionPanel } from "./connection-panel.jsx";
 import { Playground, Schema } from "./playground.jsx";
 import { Failure, Waiting } from "./studio-ui.jsx";
@@ -37,7 +39,8 @@ function linkTo(name, view) {
 function Dashboard({ access, items, embedded, first, refresh }) {
 	const [{ selected, view: linked }] = React.useState(readLocation);
 	const list = items.filter((item) => item.playground);
-	const fallback = list.find((item) => item.kind === "local" && access.allowed.includes(item.name)) ?? list[0];
+	const fallback =
+		list.find((item) => item.kind === "local" && access.allowed.includes(item.name)) ?? list[0];
 	const [name, setName] = React.useState(list.find((item) => item.name === selected)?.name ?? fallback?.name);
 	const current = list.find((item) => item.name === name) ?? fallback;
 	const tabs = [
@@ -45,6 +48,7 @@ function Dashboard({ access, items, embedded, first, refresh }) {
 		["Abilities", ListBullets],
 		...(access.canManage
 			? [
+					["Workflows", TreeStructure],
 					["Connections", Plugs],
 					["Settings", GearSix],
 				]
@@ -107,7 +111,10 @@ function Dashboard({ access, items, embedded, first, refresh }) {
 					</button>
 				))}
 			</nav>
-			{setup ? (
+			{view === "Connections" && <WorkflowConnection onOpen={() => open("Workflows")} />}
+			{view === "Workflows" ? (
+				<WorkflowPlayground connections={() => open("Connections")} />
+			) : setup ? (
 				checking ? (
 					<Waiting label="Checking local configuration" />
 				) : (
@@ -192,7 +199,10 @@ export function PlatformAdmin({ embedded = false } = {}) {
 			}
 		}
 		setError(null);
-		Promise.all([studioRequest("playground", undefined, signal), studioRequest("abilities", undefined, signal)])
+		Promise.all([
+			studioRequest("playground", undefined, signal),
+			studioRequest("abilities", undefined, signal),
+		])
 			.then(([access, all]) => {
 				if (!signal.aborted) setData({ access, items: all.filter((item) => item.extension) });
 			})
@@ -200,6 +210,7 @@ export function PlatformAdmin({ embedded = false } = {}) {
 		// Replacing the keyed subtree destroys every review and in-memory draft.
 		let check = 0;
 		function onFocus() {
+			if (signal.aborted) return;
 			const id = ++check;
 			studioRequest("playground", undefined, signal)
 				.then((next) => {
@@ -212,13 +223,28 @@ export function PlatformAdmin({ embedded = false } = {}) {
 		}
 		function onAccessLost() {
 			fail(new Error("Access changed. Sign in again or ask an administrator to check access."));
+			controller.abort();
 		}
+		// A page in the browser's back/forward cache can outlive its session.
+		// Drop the keyed subtree on navigation. Only a fresh bootstrap may restore it.
+		function onPageHide() {
+			controller.abort();
+			setData(null);
+			setError(null);
+		}
+		function onPageShow(event) {
+			if (event.persisted) reload();
+		}
+		window.addEventListener("pagehide", onPageHide);
+		window.addEventListener("pageshow", onPageShow);
 		window.addEventListener("model-studio:access-lost", onAccessLost);
 		window.addEventListener("focus", onFocus);
 		return () => {
 			controller.abort();
 			window.removeEventListener("model-studio:access-lost", onAccessLost);
 			window.removeEventListener("focus", onFocus);
+			window.removeEventListener("pagehide", onPageHide);
+			window.removeEventListener("pageshow", onPageShow);
 		};
 	}, [generation]);
 	return (
