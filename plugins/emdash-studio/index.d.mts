@@ -266,6 +266,7 @@ export interface StudioSiteIntelligence {
 export function createPlugin(
 	options?: StudioOptions,
 	services?: {
+		sdk?: import("./platform.mjs").StudioServices;
 		assistant?: StudioAssistant;
 		siteIntelligence?: StudioSiteIntelligence;
 		getAI?(): Awaitable<

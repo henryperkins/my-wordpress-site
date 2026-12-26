@@ -1,3 +1,4 @@
+import { bindingOrigin } from "./ai-binding.mjs";
 import { catalogReasoning, fromCatalog, fromSchema } from "./ai-capabilities.mjs";
 import { tuningProblem } from "./ai-options.mjs";
 import { modelName } from "./ai-preferences.mjs";
@@ -72,6 +73,7 @@ function normalize(item, canInspect) {
 		requiresPaidAccess: flag("require_workers_paid"),
 		price: priceText(rawProperty("price")) || priceText(rawProperty("pricing")) || priceText(item.price),
 		sunset: Number.isFinite(retirement) ? sunset : "",
+		...(Number.isFinite(retirement) ? { retiresAt: retirement } : {}),
 		contextWindow: Number.isSafeInteger(contextWindow) && contextWindow > 0 ? contextWindow : undefined,
 		vision: flag("vision"),
 		tools: flag("function_calling"),
@@ -81,15 +83,65 @@ function normalize(item, canInspect) {
 	return row;
 }
 
+// An opaque token distinguishes two physical bindings even with identical host
+// settings. Cache keys never retain a live binding or a credential.
+const tokens = new WeakMap();
+const owners = new WeakMap();
+const caches = new WeakMap();
+const lifetime = 3600000;
+function connection(ai) {
+	const origin = bindingOrigin(ai);
+	if (!origin) return null;
+	if (!tokens.has(origin)) tokens.set(origin, {});
+	const { source, transport, destinationId, adapterVersion, configRevision, effectiveOptions } = origin;
+	return {
+		token: tokens.get(origin),
+		key: JSON.stringify([source, transport, destinationId, adapterVersion, configRevision, effectiveOptions]),
+	};
+}
+
+function matches(a, b) {
+	return a?.token === b?.token && a?.key === b?.key;
+}
+
+function scope(key, ai) {
+	const identity = connection(ai);
+	let state = caches.get(key);
+	if (!state || !matches(state.identity, identity)) {
+		state = { identity, profiles: new Map(), sequence: 0 };
+		caches.set(key, state);
+	}
+	return state;
+}
+
+function ownProfile(ai, identity, profile) {
+	if (!matches(connection(ai), identity))
+		throw new AbilityError("The Workers AI connection changed. Request a fresh profile.", 409);
+	owners.set(profile, identity);
+	return profile;
+}
+
+export function assertCurrent(profile) {
+	if (profile?.retiresAt != null && Date.now() >= profile.retiresAt)
+		throw new AbilityError("This model has retired. Choose a current Workers AI text model.", 410);
+}
+
+function currentListing(listing) {
+	for (const row of listing.models) {
+		if (row.retiresAt != null && row.retiresAt <= Date.now()) row.support = "retired";
+	}
+	return listing;
+}
+
 export function catalogService() {
-	// Per-plugin, per-isolate cache. No user credentials or raw provider objects.
-	let cached;
 	return async function catalog(ai, refresh = false) {
 		const source = ai?.source === "rest" ? "rest" : "binding";
-		const previous = cached?.source === source ? cached : null;
-		if (!refresh && ai?.models && previous && !previous.stale && Date.now() - previous.updated < 3600000)
-			return previous;
-		if (refresh) profileCaches.delete(catalog);
+		const state = scope(catalog, ai);
+		const previous = state.listing;
+		if (!refresh && ai?.models && previous && !previous.stale && Date.now() - previous.updated < lifetime)
+			return currentListing(previous);
+		const sequence = ++state.sequence;
+		if (refresh) state.profiles = new Map();
 		const byName = new Map();
 		let issue = null;
 		if (!ai?.models) issue = "offline";
@@ -115,39 +167,24 @@ export function catalogService() {
 			}
 		}
 		if (!byName.size && !issue) issue = "empty";
-		if (issue && previous) {
-			cached = { ...previous, issue, stale: true };
-			return cached;
-		}
-		const result = {
+		const result = issue && previous ? { ...previous, issue, stale: true } : {
 			source,
 			models: [...byName.values()],
 			updated: byName.size ? Date.now() : null,
 			issue,
 			stale: false,
 		};
-		if (!issue) {
-			cached = result;
-			profileCaches.delete(catalog);
+		owners.set(result, state.identity);
+		// A superseded operation can finish for its own caller only.
+		if (sequence === state.sequence && (!issue || previous)) {
+			state.listing = result;
+			if (!issue) state.profiles = new Map();
 		}
-		return result;
+		return currentListing(result);
 	};
 }
 
-// Rows belong to one catalog snapshot. Refresh and expiry replace the rows,
-// so a different binding or a new schema cannot reuse old capability data.
 const details = new WeakMap();
-const profileCaches = new WeakMap();
-
-function cacheFor(key) {
-	if (!key || (typeof key !== "object" && typeof key !== "function")) return null;
-	let cache = profileCaches.get(key);
-	if (!cache) {
-		cache = new Map();
-		profileCaches.set(key, cache);
-	}
-	return cache;
-}
 
 async function inspect(ai, model) {
 	if (!ai?.schema) return model;
@@ -164,13 +201,12 @@ async function inspect(ai, model) {
 	}
 }
 
-async function inspectUnlisted(ai, name, catalog) {
+async function inspectUnlisted(ai, name, cache) {
 	if (typeof ai?.schema !== "function") return null;
-	const cache = cacheFor(typeof catalog === "function" ? catalog : ai);
 	const now = Date.now();
 	if (cache) {
 		const cached = cache.get(name);
-		if (cached && now - cached.at < 3600000) return cached.profile;
+		if (cached && now - cached.at < lifetime) return cached.profile;
 		if (cached) cache.delete(name);
 	}
 	try {
@@ -186,12 +222,15 @@ async function inspectUnlisted(ai, name, catalog) {
 }
 
 export async function inspectModel(ai, catalog, name) {
-	if (catalog.stale || !catalog.models.length)
+	if (!matches(owners.get(catalog), connection(ai)) || catalog.stale || !catalog.models.length)
 		throw new AbilityError("Refresh the Workers AI catalog before changing models.", 503);
 	const row = catalog.models.find((m) => m.name === name);
+	assertCurrent(row);
 	if (!row || !["supported", "test"].includes(row.support))
 		throw new AbilityError("Choose a current Workers AI text model.");
-	return inspect(ai, row);
+	const profile = await inspect(ai, row);
+	assertCurrent(profile);
+	return ownProfile(ai, owners.get(catalog), profile);
 }
 
 export async function checkModel(ai, catalog, name, parameters) {
@@ -200,6 +239,7 @@ export async function checkModel(ai, catalog, name, parameters) {
 }
 
 function validateProfile(model, parameters) {
+	assertCurrent(model);
 	if (model.capabilities?.format === "unsupported")
 		throw new AbilityError("This model does not accept Studio’s text requests.");
 	const problem = tuningProblem(model, parameters);
@@ -208,15 +248,28 @@ function validateProfile(model, parameters) {
 }
 
 export async function requestProfile(ai, options) {
-	if (options.profile) return options.profile;
-	const listing = ai?.models && options.catalog ? await options.catalog(ai) : null;
+	if (options.profile) {
+		const owner = owners.get(options.profile);
+		if (owner) ownProfile(ai, owner, options.profile);
+		assertCurrent(options.profile);
+		return options.profile;
+	}
+	const identity = connection(ai);
+	// Capture the owner before yielding. A late unlisted lookup belongs to
+	// this call, even if another connection has taken over the catalog.
+	const state = typeof ai?.schema === "function"
+		? scope(typeof options.catalog === "function" ? options.catalog : ai, ai)
+		: null;
+	const pending = ai?.models && options.catalog ? options.catalog(ai) : null;
+	const sequence = state?.sequence;
+	const listing = await pending;
 	const row = listing?.models.find((model) => model.name === options.model);
 	if (row) {
 		if (!["supported", "test"].includes(row.support))
 			throw new AbilityError("Choose a current Workers AI text model.");
-		return validateProfile(await inspect(ai, row), options.parameters);
+		return ownProfile(ai, identity, validateProfile(await inspect(ai, row), options.parameters));
 	}
-	const direct = await inspectUnlisted(ai, options.model, options.catalog);
-	if (direct) return validateProfile(direct, options.parameters);
+	const direct = await inspectUnlisted(ai, options.model, state?.sequence === sequence ? state?.profiles : null);
+	if (direct) return ownProfile(ai, identity, validateProfile(direct, options.parameters));
 	return validateProfile(fallbackProfile(options.model, typeof ai?.schema === "function"), options.parameters);
 }

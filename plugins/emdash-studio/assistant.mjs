@@ -114,6 +114,7 @@ export async function chooseView(getAI, options, tool, question, previousView) {
 				},
 				profile,
 			),
+			profile,
 		);
 		const issue = completionIssue(result);
 		if (issue) throw completionFailure(issue, parameters, profile);

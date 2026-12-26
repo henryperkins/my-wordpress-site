@@ -1,4 +1,4 @@
-import { requestProfile } from "./ai-catalog.mjs";
+import { assertCurrent, requestProfile } from "./ai-catalog.mjs";
 import { AbilityError } from "./registry.mjs";
 import { tokenLimit } from "./ai-options.mjs";
 import {
@@ -156,12 +156,15 @@ export function completionFailure(issue, parameters, profile) {
 	return new AbilityError("The model returned an incomplete answer. Try again or choose a different model.", 502);
 }
 
-export async function runModel(ai, model, input) {
+export async function runModel(ai, model, input, profile) {
 	const controller = new AbortController();
 	let timer;
 	try {
 		return await Promise.race([
-			Promise.resolve().then(() => ai.run(model, input, { signal: controller.signal })),
+			Promise.resolve().then(() => {
+				assertCurrent(profile);
+				return ai.run(model, input, { signal: controller.signal });
+			}),
 			new Promise((_, reject) => {
 				timer = setTimeout(() => {
 					controller.abort();
@@ -198,7 +201,7 @@ export async function generate(ai, options, kind, prompt) {
 	};
 	let result;
 	try {
-		result = await runModel(ai, options.model, structuredInput(options.model, kind, request, profile));
+		result = await runModel(ai, options.model, structuredInput(options.model, kind, request, profile), profile);
 	} catch (error) {
 		if (error instanceof AbilityError) throw error;
 		if (error?.name === "TimeoutError" || error?.name === "AbortError")

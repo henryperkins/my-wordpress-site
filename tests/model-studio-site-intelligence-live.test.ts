@@ -4,6 +4,7 @@ import { hashPrefixedToken } from "@emdash-cms/auth";
 import { POST } from "emdash/internal/routes/api/mcp";
 import { createPlugin } from "../plugins/emdash-studio/index.mjs";
 import { createLakefrontSiteIntelligence } from "../src/lib/model-studio-site-intelligence.ts";
+import { buildConsistencyCheck } from "../plugins/emdash-studio/site-intelligence-consistency.mjs";
 import { answerSiteQuestion } from "../plugins/emdash-studio/site-intelligence.mjs";
 import {
 	verifySiteReadToken,
@@ -365,6 +366,12 @@ test("Lakefront example exposes link and consistency reviews without connecting 
 	assert.equal(consistencyExample.reference.label, "Lakefront Digital owner-approved reference");
 	assert.equal(consistencyExample.entries.length, 10);
 	assert.equal(consistencyExample.reference.rules[0].detect, undefined);
+	const sample = await buildConsistencyCheck(consistencyExample);
+	assert.deepEqual(sample.findings.map((finding: { term: string }) => finding.term), []);
+	const changed = structuredClone(consistencyExample);
+	changed.entries[0].passages = [{ location: "Lead", text: "The first consultation takes 45 minutes." }];
+	const drift = await buildConsistencyCheck(changed);
+	assert.deepEqual(drift.findings.map((finding: { term: string }) => finding.term), ["45 minutes"]);
 	await assert.rejects(
 		plugin.routes["site-intelligence/consistency/check"].handler({
 			user,

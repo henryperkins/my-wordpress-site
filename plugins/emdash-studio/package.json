@@ -1,10 +1,34 @@
 {
   "name": "emdash-studio",
   "version": "0.1.0",
-  "description": "Review post drafts, page search text and design tokens in EmDash",
+  "description": "Build, test and share AI capabilities with an EmDash SDK and Playground",
   "type": "module",
   "types": "./index.d.mts",
   "exports": {
+    "./cloudflare": {
+      "types": "./cloudflare.d.mts",
+      "default": "./cloudflare.mjs"
+    },
+    "./platform/admin": {
+      "types": "./platform-admin.d.mts",
+      "default": "./platform-admin.jsx"
+    },
+    "./client": {
+      "types": "./client.d.mts",
+      "default": "./client.mjs"
+    },
+    "./platform": {
+      "types": "./platform.d.mts",
+      "default": "./platform.mjs"
+    },
+    "./testing": {
+      "types": "./testing.d.mts",
+      "default": "./testing.mjs"
+    },
+    "./sdk": {
+      "types": "./sdk.d.mts",
+      "default": "./sdk.mjs"
+    },
     ".": {
       "types": "./index.d.mts",
       "default": "./index.mjs"
@@ -16,8 +40,16 @@
   },
   "files": [
     "*.mjs",
+    "PLATFORM.md",
     "index.d.mts",
     "admin.d.mts",
+    "sdk.d.mts",
+    "testing.d.mts",
+    "cloudflare.d.mts",
+    "platform-admin.d.mts",
+    "platform-admin.jsx",
+    "client.d.mts",
+    "platform.d.mts",
     "admin.jsx",
     "assistant.jsx",
     "brief-review.jsx",
@@ -25,7 +57,11 @@
     "media-results.jsx",
     "settings.jsx",
     "admin.css",
-    "tests",
+    "platform-admin.css",
+    "studio-ui.jsx",
+    "connection-panel.jsx",
+    "playground.jsx",
+    "site-intelligence-reviews.jsx",
     "editor.jsx",
     "site-intelligence-core.mjs",
     "site-intelligence.mjs",

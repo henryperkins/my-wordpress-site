@@ -1,0 +1,25 @@
+{
+  "name": "@example/faq-plugin",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": {
+      "types": "./index.d.mts",
+      "default": "./index.mjs"
+    },
+    "./admin": "./admin.tsx"
+  },
+  "files": [
+    "index.mjs",
+    "index.d.mts",
+    "admin.tsx",
+    "admin.css"
+  ],
+  "peerDependencies": {
+    "emdash": "^1.8.0",
+    "emdash-studio": "0.1.0",
+    "@example/writing-tools": "1.0.0",
+    "react": ">=18"
+  }
+}

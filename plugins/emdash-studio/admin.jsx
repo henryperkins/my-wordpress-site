@@ -53,6 +53,7 @@ const tabs = {
 	site: ["Site intelligence", MagnifyingGlass],
 	abilities: ["Abilities", Plugs],
 };
+const PlatformAdmin = React.lazy(() => import("./platform-admin.jsx").then(({ PlatformAdmin }) => ({ default: PlatformAdmin })));
 const blank = { title: "", excerpt: "", body: "" };
 
 async function run(name, input = {}) {
@@ -515,6 +516,7 @@ function Studio() {
 	const [error, setError] = useState("");
 	const [message, setMessage] = useState("");
 	const [saved, setSaved] = useState(null);
+	const visibleTabs = target?.sdk ? { ...tabs, playground: ["Playground", MagicWand] } : tabs;
 	const isPost = tab === "post";
 	const postFields = { title: "Title", ...(target?.excerptField && { excerpt: "Excerpt" }), body: "Body" };
 	const current = site?.active ?? site?.base;
@@ -534,6 +536,7 @@ function Studio() {
 		])
 			.then(([info, list, mapping]) => {
 				setTarget(mapping);
+				if (mapping.sdk && new URLSearchParams(window.location.search).has("studioView")) setTab("playground");
 				const params = new URLSearchParams(window.location.search);
 				const value = params.get("studioPreview");
 				const pageParam = params.get("previewPage");
@@ -701,7 +704,7 @@ function Studio() {
 						});
 					else changeTab();
 				}}
-				tabs={Object.entries(aiStatus?.canManage ? { ...tabs, settings: ["Settings", GearSix] } : tabs).map(
+				tabs={Object.entries(aiStatus?.canManage ? { ...visibleTabs, settings: ["Settings", GearSix] } : visibleTabs).map(
 					([value, [title, Icon]]) => ({
 						value,
 						label: (
@@ -740,6 +743,10 @@ function Studio() {
 							setSite({ ...site, model: result.model, ready: result.ready });
 						}}
 					/>
+				) : tab === "playground" ? (
+					<React.Suspense fallback={<Loader size="sm" />}>
+						<PlatformAdmin embedded />
+					</React.Suspense>
 				) : tab === "assistant" ? (
 					<Assistant ready={site.ready} />
 				) : tab === "site" ? (

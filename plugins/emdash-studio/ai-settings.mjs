@@ -1,5 +1,6 @@
 import { hasPermission } from "@emdash-cms/auth";
 import { z } from "zod";
+import { wrapBinding } from "./ai-binding.mjs";
 import { themeSchema } from "./abilities.mjs";
 import { postSchema } from "./content.mjs";
 import { generate } from "./generate.mjs";
@@ -222,7 +223,7 @@ export function aiRoutes(config, getAI) {
 				const controller = new AbortController();
 				let failure;
 				// The timeout also cancels both the native binding and the local REST request.
-				const sample = {
+				const sample = wrapBinding(ai, {
 					async run(name, input) {
 						const options = { signal: controller.signal };
 						if (listing.source === "binding") options.returnRawResponse = true;
@@ -245,7 +246,7 @@ export function aiRoutes(config, getAI) {
 						if (issue) failure = sampleFailure(issue, ctx.input, profile);
 						return result;
 					},
-				};
+				});
 				let timer;
 				let timedOut = false;
 				try {

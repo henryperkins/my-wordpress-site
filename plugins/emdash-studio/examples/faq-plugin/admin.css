@@ -1,0 +1,55 @@
+.writing-faq {
+	max-width: 46rem;
+	overflow-wrap: anywhere;
+	font-size: 0.93rem;
+	line-height: 1.55;
+}
+.writing-faq,
+.faq-composer,
+.faq-composer section,
+.faq-composer label {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 14px;
+}
+.writing-faq :is(h1, h2, h3, label) {
+	margin: 0;
+	font-weight: 600;
+}
+.writing-faq h1 {
+	font-size: 1.5rem;
+}
+.writing-faq h2 {
+	font-size: 1.25rem;
+}
+.writing-faq :is(button, textarea, section, pre) {
+	border: 1px solid var(--color-kumo-line, #89939f);
+	border-radius: 7px;
+	background: var(--color-kumo-base, Canvas);
+	color: inherit;
+	padding: 10px;
+}
+.writing-faq :is(pre, textarea) {
+	width: 100%;
+	max-height: 24rem;
+	overflow: auto;
+	white-space: pre-wrap;
+	resize: vertical;
+	font-weight: 400;
+}
+.writing-faq :is(button, summary) {
+	cursor: pointer;
+}
+.writing-faq button.faq-primary {
+	background: var(--text-color-kumo-default, CanvasText);
+	color: var(--color-kumo-base, Canvas);
+}
+.writing-faq .faq-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+.writing-faq :focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 3px;
+}

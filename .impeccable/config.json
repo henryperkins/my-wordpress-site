@@ -12,6 +12,15 @@
         ],
         "createdAt": "2026-10-11T02:31:59.527Z",
         "reason": "Sanctioned by owner-approved DESIGN.md (2026-09-29), Prose > Blockquotes: a 3px Current Teal rule on the left of article blockquotes (.lfw-prose blockquote); a quote rule in prose, not a card or callout accent; also recorded as a false positive in the 2026-09-29 and 2026-10-11 audits"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "sfmono-regular",
+        "files": [
+          "plugins/emdash-studio/platform-admin.css"
+        ],
+        "createdAt": "2026-12-26T13:58:24.410Z",
+        "reason": "Codex review: DESIGN.md line 475 specifies system monospace for code. SFMono-Regular is an OS fallback scoped to Model Studio code, preformatted text and the JSON editor."
       }
     ]
   }

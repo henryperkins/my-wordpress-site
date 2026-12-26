@@ -1,4 +1,5 @@
 import { definePlugin } from "emdash";
+import { installSDK } from "./sdk-routes.mjs";
 import { nativeAI } from "./ai-binding.mjs";
 import { catalogService } from "./ai-catalog.mjs";
 import { aiRoutes } from "./ai-settings.mjs";
@@ -43,7 +44,7 @@ async function workersAI() {
 // Runtime services are separate from Astro's serialized, non-secret descriptor options.
 export function createPlugin(
 	options = {},
-	{ getAI = workersAI, purge, registerAbilities, assistant, siteIntelligence } = {},
+	{ getAI = workersAI, purge, registerAbilities, assistant, siteIntelligence, sdk } = {},
 ) {
 	const themePolicy = resolveThemePolicy(options.themePolicy);
 	const resolvedBaseTheme = resolveBaseTheme(options.baseTheme, themePolicy);
@@ -63,6 +64,7 @@ export function createPlugin(
 	};
 	const registry = studioAbilities(config, { getAI, purge });
 	registerAbilities?.(registry);
+	const sdkRoutes = sdk ? installSDK(registry, sdk, config) : {};
 	const { routes, mcp } = registry.compile();
 	const { collection, titleField, excerptField, bodyField } = config;
 	return definePlugin({
@@ -76,6 +78,7 @@ export function createPlugin(
 		mcp,
 		routes: {
 			...routes,
+			...sdkRoutes,
 			...assistantRoutes(config, { assistant, getAI, siteIntelligence }),
 			...siteIntelligenceRoutes(config, { siteIntelligence }),
 			...aiRoutes(config, getAI),
@@ -83,7 +86,7 @@ export function createPlugin(
 			"post-target": {
 				methods: ["GET"],
 				permission: "plugins:read",
-				handler: async () => ({ collection, titleField, excerptField, bodyField }),
+				handler: async () => ({ collection, titleField, excerptField, bodyField, ...(sdk && { sdk: true }) }),
 			},
 		},
 		hooks: {
