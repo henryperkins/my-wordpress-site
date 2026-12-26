@@ -111,4 +111,4 @@
 
 ## Release boundary
 
-Review the branch against the specification and repeat affected checks after fixes. Keep the separate deployment gated and the SDK provisional until independent trials and public release requirements are met.
+Review the branch against the specification and repeat affected checks after fixes. Keep the SDK provisional until independent trials and public release requirements are met. Merging doesn't wait for them.

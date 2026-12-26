@@ -2,7 +2,7 @@
 
 26 December 2026 · [Release 2 design](../specs/2026-12-26-model-studio-release-2-design.md) · [Implementation plan](2026-12-26-model-studio-release-2-implementation.md) · [Workflow guide](../../../plugins/emdash-studio/WORKFLOWS.md) · [Reproduction](../../../scripts/model-studio-r2/qa/README.md)
 
-**Private test deployment only.** The Workflow SDK, Playground, independent FAQ plugin, D1 store and Cloudflare Workflows adapter ran on synthetic data. The SDK is provisional. Keep the public release and production rollout gated. No Lakefront site content, production bindings, production traffic, production approval records, branch merges or registry publishes were part of this exercise.
+**Private test deployment only.** The Workflow SDK, Playground, independent FAQ plugin, D1 store and Cloudflare Workflows adapter ran on synthetic data. The SDK is provisional. Keep the public release gated. The trials and further live qualification below apply to that release, not to merging (owner's decision, 26 December 2026). No Lakefront site content, production bindings, production traffic, production approval records, branch merges or registry publishes were part of this exercise.
 
 ## What ran
 
