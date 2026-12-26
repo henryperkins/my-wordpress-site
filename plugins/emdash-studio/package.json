@@ -87,7 +87,12 @@
     "workflow-testing.d.mts",
     "workflow-client.d.mts",
     "migrations/0001_studio_runs.sql",
-    "cloudflare-workflows.d.mts"
+    "cloudflare-workflows.d.mts",
+    "workflow-playground.jsx",
+    "workflow-review.jsx",
+    "workflow-runs.jsx",
+    "workflow-connection.jsx",
+    "workflow-timeline.jsx"
   ],
   "dependencies": {
     "@emdash-cms/auth": "^1.6.0",

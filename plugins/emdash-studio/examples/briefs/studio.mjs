@@ -19,9 +19,9 @@ export const brief = defineWorkflow({
 		{ id: "short", label: "Short passage", input: { text: "Open by appointment only." } },
 	],
 	output: z.strictObject({
-		sourceWords: z.number().int().nonnegative(),
-		faqs: faq.output.nullable(),
-		answerWords: z.number().int().nonnegative(),
+		sourceWords: z.number().int().nonnegative().meta({ title: "source words" }),
+		faqs: faq.output.nullable().meta({ title: "FAQs" }),
+		answerWords: z.number().int().nonnegative().meta({ title: "answer words" }),
 	}),
 })
 	.step("count", countWords, {
