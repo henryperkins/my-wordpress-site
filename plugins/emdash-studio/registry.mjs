@@ -23,7 +23,7 @@ export function createAbilityRegistry() {
 		categories.set(id, { slug: id, label, description });
 	}
 
-	function registerAbility(definition) {
+	function registerAbility(definition, sdkInfo) {
 		const { name, category, label, description, permission, input, output, execute, annotations } = definition;
 		if (
 			typeof name !== "string" ||
@@ -39,7 +39,7 @@ export function createAbilityRegistry() {
 			throw new Error("Invalid or duplicate ability: " + name);
 		const route = "abilities/" + name + "/run";
 		const tool = definition.mcp ? name.replace("/", "__") : null;
-		const info = {
+		const info = sdkInfo ?? {
 			name,
 			category,
 			label,

@@ -1,6 +1,10 @@
 # Model Studio for EmDash
 
-Model Studio is a native EmDash plugin for preparing blog drafts, reviewing page search text and site links, checking editorial consistency and trying changes to an existing theme. It follows the [WordPress Abilities API](https://developer.wordpress.org/apis/abilities-api/) pattern. Trusted code registers named operations, and the admin UI, authenticated HTTP clients and approved MCP tools use the same definitions.
+**Release 1 development preview.** Connect an AI provider once and use it from multiple native EmDash plugins. Start with [the platform and SDK guide](./PLATFORM.md) for the local quick start, Playground, Cloudflare setup, approval rules and independent FAQ plugin. The new entrypoints are under review. The package has not been published or qualified for live inference.
+
+## Existing full installation
+
+The full installation is a native EmDash plugin for preparing blog drafts, reviewing page search text and site links, checking editorial consistency and trying changes to an existing theme. It follows the [WordPress Abilities API](https://developer.wordpress.org/apis/abilities-api/) pattern. Trusted code registers named operations, and the admin UI, authenticated HTTP clients and approved MCP tools use the same definitions.
 
 EmDash owns the content lifecycle. Use its [native tools](https://docs.emdashcms.com/reference/mcp-server/) for content, media, taxonomies, revisions, menus and publishing. Studio adds Workers AI suggestions and reviewable styling for your theme. Before registering a custom ability, check the built-in tools for an existing operation.
 

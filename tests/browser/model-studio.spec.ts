@@ -2730,7 +2730,7 @@ test("Site intelligence private routes require authorization and CSRF and keep l
 		example: true,
 		live: false,
 		label: "Lakefront Digital owner-approved reference",
-		version: "2026-12-18",
+		version: "2026-12-26",
 	});
 	expect(status.scope).toMatchObject(siteScope);
 	expect(status.labels.example).toBe("Lakefront Digital sample content");
@@ -3280,14 +3280,14 @@ test("Site intelligence editorial consistency example compares copy with the app
 	await studio.getByRole("tab", { name: "Editorial consistency", exact: true }).click();
 	await expect(studio.getByRole("heading", { name: "Editorial consistency", exact: true })).toBeVisible();
 	await expect(studio.locator(".ms-si-reference")).toContainText("Lakefront Digital owner-approved reference");
-	await expect(studio.locator(".ms-si-reference")).toContainText("2026-12-18");
+	await expect(studio.locator(".ms-si-reference")).toContainText("2026-12-26");
 	await button("Try example").click();
 	await expect(studio.getByRole("heading", { name: "No contradictions in 10 pages and articles" })).toBeVisible({
 		timeout: 20_000,
 	});
 	await expect(studio.getByText(/10 pages and articles checked · 0 contradictory · 0 missing qualifier/)).toBeVisible();
 	await studio.locator("details.ms-si-reference summary").click();
-	await expect(studio.locator("details.ms-si-reference")).toContainText("Only the first consultation is free");
+	await expect(studio.locator("details.ms-si-reference")).toContainText("Only the first consultation is free. It lasts 30 minutes.");
 	const checked = studio.locator(".ms-si-checked");
 	await checked.locator("summary").click();
 	await expect(checked.locator("li")).toHaveCount(10);
