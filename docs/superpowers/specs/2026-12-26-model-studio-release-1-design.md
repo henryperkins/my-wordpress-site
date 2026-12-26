@@ -8,6 +8,8 @@ Product and technical specification · 26 December 2026 · Implementation draft 
 
 ## 01 · The release promise
 
+**Connect AI once. Build capabilities anywhere in EmDash.**
+
 A developer with a running EmDash site can install one package, register a typed ability outside Studio, run it inside the admin and inspect a validated result in **ten minutes or less**. The first success requires no provider account, content collection, theme, MCP client or custom React code.
 
 An **ability** is a named operation with a permission, an input schema, an output schema and one execution method. An **extension** groups abilities for installation. A **provider** supplies a service such as structured generation. Studio builds the form, enforces the contract and reports what happened.
@@ -217,7 +219,7 @@ Restart, select **Count words**, load **Short sentence** and run locally. Expect
 
 ### Registration
 
-`defineExtension` groups a unique slug ID, name, semantic version and ordered abilities. Each SDK ability belongs to the extension's namespace. Both halves of `namespace/slug` match `^[a-z][a-z0-9-]*$`. Reserve `studio` for built-ins. Use the extension name as the default catalog group. Optionally supply a display category within that group.
+`defineExtension` groups a unique slug ID, name, semantic version and ordered abilities. Each SDK ability belongs to the extension's namespace. Both halves of `namespace/slug` match `^[a-z][a-z0-9-]*$`. Reserve `studio` for built-ins. Group abilities by extension ID and display the extension name.
 
 Every definition requires a name, positive integer `contractVersion`, label, description, valid EmDash permission, strict input and output objects, and one implementation. Expose typed `AbilityInfo`, `AbilityDefinition`, `Extension`, `StudioProvider`, `RunEvent` and `StudioError`. Infer types with Zod 4. Preserve synchronous and asynchronous local handlers.
 
@@ -225,7 +227,7 @@ Every definition requires a name, positive integer `contractVersion`, label, des
 | --- | --- | --- |
 | `defineAbility` | `execute({ input, actor, signal })` for local computation. | Validated data, minimal actor ID and role, cancellation signal. |
 | `defineModelAbility` | Static instructions, `model: "default"`, schemas and optional examples. | One structured call with the validated input as data, then output validation. |
-| Conversion | A converter with a declared operation. | The same permission, preview, limits and result handling for a conversion. |
+| Conversion | A portable `StudioConverter` and fake. | Offline checks for consent, quota and output. Live integration depends on R1-09. |
 
 `canExecute({ actor, input })` is optional and can deny a request after validation. It must be side-effect free. Denial, exceptions or an absent required identity stop execution. No SDK callback receives the whole Worker environment. The local declaration promises no external services, quota use or mutations. Native code must be reviewed for compliance.
 
@@ -237,7 +239,7 @@ Every definition requires a name, positive integer `contractVersion`, label, des
 
 ## 09 · Schema parity across surfaces
 
-A form must accept exactly the wire values that a caller may submit. [Zod’s JSON Schema exporter](https://zod.dev/json-schema) defaults to the output view. The [existing registry](../../../plugins/emdash-studio/registry.mjs) uses that default for both directions. In the reproduced case the catalog required `html`, `selector` and `format`. MCP discovery and execution required only `html`.
+A form must accept exactly the wire values that a caller may submit. [Zod’s JSON Schema exporter](https://zod.dev/json-schema) defaults to the output view. The [legacy registry](../../../plugins/emdash-studio/registry.mjs) used that default for both directions. SDK registrations supply separate views. In the reproduced case the catalog required `html`, `selector` and `format`. MCP discovery and execution required only `html`.
 
 ### Two explicit representations
 
@@ -251,7 +253,7 @@ const outputSchema = z.toJSONSchema(output, {
 ```
 
 - **Before validation** the client takes `z.input<typeof input>`. Catalog, generated controls, JSON validation, HTTP and MCP use the input view. Defaulted fields remain optional. Show a default as a hint. Never fill an omitted field just by switching views.
-- **At execution** the server parses the original input once per request. Guards, review and handlers see `z.output<typeof input>`. Preserve explicit false, zero and empty strings where allowed. Reject unknown keys at every depth. Only allow literal defaults that pass their own schema and stay identical after parsing, including nested defaults.
+- **At execution** the server parses the original input once per request. Guards, review and handlers see `z.output<typeof input>`. Preserve explicit false, zero and empty strings where allowed. Reject unknown keys at every depth. Capture each default as a private JSON literal at registration. Reject values that vary across reads or change during parsing. Derive wire, catalog and execution schemas from that snapshot. Give each request a fresh copy, including nested defaults. Never call the original getter after registration.
 - **After execution** validate and return `z.output<typeof output>`. Publish its output view for clients and structured generation. Compare the schema under `result` when a transport wraps it. Normalize only transport wrappers and schema dialect markers in parity tests.
 
 ### EmDash and MCP
@@ -335,11 +337,12 @@ All paths are relative to `/_emdash/api/plugins/model-studio/`. Let `{name}` rep
 | `GET connections` | `plugins:manage`. Return section 05 findings and section 20 state, sanitized remedies and settings revision. No remote requests or writes. |
 | `GET abilities`, `GET abilities/{name}` | `plugins:read`. All readers see names, descriptions, schemas, contract metadata, effects, permission, route and surfaces, including locked abilities. Schema annotations must be safe to share. No instructions, examples, secrets or user content. |
 | `POST abilities/{name}/run` | Strict ability input only. The registered permission and input guard apply. Return `{ok:true,result}` inside the normal HTTP wrapper. |
+| `GET playground` | `plugins:read`. Return an opaque actor and role fingerprint, `canManage` and permitted Playground names for resetting drafts on access changes. |
 | `GET playground/{name}` | Require opt-in, declared permission and a bound user. Return safe bundled examples, modes and configured availability. |
 | `POST playground/{name}/review` | Metered ability only. Accept `{input, protocolVersion, contractVersion}`. Return the section 11 review. |
 | `POST playground/{name}/run` | Accept a mode body from section 13. Return `{ok:true,result,meta}`, including mode, run ID, elapsed time, validation and available usage. |
 
-Keep connection changes, discovery and testing on private `plugins:manage` POST routes outside MCP. Enforce revisions on writes. Require the declared permission on all Playground routes. Keep responses out of shared caches. Preserve EmDash's outer `{"success":true,"data":…}` HTTP envelope.
+Keep `POST connections/{operation}` private to `plugins:manage` outside MCP. Operations are `enable`, `discover`, `select`, `review`, `test`, `activate`, `disable` and `disconnect`. Check revisions. Prevent shared caching. Preserve EmDash's `{"success":true,"data":…}` HTTP envelope.
 
 The regular run POST authorizes one invocation subject to section 20. Only interactive live runs require a separate confirmation. The regular endpoint accepts no approval flag or mock override.
 
@@ -485,7 +488,7 @@ No metered actions, automatic write-back, unsaved sibling fields, model-generate
 
 ## 18 · Portable model providers
 
-Register one structured generation provider per installation. Export these types from `emdash-studio/sdk`. The host supplies `extensions` and optional `provider`, `defaultModel`, `allowedModels`, `converter`, `inspectConnection`, `quota` and `onRun`. No Cloudflare type enters these contracts.
+Register one structured generation provider per installation. Export these types from `emdash-studio/sdk`. The host supplies `extensions` and optional `provider`, `defaultModel`, `allowedModels`, `inspectConnection`, `quota` and `onRun`. Reserve `converter` for section 24. No Cloudflare type enters these contracts.
 
 ```ts
 type Options = Readonly<Record<string, string | number | boolean>>
@@ -515,10 +518,12 @@ type ModelCatalog = {
   completeness: "complete" | "partial" | "stale"
 }
 type Usage = { inputTokens?: number, outputTokens?: number }
-type RequestContext = { signal: AbortSignal, runId: string, ability: string }
+type RequestContext = {
+  signal: AbortSignal, runId: string, ability: string, extensionVersion?: string
+}
 
 interface StudioProvider extends ServiceIdentity {
-  listModels(signal: AbortSignal): Promise<ModelCatalog>
+  listModels(signal: AbortSignal, preferred?: readonly string[]): Promise<ModelCatalog>
   generateObject(request: RequestContext & {
     model: string
     tuning: Options
@@ -531,7 +536,7 @@ interface StudioProvider extends ServiceIdentity {
 }
 ```
 
-Require unique IDs. Static catalogs can be local. Use the exact approved tuning, profile and retirement timestamp from section 34. Omit unknown usage. Zero means measured zero.
+Require unique IDs. Optional `preferred` IDs guide lookup order only. Static catalogs can be local. Use the exact approved tuning, profile and retirement timestamp from section 34. Omit unknown usage. Zero means measured zero.
 
 ### Eligibility
 
@@ -585,7 +590,7 @@ Manage SDK services in **Connections** with `plugins:manage`. Recompute status f
 
 ### Platform settings
 
-1. Save explicit setup enablement first. A new identity starts disabled. A valid saved selection takes precedence over the host default. Track a candidate separately.
+1. Save explicit setup enablement first. A new identity starts disabled. A valid saved selection takes precedence over the host default. Evaluate the active model and candidate independently. A retired model cannot hide or revoke a valid tested replacement. A failed candidate cannot hide a valid active model. Status reads never write.
 2. Show the exact synthetic input, instructions, schema, route and potential cost. Require explicit confirmation and the same freshness checks as a live run. Record only outcome, time, testing actor ID and candidate identity including model. A successful structured test proves only that sample. Evidence expires after **24 hours for saving**.
 3. Only the testing administrator can activate that candidate with matching current identity. Save approval, non-secret preferences, capabilities, tuning, `executionProfile` and `retiresAt` per installation and service using compare-and-set. Reuse these after a cold start for review without remote discovery. On conflict keep the edit, reload and review. Approval is shared until changed, disabled or revoked. Disabling invalidates outstanding reviews, tests and approval even if re-enabled unchanged.
 4. Conversion has separate approval, off by default. Disclose whole-document processing and direct routing. Approval permits authorized private API conversions. Playground still reviews each live run. No generation test is required for conversion.
@@ -622,12 +627,12 @@ Cloudflare is the first production provider. A host explicitly chooses a binding
 | --- | --- | --- |
 | Connection | Resolve the host’s AI binding per request. Supply `destinationId` and section 21 declarations. | Supply `accountId`, `apiToken` and section 21 declarations server-side. No secrets in descriptors, admin or settings. |
 | Inference | Invoke `AI.run` with the approved model and compatible request options. | POST to the fixed Cloudflare account API under `/ai/run/{model}`. Encode path segments, reject redirects and unwrap `success` and `result`. |
-| Discovery | Use binding model search and schema access where available. | Use the account model search and schema endpoints. Distinguish denied discovery from denied inference. |
+| Discovery | Use binding model search. If `schema` is absent, explicit discovery can fetch the public `sync-input.json` by slug without credentials or content. | Use the account model search and schema endpoints. Distinguish denied discovery from denied inference. |
 | Gateway | Optional, explicitly named binding path in section 23. | Direct Workers AI in Release 1. Reject Gateway configuration here before sending input. |
 
 ### Structured generation
 
-Use the isolated catalog and profile rules in section 34. Bound discovery and label stale or partial results. Only explicit refresh or setup may fetch model metadata. Suspend an affected approval if refreshed evidence contradicts it. Allow only supported first-party Workers AI inference models for tests and runs. Reject retired entries, third-party destinations and `dynamic/` routes before dispatch, including after quota waits. Display paid-access notices when supplied. Never infer account access from a catalog listing.
+Follow section 34. Only explicit discovery or selection fetches metadata. Check at most 12 schemas, four at a time. Prioritize selected, active and pending models before host preferences. Label partial or stale results. Suspend an affected approval if refreshed evidence contradicts it. Allow only supported first-party Workers AI inference models for tests and runs. Reject retired entries, third-party destinations and `dynamic/` routes before dispatch, including after quota waits. Display paid-access notices when supplied. Never infer account access from a catalog listing.
 
 Adapt schema format, reasoning parameters and token controls to the selected model. Use a provider-safe schema name. Do not invent a token cap. Reject requirements the adapter cannot express. Normalize original and chat-completion envelopes, including incomplete output, refusal, invalid JSON and valid JSON with the wrong structure.
 
@@ -778,7 +783,7 @@ Keep comparisons specific to the documented behaviors and versions reviewed. Reg
 | --- | --- |
 | R1-18 | In both clients review A, edit to B and confirm. Send neither document to the provider. Repeat with A → B → A, a late review, overlapping requests, in-place nested edits and cancellation. Bypass the UI and submit valid B with A’s key. Expect 409 and zero external attempts. Double-click a fresh confirmation of B. Expect one call. |
 | R1-19 | Alter model, route or notice, then change only the operator revision with the same Gateway ID. Reject old synthetic evidence, saves, approvals and pending reviews. Repeat after rollback and while quota is pending. Change only the execution profile. Cross a scheduled retirement during the wait. Prove unchanged remote identifiers alone cannot detect a dashboard edit. |
-| R1-20 | Compare input and output schemas, defaults, parsed values and results across the catalog, Form, JSON, test harness, HTTP, consent, MCP discovery and actual invocation. With only `html` supplied, expect `auto` and `markdown`. Exercise omissions, nested arrays, false, zero, output defaults and invalid unknown keys at every depth. Reject unstable defaults at registration. |
+| R1-20 | Compare input and output schemas, defaults, parsed values and results across the catalog, Form, JSON, test harness, HTTP, consent, MCP discovery and actual invocation. With only `html` supplied, expect `auto` and `markdown`. Exercise omissions, nested arrays, false, zero, output defaults and invalid unknown keys at every depth. Reject unstable defaults at registration. Change a captured value from 0 to 60 after registration and mutate a returned object. Confirm every existing surface keeps the original values. |
 | R1-21 | An independent fake passes the provider suite offline without credentials. Verify optional inspection and sanitized diagnostics. Test a fake converter. Assert one content-free quota check per live attempt including tests, none for offline work. Denial returns 429, timeout or throw returns 503, all with zero dispatch. |
 | R1-22 | Exercise Admin, Editor and Author sessions, HTTP token scopes, MCP consent and role changes. Confirm Editor local access and denial of all FAQ modes. Missing or incompatible client and ability versions cannot approve or dispatch. |
 | R1-23 | Meet the independent under-30-minute integration target in section 31. Test a new feature separately from the packaged FAQ demonstration. |
@@ -795,7 +800,7 @@ Use only packed public exports. No Studio mock implementation or private fixture
 | --- | --- |
 | R1-24 | Start fresh on Node and Workers. Exercise Local, Cloudflare and Advanced. Dismiss, reopen and change views. Verify no activation or provider traffic on page load, local work, recheck or navigation, even with credentials present. Prior sites retain their settings. |
 | R1-25 | Detect absent, aliased, partial, changed and unusable bindings, incomplete REST credentials, Search alone, conditional conversion and a required Gateway. A method stub cannot count as a passing test. A missing required Gateway blocks activation and direct fallback. Replace A with B on the same transport. Neither cached rows, stale fallbacks, late results nor capability lookups may cross over. Repeat for each identity field. Verify redaction and no secret enumeration. |
-| R1-26 | Resume before and after testing. Reuse a persisted profile after a cold start without discovery. Reject malformed profiles. Exercise expiry, failed replacement, concurrent edits and lost access. Refuse Editor access to Connections. Disable, disconnect and reconnect. Old reviews and test evidence must fail on every affected surface. Host resources and unrelated services remain intact. |
+| R1-26 | Resume before and after testing. Reuse a persisted profile after a cold start without discovery. Reject malformed profiles. Exercise expiry, failed replacement, concurrent edits and lost access. Retire A after testing B. Activate B on a cold start without another test. Repeat with B retired and A still usable. Refuse Editor access to Connections. Disable, disconnect and reconnect. Old reviews and test evidence must fail on every affected surface. Host resources and unrelated services remain intact. |
 | R1-27 | An independent EmDash developer connects Workers AI, activates a model and completes a live generation in **under five minutes** using the protocol below. |
 
 ### R1-27 · First live result
@@ -834,6 +839,8 @@ Review the packed public entrypoints, independent consumer and conformance resul
 Record elapsed time, environment, versions, errors and assistance without capturing source text. Require an unassisted pass for each. Failed attempts guide documentation fixes and a fresh independent trial. Prepared examples cannot satisfy R1-23.
 
 ## 32 · Distribution and handoff
+
+See the [platform guide](../../../plugins/emdash-studio/PLATFORM.md) for installation and recovery. Review the [verification record](../plans/2026-12-26-model-studio-release-1-verification.md) for outstanding release checks.
 
 ### Two installation checks
 

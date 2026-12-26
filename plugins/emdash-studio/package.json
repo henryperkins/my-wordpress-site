@@ -1,7 +1,7 @@
 {
   "name": "emdash-studio",
   "version": "0.1.0",
-  "description": "Review post drafts, page search text and design tokens in EmDash",
+  "description": "Build, test and share AI capabilities with an EmDash SDK and Playground",
   "type": "module",
   "types": "./index.d.mts",
   "exports": {
@@ -40,6 +40,7 @@
   },
   "files": [
     "*.mjs",
+    "PLATFORM.md",
     "index.d.mts",
     "admin.d.mts",
     "sdk.d.mts",
@@ -61,7 +62,6 @@
     "connection-panel.jsx",
     "playground.jsx",
     "site-intelligence-reviews.jsx",
-    "tests",
     "editor.jsx",
     "site-intelligence-core.mjs",
     "site-intelligence.mjs",

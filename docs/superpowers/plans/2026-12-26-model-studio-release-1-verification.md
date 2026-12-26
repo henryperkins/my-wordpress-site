@@ -1,0 +1,95 @@
+# Model Studio Release 1 verification
+
+**26 December 2026 · Developer preview · Public release held**
+
+[Design and acceptance criteria](../specs/2026-12-26-model-studio-release-1-design.md) · [Implementation plan](2026-12-26-model-studio-release-1.md) · [Installation and SDK guide](../../../plugins/emdash-studio/PLATFORM.md)
+
+The preview is a local package for trusted native EmDash extensions. Its version is still `0.1.0`. The release owner must confirm the package identity, license and publication version. No infrastructure change, deployment, push or registry publication belongs to this verification.
+
+## Decision record
+
+- **SDK review.** The Milestone 3 review was held open for adapter testing, packed consumers and the two findings in the progress review. The final whole-branch review and contract decision are pending.
+- **Live qualification.** The owner authorized up to three synthetic inferences including the existing `default` Gateway after SDK review. No production content, new resources, remote preview upload, configuration change or deployment is authorized. The token, account ID and raw provider payloads must stay out of evidence.
+- **Release gate.** R1-11 and the three timed trials require separate evidence. R1-09 and R1-17 are deferred. Neither is a prerequisite for shipping the rest. A passing control or a preview install cannot substitute for a live integration or an independent participant.
+
+## Checks performed
+
+`Local` means an isolated process or site using synthetic data. `Controlled` means an adapter with a recorded or synthetic transport. `Pending` means the required external evidence is missing. A row describes the evidence obtained, including any limits on what it establishes.
+
+| Check | Evidence | Outcome and limits |
+| --- | --- | --- |
+| R1-01 | Local | One archive installed into two fresh projects outside the repository. Both built, resolved public entrypoints, loaded the compiled admin and ran the writing extension. Compared all 78 files across the three packages with both installations. |
+| R1-02 | Pending | Count words returned four on both hosts. No independent installation time recorded. |
+| R1-03 | Local | Registration rejected duplicates, unsupported definitions and invalid fixtures. Two instances had isolated catalogs. Invalid input and denied guards did not execute. Invalid output stayed on the server. |
+| R1-04 | Local | Chromium and WebKit exercised Local, Example, Mock and a controlled Live flow. Covered keyboard and narrow layouts, dark and reduced-motion preferences, invalid JSON, cancellation, stale approvals, late results and clearing drafts. |
+| R1-05 | Local | A disposable EmDash 1.8 instance compared HTTP, Playground and MCP. Only the declared tool appeared with consent enabled. Wrong token scopes, missing session protections, malformed input and calls after revocation failed. Both temporary tokens were revoked. |
+| R1-06 | Controlled | Fixtures, offline validation, inspection and disabled services made zero inference calls. Covered bad fixtures, a separate fake, stale saves and unavailable providers without fallback. |
+| R1-07 | Controlled | Binding and REST tests covered original and chat responses, named and direct schemas, both token fields, tuning, timeout, cancellation, rate limiting, truncation and refusal. Reconstructed approved requests were identical after restart with metadata disabled. Retirement blocked dispatch and revoked only matching grants. |
+| R1-08 | Controlled | Checked required Gateway options, disabled cache and log requests, optional metadata allowlist and rejection of REST plus Gateway. No direct fallback or raw diagnostics. Effective Cloudflare policy requires R1-11. |
+| R1-09 | Deferred | No live HTML or image-processing test. No production Markdown action is supplied. |
+| R1-10 | Local | Replayed serialized synthetic enabled and disabled settings through prior → preview → SDK opt-in → prior. Compared 45 previous routes, nine built-ins, six default tools, theme fragments and settings. Seeded site tests cover public pages, site-specific panels and consent separately. No production CMS snapshot was used. |
+| R1-11 | Partial | See the live qualification record below. |
+| R1-12 | Controlled | Setup, test, activation, evidence expiry, failed replacement, stale revision, loss of access and disable/re-enable checked. Only the testing administrator can activate. |
+| R1-13 | Controlled | Editor sees schema metadata without model fixtures or review details. A portable test converter requires a separate grant and whole-input confirmation for interactive use. Legacy and SDK policies remain separate. |
+| R1-14 | Local | Installed the packaged FAQ plugin and writing extension separately. From each compiled admin, reviewed and displayed the controlled FAQ result in both clients with no MCP dependency. Checked browser imports and single dispatch. |
+| R1-15 | Controlled | Changed default, notice and revision. Stale requests failed and a fresh review was required. Exercised disabled, denied and unavailable services, abandoned requests and independent registries. |
+| R1-16 | Local | Deep-linked nested JSON, indexed error paths, local validation with no requests, distinct execution and output errors and rejection by the server after a client pass. |
+| R1-17 | Deferred | No EmDash Actions adapter or compatibility claim. |
+| R1-18 | Controlled | Shared handle tests cover A → B → A, late responses, account changes, nested edits, reused handles and cancellation. Both clients invalidate on edit. Server rejected a changed input without inference. One confirmed submit dispatched once. |
+| R1-19 | Controlled | Changes to route, notice, destination, operator revision, tuning or execution profile invalidate affected evidence. Quota waits recheck identity and retirement. Operators must use a fresh revision on rollback. Silent dashboard changes cannot be detected. |
+| R1-20 | Local | Catalog, omission-preserving Form and JSON, harness, HTTP, Playground, EmDash consent, MCP discovery and invocation checked. Strict nested values, output defaults, false, zero, arrays and omitted selectors survived. After registration a default source changed from 0 to 60. The same validator returned 0 even on MCP calls. Unstable getters failed registration. |
+| R1-21 | Controlled | The separate example provider passed 19/19 published cases on each host. Inspection, error redaction, converter, quota denial, throw and timeout tested offline. No inference on blocked attempts. |
+| R1-22 | Local | Disposable Node Admin, Editor and Author sessions checked actual private routes. An Editor read schemas and ran Count words. All FAQ modes and Connections were denied. Lowering access during a pending review stopped confirmation. Tested both token scopes and incompatible client versions. |
+| R1-23 | Pending | Independently packaged FAQ proves integration mechanics. It cannot count as an original feature by a new developer. |
+| R1-24 | Local | Both clean hosts reached Local and the control flow. Browser fixtures covered Cloudflare and Advanced. Inspection, mode changes and navigation do not authorize inference. |
+| R1-25 | Controlled | Missing, aliased, invalid and replaced bindings, Search-only detection, limited REST credentials, malformed reports, Gateway requirements and stale replies tested. Caches isolated by source and identity. Conversion detection remains conditional. |
+| R1-26 | Controlled | Approved profiles survived cold starts with discovery forced to throw. Exercise included bad settings, expiry, failed candidates, conflicting saves, disabled services and disconnect. A still-valid tested B remains activatable after A retires, with no additional test. An expired B cannot hide a usable A. |
+| R1-27 | Pending | No independent live trial. The unbound protocol includes deployment, outside this authorization. A prebound run is a separate measurement. |
+
+## Reproduce the local verification
+
+Run from the repository root on Node 24.24.0 with pnpm 11.9.0. Use the version pinned in `package.json`. The seeded command creates a separate local site. Test submissions are intercepted. WebKit's keyboard search scenario can exceed the usual 30-second limit on this machine.
+
+```sh
+pnpm typecheck
+pnpm test
+node --test plugins/emdash-studio/tests/*.test.mjs
+pnpm build
+pnpm exec playwright test model-studio-platform.spec.mjs --timeout=60000 --workers=2
+corepack pnpm test:browser:seeded --timeout=60000
+git diff --check
+```
+
+The root runner imports the Studio tests. Counts overlap. The browser launcher invokes the current Node executable with `npm_execpath`. When pnpm is installed as a native executable, use the pinned JavaScript CLI through Corepack for that command.
+
+- **Repository** — 405 passed. The dedicated plugin run passed 230. Type checking reported zero errors, warnings or hints. Astro and the Spacefast entry built successfully with a Vite chunk-size warning.
+- **Type contracts** — Compiled `tests/sdk-types.mts` in the plugin with TypeScript 6.0.3, `--strict --skipLibCheck --noEmit --target es2022 --module NodeNext --moduleResolution NodeNext --lib ES2022,DOM --ignoreConfig`. Used the same options plus `--allowJs --checkJs` for `examples/independent-converter.mjs`. Compiled the typed FAQ consumer against each installed package. Extracted and type-checked all six TypeScript examples in the guide, supplying an environment declaration and the form's field reader for host-specific code. Ran the offline examples.
+- **Distribution** — Follow the guide in each clean project. Used Astro 7.4.14, EmDash 1.8.0, React 19.2.4 and Zod 4.6.7 with `@astrojs/node` 11.1.1 and SQLite, or `@astrojs/cloudflare` 14.4.10 with local D1 and R2. Projects used cached dependencies and newly packed local archives. No Lakefront aliases or site content. Checked both admin dependency graphs for missing files and server imports. Confirmed `site-intelligence-reviews.jsx` is present.
+- **Compiled admin** — Sign in to a disposable development instance, load its compiled build on the same loopback host with the shared disposable database and session store, and test 1440 × 1060 and 390 × 844 views. Both builds produced four words and the two synthetic FAQ answers in Playground and FAQ drafts. No horizontal overflow or browser console errors. For a cold check, restart each host with metadata methods set to throw and verify the already approved model still runs. No real binding, credentials or remote data are needed.
+- **Regression** — The full-site suite exposed a pre-existing mismatch between Lakefront's approved first consultation duration and the private editorial reference. Confirmed on the baseline. Updated that reference and its two version assertions. The unit test accepts 30 minutes and still flags 45 minutes. No live content or seed changed.
+- **Browser** — The 14 focused browser checks passed in Chromium and WebKit. The latest full seeded run is tracked separately. A Chromium focus assertion in the unrelated Alex settings-delay test failed once and passed five isolated reruns. Keep any retries in the final record.
+- **Rollback** — Use the source at `ea33d7e` as the previous version for the serialized replay. Compare both directions without changing live settings. Database-level disaster recovery, production consent and a production deployment remain outside these local checks.
+
+## Live Cloudflare qualification
+
+Only the metadata preflight has run. The server adapter received a successful catalog page and 12 successful schema responses. Coverage was partial by design. The bounded search is not a complete account inventory. Do not count these reads as inference. No inference has been attempted.
+
+| Route | Authorized check | Required evidence |
+| --- | --- | --- |
+| Direct REST | One reviewed synthetic model test from a disposable Studio instance | Validated `{ok:true}`, model, status, number of requests and sanitized outcome |
+| Real Worker binding | Existing callable test service only | Validated response from the deployed SDK through an actual binding. Neither test Worker exposed a usable binding during inspection. |
+| Existing `default` Gateway | Synthetic policy probe with no resource changes | Show route, options requested, response and what the evidence can actually prove. A standalone Gateway REST probe cannot certify Studio's binding-only Gateway path. |
+
+The adapter requires a binding for Gateway. The [Cloudflare REST API](https://developers.cloudflare.com/ai-gateway/usage/rest-api/) also accepts Gateway headers. The existing Gateway has caching, log collection, Logpush and multiple attempts configured. Apply [per-request retry controls](https://developers.cloudflare.com/ai-gateway/configuration/manage-gateway/), request cache bypass and disable logging for a synthetic probe. Do not change the Gateway. Never claim an absence of downstream exports from a successful response alone.
+
+## Independent trial protocol
+
+Run on disposable sites. Record each attempt separately, including failures. The developer must work from the guide without help. Have an observer record step times, outcome, host and versions, prior setup, errors, any intervention and inference attempts. Keep credentials, account IDs, prompts, output and participant names out of the record. Report a separate prebound live run. Never count it toward R1-27.
+
+| Target | Start | Stop |
+| --- | --- | --- |
+| R1-02 · ≤600 seconds | Running EmDash site before Studio installation | Count words shows four in Playground after restart |
+| R1-27 · <300 seconds | First open on an installed Worker starter with no binding, prior approval or test | Two validated FAQs from a live Playground call. Include binding setup, deployment, discovery, model selection, test, activation, confirmation, retries and wait time. A normal pass uses two inferences. |
+| R1-23 · <1,800 seconds | Give the brief and guide to a developer with their own plugin and a preapproved controlled provider | Their own new typed operation returns a validated result in their own UI after review. No prepared solution, copied FAQ, replacement credentials or new provider. |
+
+Use wall-clock elapsed time for each threshold. Split the entire interval into active work, deployment wait, inference wait and other infrastructure wait. Count overlapping work once as active. Record failed or assisted runs separately. An automation, a self-test or an agreed target supplies no human timing evidence.
