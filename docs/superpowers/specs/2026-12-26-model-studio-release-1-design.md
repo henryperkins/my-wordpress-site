@@ -2,7 +2,7 @@
 
 **Developer SDK, Playground, onboarding and Cloudflare integrations**
 
-Product and technical specification · 26 December 2026 · Implementation draft · SDK freeze pending
+Product and technical specification · 26 December 2026 · Developer preview · R1 SDK baseline frozen
 
 **Cloudflare first, with a portable core.** Start locally, connect an approved model once and reuse it across EmDash plugins. Studio detects the services the host exposes, guides the first live run and explains how to recover when a connection changes.
 
@@ -819,14 +819,14 @@ Each milestone ends in an independent demonstration. Use synthetic data througho
 | --- | --- |
 | 1. Foundation | An external extension registers Count words against the portable SDK. Exercise schema parity, unknown keys, permissions and output validation through the test harness, private HTTP and opt-in MCP. |
 | 2. Developer experience | Start locally, try the Playground, recover from a mock failure and reopen Connections. Demonstrate detection without provider traffic. |
-| 3. Shared platform | Install the independent FAQ plugin. Reject stale approvals and confirm a fresh run. Hold the internal SDK freeze review below. |
+| 3. Shared platform | Install the independent FAQ plugin. Reject stale approvals and confirm a fresh run. Open the internal SDK review. |
 | 4. Cloudflare | Connect binding and REST hosts separately. Verify a named Gateway, Advanced controls, reapproval and disconnection. |
 | 5. Distribution | Install the packed artifact on both clean hosts, rehearse Lakefront rollback and complete all three timed trials with the published guides. |
 | 6. Optional integrations | Verify Markdown on both transports or defer it. Evaluate the local Actions adapter separately. Neither experiment holds up milestones 1–5. |
 
-### Internal SDK freeze after milestone 3
+### SDK contract freeze
 
-Review the packed public entrypoints, independent consumer and conformance results. Require isolated caches, round-tripped profiles and retirement checks with controlled adapters before freezing contracts. Record gaps. Any later breaking change reopens review. Live transport qualification follows in milestone 4.
+The milestone 3 review stayed open through the adapter tests, clean installs and final code review. The R1 baseline is [`8e62f43`](https://github.com/henryperkins/my-wordpress-site/tree/8e62f43bdbe583fa2dea3bd1d96d610222d9a403/plugins/emdash-studio). Preserve the packaged declarations, protocol 1 and the documented behavior of each entrypoint. Breaking changes reopen review. Live transport and onboarding results remain separate release requirements.
 
 ### Three independent clocks
 
@@ -892,19 +892,19 @@ type InspectConnection = () => ConnectionInspection
 
 ### Third-party adapters
 
-Report one row with the configured provider ID and optional rows for declared capabilities. Use short, stable public identifiers. No raw environment, functions, account IDs, routes, tokens or exception messages enter the report. A provider without a hook shows **Unknown** with **Inspection unavailable**. An administrator can still explicitly test a fully configured provider. Absence of the hook proves neither availability nor failure. An installation without a provider remains local.
+Report one row with the configured provider ID and optional rows for declared capabilities. Use short, stable public identifiers. No raw environment, functions, account IDs, routes, tokens or exception messages enter the report. An omitted or `undefined` hook shows **Unknown** with **Inspection unavailable**. An administrator can still explicitly test a fully configured provider. Absence of the hook proves neither availability nor failure. An installation without a provider remains local.
 
 ### Safe results
 
 - Trust only the host’s allowlisted transport and service IDs. Strip extra fields. Use a closed set of reason codes and map each to Studio-owned copy. Drop unknown reasons. Never interpolate a provider string into diagnostic text.
-- Fail closed when a supplied hook throws, omits its required service, returns duplicates, reports the wrong transport or produces invalid data. Mark the affected connection unknown. Missing required capabilities prevent testing and dispatch. Keep optional services independent.
+- Fail closed when a supplied hook is invalid, returns a promise, throws, omits its required service, returns duplicates, reports the wrong transport or produces invalid data. Mark the affected connection unknown. Contain rejected promises without logging their contents. Missing required capabilities prevent testing and dispatch. Keep optional services independent.
 - Recheck prerequisites before dispatch. A changed binding may not be visible as a changed destination, so retain the operator revision requirement from section 21. No automatic model lookup, test, activation or fallback.
 
 R1-21 and R1-25 must include a provider without inspection, one with a malformed report and an injected secret in a reason. The browser and run events must contain no secret.
 
 ## 34 · Catalog and model lifecycle
 
-**Isolation.** Scope cached listings, failed refreshes, schema lookups and unlisted-model profiles to the plugin instance, current source, transport, destination, adapter version, configuration revision and route options. Replace the whole cache on identity change. An older request may finish only for its original caller. A failed lookup for B must never reveal A’s records. Reuse across equivalent wrappers requires a trusted stable origin. [Worker isolates may survive a binding change](https://developers.cloudflare.com/workers/runtime-apis/bindings/#making-changes-to-bindings).
+**Isolation.** Scope cached listings, failed refreshes, schema lookups and unlisted-model profiles to the plugin instance, current source, transport, destination, adapter version, configuration revision and route options. Replace the whole cache on identity change. An older request may finish only for its original caller. A late unlisted lookup cannot replace the current cache. A failed lookup for B must never reveal A’s records. Reuse across equivalent wrappers requires a trusted stable origin. [Worker isolates may survive a binding change](https://developers.cloudflare.com/workers/runtime-apis/bindings/#making-changes-to-bindings).
 
 ### Approved execution profile
 
@@ -920,6 +920,6 @@ Persist the exact tested profile with the model. Cloudflare keeps token field ch
 
 ### Retirement
 
-Preserve optional `retiresAt` as UTC epoch milliseconds. Re-evaluate [known dates](https://developers.cloudflare.com/changelog/post/2026-11-05-planned-model-deprecations/) on cached reads, review, test, activation and each live request, including after waits immediately before dispatch. At or beyond the cutoff return `MODEL_RETIRED` and invalidate matching approval and test evidence.
+Preserve optional `retiresAt` as UTC epoch milliseconds. Re-evaluate [known dates](https://developers.cloudflare.com/changelog/post/2026-11-05-planned-model-deprecations/) on cached reads, review, test, activation and each live request, including after waits immediately before dispatch. If model search announces a cutoff while schema lookup fails, retain the date and mark the model unavailable even in a partial listing. At or beyond the cutoff return `MODEL_RETIRED` and invalidate matching approval and test evidence.
 
-Map an authoritative [Workers AI 410 or error 5028](https://developers.cloudflare.com/workers-ai/platform/errors/) to the same outcome. Use the request’s own response. A delayed failure cannot revoke an unrelated replacement. Persist the invalidation, stop retries and require deliberate selection, testing and approval of an eligible model. Ordinary timeouts, permission errors and 404s cannot establish retirement.
+Map an authoritative [Workers AI 410 or error 5028](https://developers.cloudflare.com/workers-ai/platform/errors/) to the same outcome. Use the request’s own response. Follow the affected grants across promotion, preserving newer grants and unrelated replacements. Check approved and candidate models independently so a tested replacement remains usable. Persist the invalidation, stop retries and require deliberate selection, testing and approval of an eligible model. Ordinary timeouts, permission errors and 404s cannot establish retirement.

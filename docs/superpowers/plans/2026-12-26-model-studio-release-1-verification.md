@@ -8,13 +8,14 @@ The preview is a local package for trusted native EmDash extensions. Its version
 
 ## Decision record
 
-- **SDK review.** The Milestone 3 review was held open for adapter testing, packed consumers and the two findings in the progress review. The final whole-branch review and contract decision are pending.
+- **SDK freeze.** The R1 contract baseline is [`8e62f43`](https://github.com/henryperkins/my-wordpress-site/tree/8e62f43bdbe583fa2dea3bd1d96d610222d9a403/plugins/emdash-studio). The review opened at milestone 3 and continued through adapter, distribution and browser verification. It covers `emdash-studio/sdk`, `/platform`, `/platform/admin`, `/client`, `/testing` and `/cloudflare`. The existing package root and `/admin` remain compatible. Preserve protocol 1 and the separate contract version for each ability. Breaking changes reopen the review.
+- **Review fixes.** The progress review led to registration-time defaults and independent checks of the active and candidate models. The final branch review found six more issues. Eight unit tests and two browser scenarios reproduced them before the fixes. They cover delayed retirement after promotion, partial model discovery, a late catalog lookup, invalid inspectors, nullable fields and the FAQ request example.
 - **Live qualification.** The owner authorized up to three synthetic inferences including the existing `default` Gateway after SDK review. No production content, new resources, remote preview upload, configuration change or deployment is authorized. The token, account ID and raw provider payloads must stay out of evidence.
 - **Release gate.** R1-11 and the three timed trials require separate evidence. R1-09 and R1-17 are deferred. Neither is a prerequisite for shipping the rest. A passing control or a preview install cannot substitute for a live integration or an independent participant.
 
 ## Checks performed
 
-`Local` means an isolated process or site using synthetic data. `Controlled` means an adapter with a recorded or synthetic transport. `Pending` means the required external evidence is missing. A row describes the evidence obtained, including any limits on what it establishes.
+`Local` means an isolated process or site using synthetic data. `Controlled` means an adapter with a recorded or synthetic transport. `Partial` means some live evidence is still missing. `Pending` marks an outstanding human trial. `Deferred` covers the two optional integrations. A row describes the evidence obtained, including any limits on what it establishes.
 
 | Check | Evidence | Outcome and limits |
 | --- | --- | --- |
@@ -24,7 +25,7 @@ The preview is a local package for trusted native EmDash extensions. Its version
 | R1-04 | Local | Chromium and WebKit exercised Local, Example, Mock and a controlled Live flow. Covered keyboard and narrow layouts, dark and reduced-motion preferences, invalid JSON, cancellation, stale approvals, late results and clearing drafts. |
 | R1-05 | Local | A disposable EmDash 1.8 instance compared HTTP, Playground and MCP. Only the declared tool appeared with consent enabled. Wrong token scopes, missing session protections, malformed input and calls after revocation failed. Both temporary tokens were revoked. |
 | R1-06 | Controlled | Fixtures, offline validation, inspection and disabled services made zero inference calls. Covered bad fixtures, a separate fake, stale saves and unavailable providers without fallback. |
-| R1-07 | Controlled | Binding and REST tests covered original and chat responses, named and direct schemas, both token fields, tuning, timeout, cancellation, rate limiting, truncation and refusal. Reconstructed approved requests were identical after restart with metadata disabled. Retirement blocked dispatch and revoked only matching grants. |
+| R1-07 | Controlled | Binding and REST tests covered original and chat responses, named and direct schemas, both token fields, tuning, timeout, cancellation, rate limiting, truncation and refusal. Reconstructed approved requests were identical after restart with metadata disabled. Retirement blocked dispatch and revoked the original grants even after promotion in a second tab. Partial discovery retained a known cutoff when schema retrieval failed. |
 | R1-08 | Controlled | Checked required Gateway options, disabled cache and log requests, optional metadata allowlist and rejection of REST plus Gateway. No direct fallback or raw diagnostics. Effective Cloudflare policy requires R1-11. |
 | R1-09 | Deferred | No live HTML or image-processing test. No production Markdown action is supplied. |
 | R1-10 | Local | Replayed serialized synthetic enabled and disabled settings through prior → preview → SDK opt-in → prior. Compared 45 previous routes, nine built-ins, six default tools, theme fragments and settings. Seeded site tests cover public pages, site-specific panels and consent separately. No production CMS snapshot was used. |
@@ -33,7 +34,7 @@ The preview is a local package for trusted native EmDash extensions. Its version
 | R1-13 | Controlled | Editor sees schema metadata without model fixtures or review details. A portable test converter requires a separate grant and whole-input confirmation for interactive use. Legacy and SDK policies remain separate. |
 | R1-14 | Local | Installed the packaged FAQ plugin and writing extension separately. From each compiled admin, reviewed and displayed the controlled FAQ result in both clients with no MCP dependency. Checked browser imports and single dispatch. |
 | R1-15 | Controlled | Changed default, notice and revision. Stale requests failed and a fresh review was required. Exercised disabled, denied and unavailable services, abandoned requests and independent registries. |
-| R1-16 | Local | Deep-linked nested JSON, indexed error paths, local validation with no requests, distinct execution and output errors and rejection by the server after a client pass. |
+| R1-16 | Local | Deep-linked nested JSON, nullable type checks, indexed error paths, local validation with no requests, distinct execution and output errors and rejection by the server after a client pass. The copyable FAQ request passes input validation and excludes the current draft. |
 | R1-17 | Deferred | No EmDash Actions adapter or compatibility claim. |
 | R1-18 | Controlled | Shared handle tests cover A → B → A, late responses, account changes, nested edits, reused handles and cancellation. Both clients invalidate on edit. Server rejected a changed input without inference. One confirmed submit dispatched once. |
 | R1-19 | Controlled | Changes to route, notice, destination, operator revision, tuning or execution profile invalidate affected evidence. Quota waits recheck identity and retirement. Operators must use a fresh revision on rollback. Silent dashboard changes cannot be detected. |
@@ -42,7 +43,7 @@ The preview is a local package for trusted native EmDash extensions. Its version
 | R1-22 | Local | Disposable Node Admin, Editor and Author sessions checked actual private routes. An Editor read schemas and ran Count words. All FAQ modes and Connections were denied. Lowering access during a pending review stopped confirmation. Tested both token scopes and incompatible client versions. |
 | R1-23 | Pending | Independently packaged FAQ proves integration mechanics. It cannot count as an original feature by a new developer. |
 | R1-24 | Local | Both clean hosts reached Local and the control flow. Browser fixtures covered Cloudflare and Advanced. Inspection, mode changes and navigation do not authorize inference. |
-| R1-25 | Controlled | Missing, aliased, invalid and replaced bindings, Search-only detection, limited REST credentials, malformed reports, Gateway requirements and stale replies tested. Caches isolated by source and identity. Conversion detection remains conditional. |
+| R1-25 | Controlled | Missing, aliased, invalid and replaced bindings, Search-only detection, limited REST credentials, malformed reports, Gateway requirements and stale replies tested. A late unlisted lookup could not evict the replacement catalog. An invalid or rejected inspector blocked testing without exposing provider errors. Conversion detection remains conditional. |
 | R1-26 | Controlled | Approved profiles survived cold starts with discovery forced to throw. Exercise included bad settings, expiry, failed candidates, conflicting saves, disabled services and disconnect. A still-valid tested B remains activatable after A retires, with no additional test. An expired B cannot hide a usable A. |
 | R1-27 | Pending | No independent live trial. The unbound protocol includes deployment, outside this authorization. A prebound run is a separate measurement. |
 
@@ -56,18 +57,20 @@ pnpm test
 node --test plugins/emdash-studio/tests/*.test.mjs
 pnpm build
 pnpm exec playwright test model-studio-platform.spec.mjs --timeout=60000 --workers=2
-corepack pnpm test:browser:seeded --timeout=60000
+corepack pnpm test:browser:seeded --project=chromium --workers=3 --timeout=60000 --retries=1
+corepack pnpm test:browser:seeded --project=webkit --workers=3 --timeout=60000 --retries=1
 git diff --check
 ```
 
 The root runner imports the Studio tests. Counts overlap. The browser launcher invokes the current Node executable with `npm_execpath`. When pnpm is installed as a native executable, use the pinned JavaScript CLI through Corepack for that command.
 
-- **Repository** — 405 passed. The dedicated plugin run passed 230. Type checking reported zero errors, warnings or hints. Astro and the Spacefast entry built successfully with a Vite chunk-size warning.
+- **Repository** — 413 passed. The dedicated plugin run passed 238. Type checking reported zero errors, warnings or hints. Astro and the Spacefast entry built successfully with a Vite chunk-size warning.
 - **Type contracts** — Compiled `tests/sdk-types.mts` in the plugin with TypeScript 6.0.3, `--strict --skipLibCheck --noEmit --target es2022 --module NodeNext --moduleResolution NodeNext --lib ES2022,DOM --ignoreConfig`. Used the same options plus `--allowJs --checkJs` for `examples/independent-converter.mjs`. Compiled the typed FAQ consumer against each installed package. Extracted and type-checked all six TypeScript examples in the guide, supplying an environment declaration and the form's field reader for host-specific code. Ran the offline examples.
 - **Distribution** — Follow the guide in each clean project. Used Astro 7.4.14, EmDash 1.8.0, React 19.2.4 and Zod 4.6.7 with `@astrojs/node` 11.1.1 and SQLite, or `@astrojs/cloudflare` 14.4.10 with local D1 and R2. Projects used cached dependencies and newly packed local archives. No Lakefront aliases or site content. Checked both admin dependency graphs for missing files and server imports. Confirmed `site-intelligence-reviews.jsx` is present.
-- **Compiled admin** — Sign in to a disposable development instance, load its compiled build on the same loopback host with the shared disposable database and session store, and test 1440 × 1060 and 390 × 844 views. Both builds produced four words and the two synthetic FAQ answers in Playground and FAQ drafts. No horizontal overflow or browser console errors. For a cold check, restart each host with metadata methods set to throw and verify the already approved model still runs. No real binding, credentials or remote data are needed.
+- **Compiled admin** — Sign in to a disposable development instance, load its compiled build on the same loopback host with the shared disposable database and session store, and test 1440 × 1060 and 390 × 844 views. Tested both builds in Chromium and WebKit. Count words returned four. Playground and FAQ drafts both displayed two validated synthetic answers. No horizontal overflow or browser console errors. For a cold check, restart each host with metadata methods set to throw and verify the already approved model still runs. No real binding, credentials or remote data are needed.
 - **Regression** — The full-site suite exposed a pre-existing mismatch between Lakefront's approved first consultation duration and the private editorial reference. Confirmed on the baseline. Updated that reference and its two version assertions. The unit test accepts 30 minutes and still flags 45 minutes. No live content or seed changed.
-- **Browser** — The 14 focused browser checks passed in Chromium and WebKit. The latest full seeded run is tracked separately. A Chromium focus assertion in the unrelated Alex settings-delay test failed once and passed five isolated reruns. Keep any retries in the final record.
+- **Browser** — The final seeded runs passed 510 checks with no retries or failures. Chromium passed 258. WebKit passed 252 and skipped six browser-specific cases. Both browsers passed all 67 Studio cases. This includes all 16 focused platform cases. The WebKit development server logged three admin module import errors during startup. The affected pages recovered during the run. Neither compiled preview reproduced these errors.
+- **Earlier attempts** — The unrelated Alex settings-delay focus assertion failed once in Chromium and then passed five isolated reruns. A combined run and two concurrent WebKit runs ended on SIGTERM. Only completed runs count toward the totals.
 - **Rollback** — Use the source at `ea33d7e` as the previous version for the serialized replay. Compare both directions without changing live settings. Database-level disaster recovery, production consent and a production deployment remain outside these local checks.
 
 ## Live Cloudflare qualification
