@@ -3457,25 +3457,38 @@ test("Assistant answers bounded site questions from the chosen source", async ({
 	await expect(studio.getByRole("button", { name: "Which articles could link to Hosting?" })).toBeVisible();
 });
 
-test("the Playground runs its sample tools and workflow without calling a model", async ({ page }) => {
+test("the Playground says what it does and runs its tools without calling a model", async ({ page }) => {
 	const { studio } = await openStudio(page);
 	const button = (name: string) => studio.getByRole("button", { name, exact: true });
 	const result = studio.getByRole("region", { name: "Result", exact: true });
 	await studio.getByRole("tab", { name: "Playground", exact: true }).click();
+	await expect(studio.getByText("Nothing here changes your pages or posts.")).toBeVisible({ timeout: 60_000 });
 
-	await button("Load example").click({ timeout: 60_000 });
-	await button("Run locally").click();
-	await expect(result).toContainText("Local · Validated");
-	await expect(result.getByRole("definition").first()).toHaveText("4");
+	await button("Show sample answer").click({ timeout: 30_000 });
+	await expect(result).toContainText("It lasts 30 minutes.");
 
-	await button("Generate FAQs").click();
-	await button("Run mock").click();
-	await expect(result).toContainText("Five dollars.");
+	await button("Count words").click();
+	await button("Use sample text").click();
+	await button("Run").click();
+	await expect(result.getByRole("definition").first()).toHaveText("14");
+
+	await expect(button("Validate input")).toBeHidden();
+	await expect(studio.getByText("plugins:read", { exact: true })).toBeHidden();
 
 	await button("Workflows").click();
-	await button("Museum hours").click();
-	await button("Run mock").click();
-	await expect(studio.getByText("9 source words · 2 FAQs · 4 answer words")).toBeVisible();
+	await button("First consultation").click();
+	await button("Show sample run").click();
+	await expect(studio.getByText("14 words on the page · 2 FAQs · 12 words in the answers")).toBeVisible();
+
+	await button("Live AI").click();
+	await expect(studio.getByRole("heading", { name: "Live AI is off", exact: true })).toBeVisible();
+	await expect(studio.getByRole("heading", { name: "Cloudflare Workflows", exact: true })).toBeHidden();
+
+	// The full technical list of tools is in Model Studio's own Abilities tab.
+	await studio.getByRole("tab", { name: "Abilities", exact: true }).click();
+	const tool = studio.locator("details").filter({ hasText: "lakefront/draft-faqs" });
+	await tool.locator("summary").click();
+	await expect(tool.getByText("Writing tools 1.0.0 · Contract 1", { exact: true })).toBeVisible();
 });
 
 test("every Model Studio tab is in reach on a phone and underlined when selected", async ({ page }) => {

@@ -248,7 +248,7 @@ The default limits are 98,304 bytes per request, 65,536 bytes per result and 45 
 
 ### Existing sites and rollback
 
-The root export and `/admin` retain the full editing plugin. Pass `sdk` among the full plugin's server services to opt in. The legacy Workers AI master switch and selected default still apply. Existing editorial requests have their own routing. A Gateway set on the SDK does not cover them.
+The root export and `/admin` retain the full editing plugin. Pass `sdk` among the full plugin's server services to opt in. Inside the full plugin the Playground is written for the person running the site: it has **Tools**, **Workflows** and **Live AI** tabs and uses the Settings tab's default model. Every developer control is still there, folded under **More options**, **For developers**, **Run details**, **Advanced controls** and **Background workflows**. The standalone version keeps them open. The legacy Workers AI master switch and selected default still apply. Existing editorial requests have their own routing. A Gateway set on the SDK does not cover them.
 
 Keep the old artifact and a configuration backup. Disable and disconnect the SDK connection before removing optional registrations or rolling back. Rebuild with the previous descriptor and package. Check prior settings, the nine built-in operations, six default tools, permissions and editor panels. The platform uses the separate `sdk-model-v1` plugin settings key. No site content migration is required.
 

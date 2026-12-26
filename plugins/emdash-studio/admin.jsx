@@ -485,6 +485,11 @@ function Abilities({ items }) {
 							</>
 						)}
 					</p>
+					{item.extension && (
+						<p>
+							{item.extensionName} {item.extensionVersion} · Contract {item.contractVersion}
+						</p>
+					)}
 					<pre className="rounded-lg bg-kumo-fill">
 						{JSON.stringify(
 							{ annotations: item.annotations, input: item.input_schema, output: item.output_schema },

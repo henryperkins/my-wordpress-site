@@ -84,20 +84,23 @@ function tested(item) {
 export function connectionManager(services, legacy) {
 	async function load(ctx) {
 		let inherited,
+			switchedOff = false,
 			veto = false;
 		if (legacy) {
 			const stored = await readPreferences(ctx);
 			inherited = stored.value.model ?? legacy.model;
-			veto = stored.invalid || !stored.value.enabled || services.provider?.id !== "workers-ai";
+			switchedOff = !stored.invalid && !stored.value.enabled;
+			veto = stored.invalid || switchedOff || services.provider?.id !== "workers-ai";
 		}
 		const [connection, entry] = await Promise.all([describe(services, inherited), record(ctx)]);
 		const ready = connection.ready && !veto;
 		const enabled = ready && entry.value.enabled === true && connection.source === entry.value.source;
-		return { ...entry, ...connection, ready, enabled, inherited };
+		return { ...entry, ...connection, ready, enabled, inherited, switchedOff };
 	}
 
 	async function status(ctx) {
-		const { value, revision, service, enabled, ready, report, source, inherited, invalid } = await load(ctx);
+		const { value, revision, service, enabled, ready, report, source, inherited, invalid, switchedOff } =
+			await load(ctx);
 		let active, candidate;
 		let state = !service
 			? "missing"
@@ -130,6 +133,7 @@ export function connectionManager(services, legacy) {
 			ready,
 			inspection: report,
 			full: !!legacy,
+			switchedOff,
 			provider: service?.name,
 			processingNotice: service?.processingNotice,
 			configRevision: service?.configRevision,

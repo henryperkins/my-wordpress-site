@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Check, CaretRight, Minus, WarningCircle } from "@phosphor-icons/react";
-import { CopyText, json, titleCase } from "./studio-ui.jsx";
+import { CopyText, json, Plain, titleCase } from "./studio-ui.jsx";
 
 export const stopped = (state) =>
 	["succeeded", "failed", "canceled", "outcome_unknown", "expired"].includes(state);
@@ -17,6 +17,7 @@ export const stateLabel = (state) =>
 		canceled: "Canceled",
 	})[state] ?? titleCase(state ?? "pending");
 export const date = (ms) => new Date(ms).toLocaleString();
+const plainLabel = { pending: "Not run yet", fixture: "Sample", passed: "Done" };
 const duration = (ms) => (ms >= 1000 ? (ms / 1000).toFixed(1) + " s" : ms + " ms");
 const reported = (n) => n ?? "Not reported";
 export function CodeValue({ label, value }) {
@@ -28,6 +29,7 @@ export function CodeValue({ label, value }) {
 	);
 }
 function Step({ step, entry, status, reason, index }) {
+	const plain = React.useContext(Plain);
 	const success = ["passed", "fixture"].includes(status);
 	const icon = success ? (
 		<Check weight="bold" />
@@ -39,12 +41,17 @@ function Step({ step, entry, status, reason, index }) {
 		index + 1
 	);
 	const caption = entry?.fixture
-		? "Fixture · " + entry.fixture.label
+		? plain
+			? "Saved answer"
+			: "Fixture · " + entry.fixture.label
 		: status === "skipped"
-			? "Condition was false"
+			? plain
+				? "Not needed this time"
+				: "Condition was false"
 			: entry?.output?.words != null
 				? entry.output.words + " words"
-				: (reason ?? (step.kind === "model" ? "Model" : "Local"));
+				: (reason ??
+					(step.kind === "model" ? (plain ? "Uses AI" : "Model") : plain ? "Runs on your site" : "Local"));
 	return (
 		<li data-state={status}>
 			<details>
@@ -54,11 +61,11 @@ function Step({ step, entry, status, reason, index }) {
 						<span>{step.label}</span>
 						<small>
 							{caption}
-							{step.conditional && " · Conditional"}
+							{step.conditional && (plain ? " · Only if needed" : " · Conditional")}
 						</small>
 					</span>
 					<span className="wf-status">
-						<span>{stateLabel(status)}</span>
+						<span>{(plain && plainLabel[status]) || stateLabel(status)}</span>
 						{entry?.elapsed != null && <small>{duration(entry.elapsed)}</small>}
 					</span>
 					<CaretRight className="wf-toggle" />
@@ -165,6 +172,7 @@ function resultLabel(schema, value) {
 	return metrics.join(" · ");
 }
 export function Timeline({ manifest, trace }) {
+	const plain = React.useContext(Plain);
 	const entries = trace?.steps ?? [];
 	const elapsed = trace?.elapsed ?? trace?.updated - trace?.created;
 	const wait = entries.reduce((n, s) => n + (s.waited ?? 0), 0);
@@ -191,10 +199,23 @@ export function Timeline({ manifest, trace }) {
 			code: error?.code,
 		})),
 	};
+	const timing = trace && (
+		<small>
+			{duration(Math.max(0, elapsed || 0))} elapsed · {duration(wait)} waiting ·{" "}
+			{trace.runId
+				? duration(entries.reduce((n, s) => n + (s.elapsed ?? 0), 0)) + " working"
+				: "No inference requests"}
+		</small>
+	);
+	const copyDiagnostics = (
+		<div>
+			<CopyText value={json(diagnostics)}>Copy sanitized diagnostics</CopyText>
+		</div>
+	);
 	return (
-		<section className="sp-panel sp-stack wf-timeline" aria-label="Timeline">
+		<section className="sp-panel sp-stack wf-timeline" aria-label={plain ? "Steps" : "Timeline"}>
 			<div className="sp-between">
-				<h3>Timeline</h3>
+				<h3>{plain ? "Steps" : "Timeline"}</h3>
 				<small>
 					{trace
 						? stateLabel(trace.state)
@@ -223,12 +244,8 @@ export function Timeline({ manifest, trace }) {
 			</ol>
 			{trace ? (
 				<>
-					<small>
-						{duration(Math.max(0, elapsed || 0))} elapsed · {duration(wait)} waiting ·{" "}
-						{trace.runId
-							? duration(entries.reduce((n, s) => n + (s.elapsed ?? 0), 0)) + " working"
-							: "No inference requests"}
-					</small>
+					{plain && !trace.runId && <p>Nothing was sent to AI.</p>}
+					{!plain && timing}
 					{trace.error && (
 						<p role="alert" className="sp-error">
 							{trace.error.code} {trace.error.path?.join(".")}
@@ -243,18 +260,33 @@ export function Timeline({ manifest, trace }) {
 							{resultLabel(manifest.output_schema, trace.result) && (
 								<strong>{resultLabel(manifest.output_schema, trace.result)}</strong>
 							)}
-							<details>
-								<summary>Validated JSON</summary>
-								<pre tabIndex={0}>{json(trace.result)}</pre>
-							</details>
+							{!plain && (
+								<details>
+									<summary>Validated JSON</summary>
+									<pre tabIndex={0}>{json(trace.result)}</pre>
+								</details>
+							)}
 						</div>
 					)}
-					<div>
-						<CopyText value={json(diagnostics)}>Copy sanitized diagnostics</CopyText>
-					</div>
+					{plain ? (
+						<details className="sp-folded">
+							<summary>Run details</summary>
+							<div className="sp-stack">
+								{timing}
+								{trace.result && <pre tabIndex={0}>{json(trace.result)}</pre>}
+								{copyDiagnostics}
+							</div>
+						</details>
+					) : (
+						copyDiagnostics
+					)}
 				</>
 			) : (
-				<p>Open a step to inspect its contract. Run the workflow to see mapped values and timing.</p>
+				<p>
+					{plain
+						? "Run it to see what each step does. Open a step for the details."
+						: "Open a step to inspect its contract. Run the workflow to see mapped values and timing."}
+				</p>
 			)}
 		</section>
 	);

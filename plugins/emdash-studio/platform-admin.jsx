@@ -4,8 +4,9 @@ import { studioRequest } from "./studio-request.mjs";
 import { WorkflowConnection } from "./workflow-connection.jsx";
 import { WorkflowPlayground } from "./workflow-playground.jsx";
 import { ConnectionPanel } from "./connection-panel.jsx";
+import { LiveAI } from "./live-ai.jsx";
 import { Playground, Schema } from "./playground.jsx";
-import { Failure, Waiting } from "./studio-ui.jsx";
+import { Failure, Folded, Plain, Waiting } from "./studio-ui.jsx";
 import "./platform-admin.css";
 
 const preference = "model-studio.setup.v1";
@@ -40,10 +41,16 @@ function Dashboard({ access, items, embedded, first, refresh }) {
 	const [{ selected, view: linked }] = React.useState(readLocation);
 	const list = items.filter((item) => item.playground);
 	const fallback =
-		list.find((item) => item.kind === "local" && access.allowed.includes(item.name)) ?? list[0];
+		list.find((item) => (embedded || item.kind === "local") && access.allowed.includes(item.name)) ?? list[0];
 	const [name, setName] = React.useState(list.find((item) => item.name === selected)?.name ?? fallback?.name);
 	const current = list.find((item) => item.name === name) ?? fallback;
-	const tabs = [
+	// Model Studio already has Abilities and Settings tabs around this one.
+	const plainTabs = [
+		["Playground", Code, "Tools"],
+		...(access.canManage && access.workflows ? [["Workflows", TreeStructure]] : []),
+		...(access.canManage ? [["Connections", Plugs, "Live AI"]] : []),
+	];
+	const allTabs = [
 		["Playground", Code],
 		["Abilities", ListBullets],
 		...(access.canManage
@@ -54,6 +61,7 @@ function Dashboard({ access, items, embedded, first, refresh }) {
 				]
 			: []),
 	];
+	const tabs = embedded ? plainTabs : allTabs;
 	const [view, setView] = React.useState(
 		() =>
 			tabs.find(([label]) => label.toLowerCase() === linked)?.[0] ??
@@ -93,46 +101,71 @@ function Dashboard({ access, items, embedded, first, refresh }) {
 		linkTo(selection, next);
 	}
 	const external = list.find((item) => item.kind === "model" && access.allowed.includes(item.name));
+	const panel = (
+		<ConnectionPanel
+			key={view}
+			status={status}
+			setStatus={setStatus}
+			initialError={error}
+			first={view === "Get started"}
+			initialMode={mode}
+			hasModel={!!external}
+			onOpen={(target) =>
+				open(
+					"Playground",
+					target === "model" ? external.name : target === "local" ? fallback?.name : current?.name,
+				)
+			}
+		/>
+	);
+	const background = <WorkflowConnection onOpen={() => open("Workflows")} />;
 	return (
 		<>
-			<div className="sp-between">
-				{!embedded && <h1>Model Studio</h1>}
-				{access.canManage && (
-					<button className="sp-link" onClick={() => open("Get started")}>
-						Setup guide
-					</button>
-				)}
-			</div>
-			<nav aria-label="Model Studio">
-				{tabs.map(([label, Icon]) => (
-					<button key={label} aria-current={view === label ? "page" : undefined} onClick={() => open(label)}>
-						<Icon />
-						{label}
-					</button>
-				))}
-			</nav>
-			{view === "Connections" && <WorkflowConnection onOpen={() => open("Workflows")} />}
+			{embedded ? (
+				<div className="sp-lead">
+					<p>Try out AI tools here: pick one, run it and see what comes back.</p>
+					<p>Nothing here changes your pages or posts.</p>
+				</div>
+			) : (
+				<div className="sp-between">
+					<h1>Model Studio</h1>
+					{access.canManage && (
+						<button className="sp-link" onClick={() => open("Get started")}>
+							Setup guide
+						</button>
+					)}
+				</div>
+			)}
+			{tabs.length > 1 && (
+				<nav aria-label={embedded ? "Playground" : "Model Studio"}>
+					{tabs.map(([label, Icon, text = label]) => (
+						<button key={label} aria-current={view === label ? "page" : undefined} onClick={() => open(label)}>
+							<Icon />
+							{text}
+						</button>
+					))}
+				</nav>
+			)}
+			{view === "Connections" && !embedded && background}
 			{view === "Workflows" ? (
 				<WorkflowPlayground connections={() => open("Connections")} />
 			) : setup ? (
 				checking ? (
 					<Waiting label="Checking local configuration" />
-				) : (
-					<ConnectionPanel
-						key={view}
+				) : embedded ? (
+					<LiveAI
 						status={status}
 						setStatus={setStatus}
 						initialError={error}
-						first={view === "Get started"}
-						initialMode={mode}
-						hasModel={!!external}
-						onOpen={(target) =>
-							open(
-								"Playground",
-								target === "model" ? external.name : target === "local" ? fallback?.name : current?.name,
-							)
-						}
-					/>
+						onTry={() => open("Playground", external?.name)}
+					>
+						<Folded title="Advanced controls" open={!!status && !status.ready && !status.switchedOff}>
+							{panel}
+						</Folded>
+						{access.workflows && <Folded title="Background workflows">{background}</Folded>}
+					</LiveAI>
+				) : (
+					panel
 				)
 			) : view === "Abilities" ? (
 				<section className="sp-stack">
@@ -248,18 +281,20 @@ export function PlatformAdmin({ embedded = false } = {}) {
 		};
 	}, [generation]);
 	return (
-		<div className="ms-platform sp-stack">
-			{error ? (
-				<>
-					<Failure error={error} />
-					<button onClick={reload}>Try again</button>
-				</>
-			) : data ? (
-				<Dashboard key={data.access.identity} {...data} embedded={embedded} first={first} refresh={reload} />
-			) : (
-				<Waiting label="Opening Model Studio" />
-			)}
-		</div>
+		<Plain.Provider value={embedded}>
+			<div className="ms-platform sp-stack">
+				{error ? (
+					<>
+						<Failure error={error} />
+						<button onClick={reload}>Try again</button>
+					</>
+				) : data ? (
+					<Dashboard key={data.access.identity} {...data} embedded={embedded} first={first} refresh={reload} />
+				) : (
+					<Waiting label="Opening Model Studio" />
+				)}
+			</div>
+		</Plain.Provider>
 	);
 }
 export const pages = { "/studio": PlatformAdmin };

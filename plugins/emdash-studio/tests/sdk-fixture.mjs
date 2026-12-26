@@ -74,8 +74,8 @@ export const writing = defineExtension({
 		defineAbility({ ...common, name: "writing/local", permission: "plugins:read", execute: ({ input }) => input }),
 	],
 });
-export function fixture(services = {}, settings = store()) {
-	const plugin = createStudio({}, { provider: fake(), extensions: [writing], ...services });
+export function fixture(services = {}, settings = store(), create = createStudio) {
+	const plugin = create({}, { provider: fake(), extensions: [writing], ...services });
 	async function call(path, input = {}, user = admin, request) {
 		const route = plugin.routes[path];
 		if (!route) throw new Error("Missing route " + path);

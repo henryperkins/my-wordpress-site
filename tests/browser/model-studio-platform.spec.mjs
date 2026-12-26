@@ -4,6 +4,9 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { mock } from "node:test";
 import { fixture, fake, writing, admin, model } from "../../plugins/emdash-studio/tests/sdk-fixture.mjs";
+import { createPlugin } from "emdash-studio";
+import { defineWorkflow } from "emdash-studio/workflows";
+import { defaultModel } from "../../plugins/emdash-studio/generate.mjs";
 
 import writingExample, { faq } from "../../plugins/emdash-studio/examples/writing-tools/studio.mjs";
 
@@ -13,13 +16,18 @@ const { build } = createRequire(import.meta.resolve("wrangler"))("esbuild");
 const location = "http://127.0.0.1:4332/_emdash/admin/plugins/model-studio/studio";
 const root = "/_emdash/api/plugins/model-studio/";
 const faqURL = "http://127.0.0.1:4332/_emdash/admin/plugins/writing-faq/faq";
-async function shell(entry, path, title) {
+async function shell(entry, path, title, embedded) {
 	const { outputFiles, metafile } = await build({
 		stdin: {
 			contents: `import * as React from "react";
 			import {createRoot} from "react-dom/client";
-			import {pages} from "${entry}";
-			const Page = pages["${path}"];
+			${
+				embedded
+					? `import {PlatformAdmin} from "./plugins/emdash-studio/platform-admin.jsx";
+			const Page = () => <PlatformAdmin embedded />;`
+					: `import {pages} from "${entry}";
+			const Page = pages["${path}"];`
+			}
 			createRoot(document.getElementById("app")).render(<React.StrictMode><Page /></React.StrictMode>);`,
 			resolveDir: process.cwd(),
 			loader: "jsx",
@@ -46,13 +54,28 @@ async function shell(entry, path, title) {
 	);
 }
 
-async function mount(page, user = admin, start = location, extra = [], settings) {
+const chain = ([echo, draft]) =>
+	defineWorkflow({
+		name: "briefs/echo-then-draft",
+		version: "1.0.0",
+		label: "Echo, then draft",
+		description: "Run both tools in order.",
+		input: z.strictObject({ text: z.string().min(1) }),
+		output: z.strictObject({ text: z.string() }),
+		examples: [{ id: "short", label: "Short text", input: { text: "Hello" } }],
+	})
+		.step("echo", echo, { map: ({ input }) => ({ text: input.text }) })
+		.step("draft", draft, { map: ({ steps }) => ({ text: steps.echo.text }), fixture: "short" })
+		.finish(({ steps }) => ({ text: steps.draft.text }));
+
+async function mount(page, user = admin, start = location, extra = [], settings, embedded) {
 	const consumer = start === faqURL;
 	const title = consumer ? "FAQ drafts" : "Model Studio";
 	const html = await shell(
 		consumer ? "./plugins/emdash-studio/examples/faq-plugin/admin.tsx" : "emdash-studio/platform/admin",
 		consumer ? "/faq" : "/studio",
 		title,
+		embedded,
 	);
 	const issues = [],
 		paths = [],
@@ -62,12 +85,29 @@ async function mount(page, user = admin, start = location, extra = [], settings)
 		if (["error", "warning"].includes(message.type())) issues.push(message.text());
 	});
 	const provider = fake({
+		// Model Studio only accepts Workers AI and the default model from its Settings tab.
+		...(embedded && {
+			id: "workers-ai",
+			listModels: async () => ({ models: [model("other"), model(defaultModel, embedded)], completeness: "partial" }),
+		}),
 		async generateObject(request) {
 			calls.push(request.ability);
 			if (request.ability === faq.name) return { value: faq.playground.examples[0].output };
 			return { value: request.ability === "studio/model-test" ? { ok: true } : { text: "Live proposal" } };
 		},
 	});
+	const tools = [
+		{
+			...writing.abilities[1],
+			label: "Echo text",
+			description: "Check a local result without sending text to a provider.",
+		},
+		{
+			...writing.abilities[0],
+			label: "Draft an answer",
+			description: "Create an answer from the supplied text.",
+		},
+	];
 	const f = fixture(
 		{
 			provider,
@@ -77,23 +117,13 @@ async function mount(page, user = admin, start = location, extra = [], settings)
 				: [
 						{
 							...writing,
-							abilities: [
-								...extra,
-								{
-									...writing.abilities[1],
-									label: "Echo text",
-									description: "Check a local result without sending text to a provider.",
-								},
-								{
-									...writing.abilities[0],
-									label: "Draft an answer",
-									description: "Create an answer from the supplied text.",
-								},
-							],
+							abilities: [...extra, ...tools],
 						},
 					],
+			...(embedded && { workflows: { definitions: [chain(tools)], pure: [tools[0]], models: [tools[1]] } }),
 		},
 		settings,
+		embedded ? (options, services) => createPlugin(options, { sdk: services }) : undefined,
 	);
 	const site = { user };
 	if (consumer) await f.activate();
@@ -111,7 +141,8 @@ async function mount(page, user = admin, start = location, extra = [], settings)
 		expect(req.headers()["x-emdash-request"]).toBe("1");
 		const request = new Request(url, { method: req.method(), headers: req.headers() });
 		try {
-			const data = await f.call(path, req.postDataJSON() ?? {}, site.user, request);
+			const body = path.startsWith("workflows/") ? req.postData() : req.postDataJSON();
+			const data = await f.call(path, body ?? {}, site.user, request);
 			return route.fulfill({ json: { success: true, data } });
 		} catch (error) {
 			issues.push(path + " " + error.message);
@@ -123,7 +154,7 @@ async function mount(page, user = admin, start = location, extra = [], settings)
 	});
 	await page.goto(start);
 	await expect(page).toHaveTitle(title);
-	await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+	if (!embedded) await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
 	return { calls, paths, issues, site };
 }
 async function shot(page, name) {
@@ -202,6 +233,145 @@ test("local setup, draft recovery, fixed mock and a separately approved live ope
 	await button(page, "Confirm disable").click();
 	await expect(page.getByText("Disabled", { exact: true }).first()).toBeVisible();
 	expect(issues).toEqual([]);
+});
+
+test("inside Model Studio, live AI takes one test and one switch", async ({ page }) => {
+	const { calls, issues } = await mount(page, admin, location, [], undefined, { label: "Default" });
+	const title = (name) => page.getByRole("heading", { name, exact: true });
+	const check = page.getByText("Detected", { exact: true });
+	await expect(page.getByText("Nothing here changes your pages or posts.")).toBeVisible();
+	await expect(page.getByText("plugins:read", { exact: true })).toBeHidden();
+	await shot(page, "plain-tool");
+	await button(page, "Live AI").first().click();
+	await expect(title("Live AI is off")).toBeVisible();
+	await expect(check).toBeHidden();
+	await button(page, "Set up live AI").click();
+	await expect(page.getByRole("region", { name: "Send a short test?" })).toContainText("none of your content");
+	expect(calls).toEqual([]);
+	await shot(page, "plain-review");
+	await button(page, "Send test").click();
+	await expect(title("The test passed")).toBeVisible();
+	expect(calls).toEqual(["studio/model-test"]);
+	await button(page, "Turn on live AI").click();
+	await expect(title("Live AI is on")).toBeVisible();
+	await shot(page, "plain-on");
+
+	await button(page, "Try it").click();
+	const text = page.getByRole("textbox", { name: "Text", exact: true });
+	await text.fill("The library opens at noon.");
+	await button(page, "Check before sending").click();
+	await expect(page.getByRole("region", { name: "Ready to send?" })).toContainText("The library opens at noon.");
+	await text.fill("Changed");
+	await expect(button(page, "Send")).toHaveCount(0);
+	await button(page, "Check before sending").click();
+	expect(calls).toEqual(["studio/model-test"]);
+	await button(page, "Send").click();
+	await expect(page.getByText("Live proposal", { exact: true })).toBeVisible();
+
+	await page.getByRole("navigation").getByRole("button", { name: "Live AI" }).click();
+	await button(page, "Turn off").click();
+	await expect(title("Live AI is off")).toBeVisible();
+	await page.getByText("Advanced controls", { exact: true }).click();
+	await expect(check).toBeVisible();
+
+	await page.setViewportSize({ width: 390, height: 844 });
+	const tabs = await page.getByRole("navigation").getByRole("button").all();
+	const tops = await Promise.all(tabs.map(async (tab) => (await tab.boundingBox()).y));
+	expect(new Set(tops).size).toBe(1);
+	expect(issues).toEqual([]);
+});
+
+test("inside Model Studio, another administrator's unfinished setup doesn't block live AI", async ({ page }) => {
+	const colleague = { ...admin, id: "colleague" };
+	const { calls, issues, site } = await mount(page, colleague, location, [], undefined, { label: "Default" });
+	const setUp = async () => {
+		await button(page, "Live AI").first().click();
+		await button(page, "Set up live AI").click();
+	};
+	await setUp();
+	await expect(button(page, "Send test")).toBeVisible();
+	site.user = admin;
+	await page.goto(location);
+	await setUp();
+	await button(page, "Send test").click();
+	await expect(page.getByRole("heading", { name: "The test passed" })).toBeVisible();
+	expect(calls).toEqual(["studio/model-test"]);
+	expect(issues).toEqual([]);
+});
+
+test("inside Model Studio, every developer control is folded away and none is missing", async ({ page }) => {
+	const { issues } = await mount(page, admin, location, [], undefined, { label: "Default" });
+	const nav = (name) => page.getByRole("navigation").getByRole("button", { name, exact: true }).click();
+	const unfold = (name) => page.getByText(name, { exact: true }).click();
+	const mode = page.getByLabel("Run mode");
+
+	// Tools
+	await button(page, "Draft an answer").click();
+	await expect(button(page, "Show sample answer")).toBeVisible();
+	await expect(mode).toBeHidden();
+	await unfold("More options");
+	await expect(mode.locator("option")).toHaveText(["Mock", "Live", "Example"]);
+	await mode.selectOption("live");
+	await button(page, "JSON").click();
+	await page.getByLabel("Input JSON").fill('{"text":"The library opens at noon."}');
+	await button(page, "Validate input").click();
+	await expect(page.getByRole("status").filter({ hasText: "Server checks" })).toBeVisible();
+	await mode.selectOption("example");
+	await button(page, "Show saved example").click();
+	await unfold("Run details");
+	await expect(page.locator("pre").filter({ hasText: '"text": "fixture"' })).toBeVisible();
+	await unfold("For developers");
+	for (const name of ["Inspect schema", "API example", "plugins:manage", "MCP eligible · consent required", "writing/answer"])
+		await expect(page.getByText(name, { exact: true })).toBeVisible();
+
+	// Workflows
+	await nav("Workflows");
+	await button(page, "Short text").click();
+	await button(page, "Show sample run").click();
+	await expect(page.getByText("Nothing was sent to AI.", { exact: true })).toBeVisible();
+	await unfold("Run details");
+	await expect(button(page, "Copy sanitized diagnostics")).toBeVisible();
+	await expect(button(page, "My runs")).toBeVisible();
+	await unfold("More options");
+	await expect(page.getByText("Workflow schemas", { exact: true })).toBeVisible();
+	await expect(page.getByText("2 steps · Up to 1 model call in Live · briefs", { exact: true })).toBeVisible();
+	await button(page, "JSON").click();
+	await expect(page.getByLabel("Workflow JSON")).toHaveValue(/Hello/);
+	await button(page, "Run in the background").click();
+	await button(page, "Open setup").click();
+
+	// Live AI
+	await expect(button(page, "Recheck")).toBeHidden();
+	await expect(button(page, "Refresh workflow status")).toBeHidden();
+	await unfold("Background workflows");
+	await expect(button(page, "Refresh workflow status")).toBeVisible();
+	await unfold("Advanced controls");
+	for (const name of ["Local", "Cloudflare", "Advanced", "Recheck"]) await expect(button(page, name)).toBeVisible();
+	await button(page, "Connect and find models").click();
+	const models = page.getByLabel("Choose model");
+	await expect(models.locator("option")).toHaveCount(3);
+	await models.selectOption(defaultModel);
+	await button(page, "Select model").click();
+	await button(page, "Review test").click();
+	await button(page, "Run test").click();
+	await expect(button(page, "Review retest")).toBeVisible();
+	await expect(page.getByRole("heading", { name: "The test passed" })).toBeVisible();
+	await button(page, "Disable SDK services").click();
+	await button(page, "Cancel").click();
+	await button(page, "Disconnect").click();
+	await button(page, "Confirm disconnect").click();
+	await expect(page.getByText("Untested", { exact: true })).toBeVisible();
+	await shot(page, "plain-advanced");
+	expect(issues).toEqual([]);
+});
+
+test("inside Model Studio, a default model that can't be used says where to change it", async ({ page }) => {
+	const { calls } = await mount(page, admin, location, [], undefined, { structuredOutput: "none" });
+	await button(page, "Live AI").first().click();
+	await button(page, "Set up live AI").click();
+	await expect(page.getByRole("alert")).toContainText("choose a different default model in the Settings tab");
+	await expect(button(page, "Set up live AI")).toBeEnabled();
+	expect(calls).toEqual([]);
 });
 
 test("the FAQ API example uses a valid synthetic body and never copies a private draft", async ({ page }) => {

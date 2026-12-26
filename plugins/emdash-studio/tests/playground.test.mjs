@@ -167,6 +167,7 @@ test("the admin receives only its own permitted names and an opaque session boun
 	const full = await f.call("playground");
 	assert.notEqual(mine.identity, full.identity);
 	assert.equal(full.canManage, true);
+	assert.equal(full.workflows, false);
 	assert.deepEqual(full.allowed, [modelName, "writing/local"]);
 	assert.equal(f.plugin.routes.playground.permission, "plugins:read");
 	await assert.rejects(f.call("playground", {}, null), { status: 403 });

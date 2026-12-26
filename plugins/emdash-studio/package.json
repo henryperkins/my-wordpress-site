@@ -78,6 +78,7 @@
     "platform-admin.css",
     "studio-ui.jsx",
     "connection-panel.jsx",
+    "live-ai.jsx",
     "playground.jsx",
     "site-intelligence-reviews.jsx",
     "editor.jsx",

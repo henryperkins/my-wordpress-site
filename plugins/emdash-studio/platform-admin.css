@@ -235,6 +235,12 @@
 .ms-platform .sp-setup {
 	max-width: 940px;
 }
+.ms-platform .sp-lead {
+	max-width: 68ch;
+}
+.ms-platform .sp-folded > summary + * {
+	margin-top: 12px;
+}
 .ms-platform .sp-panel,
 .ms-platform .sp-review {
 	padding: 18px;
@@ -359,6 +365,10 @@
 		display: grid;
 		grid-template-columns: 1fr 1fr;
 		gap: 4px 10px;
+	}
+	/* Three tabs or fewer fit on one row. */
+	.ms-platform nav:not(:has(> :nth-child(4))) {
+		display: flex;
 	}
 	.ms-platform .sp-panel {
 		padding: 13px;

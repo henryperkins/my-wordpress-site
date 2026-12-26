@@ -205,6 +205,7 @@ export function installSDK(registry, services, legacy) {
 			return {
 				identity: await fingerprint(actor),
 				canManage: hasPermission(ctx.user, "plugins:manage"),
+				workflows: !!services.workflows?.definitions?.length,
 				allowed: [...abilities.values()]
 					.filter((a) => a.info.playground && hasPermission(ctx.user, a.permission))
 					.map((a) => a.name),

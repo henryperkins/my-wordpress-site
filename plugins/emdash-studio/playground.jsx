@@ -11,7 +11,28 @@ import {
 import { bindAbility } from "./client.mjs";
 import { studioRequest } from "./studio-request.mjs";
 import { isFormSafe, parseDraft, sample, validateDraft } from "./form.mjs";
-import { Choice, CopyText, Failure, json, Review, titleCase, Waiting } from "./studio-ui.jsx";
+import { Choice, CopyText, Failure, json, Plain, Review, titleCase, Waiting } from "./studio-ui.jsx";
+
+// The same run modes in plain words.
+const plainMode = { local: "Run", mock: "Sample answer", live: "Live AI" };
+const plainSubmit = {
+	local: "Run",
+	mock: "Show sample answer",
+	example: "Show saved example",
+	live: "Check before sending",
+};
+const plainNote = {
+	local: "This runs on your own site. No AI is used.",
+	mock: "This shows a saved answer, so you can see what the tool gives you. No AI is used.",
+	example: "This shows the saved example without running the tool.",
+	live: "You’ll see exactly what goes to Cloudflare AI before it’s sent.",
+};
+const plainResult = {
+	local: "Done",
+	mock: "Sample answer",
+	example: "Saved example",
+	live: "Answer from live AI",
+};
 
 function Field({ schema, value, path, label, update, issue }) {
 	const props = { "aria-label": label, "data-field": path, "aria-invalid": issue?.path === path };
@@ -62,6 +83,7 @@ function Field({ schema, value, path, label, update, issue }) {
 }
 
 export function Fields({ schema, value, update, issue, prefix = "" }) {
+	const plain = React.useContext(Plain);
 	return Object.entries(schema.properties ?? {}).map(([key, type]) => {
 		const path = prefix ? prefix + "." + key : key;
 		const required = schema.required?.includes(key);
@@ -102,19 +124,22 @@ export function Fields({ schema, value, update, issue, prefix = "" }) {
 								Omit {label}
 							</button>
 						)}
-						{!present && ["boolean", "object", "string"].includes(type.type) && !type.enum && (
-							<button
-								type="button"
-								className="sp-link"
-								onClick={() => set(type.type === "boolean" ? false : type.type === "object" ? {} : "")}
-							>
-								{type.type === "boolean"
-									? "Set false"
-									: type.type === "object"
-										? "Include empty group"
-										: "Use empty text"}
-							</button>
-						)}
+						{!present &&
+							["boolean", "object", "string"].includes(type.type) &&
+							!type.enum &&
+							!(plain && type.minLength) && (
+								<button
+									type="button"
+									className="sp-link"
+									onClick={() => set(type.type === "boolean" ? false : type.type === "object" ? {} : "")}
+								>
+									{type.type === "boolean"
+										? "Set false"
+										: type.type === "object"
+											? "Include empty group"
+											: "Use empty text"}
+								</button>
+							)}
 					</div>
 				)}
 			</div>
@@ -137,10 +162,11 @@ export function Schema({ item }) {
 	);
 }
 
-function Details({ meta }) {
+function Details({ meta, raw }) {
+	const plain = React.useContext(Plain);
 	if (!meta?.stages) return null;
 	return (
-		<details open className="sp-trace">
+		<details open={!plain} className="sp-trace">
 			<summary>Run details</summary>
 			{meta.stages.map(({ stage, status, elapsed }) => (
 				<div className="sp-between" key={stage}>
@@ -161,6 +187,7 @@ function Details({ meta }) {
 				</p>
 			)}
 			<code>{meta.runId}</code>
+			{plain && raw !== undefined && <pre tabIndex={0}>{json(raw)}</pre>}
 		</details>
 	);
 }
@@ -198,12 +225,13 @@ function Preview({ value, depth = 0 }) {
 }
 
 function Result({ result, stale, error, mode }) {
+	const plain = React.useContext(Plain);
 	const [format, setFormat] = React.useState("Preview");
 	return (
 		<section aria-label="Result" className="sp-panel sp-stack">
 			<div className="sp-between">
 				<h3>Result</h3>
-				{result && (
+				{result && !plain && (
 					<Choice options={["Preview", "Raw JSON"]} label="Result view" value={format} onChange={setFormat} />
 				)}
 			</div>
@@ -212,11 +240,13 @@ function Result({ result, stale, error, mode }) {
 				<>
 					<div role="status" className="sp-row">
 						{stale ? (
-							<strong>Earlier result · Input or mode changed</strong>
+							<strong>
+								{plain ? "From your last run. Run it again to update." : "Earlier result · Input or mode changed"}
+							</strong>
 						) : (
 							<>
 								<CheckCircle />
-								{titleCase(result.meta.mode)} · Validated
+								{plain ? plainResult[result.meta.mode] : titleCase(result.meta.mode) + " · Validated"}
 							</>
 						)}
 					</div>
@@ -226,14 +256,18 @@ function Result({ result, stale, error, mode }) {
 						<pre tabIndex={0}>{json(result.result)}</pre>
 					)}
 					<CopyText value={json(result.result)}>Copy result</CopyText>
-					<Details meta={result.meta} />
+					<Details meta={result.meta} raw={result.result} />
 				</>
 			) : (
 				!error && (
 					<div className="sp-idle">
 						<TerminalWindow size={28} />
-						<h4>No run yet</h4>
-						<p>Run an ability to inspect the result and validation steps.</p>
+						<h4>{plain ? "Nothing yet" : "No run yet"}</h4>
+						<p>
+							{plain
+								? "Run the tool to see its answer here."
+								: "Run an ability to inspect the result and validation steps."}
+						</p>
 					</div>
 				)
 			)}
@@ -255,7 +289,9 @@ function Runner({ item, detail, connections }) {
 	const schema = item.input_schema;
 	const path = "playground/" + item.name;
 	const [client] = React.useState(() => (item.kind === "model" ? bindAbility(item.name, item) : null));
-	const [mode, setMode] = React.useState(detail.modes[0]);
+	const plain = React.useContext(Plain);
+	const simple = detail.modes.filter((key) => key !== "example");
+	const [mode, setMode] = React.useState(plain && detail.live ? "live" : detail.modes[0]);
 	const [example, setExample] = React.useState(detail.examples[0]?.id);
 	const [raw, setRaw] = React.useState("{}");
 	const [view, setView] = React.useState(() => (isFormSafe(schema, {}) ? "Form" : "JSON"));
@@ -270,7 +306,14 @@ function Runner({ item, detail, connections }) {
 	const selected = detail.examples.find((record) => record.id === example);
 	const fixed = mode === "example" || mode === "mock";
 	const unavailable = mode === "live" && !detail.live;
-	const submitText = { local: "Run locally", mock: "Run mock", example: "Show example", live: "Review live run" };
+	const submitText = plain
+		? plainSubmit
+		: { local: "Run locally", mock: "Run mock", example: "Show example", live: "Review live run" };
+	function switchMode(next) {
+		reset();
+		setStale(true);
+		setMode(next);
+	}
 	React.useEffect(
 		() => () => {
 			client?.invalidate();
@@ -361,32 +404,40 @@ function Runner({ item, detail, connections }) {
 			}
 		}
 	}
+	const runMode = (
+		<label>
+			Run mode
+			<select value={mode} onChange={(e) => switchMode(e.target.value)}>
+				{detail.modes.map((key) => (
+					<option key={key} value={key}>
+						{titleCase(key)}
+					</option>
+				))}
+			</select>
+		</label>
+	);
+	const inputView = !fixed && (
+		<Choice options={["Form", "JSON"]} label="Input view" value={view} onChange={changeView} />
+	);
+	const validateInput = <button onClick={() => validate(true)}>Validate input</button>;
 	return (
 		<div className="sp-columns">
 			<section className="sp-panel sp-stack" aria-label="Input">
 				<div className="sp-between">
 					<h3>Input</h3>
-					{!fixed && <Choice options={["Form", "JSON"]} label="Input view" value={view} onChange={changeView} />}
+					{!plain && inputView}
 				</div>
+				{plain && simple.length > 1 && (
+					<Choice
+						label="How to run it"
+						options={simple.map((key) => plainMode[key])}
+						value={plainMode[mode]}
+						onChange={(name) => switchMode(simple.find((key) => plainMode[key] === name))}
+					/>
+				)}
 				<div className="sp-row">
-					<label>
-						Run mode
-						<select
-							value={mode}
-							onChange={(e) => {
-								reset();
-								setStale(true);
-								setMode(e.target.value);
-							}}
-						>
-							{detail.modes.map((key) => (
-								<option key={key} value={key}>
-									{titleCase(key)}
-								</option>
-							))}
-						</select>
-					</label>
-					{selected && (
+					{!plain && runMode}
+					{selected && (!plain || detail.examples.length > 1) && (
 						<label>
 							Example
 							<select
@@ -406,7 +457,9 @@ function Runner({ item, detail, connections }) {
 						</label>
 					)}
 				</div>
-				{fixed ? (
+				{fixed && plain ? (
+					<Preview value={selected.input} />
+				) : fixed ? (
 					<>
 						<p>Fixed example · {selected.label}. Your edits stay separate.</p>
 						<pre tabIndex={0}>{json(selected.input)}</pre>
@@ -442,26 +495,28 @@ function Runner({ item, detail, connections }) {
 										if (!isFormSafe(schema, selected.input)) setView("JSON");
 									}}
 								>
-									Load example
+									{plain ? "Use sample text" : "Load example"}
 								</button>
 							)}
-							<button onClick={() => validate(true)}>Validate input</button>
+							{!plain && validateInput}
 						</div>
 					</>
 				)}
 				{notice && <p role="status">{notice}</p>}
 				{unavailable ? (
 					<p>
-						Live generation needs an active model.{" "}
+						{plain ? "Live AI is off." : "Live generation needs an active model."}{" "}
 						<button className="sp-link" onClick={connections}>
-							Check Connections
+							{plain ? "Set it up" : "Check Connections"}
 						</button>
 					</p>
 				) : (
 					<p>
-						{mode === "live"
-							? "Review the data and provider before sending a paid request."
-							: "No data sent to an AI service."}
+						{plain
+							? plainNote[mode]
+							: mode === "live"
+								? "Review the data and provider before sending a paid request."
+								: "No data sent to an AI service."}
 					</p>
 				)}
 				{busy ? (
@@ -473,7 +528,7 @@ function Runner({ item, detail, connections }) {
 						}}
 					/>
 				) : review ? (
-					<Review value={review} label="Run live" onRun={() => run(review)} onCancel={reset} />
+					<Review value={review} label={plain ? "Send" : "Run live"} onRun={() => run(review)} onCancel={reset} />
 				) : (
 					<div>
 						<button className="sp-primary" disabled={unavailable} onClick={() => run()}>
@@ -483,26 +538,66 @@ function Runner({ item, detail, connections }) {
 					</div>
 				)}
 				<Failure error={error} />
+				{plain && (
+					<details className="sp-folded">
+						<summary>More options</summary>
+						<div className="sp-row">
+							{runMode}
+							{inputView}
+							{!fixed && validateInput}
+						</div>
+					</details>
+				)}
 			</section>
 			<div className="sp-stack">
 				<Result result={result} stale={stale} error={error} mode={mode} />
 				<section className="sp-panel sp-stack">
-					<Schema item={item} />
-					<details>
-						<summary>API example</summary>
-						<p>
-							Synthetic input. A real POST runs immediately{item.kind === "model" ? " and may incur charges" : ""}.
-						</p>
-						<pre tabIndex={0}>{apiExample(item)}</pre>
-						<CopyText value={apiExample(item)}>Copy API example</CopyText>
-					</details>
+					{plain ? (
+						<details>
+							<summary>For developers</summary>
+							<div className="sp-stack">
+								<code>{item.name}</code>
+								<Tags item={item} />
+								<Reference item={item} />
+							</div>
+						</details>
+					) : (
+						<Reference item={item} />
+					)}
 				</section>
 			</div>
 		</div>
 	);
 }
 
+function Reference({ item }) {
+	return (
+		<>
+			<Schema item={item} />
+			<details>
+				<summary>API example</summary>
+				<p>
+					Synthetic input. A real POST runs immediately{item.kind === "model" ? " and may incur charges" : ""}.
+				</p>
+				<pre tabIndex={0}>{apiExample(item)}</pre>
+				<CopyText value={apiExample(item)}>Copy API example</CopyText>
+			</details>
+		</>
+	);
+}
+
+function Tags({ item }) {
+	return (
+		<div className="sp-row">
+			<span className="sp-tag">{item.kind === "model" ? "External in Live" : "Local"}</span>
+			<span className="sp-tag">{item.permission}</span>
+			<span className="sp-tag">{item.tool ? "MCP eligible · consent required" : "MCP off"}</span>
+		</div>
+	);
+}
+
 function Ability({ item, allowed, connections }) {
+	const plain = React.useContext(Plain);
 	const [detail, setDetail] = React.useState(null);
 	const [error, setError] = React.useState(null);
 	const [retry, setRetry] = React.useState(0);
@@ -532,14 +627,10 @@ function Ability({ item, allowed, connections }) {
 			<header className="sp-stack">
 				<div className="sp-between">
 					<h2>{item.label}</h2>
-					<code>{item.name}</code>
+					{!plain && <code>{item.name}</code>}
 				</div>
 				<p>{item.description}</p>
-				<div className="sp-row">
-					<span className="sp-tag">{item.kind === "model" ? "External in Live" : "Local"}</span>
-					<span className="sp-tag">{item.permission}</span>
-					<span className="sp-tag">{item.tool ? "MCP eligible · consent required" : "MCP off"}</span>
-				</div>
+				{!plain && <Tags item={item} />}
 			</header>
 			{!allowed ? (
 				<section className="sp-panel sp-stack">
@@ -554,7 +645,7 @@ function Ability({ item, allowed, connections }) {
 			) : detail ? (
 				<Runner item={item} detail={detail} connections={connections} />
 			) : (
-				<Waiting label="Loading ability" />
+				<Waiting label={plain ? "Loading tool" : "Loading ability"} />
 			)}
 		</article>
 	);
@@ -564,6 +655,7 @@ const starter =
 	'import { createStudio } from "emdash-studio/platform"\nimport writing from "./writing"\n\nexport function createPlugin(options) {\n  return createStudio(options, { extensions: [writing] })\n}';
 
 export function Playground({ items, selected, onSelect, access, connections, reload }) {
+	const plain = React.useContext(Plain);
 	const [query, setQuery] = React.useState("");
 	const groups = new Map();
 	for (const item of items) {
@@ -594,17 +686,19 @@ export function Playground({ items, selected, onSelect, access, connections, rel
 		);
 	return (
 		<div className="sp-workspace">
-			<aside className="sp-stack" aria-label="Registered abilities">
-				<label>
-					Find an ability
-					<input
-						type="search"
-						placeholder="Search abilities"
-						value={query}
-						onChange={(e) => setQuery(e.target.value)}
-					/>
-				</label>
-				{!groups.size && <p>No matching abilities.</p>}
+			<aside className="sp-stack" aria-label={plain ? "Tools" : "Registered abilities"}>
+				{(!plain || items.length > 6) && (
+					<label>
+						{plain ? "Find a tool" : "Find an ability"}
+						<input
+							type="search"
+							placeholder={plain ? "Search tools" : "Search abilities"}
+							value={query}
+							onChange={(e) => setQuery(e.target.value)}
+						/>
+					</label>
+				)}
+				{!groups.size && <p>{plain ? "No matching tools." : "No matching abilities."}</p>}
 				{Array.from(groups, ([key, entries]) => (
 					<div key={key} className="sp-group">
 						<h3>{entries[0].extensionName}</h3>

@@ -19,8 +19,21 @@ test("the Playground's AI connection starts off and sends nothing until an admin
 	assert.equal(connection.activeModel, null);
 	assert.match(connection.processingNotice, /may be billed/);
 	await assert.rejects(
-		call("abilities/writing/generate-faq/run", { content: "The museum opens at noon. Entry costs five dollars." }),
+		call("abilities/lakefront/draft-faqs/run", { page_text: "The first consultation is free and lasts 30 minutes." }),
 		/Enable the SDK connection first/,
 	);
 	assert.deepEqual(sent, []);
+});
+
+test("the Playground says when the site's own AI switch is what keeps live AI off", async () => {
+	const binding = { run: async () => ({}), models: async () => [] };
+	const { routes } = createPlugin({}, { sdk: playground({ binding: () => binding, destinationId: "test" }) });
+	const settings = store();
+	const read = () => routes.connections.handler({ user: admin, input: {}, settings } as never) as Promise<any>;
+	assert.equal((await read()).switchedOff, false);
+	const value = { enabled: false, model: null, overrides: {}, parameters: {} };
+	await settings.compareAndSet("workers-ai", null, value);
+	const off = await read();
+	assert.equal(off.ready, false);
+	assert.equal(off.switchedOff, true);
 });

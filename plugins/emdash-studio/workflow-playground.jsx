@@ -1,7 +1,7 @@
 import * as React from "react";
 import { ClockCounterClockwise, Play, ArrowRight, TreeStructure } from "@phosphor-icons/react";
 import { Fields } from "./playground.jsx";
-import { Choice, Failure, json, Waiting } from "./studio-ui.jsx";
+import { Choice, Failure, json, Plain, Waiting } from "./studio-ui.jsx";
 import { isFormSafe, validateDraft, parseDraft } from "./form.mjs";
 import { bindWorkflow, workflowRequest } from "./workflow-client.mjs";
 import { Timeline, CodeValue } from "./workflow-timeline.jsx";
@@ -10,6 +10,8 @@ import { MyRuns, RunView } from "./workflow-runs.jsx";
 import { WorkflowSetup } from "./workflow-connection.jsx";
 
 function Draft({ manifest: header, initial, open, connections }) {
+	const plain = React.useContext(Plain);
+	const [now, later] = plain ? ["Run now", "Run in the background"] : ["In this request", "Cloudflare Workflows"];
 	const [flow] = React.useState(() => bindWorkflow(header.name, header));
 	const [manifest, setManifest] = React.useState();
 	const [value, setValue] = React.useState(initial ?? {});
@@ -111,7 +113,7 @@ function Draft({ manifest: header, initial, open, connections }) {
 		setBudget(next === "unattended" ? { ...grant.budget } : undefined);
 	}
 	function runner(next) {
-		if (durable === (next === "Cloudflare Workflows")) return;
+		if (durable === (next === later)) return;
 		setDurable(!durable);
 		setConnection(undefined);
 		choose(offline);
@@ -172,36 +174,55 @@ function Draft({ manifest: header, initial, open, connections }) {
 		maxCalls: grant.steps.length,
 		maxRequestedOutputTokens: grant.steps.reduce((n, s) => n + s.maxOutputTokens, 0),
 	};
+	const name = (
+		<code>
+			{manifest.name} · {manifest.version}
+		</code>
+	);
+	const editor = (
+		<Choice
+			label="Input editor"
+			options={["Form", "JSON"]}
+			value={asJSON ? "JSON" : "Form"}
+			onChange={switchEditor}
+		/>
+	);
+	const schemas = (
+		<details>
+			<summary>Workflow schemas</summary>
+			<CodeValue label="Input schema" value={manifest.input_schema} />
+			<CodeValue label="Output schema" value={manifest.output_schema} />
+		</details>
+	);
+	const place = (
+		<Choice label="Runner" options={[now, later]} value={durable ? later : now} onChange={runner} />
+	);
+	const facts = (
+		<small>
+			{manifest.steps.length} {manifest.steps.length === 1 ? "step" : "steps"} · Up to {manifest.maxCalls} model{" "}
+			{manifest.maxCalls === 1 ? "call" : "calls"} in Live · {manifest.namespace}
+		</small>
+	);
 	return (
 		<div className="sp-stack">
 			<header className="sp-field">
 				<div className="sp-between">
 					<h2>{manifest.label}</h2>
-					<code>
-						{manifest.name} · {manifest.version}
-					</code>
+					{!plain && name}
 				</div>
 				<p>{manifest.description}</p>
-				<small>
-					{manifest.steps.length} {manifest.steps.length === 1 ? "step" : "steps"} · Up to {manifest.maxCalls}{" "}
-					model {manifest.maxCalls === 1 ? "call" : "calls"} in Live · {manifest.namespace}
-				</small>
+				{!plain && facts}
 			</header>
 			<div className="sp-columns">
 				<section className="sp-panel sp-stack" aria-label="Workflow input">
 					<div className="sp-between">
 						<h3>Input</h3>
-						<Choice
-							label="Input editor"
-							options={["Form", "JSON"]}
-							value={asJSON ? "JSON" : "Form"}
-							onChange={switchEditor}
-						/>
+						{!plain && editor}
 					</div>
 					<fieldset className="wf-editor sp-stack" disabled={busy && authorize.current}>
 						{manifest.examples.length > 0 && (
 							<div className="sp-row">
-								<small>Examples</small>
+								<small>{plain ? "Use sample text" : "Examples"}</small>
 								{manifest.examples.map((ex) => (
 									<button key={ex.id} onClick={() => edit(ex.input)}>
 										{ex.label}
@@ -229,25 +250,24 @@ function Draft({ manifest: header, initial, open, connections }) {
 								{issue.path} · {issue.message}
 							</p>
 						)}
-						<details>
-							<summary>Workflow schemas</summary>
-							<CodeValue label="Input schema" value={manifest.input_schema} />
-							<CodeValue label="Output schema" value={manifest.output_schema} />
-						</details>
-						<div className="wf-divider" />
-						<Choice
-							label="Runner"
-							options={["In this request", "Cloudflare Workflows"]}
-							value={durable ? "Cloudflare Workflows" : "In this request"}
-							onChange={runner}
-						/>
+						{!plain && (
+							<>
+								{schemas}
+								<div className="wf-divider" />
+								{place}
+							</>
+						)}
 						{durable && !connection && !error && <Waiting label="Checking workflow connection" />}
 						{durable && connection && !connection.ready ? (
 							<div className="sp-stack">
-								<p>Enable durable runs to save progress or use live models.</p>
+								<p>
+									{plain
+										? "Background runs keep going after you close this page, and they can use live AI. They need some extra hosting setup first."
+										: "Enable durable runs to save progress or use live models."}
+								</p>
 								<div>
 									<button onClick={connections}>
-										Open Connections
+										{plain ? "Open setup" : "Open Connections"}
 										<ArrowRight />
 									</button>
 								</div>
@@ -313,9 +333,13 @@ function Draft({ manifest: header, initial, open, connections }) {
 									<small>
 										{durable
 											? "Review saves a receipt for five minutes. Starting stores run content in D1 for up to 24 hours."
-											: mode === "mock"
-												? "Local steps run here. Model steps use named fixtures. No inference or saved run."
-												: "This runs locally without saving anything."}
+											: plain
+												? mode === "mock"
+													? "The AI step shows a saved answer, so nothing is sent to AI."
+													: "This runs on your own site. No AI is used."
+												: mode === "mock"
+													? "Local steps run here. Model steps use named fixtures. No inference or saved run."
+													: "This runs locally without saving anything."}
 									</small>
 								</>
 							)
@@ -333,11 +357,31 @@ function Draft({ manifest: header, initial, open, connections }) {
 							<div className="sp-row">
 								<button className="sp-primary" disabled={busy || missing} onClick={() => submit("run")}>
 									<Play weight="fill" />
-									{durable ? "Review run" : mode === "mock" ? "Run mock" : "Run locally"}
+									{durable
+										? "Review run"
+										: mode === "mock"
+											? plain
+												? "Show sample run"
+												: "Run mock"
+											: plain
+												? "Run"
+												: "Run locally"}
 								</button>
 								{busy && <Waiting label="Preparing" />}
 							</div>
 						)
+					)}
+					{plain && (
+						<details className="sp-folded">
+							<summary>More options</summary>
+							<fieldset className="wf-editor sp-stack" disabled={busy && authorize.current}>
+								{place}
+								{editor}
+								{name}
+								{facts}
+								{schemas}
+							</fieldset>
+						</details>
 					)}
 				</section>
 				<div className="sp-stack">
@@ -358,6 +402,7 @@ function Draft({ manifest: header, initial, open, connections }) {
 }
 
 export function WorkflowPlayground({ connections }) {
+	const plain = React.useContext(Plain);
 	const [catalog, setCatalog] = React.useState();
 	const [error, fail] = React.useState();
 	const [filter, setFilter] = React.useState("");
@@ -399,7 +444,11 @@ export function WorkflowPlayground({ connections }) {
 	return (
 		<section className="sp-stack wf-page" aria-label="Workflow playground">
 			<div className="sp-between">
-				<h2>Workflow playground</h2>
+				{plain ? (
+					<p>A workflow runs several tools in order and passes each answer on to the next.</p>
+				) : (
+					<h2>Workflow playground</h2>
+				)}
 				<div className="sp-row">
 					{view !== "draft" && <button onClick={() => enter(current)}>New run</button>}
 					<button onClick={list}>
@@ -425,15 +474,17 @@ export function WorkflowPlayground({ connections }) {
 			) : catalog?.length ? (
 				<div className="sp-workspace">
 					<aside className="sp-stack">
-						<label>
-							Find a workflow
-							<input
-								type="search"
-								placeholder="Name or namespace"
-								value={filter}
-								onChange={(e) => setFilter(e.target.value)}
-							/>
-						</label>
+						{(!plain || catalog.length > 6) && (
+							<label>
+								Find a workflow
+								<input
+									type="search"
+									placeholder="Name or namespace"
+									value={filter}
+									onChange={(e) => setFilter(e.target.value)}
+								/>
+							</label>
+						)}
 						<div className="sp-group">
 							{visible.map((m) => (
 								<button
@@ -444,9 +495,11 @@ export function WorkflowPlayground({ connections }) {
 									<TreeStructure />
 									<span className="sp-field">
 										{m.label}
-										<small>
-											{m.namespace} · {m.version}
-										</small>
+										{!plain && (
+											<small>
+												{m.namespace} · {m.version}
+											</small>
+										)}
 									</span>
 								</button>
 							))}

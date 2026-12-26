@@ -12,7 +12,7 @@ const services = {
 };
 const remedies = {
 	"public-schema":
-		"Model discovery uses Cloudflare’s public model schemas. No prompt or credential is sent with that lookup.",
+		"Cloudflare publishes these for each model. The lookup sends only the model’s name, never a prompt or credential.",
 	"configuration-invalid": "Select one transport and check host tuning.",
 	"binding-missing": "Add an AI binding to the Worker, deploy it, then recheck.",
 	"binding-incompatible": "Check that the host supplied a Workers AI binding with a run method.",
@@ -47,7 +47,9 @@ function Detection({ status }) {
 						<span className="sp-tag">
 							{row.status === "detected" && (row.id === "ai-gateway" || status.inspection.transport === "rest")
 								? "Configured"
-								: titleCase(row.status)}
+								: row.reason === "public-schema"
+									? "Using public copy"
+									: titleCase(row.status)}
 						</span>
 					</div>
 					{row.reason && <p>{remedies[row.reason]}</p>}
@@ -55,11 +57,11 @@ function Detection({ status }) {
 			))}
 			{status?.full && (
 				<p>
-					Full installation. The existing Workers AI master switch and default model also apply. Check Settings
-					first.
+					Model Studio’s Settings tab also applies. Workers AI must be on there, and its default model is the one
+					used here.
 				</p>
 			)}
-			{!status?.ready && (
+			{!status?.ready && !status?.switchedOff && (
 				<div className="sp-stack">
 					<h3>Set up the server connection</h3>
 					{binding && (
