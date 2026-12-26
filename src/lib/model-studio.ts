@@ -1,16 +1,23 @@
 import { env, exports as workers } from "cloudflare:workers";
 import { createPlugin as studio } from "emdash-studio";
+import { playground } from "./model-studio-playground";
 import { createLakefrontSiteIntelligence } from "./model-studio-site-intelligence";
 import type { LoopbackBinding, SiteReadTokenDatabase } from "./model-studio-site-intelligence-live";
 
 // Local development keeps remoteBindings off, including the production AI Search namespace.
 // Opt into real inference independently with dedicated Workers AI credentials in .dev.vars.
-function localAI() {
-	const { STUDIO_ACCOUNT_ID: account, STUDIO_AI_TOKEN: token } = env as Env & {
+function localAccount() {
+	const { STUDIO_ACCOUNT_ID: accountId, STUDIO_AI_TOKEN: apiToken } = env as Env & {
 		STUDIO_ACCOUNT_ID?: string;
 		STUDIO_AI_TOKEN?: string;
 	};
-	if (!account || !token) return null;
+	return accountId && apiToken ? { accountId, apiToken } : undefined;
+}
+
+function localAI() {
+	const local = localAccount();
+	if (!local) return null;
+	const { accountId: account, apiToken: token } = local;
 	const base = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/ai`;
 	async function metadata(path: string) {
 		const response = await fetch(base + "/models/" + path, {
@@ -54,6 +61,9 @@ export function createPlugin(options = {}) {
 	const loopback = (workers as unknown as { default?: LoopbackBinding }).default;
 	return studio(options, {
 		getAI: import.meta.env.DEV ? localAI : undefined,
+		sdk: playground(
+			import.meta.env.DEV ? localAccount() : { binding: () => env.AI, destinationId: "lakefront-workers-ai" },
+		),
 		assistant: import.meta.env.DEV
 			? {
 					source: "example",

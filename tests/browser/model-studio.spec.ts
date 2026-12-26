@@ -80,7 +80,7 @@ test("previewing and inspecting abilities leave the public theme alone", async (
 	await button("Discard").click();
 	await expect(button("Apply theme")).toBeDisabled();
 	await button("Abilities").click();
-	await expect(studio.locator("details")).toHaveCount(9);
+	await expect(studio.locator("details")).toHaveCount(11);
 	await expect(studio.locator("summary").getByText("MCP", { exact: true })).toHaveCount(6);
 	await studio.locator("summary").filter({ hasText: "Preview theme" }).click();
 	await expect(studio.locator("pre:visible")).toContainText("canvas");
@@ -629,7 +629,7 @@ test("offline settings allow disabling AI without losing manual edits or example
 test("the dashboard is hidden without the native manage permission", async ({ page }) => {
 	const { studio, button, requests } = await mockDashboard(page, { admin: false });
 	await button("Abilities").click();
-	await expect(studio.locator("details")).toHaveCount(9);
+	await expect(studio.locator("details")).toHaveCount(11);
 	await expect(button("Settings")).toHaveCount(0);
 	await button("Theme").click();
 	await expect(button("Apply theme")).toBeDisabled();
@@ -3451,4 +3451,25 @@ test("Assistant answers bounded site questions from the chosen source", async ({
 	await question.press("Enter");
 	await expect(log.getByText(/I can’t make changes\. I can check where a word or phrase appears/)).toBeVisible();
 	await expect(studio.getByRole("button", { name: "Which articles could link to Hosting?" })).toBeVisible();
+});
+
+test("the Playground runs its sample tools and workflow without calling a model", async ({ page }) => {
+	const { studio } = await openStudio(page);
+	const button = (name: string) => studio.getByRole("button", { name, exact: true });
+	const result = studio.getByRole("region", { name: "Result", exact: true });
+	await studio.getByRole("tab", { name: "Playground", exact: true }).click();
+
+	await button("Load example").click({ timeout: 60_000 });
+	await button("Run locally").click();
+	await expect(result).toContainText("Local · Validated");
+	await expect(result.getByRole("definition").first()).toHaveText("4");
+
+	await button("Generate FAQs").click();
+	await button("Run mock").click();
+	await expect(result).toContainText("Five dollars.");
+
+	await button("Workflows").click();
+	await button("Museum hours").click();
+	await button("Run mock").click();
+	await expect(studio.getByText("9 source words · 2 FAQs · 4 answer words")).toBeVisible();
 });
