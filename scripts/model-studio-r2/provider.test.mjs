@@ -36,6 +36,22 @@ for (const field of ["max_tokens", "max_completion_tokens"]) {
 		}
 	});
 }
+test("a zero provider minimum still requires positive reservations bounded by saved tuning", () => {
+	for (const field of ["max_tokens", "max_completion_tokens"]) {
+		const r = requestFor(field);
+		r.tuning.max_tokens = 768;
+		r.executionProfile.ranges.max_tokens = [0, Number.MAX_SAFE_INTEGER];
+		assert.deepEqual(inspectBounded(r), { field, min: 1, max: 768 });
+		assert.equal(prepareBounded(r, 768).body[field], 768);
+		assert.equal(prepareBounded(r, 1).body[field], 1);
+		for (const invalid of [0, 769, -1])
+			assert.throws(() => prepareBounded(r, invalid), { code: "LIMIT_UNSUPPORTED" });
+		for (const invalid of [-1, 0.5, null, undefined]) {
+			r.executionProfile.ranges.max_tokens[0] = invalid;
+			assert.throws(() => inspectBounded(r), { code: "LIMIT_UNSUPPORTED" });
+		}
+	}
+});
 test("unsupported routes, profile bounds and saved caps cannot be lifted", () => {
 	const base = requestFor();
 	assert.deepEqual(inspectBounded(base), { field: "max_tokens", min: 16, max: 2048 });

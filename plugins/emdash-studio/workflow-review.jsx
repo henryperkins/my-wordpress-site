@@ -43,7 +43,7 @@ export function RunReview({ review, manifest, dismiss, confirm, busy }) {
 				</span>
 			</div>
 			<strong>
-				{manifest.label} · {manifest.steps.length} steps ·{" "}
+				{manifest.label} · {manifest.steps.length} {manifest.steps.length === 1 ? "step" : "steps"} ·{" "}
 				{manifest.steps.filter((s) => s.conditional).length} conditional
 			</strong>
 			<dl className="sp-properties">
@@ -55,7 +55,8 @@ export function RunReview({ review, manifest, dismiss, confirm, busy }) {
 						<dd>{review.calls.reduce((sum, s) => sum + s.limit, 0)}</dd>
 						<dt>Authorized</dt>
 						<dd>
-							{review.budget.maxCalls} calls · {review.budget.maxRequestedOutputTokens} output tokens
+							{review.budget.maxCalls} {review.budget.maxCalls === 1 ? "call" : "calls"} ·{" "}
+							{review.budget.maxRequestedOutputTokens} output tokens
 						</dd>
 					</>
 				)}

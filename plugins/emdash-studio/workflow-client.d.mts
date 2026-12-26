@@ -36,16 +36,24 @@ export type Summary = Identity & {
 	created: number;
 	updated: number;
 	expires: number;
+	maxCalls: number;
+	maxTokens: number;
 	reservedCalls: number;
 	reservedTokens: number;
 	attempts: number;
 	code?: string | null;
-	usage?: Usage;
+	usage: Usage & { partial?: boolean };
 };
 export type Detail<W extends WorkflowDefinition> = Summary &
 	(
 		| { redacted: true }
-		| { redacted: false; input: WorkflowInput<W>; steps: JournalEntry[]; result?: WorkflowOutput<W> }
+		| {
+				redacted: false;
+				input: WorkflowInput<W>;
+				steps: JournalEntry[];
+				prepared?: JournalEntry & { status: "prepared"; input: unknown; at: number; limit: number | null };
+				result?: WorkflowOutput<W>;
+		  }
 	);
 type Processing = {
 	model: string;
@@ -64,6 +72,8 @@ type Disclosure = {
 export type StartReview<W extends WorkflowDefinition> = DeepReadonly<
 	Identity &
 		Draft<W> & {
+			quota: boolean;
+			issued: number;
 			requestId: string;
 			admissionId: string;
 			expires: number;
@@ -75,7 +85,14 @@ export type StartReview<W extends WorkflowDefinition> = DeepReadonly<
 export type StepReview = DeepReadonly<
 	Identity &
 		Processing &
-		Disclosure & { runId: string; revision: number; reviewKey: string; reviewedAt: number; input: unknown }
+		Disclosure & {
+			quota: boolean;
+			runId: string;
+			revision: number;
+			reviewKey: string;
+			reviewedAt: number;
+			input: unknown;
+		}
 >;
 export interface WorkflowClient<W extends WorkflowDefinition> {
 	invalidate(): void;
@@ -98,7 +115,7 @@ export interface WorkflowClient<W extends WorkflowDefinition> {
 	confirm(review: StepReview, currentInput: unknown): Promise<Summary>;
 	cancel(runId: string, revision: number): Promise<Summary>;
 	sync(runId: string): Promise<Summary>;
-	delete(runId: string, revision: number): Promise<Summary>;
+	delete(runId: string, revision: number): Promise<Summary & { deleted: true }>;
 }
 export function bindWorkflow<W extends WorkflowDefinition>(
 	name: string,

@@ -174,3 +174,23 @@ test("the independent admin bundle contains only the client and public view", as
 	);
 	assert.doesNotMatch(result.outputFiles[0].text, /Write two FAQs|STUDIO_RUNS|apiToken/);
 });
+
+test("each listed run carries the protocol version required by the typed client", async () => {
+	const { data } = site({
+		...studio,
+		workflows: {
+			...studio.workflows,
+			durable: () => ({
+				async handle() {
+					return {
+						items: [{ name: brief.name, version: brief.version, runId: crypto.randomUUID() }],
+						cursor: null,
+					};
+				},
+			}),
+		},
+	});
+	const page = await data("list", identity);
+	assert.equal(page.workflowProtocol, 1);
+	assert.equal(page.items[0].workflowProtocol, 1);
+});

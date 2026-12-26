@@ -2,6 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { chromium, webkit, expect } from "@playwright/test";
+import { z } from "zod";
+import {defineAbility,defineExtension} from "emdash-studio/sdk";
+import {defineWorkflow,compileWorkflows} from "emdash-studio/workflows";
 import { createStudio } from "emdash-studio/platform";
 import { studio, admin, museum } from "../../../plugins/emdash-studio/tests/workflow-fixture.mjs";
 import { recordingHost, sample } from "../../../plugins/emdash-studio/tests/workflow-host.mjs";
@@ -29,9 +32,10 @@ const doc =
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 const output = process.env.STUDIO_QA_OUTPUT;
 
-async function open(t, { mobile = false, live = false, js = true, missing = false, engine = chromium } = {}) {
+async function open(t, { mobile = false, live = false, js = true, missing = false, engine = chromium, extra } = {}) {
 	const h = await recordingHost(t);
-	const { services } = h;
+	const services=extra??h.services;
+ if(extra)for(const [name,plan] of compileWorkflows(extra)) h.plans.set(name,plan);
 	const actions = [];
 	const client = live
 		? {
@@ -250,4 +254,55 @@ test("blank installation and disabled JavaScript provide guidance", async (t) =>
 	const nojs = await open(t, { js: false });
 	assert.match(await nojs.page.locator("body").innerText(), /Enable JavaScript to run workflows\./);
 	await expect(nojs.page.getByRole("button")).toHaveCount(0);
+});
+
+test("page navigation discards a workflow draft even when the browser restores the page", async (t) => {
+	const { page, actions } = await open(t);
+	const field = page.getByLabel("Text", { exact: true });
+	await field.fill("An unsaved synthetic draft for the prior page");
+	const reads = actions.filter((a) => a === "playground").length;
+	await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })));
+	await expect(field).toHaveCount(0, { timeout: 1500 });
+	await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+	await expect(field).toBeVisible();
+	await expect(field).toHaveValue("");
+	assert.ok(actions.filter((a) => a === "playground").length > reads);
+});
+
+test("generated form, JSON, client and stored run agree on nested omitted defaults",async t=>{
+ const flags=z.strictObject({flags:z.strictObject({enabled:z.boolean().default(false),offset:z.number().default(0)})});
+ const label={label:"Options",description:"Nested flags"};
+ const ability=defineAbility({...label,name:"flags/show",permission:"plugins:manage",contractVersion:1,input:flags,output:flags,execute:({input})=>input});
+ const extension=defineExtension({id:"flags",name:"Flags",version:"1.0.0",abilities:[ability]});
+ const definition=defineWorkflow({...label,name:"flags/defaults",version:"1.0.0",input:flags,output:flags,examples:[{id:"empty",label:"Omitted flags",input:{flags:{}}}]})
+ .step("echo",ability,{map:({input})=>input}).finish(({steps})=>steps.echo);
+ const extra={extensions:[extension],workflows:{definitions:[definition],pure:[ability]}};
+ const {page,h,actions}=await open(t,{live:true,extra});
+ await button(page,"Omitted flags").click();
+ const expected={flags:{enabled:false,offset:0}};
+ const read=async action=>(await (await page.waitForResponse(origin+prefix+"workflows/"+action)).json()).data;
+ const form=read("preview");
+ await button(page,"Run locally").click();
+ assert.deepEqual((await form).result,expected);
+ await button(page,"JSON").click();
+ const editor=page.getByLabel("Workflow JSON");
+ await editor.fill('{"flags":{"extra":0}}');
+ await button(page,"Run locally").click();
+ await expect(page.getByRole("alert").filter({hasText:"flags.extra"})).toBeVisible();
+ assert.equal(actions.filter(a=>a==="workflows/preview").length,1);
+ await editor.fill('{"flags":{}}');
+ const json=read("preview");
+ await button(page,"Run locally").click();
+ assert.deepEqual((await json).result,expected);
+ await button(page,"Cloudflare Workflows").click();
+ const approval=read("review-start");
+ await button(page,"Review run").click();
+ assert.deepEqual((await approval).input,expected);
+ const start=read("start");
+ await button(page,"Authorize and run").click();
+ const row=await start;
+ const saved=await h.read(row.runId);
+ assert.equal(saved.state,"succeeded");
+ assert.deepEqual(saved.payload.result,expected);
+ assert.equal(h.calls.length,0);
 });

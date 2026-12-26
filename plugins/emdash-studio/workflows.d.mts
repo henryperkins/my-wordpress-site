@@ -99,7 +99,11 @@ export type JournalEntry = {
 	attempts?: number;
 	elapsed?: number;
 	usage?: Usage;
-	error?: WorkflowFailure;
+	invocationId?: string;
+	delivery?: "responded" | "not_sent" | "unknown";
+	reserved?: number;
+	waited?: number;
+	error?: { code: string; path?: (string | number)[] };
 };
 export type WorkflowTrace<T = unknown> = {
 	mode: "local" | "mock";

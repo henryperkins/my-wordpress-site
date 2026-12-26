@@ -149,10 +149,11 @@ export function createWorkflowEngine({ plans, services, host, store, runner, now
 			const latest = await store.summary(row.owner, row.runId, now());
 			if (!latest || latest.revision !== row.revision) return { ...(latest ?? summary), redacted: true };
 			return {
-				...summary,
+				...latest,
 				redacted: false,
 				input: draft.input,
-				steps,
+				// Only the server compares a previously consumed review.
+				steps: steps.map(({ confirmation, ...entry }) => entry),
 				...(prepared ? { prepared } : {}),
 				...(row.state === "succeeded" ? { result } : {}),
 			};
@@ -220,7 +221,7 @@ export function createWorkflowEngine({ plans, services, host, store, runner, now
 		await policy.resolve(owner, null, false);
 		if (action === "status") return summary;
 		const row = await store.read(runId, now(), owner);
-		if (!row) missing();
+		if (!row || row.name !== summary.name || row.version !== summary.version) missing();
 		if (action === "detail") return detail(row, summary);
 		if (action === "review") return sender.review(row, body);
 		if (action === "confirm") {
@@ -232,7 +233,7 @@ export function createWorkflowEngine({ plans, services, host, store, runner, now
 			if (body.revision !== row.revision) changed();
 			const type = action === "cancel" ? "cancel" : "remove";
 			if ((await store.commit(runId, row, { type, now: now() })) !== "applied") changed();
-			if (type === "remove") return { ...summary, revision: summary.revision + 1, deleted: true };
+			if (type === "remove") return { ...summary, revision: row.revision + 1, deleted: true };
 			await runner.terminate({ runId }).catch(() => {});
 		} else missing();
 		return (await store.summary(owner, runId, now())) ?? missing();

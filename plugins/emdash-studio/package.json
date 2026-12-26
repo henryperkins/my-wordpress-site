@@ -58,6 +58,7 @@
   "files": [
     "*.mjs",
     "PLATFORM.md",
+    "WORKFLOWS.md",
     "index.d.mts",
     "admin.d.mts",
     "sdk.d.mts",

@@ -4,6 +4,8 @@
 
 Use one installation to register typed abilities, try local examples and connect an approved model to other plugins. Start locally. You can complete the first exercise without a Cloudflare account. Treat native extensions as trusted server code.
 
+For ordered steps, conditional results and durable runs, see [the Release 2 workflow guide](WORKFLOWS.md). A platform installation without workflow registrations continues to work independently.
+
 ## Install the local preview
 
 Use a working Astro site with React and EmDash already configured. The Studio archive and both example packages are local builds. No package name in this guide implies a public registry release.

@@ -122,6 +122,12 @@ export function workflowRoutes(services, privateHandler, abilities) {
 					const adapter = services.workflows.durable(ctx);
 					if (!adapter || typeof adapter.handle !== "function") fail("DURABLE_UNAVAILABLE", 503);
 					const data = await adapter.handle(action, ctx, body, plans, services);
+					if (action === "list")
+						return {
+							...data,
+							workflowProtocol: 1,
+							items: data.items.map((item) => ({ ...item, workflowProtocol: 1 })),
+						};
 					return { ...data, workflowProtocol: 1 };
 				} catch (error) {
 					if (action === "connection")

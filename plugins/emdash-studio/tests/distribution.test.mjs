@@ -17,13 +17,18 @@ test("every published entry point, local browser module and type ships in one ar
 		"./platform/admin",
 		"./cloudflare",
 		"./testing",
+		"./workflows",
+		"./workflows/testing",
+		"./workflows/client",
+		"./cloudflare/workflows",
 	]) {
 		const entry = manifest.exports[subpath];
 		for (const field of ["types", "default"]) {
 			const filename = entry[field].slice(2);
 			assert.ok(
 				existsSync(root + filename) &&
-					(manifest.files.includes(filename) || (filename.endsWith(".mjs") && manifest.files.includes("*.mjs"))),
+					(manifest.files.includes(filename) ||
+						(filename.endsWith(".mjs") && manifest.files.includes("*.mjs"))),
 				filename,
 			);
 		}
@@ -45,6 +50,9 @@ test("every published entry point, local browser module and type ships in one ar
 		}
 	}
 	assert.ok(!manifest.files.includes("tests"));
+	for (const path of ["WORKFLOWS.md", "migrations/0001_studio_runs.sql"]) {
+		assert.ok(manifest.files.includes(path) && existsSync(root + path), path);
+	}
 });
 
 test("portable and platform imports have no site, React or Cloudflare dependency", async () => {

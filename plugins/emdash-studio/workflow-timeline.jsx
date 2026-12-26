@@ -195,7 +195,11 @@ export function Timeline({ manifest, trace }) {
 		<section className="sp-panel sp-stack wf-timeline" aria-label="Timeline">
 			<div className="sp-between">
 				<h3>Timeline</h3>
-				<small>{trace ? stateLabel(trace.state) : manifest.steps.length + " steps"}</small>
+				<small>
+					{trace
+						? stateLabel(trace.state)
+						: manifest.steps.length + (manifest.steps.length === 1 ? " step" : " steps")}
+				</small>
 			</div>
 			<ol>
 				{manifest.steps.map((step, i) => {

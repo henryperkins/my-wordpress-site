@@ -210,6 +210,7 @@ export function PlatformAdmin({ embedded = false } = {}) {
 		// Replacing the keyed subtree destroys every review and in-memory draft.
 		let check = 0;
 		function onFocus() {
+			if (signal.aborted) return;
 			const id = ++check;
 			studioRequest("playground", undefined, signal)
 				.then((next) => {
@@ -222,13 +223,28 @@ export function PlatformAdmin({ embedded = false } = {}) {
 		}
 		function onAccessLost() {
 			fail(new Error("Access changed. Sign in again or ask an administrator to check access."));
+			controller.abort();
 		}
+		// A page in the browser's back/forward cache can outlive its session.
+		// Drop the keyed subtree on navigation. Only a fresh bootstrap may restore it.
+		function onPageHide() {
+			controller.abort();
+			setData(null);
+			setError(null);
+		}
+		function onPageShow(event) {
+			if (event.persisted) reload();
+		}
+		window.addEventListener("pagehide", onPageHide);
+		window.addEventListener("pageshow", onPageShow);
 		window.addEventListener("model-studio:access-lost", onAccessLost);
 		window.addEventListener("focus", onFocus);
 		return () => {
 			controller.abort();
 			window.removeEventListener("model-studio:access-lost", onAccessLost);
 			window.removeEventListener("focus", onFocus);
+			window.removeEventListener("pagehide", onPageHide);
+			window.removeEventListener("pageshow", onPageShow);
 		};
 	}, [generation]);
 	return (

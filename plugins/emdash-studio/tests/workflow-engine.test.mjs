@@ -105,6 +105,10 @@ test("review waits bind exact input, revision, origin and expiry. A missed wake 
 	const done = await h.progress(runId);
 	assert.equal(done.state, "succeeded");
 	assert.equal(done.payload.steps[1].status, "skipped");
+	assert.ok(done.payload.steps[0].confirmation);
+	const visible = await h.invoke("detail", { runId });
+	assert.equal(visible.redacted, false);
+	assert.ok(!Object.hasOwn(visible.steps[0], "confirmation"));
 	assert.equal(done.reservedCalls, 0);
 	await h.invoke("confirm", current);
 	assert.equal(h.calls.length, 1);
@@ -329,4 +333,24 @@ test("disabling a policy after preparation and enabling it again never revives t
 	await h.engine.dispatch(runId, 0);
 	assert.equal((await h.read(runId)).state, "failed");
 	assert.equal(h.calls.length, 0);
+});
+
+test("a run advancing after the first summary never returns newer content with a stale revision", async (t) => {
+	const h = await recordingHost(t);
+	const { runId } = await h.start("mock");
+	const starting = await h.invoke("status", { runId });
+	const read = h.store.read;
+	let first = true;
+	h.store.read = async (...args) => {
+		if (first) {
+			first = false;
+			await h.progress(runId);
+		}
+		return read(...args);
+	};
+	const current = await h.invoke("detail", { runId });
+	assert.ok(current.revision > starting.revision);
+	assert.equal(current.redacted, false);
+	assert.equal(current.state, "succeeded");
+	assert.ok(current.result);
 });

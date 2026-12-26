@@ -1,0 +1,115 @@
+:root {
+	color-scheme: light dark;
+	font:
+		16px/1.5 system-ui,
+		sans-serif;
+	--ink: CanvasText;
+	--border: color-mix(in srgb, CanvasText 19%, Canvas);
+	--muted: color-mix(in srgb, CanvasText 72%, Canvas);
+	color: var(--ink);
+	background: Canvas;
+}
+body {
+	max-width: 1290px;
+	margin: 0 auto;
+	padding: clamp(12px, 3vw, 40px);
+}
+.entry {
+	min-height: 90svh;
+	display: grid;
+	place-items: center;
+}
+.gate {
+	width: min(100%, 25rem);
+	padding: 2rem;
+	box-sizing: border-box;
+	border: 1px solid var(--border);
+	border-radius: 12px;
+}
+.gate h1 {
+	margin: 0.2rem 0 0.75rem;
+	line-height: 1.2;
+}
+.gate form,
+.gate label,
+.consumer main label {
+	display: grid;
+	gap: 0.6rem;
+	font-weight: 600;
+}
+.gate input,
+.consumer main textarea {
+	padding: 0.7rem;
+	font: inherit;
+	background: Canvas;
+	color: var(--ink);
+	border: 1px solid var(--border);
+	border-radius: 6px;
+	min-width: 0;
+}
+.gate button,
+.consumer main button {
+	font: inherit;
+	background: var(--ink);
+	color: Canvas;
+	border: none;
+	padding: 0.65rem 1rem;
+	border-radius: 6px;
+	cursor: pointer;
+}
+.gate form {
+	gap: 1rem;
+}
+.bar,
+.bar nav {
+	display: flex;
+	align-items: center;
+	gap: 1rem;
+	flex-wrap: wrap;
+	font-size: 0.94rem;
+}
+.bar {
+	justify-content: space-between;
+	border-bottom: 1px solid var(--border);
+	padding-bottom: 0.8rem;
+}
+.bar button,
+.bar a {
+	font: inherit;
+	color: inherit;
+	cursor: pointer;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	border: 0;
+	padding: 0;
+	background: none;
+}
+.notice,
+.gate p,
+.gate small {
+	color: var(--muted);
+}
+.notice {
+	font-size: 0.9rem;
+	margin: 1rem 0 2rem;
+}
+.consumer main {
+	max-width: 47rem;
+	margin: auto;
+}
+.consumer main button {
+	margin: 0.75rem 0.4rem 0.5rem 0;
+}
+.consumer main li {
+	list-style: none;
+}
+.consumer main ul {
+	padding: 0;
+}
+.consumer main textarea {
+	font-weight: 400;
+}
+:focus-visible {
+	outline: 2px solid Highlight;
+	outline-offset: 4px;
+}

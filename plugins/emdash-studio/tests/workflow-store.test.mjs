@@ -138,3 +138,32 @@ test("intent, cancellation, stale claims and expiry are fenced by revision and t
 		}
 	}
 });
+
+test("only the active deployment can erase a terminal run after a cutover", async (t) => {
+	const { db, d1, store } = await testStore(t);
+	const run = await admit(store);
+	const starting = await store.read(run.runId, epoch);
+	assert.equal(await commit(store, run, { type: "cancel" }), "applied");
+	const ended = await store.read(run.runId, epoch);
+	const replacement = createRunStore(d1, { ...host, deployment: "next" });
+	db.prepare("UPDATE ms_control SET deployment=?").run("next");
+	const erase = { type: "remove", now: epoch };
+	assert.equal(await store.commit(run.runId, ended, erase), "conflict");
+	assert.equal(await replacement.commit(run.runId, starting, { type: "begin", now: epoch }), "conflict");
+	assert.equal(await replacement.commit(run.runId, starting, erase), "conflict");
+	assert.equal(await replacement.commit(run.runId, ended, erase), "applied");
+	assert.equal(await replacement.summary("owner", run.runId, epoch), null);
+	assert.equal(db.prepare("SELECT payload FROM ms_runs WHERE runId=?").get(run.runId).payload, null);
+});
+test("D1 owner and stalled scans use the purpose-built indexes even on a sparse database", async (t) => {
+	const { db, store, sql } = await testStore(t);
+	await store.list("owner", undefined, epoch);
+	await store.stalled(epoch);
+	for (const [i, index] of ["ms_owner", "ms_progress"].entries()) {
+		const query = sql.at(i - 2);
+		const plan = db
+			.prepare("EXPLAIN QUERY PLAN " + query)
+			.all(...Array(query.split("?").length - 1).fill("empty"));
+		assert.match(plan.map((p) => p.detail).join(" "), new RegExp("USING INDEX " + index + " "));
+	}
+});

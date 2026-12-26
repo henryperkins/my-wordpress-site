@@ -131,8 +131,8 @@ export function WorkflowConnection({ onOpen }) {
 												{g.workflow} · {g.version}
 											</strong>
 											<p>
-												Up to {g.budget.maxCalls} calls and {g.budget.maxRequestedOutputTokens} requested
-												output tokens per run.
+												Up to {g.budget.maxCalls} {g.budget.maxCalls === 1 ? "call" : "calls"} and{" "}
+												{g.budget.maxRequestedOutputTokens} requested output tokens per run.
 											</p>
 											<ul>
 												{g.steps.map((s) => (

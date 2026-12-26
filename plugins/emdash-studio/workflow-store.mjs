@@ -200,14 +200,18 @@ export function createRunStore(db, host) {
 			args.push(scope, owner, cursor);
 		}
 		const rows = await all(
-			`SELECT ${columns} FROM ms_runs WHERE ${predicates.join(" AND ")} ORDER BY created DESC, runId DESC LIMIT 21`,
+			`SELECT ${columns} FROM ms_runs INDEXED BY ms_owner WHERE ${predicates.join(" AND ")} ORDER BY created DESC, runId DESC LIMIT 21`,
 			...args,
 		);
 		return { items: rows.slice(0, 20).map(summarize), cursor: rows.length > 20 ? rows[19].runId : null };
 	}
 
 	async function commit(id, before, change) {
-		if (!before || id !== before.runId || before.deployment !== deployment) return "conflict";
+		// A current, authenticated owner may discard an older terminal result.
+		// The row CAS still matches its original deployment. The trusted control
+		// check always matches this Worker, so stale code cannot erase anything.
+		if (!before || id !== before.runId || (before.deployment !== deployment && change.type !== "remove"))
+			return "conflict";
 		const updates = transition(before, change);
 		if (!updates) return "conflict";
 		const {
@@ -235,7 +239,7 @@ export function createRunStore(db, host) {
 			scope,
 			id,
 			now,
-			deployment,
+			before.deployment,
 			owner,
 			revision,
 			cursor,
@@ -346,7 +350,7 @@ export function createRunStore(db, host) {
 
 	const stalled = async (now) =>
 		all(
-			`SELECT runId,state,updated,generation,policyGeneration FROM ms_runs WHERE scope=? AND deployment=? AND state IN ('running','starting','waiting_review','ready_to_send') AND updated<=? AND expires>? AND ${trusted} ORDER BY updated LIMIT 32`,
+			`SELECT runId,state,updated,generation,policyGeneration FROM ms_runs INDEXED BY ms_progress WHERE scope=? AND deployment=? AND state IN ('running','starting','waiting_review','ready_to_send') AND updated<=? AND expires>? AND ${trusted} ORDER BY updated LIMIT 32`,
 			scope,
 			deployment,
 			now - 300000,

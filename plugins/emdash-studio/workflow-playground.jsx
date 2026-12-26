@@ -183,8 +183,8 @@ function Draft({ manifest: header, initial, open, connections }) {
 				</div>
 				<p>{manifest.description}</p>
 				<small>
-					{manifest.steps.length} steps · Up to {manifest.maxCalls} model{" "}
-					{manifest.maxCalls === 1 ? "call" : "calls"} in Live · {manifest.namespace}
+					{manifest.steps.length} {manifest.steps.length === 1 ? "step" : "steps"} · Up to {manifest.maxCalls}{" "}
+					model {manifest.maxCalls === 1 ? "call" : "calls"} in Live · {manifest.namespace}
 				</small>
 			</header>
 			<div className="sp-columns">

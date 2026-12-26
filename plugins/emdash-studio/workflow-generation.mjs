@@ -23,7 +23,10 @@ export function inspectBounded(request) {
 	const field = profile?.capabilities?.tokens;
 	if (!["max_tokens", "max_completion_tokens"].includes(field) || !profile.controls?.includes("max_tokens"))
 		unsupported();
-	const [min, max] = profile.ranges?.max_tokens ?? [];
+	const [minimum, max] = profile.ranges?.max_tokens ?? [];
+	// Some Workers AI schemas allow zero. Studio always sends a positive
+	// reservation, matching the effective lower bound used by R1 tuning.
+	const min = minimum === 0 ? 1 : minimum;
 	const saved = tuning?.max_tokens ?? profile.capabilities.defaults?.max_tokens;
 	const ceilings = [max, maxOutputTokens ?? max, saved ?? max];
 	if (!positive(min) || !ceilings.every(positive) || Math.min(...ceilings) < min) unsupported();
