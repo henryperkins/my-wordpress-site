@@ -530,3 +530,23 @@ test("an absent token default stays absent and paid access is visible before act
 	await f.activate(named);
 	assert.equal("max_completion_tokens" in ai.runs[0].body, false);
 });
+
+test("an explicitly selected model wins the metadata budget even with two lists of preferences", async () => {
+	const items = Array.from({ length: 20 }, (_, i) => row("@cf/fiction/choice-" + String(i).padStart(2, "0")));
+	const ai = binding({
+		async models() {
+			return items;
+		},
+	});
+	const selected = items.at(-1).name;
+	const f = fixture({
+		...connect(ai, { preferredModels: items.slice(0, 8).map((item) => item.name) }),
+		allowedModels: [...items.slice(8, 16).map((item) => item.name), selected],
+	});
+	await f.activate(selected);
+	assert.equal(ai.lookups.length, 12);
+	assert.equal(ai.lookups[0], selected);
+	assert.equal((await f.status()).activeModel, selected);
+	const refreshed = await f.action("discover");
+	assert.ok(refreshed.models.some((m) => m.id === selected && m.eligible));
+});

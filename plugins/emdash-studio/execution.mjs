@@ -140,7 +140,10 @@ export async function dispatchModel(ctx, services, state, args) {
 		await state.recheck();
 		assertSignal(signal);
 		fresh(review);
-		if (expired(model)) throw retired();
+		if (expired(model)) {
+			await state.revoke();
+			throw retired();
+		}
 		if (provider !== services.provider) throw changed();
 		const request = {
 			model: model.id,

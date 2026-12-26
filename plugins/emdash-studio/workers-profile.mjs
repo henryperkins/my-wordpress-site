@@ -101,9 +101,11 @@ export async function listWorkersModels(ai, tuning, signal, preferred = []) {
 	});
 	checkSignal(signal);
 	if (listing.issue && !listing.models.length && listing.issue !== "empty") throw { code: "PROVIDER_UNAVAILABLE" };
-	const priority = new Set(preferred);
+	// Explicit choice, active approval and candidate must win over longer
+	// preference lists even when the catalog sorts those models last.
+	const priority = new Map([...new Set(preferred)].map((id, index) => [id, index]));
 	const eligible = listing.models.filter((row) => modelId.safeParse(row.name).success);
-	const rank = (row) => (priority.has(row.name) ? 0 : row.support === "supported" ? 1 : 2);
+	const rank = (row) => priority.get(row.name) ?? priority.size + (row.support === "supported" ? 0 : 1);
 	eligible.sort((a, b) => rank(a) - rank(b));
 	const models = [];
 	let partial = !!listing.issue && listing.issue !== "empty",

@@ -337,3 +337,60 @@ test("a queued approval with an invalid stored timestamp or actor cannot authori
 		await assert.rejects(f.call(post, input));
 	}
 });
+
+test("the final deadline check revokes approval if a model expires just after the asynchronous recheck", async (t) => {
+	const { dispatchModel } = await import("../execution.mjs");
+	t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 0, 1) });
+	let calls = 0,
+		revoked = 0;
+	const provider = fake({
+		async generateObject() {
+			calls++;
+		},
+	});
+	const state = {
+		service: provider,
+		model: model("one", { retiresAt: Date.now() + 10 }),
+		async recheck() {
+			t.mock.timers.tick(10);
+		},
+		async revoke() {
+			revoked++;
+		},
+	};
+	await assert.rejects(
+		dispatchModel({ user: admin }, { provider }, state, { ability: writing.abilities[0], input, surface: "http" }),
+		{ code: "MODEL_RETIRED" },
+	);
+	assert.equal(calls, 0);
+	assert.equal(revoked, 1);
+});
+
+test("a quota hook that outlives its five-second budget fails closed without late dispatch", async (t) => {
+	const waiting = Promise.withResolvers(),
+		pending = Promise.withResolvers();
+	let sent = 0;
+	const f = fixture({
+		provider: fake({
+			async generateObject() {
+				sent++;
+				return { value: { ok: true } };
+			},
+		}),
+		quota: async ({ operation, signal }) => {
+			if (operation === "test") return { allow: true };
+			waiting.resolve(signal);
+			return pending.promise;
+		},
+	});
+	await f.activate();
+	t.mock.timers.enable({ apis: ["setTimeout"] });
+	const operation = f.call(post, input);
+	const signal = await waiting.promise;
+	t.mock.timers.tick(5000);
+	await assert.rejects(operation, { status: 503 });
+	assert.equal(signal.aborted, true);
+	pending.resolve({ allow: true });
+	await new Promise((resolve) => setImmediate(resolve));
+	assert.equal(sent, 1);
+});
