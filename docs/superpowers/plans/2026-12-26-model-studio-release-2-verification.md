@@ -4,6 +4,36 @@
 
 The decision here concerns local technical feasibility only. Release qualification requires the full R2-01 through R2-20 matrix, a separate test deployment and independent trials. The public workflow protocol remains provisional.
 
+## Milestone 1 decision
+
+**Proceed to the portable Workflow SDK with provisional contracts.** The five high-priority concerns have local proofs in `scripts/model-studio-r2/`. Keep the public protocol, durable activation and live unattended AI gated. The harness imports unchanged Release 1 internals and uses a fixed server-defined plan. It provides no public entrypoint, production binding or migration.
+
+| Decision | Observed locally | What still needs qualification |
+| --- | --- | --- |
+| One start per review | Competing confirmations with a substituted request ID lost. Matching retries returned the same run, including after acknowledgement loss and content deletion. | Authenticated private routes, real duplicate HTTP delivery and instance creation recovery. |
+| Fresh authority | EmDash resolved a current actor, activation and scoped settings. Candidate selection survived. A new active grant, demotion, guard refusal, replaced binding, configuration change, quota timeout or policy change blocked a send. | Host enable, disable and reactivation lifecycle, authenticated reviewed execution and independent environments. |
+| Exact limits | Two synthetic calls used the same approved profile. The second consumed the first result. The two debits were 640 and 384, totaling 1,024 requested output tokens. Simulated counter loss stopped the second call. Both token field formats passed adapter tests. | The real direct binding, deployed profile compatibility and single upstream attempt. No monetary guarantee. |
+| Failure accounting | The run ledger distinguished all five transport cases. A refusal or truncation kept measured usage, including zero. A model retirement invalidated the current synthetic approval. | Deployed error envelopes, provider-reported usage and incident reconciliation. |
+| Replay boundary | A Miniflare Workflow used a local service binding to invoke the Node executor. Restarting at dispatch reused the earlier UUID and entered dispatch twice. Exactly one quota check and one synthetic call occurred. A mismatched instance ID never reached the executor. | Run the actual executor in a deployed Worker and exercise restarts, cold resume and cutover on isolated resources. |
+
+A missing result and a missing acknowledgement had different outcomes. After losing the result before commit, the emulator retained a single 640-token reservation and send intent. Advancing the test clock by 90,001 ms produced `outcome_unknown`. Dropping the acknowledgement after a successful result commit preserved the result and advanced the cursor once. The same operation never sent again. Cancellation after intent may still represent a charge.
+
+### Reproduce the gate
+
+Use the pinned repository dependencies and Node 24 from the repository root. The emulator uses ephemeral databases, a local service callback and disabled outbound networking. The recording binding produces synthetic responses. The scripts do not use site content or credentials.
+
+```bash
+node --test scripts/model-studio-r2/*.test.mjs
+node scripts/model-studio-r2/benchmark.mjs
+node --test plugins/emdash-studio/tests/*.test.mjs
+pnpm typecheck
+pnpm test
+pnpm build
+git diff --check 8f2311d..HEAD
+```
+
+The foundation suite passed **41 of 41**. The separate Studio suite passed **238 of 238**. The repository passed **413 of 413**, typecheck with zero diagnostics, the build and the whitespace check. The suites use separate test selections. Vite repeated the pre-existing warning about minified chunks above 500 kB.
+
 ## Review findings and disposition
 
 | Finding | Reproduced or verified against Release 1 | Draft 2 requirement |
@@ -46,6 +76,28 @@ A disposable indexed table in the local D1 emulator held a payload, integer coun
 | 512 KiB | 32 | 160 | 347.40 / 450.20 | 158.68 / 273.59 |
 
 One local sample per configuration. Nearest-rank timings include the local Node-to-emulator bridge. Payloads were inserted once per client and only summary columns changed. This baseline cannot establish latency or CPU limits for deployed D1, full workflow transitions, snapshot replacement or live inference. R2-18 remains open.
+
+## Foundation store under contention
+
+The second probe uses the foundation store and its conditional SQL. Each scenario ran three rounds. Per active client it loaded a prepared run, raced two claims, committed intent, rechecked ownership and persisted one synthetic result. Two summary polls ran concurrently, one on the active run and one on an existing terminal result. Each round also swept an expired result. Fixture insertion and verification are outside the timer.
+
+**369 committed transitions, 369 rejected duplicate claims, 738 summary polls, 27 expired rows removed.** Every final cursor, reservation and saved value matched. No lost updates, unexpected conflicts, errors or expired backlog. The query plans used the expiry index and the unique run ID index. The probe measured storage operations alone. Provider call counts come from the separate executor tests.
+
+| KiB | Clients | Completed | Runs/s | Transition ms | Poll ms | Sweep ms | Node CPU ms | Rows read / written |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 | 1 | 3 | 7.29 | 132.2 / 157.8 | 59.2 / 71.7 | 43.4 / 50.9 | 303.4 | 60 / 12 |
+| 4 | 8 | 24 | 10.38 | 682.8 / 794.6 | 225.3 / 347.4 | 191.1 / 208.2 | 1570.9 | 354 / 75 |
+| 4 | 32 | 96 | 10.08 | 2732.5 / 3147.6 | 870.2 / 1350.6 | 428.7 / 473.1 | 4965.9 | 1362 / 291 |
+| 128 | 1 | 3 | 8.70 | 117.0 / 121.9 | 43.5 / 50.9 | 35.4 / 36.8 | 156.7 | 60 / 12 |
+| 128 | 8 | 24 | 9.16 | 781.0 / 892.2 | 238.8 / 347.7 | 224.3 / 325.4 | 1246.8 | 354 / 75 |
+| 128 | 32 | 96 | 9.95 | 2855.0 / 3193.5 | 836.5 / 1266.5 | 509.9 / 581.7 | 4806.3 | 1362 / 291 |
+| 512 | 1 | 3 | 6.09 | 160.3 / 184.3 | 49.7 / 57.1 | 42.8 / 43.0 | 186.3 | 60 / 12 |
+| 512 | 8 | 24 | 7.15 | 1007.1 / 1123.0 | 275.6 / 318.2 | 201.9 / 219.3 | 1564.3 | 354 / 75 |
+| 512 | 32 | 96 | 6.11 | 4471.9 / 5682.7 | 934.0 / 1313.4 | 557.6 / 600.3 | 7225.4 | 1362 / 291 |
+
+Latencies are nearest-rank p50 / p95. KiB is the retained size for polling and cleanup. The active snapshot starts at 4, 128 or 447 KiB to reserve 64 KiB for output and 1 KiB for metadata in the largest case. Values were bound through prepared statements. The measurements include local process communication. The reported CPU is aggregate Node process time for each scenario. Row counts are emulator metadata. The probe uses the same unique-key reads with `all()` to collect those counters.
+
+At 32 clients and 512 KiB retained, p95 for the full sequence was 5.68 seconds and summary p95 was 1.31 seconds in the recorded run. One earlier sample reached 5.28 seconds for the same sequence. There were only three sweep samples per scenario. This is insufficient for a production capacity estimate. Measure actual Worker CPU, deployed database queueing, storage costs and end-to-end latency before choosing polling defaults or claiming plan compatibility.
 
 ## Qualification still required
 

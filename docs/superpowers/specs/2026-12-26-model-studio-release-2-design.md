@@ -2,7 +2,7 @@
 
 **Workflow SDK, Workflow Playground and Cloudflare Workflows**
 
-Product and technical scope · 26 December 2026 · Draft 2 · Architecture approved · Foundation gate open · SDK provisional
+Product and technical scope · 26 December 2026 · Draft 2 · Architecture approved · Local feasibility verified · SDK provisional
 
 **Compose existing abilities once. Test the whole workflow locally.** On a configured Cloudflare Worker, review AI calls as you go or authorize a bounded run that can finish after you close the browser.
 

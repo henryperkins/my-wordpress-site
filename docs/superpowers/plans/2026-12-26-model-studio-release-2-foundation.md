@@ -42,7 +42,7 @@
 
 **Files** — Create `scripts/model-studio-r2/store.mjs` and `scripts/model-studio-r2/store.test.mjs`.
 
-**Interface** — `createStore(db)` provides review, start, summary, read, claim, intent, settle, expire and deletion operations on a local D1 binding. Use explicit timestamps and conditional writes. Store the consent digest and unique admission and owner-scoped request keys on the same row.
+**Interface** — `createStore(db, host)` provides review, start, summary, read, claim, intent, settle, sweep and deletion operations on a local D1 binding. Use explicit timestamps and conditional writes. Store the consent digest and unique admission and owner-scoped request keys on the same row.
 
 - [x] Write tests that race one approval with identical and different IDs, retry after acknowledgement loss, delete before expiry and attempt late reuse. Check exact envelope limits, escaped input and a one-byte overage. Verify stale deployment rejection.
 - [x] Run `node --test scripts/model-studio-r2/store.test.mjs` and confirm failure for the missing store.
@@ -73,5 +73,5 @@
 
 ### Decision record
 
-- [ ] Run `node --test scripts/model-studio-r2/*.test.mjs` and `node --test plugins/emdash-studio/tests/*.test.mjs`. Run the repository typecheck, tests and build with the pinned toolchain. Check `git diff --check`.
-- [ ] Save exact outcomes, unresolved cases and a go or stop recommendation in `docs/superpowers/plans/2026-12-26-model-studio-release-2-verification.md`. Do not call a local restart simulation a live Cloudflare pass. Leave public API approval, production wiring, deployment and live qualification open.
+- [x] Run `node --test scripts/model-studio-r2/*.test.mjs` and `node --test plugins/emdash-studio/tests/*.test.mjs`. Run the repository typecheck, tests and build with the pinned toolchain. Check `git diff --check`.
+- [x] Save exact outcomes, unresolved cases and a go or stop recommendation in `docs/superpowers/plans/2026-12-26-model-studio-release-2-verification.md`. Do not call a local restart simulation a live Cloudflare pass. Leave public API approval, production wiring, deployment and live qualification open.
