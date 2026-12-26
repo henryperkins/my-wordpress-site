@@ -44,9 +44,13 @@ export async function publicSchema(name, request = fetch) {
 	return input ? { input, publicPrompt: true } : null;
 }
 
+// The wrapper has request-local methods. Only the underlying binding owns cache entries.
+const origins = new WeakMap();
+export const bindingOrigin = (ai) => origins.get(ai) ?? ai;
+
 export function nativeAI(binding, request = fetch) {
 	if (!binding?.models || typeof binding.schema === "function") return binding;
-	return {
+	const adapter = {
 		source: "binding",
 		models: (params) => binding.models(params),
 		run: (model, input, opts) => binding.run(model, input, opts),
@@ -66,4 +70,6 @@ export function nativeAI(binding, request = fetch) {
 			return publicSchema(name, request);
 		},
 	};
+	origins.set(adapter, binding);
+	return adapter;
 }
