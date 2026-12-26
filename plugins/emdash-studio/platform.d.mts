@@ -1,3 +1,4 @@
+import type { WorkflowOptions, DurableAdapter, WorkflowEventHandler } from "./workflows.mjs";
 import type { PluginDescriptor, ResolvedPlugin } from "emdash";
 import type {
 	Extension,
@@ -11,6 +12,8 @@ import type {
 export type PlatformOptions = Record<string, never>;
 export interface StudioServices {
 	extensions?: readonly Extension[];
+	workflows?: WorkflowOptions & { durable?: (ctx: unknown) => DurableAdapter };
+	onWorkflowEvent?: WorkflowEventHandler;
 	provider?: StudioProvider;
 	converter?: StudioConverter;
 	inspectConnection?: InspectConnection;

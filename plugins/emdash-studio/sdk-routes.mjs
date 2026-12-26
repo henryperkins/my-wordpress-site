@@ -1,3 +1,4 @@
+import { workflowRoutes } from "./workflow-routes.mjs";
 import { hasPermission } from "@emdash-cms/auth";
 import { fingerprint } from "./model-policy.mjs";
 import { PluginRouteError } from "emdash";
@@ -42,7 +43,11 @@ export function privateHandler(handler) {
 
 function checkContract(ability, body) {
 	if (body.protocolVersion !== 1 || body.contractVersion !== ability.contractVersion)
-		throw new StudioError("CLIENT_INCOMPATIBLE", "Update the client or extension to match this ability.", 409);
+		throw new StudioError(
+			"CLIENT_INCOMPATIBLE",
+			"Update the client or extension to match this ability.",
+			409,
+		);
 }
 
 function modes(ability) {
@@ -60,7 +65,13 @@ async function execute(ctx, services, manager, ability, body, surface) {
 	const { mode } = body;
 	const runId = crypto.randomUUID();
 	const start = Date.now();
-	const event = { runId, mode, extension: info.extension, ability: info.name, version: info.extensionVersion };
+	const event = {
+		runId,
+		mode,
+		extension: info.extension,
+		ability: info.name,
+		version: info.extensionVersion,
+	};
 	const stages = ["input", "execution", "output"].map((stage) => ({ stage, status: "skipped" }));
 	let stage = 0,
 		since = start,
@@ -181,7 +192,7 @@ function playgroundRoutes(ability, manager, services) {
 export function installSDK(registry, services, legacy) {
 	const manager = connectionManager(services, legacy);
 	const abilities = compileExtensions(services.extensions);
-	const extra = manager.routes(privateHandler);
+	const extra = { ...manager.routes(privateHandler), ...workflowRoutes(services, privateHandler, abilities) };
 	extra.playground = {
 		methods: ["GET"],
 		permission: "plugins:read",

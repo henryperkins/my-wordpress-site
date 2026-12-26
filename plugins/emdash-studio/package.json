@@ -44,6 +44,10 @@
     "./workflows/testing": {
       "types": "./workflow-testing.d.mts",
       "default": "./workflow-testing.mjs"
+    },
+    "./workflows/client": {
+      "types": "./workflow-client.d.mts",
+      "default": "./workflow-client.mjs"
     }
   },
   "files": [
@@ -75,7 +79,8 @@
     "site-intelligence.mjs",
     "site-intelligence.jsx",
     "workflows.d.mts",
-    "workflow-testing.d.mts"
+    "workflow-testing.d.mts",
+    "workflow-client.d.mts"
   ],
   "dependencies": {
     "@emdash-cms/auth": "^1.6.0",

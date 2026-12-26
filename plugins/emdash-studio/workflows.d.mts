@@ -127,3 +127,28 @@ export const workflowLimits: Readonly<{
 	output: 65536;
 	retained: 524288;
 }>;
+
+export interface DurableAdapter {
+	handle(
+		action: string,
+		ctx: unknown,
+		body: Record<string, unknown>,
+		plans: ReadonlyMap<string, WorkflowPlan>,
+		services: unknown,
+	): Promise<Record<string, unknown>>;
+}
+export type WorkflowEventHandler = (
+	event: Readonly<{
+		runId: string;
+		name: string;
+		version: string;
+		mode: WorkflowMode;
+		state: string;
+		stepId?: string;
+		invocationId?: string;
+		code?: string;
+		reservedCalls: number;
+		reservedTokens: number;
+		usage?: Usage;
+	}>,
+) => void | Promise<void>;

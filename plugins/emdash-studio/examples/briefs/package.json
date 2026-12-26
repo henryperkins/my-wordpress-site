@@ -7,15 +7,25 @@
     "./studio": {
       "types": "./studio.d.mts",
       "default": "./studio.mjs"
-    }
+    },
+    ".": {
+      "types": "./index.d.mts",
+      "default": "./index.mjs"
+    },
+    "./admin": "./admin.tsx"
   },
   "files": [
     "studio.mjs",
-    "studio.d.mts"
+    "studio.d.mts",
+    "index.mjs",
+    "index.d.mts",
+    "admin.tsx"
   ],
   "peerDependencies": {
     "emdash-studio": "0.1.0",
     "zod": "^4.6.7",
-    "@example/writing-tools": "1.0.0"
+    "@example/writing-tools": "1.0.0",
+    "emdash": "^1.8.0",
+    "react": ">=18"
   }
 }
