@@ -33,10 +33,10 @@
 
 **Interface** — `resolveAuthority(db, ownerId, services)` reads the current auth user, active plugin status and scoped settings. Return only current actor and comparable provider and active authorization keys to the caller. Never persist an actor’s role as authority.
 
-- [ ] Write tests for a migrated disposable site, disabled or demoted owner, inactive plugin, changed candidate, same-model regrant, invalid inspection merge and independent workflow inspection. Pin R1 review-required behavior and its lack of single-use admission. Check the exact FAQ example through a strict type fixture, including a rejected mutation.
-- [ ] Run `node --test scripts/model-studio-r2/authority.test.mjs`. Confirm the new helper is missing before implementing it. Preserve the R1 tests unchanged.
-- [ ] Resolve via the EmDash auth adapter, `createSettingsAccess`, the existing connection manager and current permission checks. Compare effective grant and provider identity independently of candidate revision.
-- [ ] Repeat the test until all positive and negative cases pass. Commit the compatibility proofs.
+- [x] Write tests for a migrated disposable site, disabled or demoted owner, inactive plugin, changed candidate, same-model regrant, invalid inspection merge and independent workflow inspection. Pin R1 review-required behavior and its lack of single-use admission. Check the exact FAQ example through a strict type fixture, including a rejected mutation.
+- [x] Run `node --test scripts/model-studio-r2/authority.test.mjs`. Confirm the new helper is missing before implementing it. Preserve the R1 tests unchanged.
+- [x] Resolve via the EmDash auth adapter, `createSettingsAccess`, the existing connection manager and current permission checks. Compare effective grant and provider identity independently of candidate revision.
+- [x] Repeat the test until all positive and negative cases pass. Commit the compatibility proofs.
 
 ### Task 2 · Atomic admission and bounded storage
 
