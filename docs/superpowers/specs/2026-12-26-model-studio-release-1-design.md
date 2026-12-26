@@ -2,9 +2,9 @@
 
 **Developer SDK, Playground and Cloudflare integrations**
 
-Product and technical specification · 26 December 2026 · Draft for review
+Product and technical specification · 26 December 2026 · Second draft for review
 
-**Cloudflare first, with a portable core.** Build an ability once, test it in EmDash and expose it to approved clients. Every installation can run the local examples. Cloudflare adds structured generation, optional Gateway controls and HTML conversion. The interfaces in this specification are proposed for Release 1.
+**Cloudflare first, with a portable core.** Define a typed AI ability, test it in the EmDash Playground and use it from another plugin under the same model policy. Local examples work offline. Cloudflare adds model inference, Gateway controls and HTML conversion. This draft specifies the proposed Release 1 interfaces.
 
 ## 01 · The release promise
 
@@ -31,7 +31,7 @@ The first two ship in a standalone example project that imports public exports o
 
 ### Reading guide
 
-Sections 02–04 cover scope, installation and the first extension. Sections 05–09 specify the SDK, execution, API and Playground. Sections 10–15 cover model selection, Cloudflare and data handling. Sections 16–18 define compatibility, acceptance and release evidence.
+Sections 02–08 cover installation, the SDK and execution. Sections 09–12 cover Playground, debugging, the shared client and EmDash Actions. Sections 13–18 cover providers and data handling. Sections 19–22 define acceptance and release evidence.
 
 ## 02 · Scope and alternatives
 
@@ -46,6 +46,7 @@ Sections 02–04 cover scope, installation and the first extension. Sections 05�
 ### Required for Release 1
 
 - A native npm package, public TypeScript contracts, registration helpers, explicit extension ownership, examples, a test harness and a portable provider interface.
+- A typed admin client and independently packaged FAQ plugin using Studio’s approved provider through the same reviewed ability.
 - A searchable ability catalog and an accessible Playground with generated controls, JSON input, examples, mock execution, live review, diagnostics and safe copying.
 - Private HTTP execution, opt-in MCP tools, per-ability authorization and one validated result across supported transports.
 - Workers AI binding and REST transports, optional named AI Gateway for binding inference, HTML conversion on both transports and a redacted observability hook.
@@ -69,6 +70,7 @@ Use the [native EmDash package format](https://docs.emdashcms.com/plugins/creati
 | `emdash-studio/platform` | `studioPlatform` descriptor and `createStudio` runtime for a minimal installation. |
 | `emdash-studio/platform/admin` | EmDash admin page with Playground, Abilities and Settings. No editor panels. |
 | `emdash-studio/sdk` | Definition helpers and public types for abilities, extensions, metadata, providers, errors and run events. |
+| `emdash-studio/client` | Browser-only `bindAbility` for reviewed execution in other native EmDash admin pages. |
 | `emdash-studio/testing` | `createTestStudio`, fixtures and assertions. No live transport. |
 | `emdash-studio/cloudflare` | Optional server-only binding and REST adapters and Markdown extension. |
 
@@ -171,7 +173,7 @@ Add this definition to the `writing` extension alongside the local example. The 
 ```ts
 import { defineModelAbility } from "emdash-studio/sdk"
 
-const faq = defineModelAbility({
+export const faq = defineModelAbility({
   name: "writing/generate-faq",
   label: "Generate FAQs",
   description: "Draft two FAQs from supplied text. Uses inference quota.",
@@ -244,7 +246,7 @@ All paths are relative to `/_emdash/api/plugins/model-studio/`. Let `{name}` rep
 
 Keep locked catalog entries visible with the required permission. Only authorized users can open the matching Playground detail or run examples. Result and review responses must stay out of shared caches. Preserve EmDash's outer `{"success":true,"data":…}` HTTP envelope.
 
-A regular authenticated POST explicitly authorizes that invocation, including HTML conversion, subject to section 11. This endpoint accepts no approval flag or mock override. Playground live confirmation is a separate interactive safeguard. Make the difference clear before enabling external calls.
+A regular authenticated POST explicitly authorizes that invocation, including HTML conversion, subject to section 14. This endpoint accepts no approval flag or mock override. Playground live confirmation is a separate interactive safeguard. Make the difference clear before enabling external calls.
 
 ### Agent exposure
 
@@ -285,7 +287,85 @@ Generate text, textarea, number, checkbox and enum controls, grouped nested obje
 
 Render untrusted output as text. Provide raw JSON, human-readable preview, copy controls, result metadata and a request example using synthetic input and placeholder credentials. Label stale results, clear on ability or identity change, reject late updates and preserve edits on recoverable errors. Stack panels on mobile. Support keyboard operation, visible focus, announced status, reduced motion and both EmDash themes.
 
-## 10 · Models and provider interface
+## 10 · Debugging a single run
+
+The test runner should answer **where execution stopped and what to fix**. The [Genkit Developer UI](https://genkit.dev/docs/js/devtools/) groups runners by registered component. Its [local observability tools](https://genkit.dev/docs/js/local-observability/) show step timings. Adapt those ideas to a single operation within the existing authenticated admin.
+
+### Before execution
+
+- **Validate input** checks JSON syntax and the locally available input schema without a request. Resolve nested paths such as `items[1].title`, mark invalid fields and preserve the draft. Label any server-only checks as pending. No validation action calls a provider, consumes quota or creates approval.
+- Discovery, permissions, defaults, `canExecute` and schema checks still run on the server for each invocation. A browser pass is never proof of permission or model access.
+- Allow a stable link to the active test, using only a validated registered name and view. Opening the link rechecks access. Keep values, tokens, approvals and run IDs out of the URL. Never invoke a tool on load.
+
+### After execution
+
+Show **Run details** beside the result. Report input validation, execution and output validation in order, including status, elapsed milliseconds when measured and the first safe failure reason. Identify the actual mode and transport, or show “No external request” when known. Use “Unknown” for uncertain delivery.
+
+| Example failure | Explain it in place |
+| --- | --- |
+| Invalid input | Link to the offending field. Execution and output validation were skipped. |
+| Provider timeout | Show the failed external step and possible quota use. Output validation was skipped. |
+| Invalid mock result | Identify the bad output path and the fixture. The provider was never called. |
+| Rejected before dispatch | Show the permission or transport error. Do not invent server timings. |
+
+Use optional `meta.stages` on successful Playground runs and safe error details on failures where EmDash preserves them. Keep traces in the active panel only. No trace server, payload capture, raw exceptions or persistent log viewer. Keep the regular HTTP and MCP result contracts unchanged.
+
+The [independent WordPress explorer](https://github.com/stoph/abilities-explorer) illustrates schema discovery and REST execution. The [WordPress AI experiment](https://github.com/WordPress/ai/blob/develop/docs/experiments/abilities-explorer.md) separately documents local input validation and links to a test. Neither is a dependency.
+
+## 11 · Shared AI for another plugin
+
+**Release test.** A developer installs a separately packaged native FAQ plugin. Its own EmDash admin page can request FAQs using Studio's approved model. The developer supplies the ability and the review UI. Studio owns model configuration, credentials, validation and invocation policy. Changing the approved model in Studio changes the next reviewed run without rebuilding the FAQ plugin.
+
+### Registration and use
+
+1. Package the `writing` example from sections 04 and 06 as a standalone dependency with a server-only `/studio` export. The host registers that export in its existing Studio instance exactly once. A second package may consume the same named operation. Duplicate registration fails.
+2. The FAQ plugin's [native admin page](https://docs.emdashcms.com/plugins/creating-native-plugins/react-admin/) imports a small `emdash-studio/client` entrypoint. Use a type-only reference to the server definition. No runtime import of the extension, provider, settings module or Cloudflare SDK enters the browser.
+3. Use the same registered Playground review and live routes as Studio. This requires the ability's explicit Playground opt-in. Require a deliberate review and confirmation. Use returned text as a proposal. Never fall back to the immediately executable programmatic POST.
+
+```ts
+import { bindAbility } from "emdash-studio/client"
+import type { faq } from "@example/writing-tools/studio"
+
+const generate = bindAbility<typeof faq>("writing/generate-faq")
+const review = await generate.review({ content })
+
+// A separate click after showing the review calls this function.
+async function confirmRun() {
+  const { result } = await generate.runReviewed(review)
+  return result.items
+}
+```
+
+The client uses same-origin `apiFetch` under the fixed Studio path. Bind typed input, result and a short-lived review to the registered name. Reject a changed input or stale configuration. Clear approval on edits, cancellation, navigation or loss of access. The example needs no MCP consent or plugin-managed provider key.
+
+### Trust boundary
+
+EmDash authenticates the human caller. The calling plugin's name cannot prove authority. No generic prompt endpoint, shared administrator token, cross-plugin settings reads or raw runtime dispatch. This path covers native admin consumers only. Disabling the consumer UI alone may leave the separately registered ability available. Remove its host registration and rebuild to withdraw it.
+
+## 12 · EmDash Actions interoperability
+
+[EmDash Actions](https://github.com/bnomei/emdash-actions) already supplies field buttons and a dashboard widget. Its term *provider* means a plugin offering actions. Studio uses *provider* for model inference. Keep the two roles distinct.
+
+**Release 1 decision.** Document an optional adapter design and a compatibility test. Keep field triggers, inline action forms and feedback in Actions. Keep authoring, testing and managed execution in Studio. No Actions dependency, auto-discovery of installed plugins or Actions manifest in the default installation.
+
+### A small compatibility experiment
+
+Target the [0.5.0 source snapshot](https://github.com/bnomei/emdash-actions/blob/c675b156e6e98a87a79365e00ec90d52bc2204b4/package.json) in a disposable EmDash host. Register `model-studio` in [Actions discovery](https://github.com/bnomei/emdash-actions/blob/c675b156e6e98a87a79365e00ec90d52bc2204b4/src/index.ts) only on that host. The optional integration contributes two private Studio routes.
+
+| Method and path | Required behavior |
+| --- | --- |
+| `GET actions` | Require `plugins:read`. Return one dashboard descriptor for `writing.count-words`, with an inline scalar `text` field and direct POST route `actions/count-words`. |
+| `POST actions/count-words` | Accept only `{text}`. Require the registered permission and actor. Invoke the shared local executor for `writing/count-words` with the same input checks, guard and output schema. |
+
+Actions [direct requests](https://github.com/bnomei/emdash-actions/blob/c675b156e6e98a87a79365e00ec90d52bc2204b4/src/admin-invocation.ts) carry a flat body. Runner requests carry action and target metadata. Use direct mode without context merging. Read EmDash's parsed `ctx.input` once. Reject the runner envelope, unexpected fields and attempts to select another ability.
+
+Map the validated count into a fixed [feedback message](https://github.com/bnomei/emdash-actions/blob/c675b156e6e98a87a79365e00ec90d52bc2204b4/src/admin.tsx), for example `{"ok":true,"message":"4 words"}`. Never spread an ability result into action effects, URLs, clipboard operations or field patches. The regular Studio endpoint retains `{ok:true,result}`.
+
+### Claim boundary
+
+No metered actions, automatic write-back, unsaved sibling fields, model-generated effects or sandbox bridges in the experiment. A passing dashboard test would establish only this local action on the tested versions. The source review establishes feasibility, pending a real installation.
+
+## 13 · Models and provider interface
 
 ### A small portable contract
 
@@ -297,6 +377,8 @@ type Usage = { inputTokens?: number, outputTokens?: number }
 interface StudioProvider {
   id: string
   name: string
+  configRevision: string
+  processingNotice: string
   generateObject(request: {
     model: string
     instructions: string
@@ -320,7 +402,7 @@ Runtime services take `extensions` and optional `provider`, `defaultModel`, `all
 
 With no configured service, local abilities and fixtures still work. Disabling external services blocks generation and Markdown conversion for SDK extensions. A converter must additionally be enabled by the host.
 
-## 11 · Activation and first paid call
+## 14 · Activation and first paid call
 
 **Connecting a provider grants no permission to spend.** An administrator with `plugins:manage` enables SDK services in Settings. State is per installation and provider, shared across authorized users. The host can remove a service at any time. The more restrictive setting always wins.
 
@@ -333,6 +415,8 @@ With no configured service, local abilities and fixtures still work. Disabling e
 
 ### Approval rules
 
+Each provider and converter declares a non-secret `configRevision` and a user-facing `processingNotice` describing destination, retention and retries. Change the revision when these or the execution contract change, even if the ID stays the same. Include both in review and approval comparisons. A mismatch suspends that service until fresh approval. Adapters must report external policy changes through their host configuration.
+
 In platform mode, save enablement first. Show the exact synthetic data and destination before each test. Require a successful structured test for a new selection before activation. Test evidence expires after 24 hours **for saving** and is bound to the testing administrator and candidate configuration. An untested edit never replaces the active model. On save, persist the approved configuration identity with its revision. Authorized users can use it until a material change, disablement or revocation. Re-enabling requires fresh approval.
 
 Conversion is separately off by default. An administrator enables it after reviewing the whole-document disclosure and direct route. That authorizes permitted programmatic conversions without requiring a generation test. Playground still reviews every external run.
@@ -343,7 +427,7 @@ Full mode offers the SDK integration only for Workers AI. Keep the legacy global
 
 The optional Gateway covers **SDK model calls and SDK model tests** on a Worker. Existing editorial, Assistant, theme and legacy test paths keep their current transport. Clearly label those paths separately in Settings. A site requiring universal Gateway coverage must leave any uncovered external paths disabled.
 
-## 12 · Workers AI transports
+## 15 · Workers AI transports
 
 Cloudflare is the first production provider. A host explicitly chooses a binding or REST. A missing binding never authorizes an automatic switch to credentials, and a missing REST token never selects another environment.
 
@@ -352,7 +436,7 @@ Cloudflare is the first production provider. A host explicitly chooses a binding
 | Connection | Inject `env.AI` into `createWorkersAI({binding})` in the server entrypoint. | Pass `createWorkersAI({accountId, apiToken})` server-side. Keep credentials out of the descriptor, admin bundle, settings and examples. |
 | Inference | Invoke `AI.run` with the approved model and compatible request options. | POST to the fixed Cloudflare account API under `/ai/run/{model}`. Encode path segments, reject redirects and unwrap `success` and `result`. |
 | Discovery | Use binding model search and schema access where available. | Use the account model search and schema endpoints. Distinguish denied discovery from denied inference. |
-| Gateway | Optional, explicitly named binding path in section 13. | Direct Workers AI in Release 1. Reject Gateway configuration here before sending input. |
+| Gateway | Optional, explicitly named binding path in section 16. | Direct Workers AI in Release 1. Reject Gateway configuration here before sending input. |
 
 ### Structured generation
 
@@ -366,7 +450,7 @@ Adapt schema format, reasoning parameters and token controls to the selected mod
 
 Keep Lakefront's `remoteBindings: false`. An explicit server-side REST opt-in may use its existing development variables. A local live request can consume quota. Offline examples must pass with networking disabled. Verify both [Worker bindings](https://developers.cloudflare.com/workers-ai/configuration/bindings/) and the [REST transport](https://developers.cloudflare.com/workers-ai/get-started/rest-api/) independently.
 
-## 13 · AI Gateway and observability
+## 16 · AI Gateway and observability
 
 **Opt-in for Worker binding inference.** The host supplies an existing, non-default Gateway ID in the same account. No resource provisioning, provider-key administration or Cloudflare control-plane token is required in Studio. Direct mode omits the Gateway option entirely. When Gateway is selected, any routing failure stops the request. Never fall back to a direct call.
 
@@ -385,7 +469,7 @@ The host may supply `onRun(event)` to receive a redacted, request-scoped complet
 
 Expose the event to [Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/) only by explicit host configuration. Keep existing host observability intact. Studio maintains no execution database. Copying a result is a user action. Gateway dashboard management, payload inspection, third-party credentials, fallback chains and traffic splitting remain outside Release 1.
 
-## 14 · Markdown conversion
+## 17 · Markdown conversion
 
 **Ability** — `documents/preview-html`. Register `markdownExtension` from `emdash-studio/cloudflare` with the adapter's converter. Require `plugins:manage` and conversion enablement for live processing. Playground requires live review. The regular private POST is an explicit conversion request. Keep MCP disabled.
 
@@ -411,7 +495,7 @@ Return a strict object with `format`, `content` and optional nonnegative integer
 
 This operation uses Cloudflare's conversion service directly, outside the inference Gateway. Disclose that route. Disable the extension on sites requiring all external processing through Gateway. No URL fetch by Studio, file uploads, crawling, CMS import, automatic follow-on generation or indexing. A converter can be unavailable while generation remains healthy.
 
-## 15 · Failure and data handling
+## 18 · Failure and data handling
 
 | Condition | Public response or UI action |
 | --- | --- |
@@ -436,7 +520,7 @@ Keep input, result and approval only in the active review. Clear on exit, identi
 
 The release adds no direct D1 tables or R2 objects. Use EmDash plugin settings and KV on both hosts. Leave existing Worker bindings, search indexing, content revisions, scheduled jobs and sandbox limits unchanged.
 
-## 16 · Migration and verification
+## 19 · Migration and verification
 
 ### Preserve the existing installation
 
@@ -457,7 +541,7 @@ Rollback removes the optional SDK registration and restores the prior package. K
 | R1-05 | Compare local, HTTP and MCP results. Exercise missing CSRF, wrong token scope, missing actor, insufficient role and revoked MCP consent. Verify the Playground never becomes an MCP tool. |
 | R1-06 | Assert zero provider, discovery and schema requests for fixtures even with live credentials configured. Test bad fixtures, custom fake provider, disabled settings, stale saves and no silent fallback. |
 
-## 17 · Integration evidence
+## 20 · Integration evidence
 
 | ID | Test and expected outcome |
 | --- | --- |
@@ -479,7 +563,26 @@ Send `{"text":"Hello from Model Studio"}` to `POST /_emdash/api/plugins/model-st
 
 Repeat with `{"text":3}` and expect HTTP 400 without calling the handler. A Playground call uses its own envelope. The copyable API example must always target the regular route.
 
-## 18 · Distribution and handoff
+## 21 · Independent developer checks
+
+The priority is a shared AI service that works from another developer's plugin. The example runs first against controlled responses on both clean hosts. Only the synthetic cases in section 20 require a separately authorized live connection.
+
+| ID | Test and expected outcome |
+| --- | --- |
+| R1-14 | Install the separately packed FAQ admin plugin and writing extension. Review and run from the plugin with MCP disabled. Match the standalone Playground result using a controlled provider. Verify exactly one Studio provider call after confirmation and no credentials, provider code or server-side imports in the browser bundle. |
+| R1-15 | Change the approved default or provider configuration revision between review and execution. Require fresh approval in both clients, even with an unchanged provider ID. Check missing Studio, disabled services, denied user and cancellation without a paid call. Removing the host extension withdraws its routes. |
+| R1-16 | Load a test link and validate nested JSON locally. Verify zero network activity from validation, distinct input, execution and output failures, no fabricated timings and no retained input on exit. A forced server rejection still wins after local validation succeeds. |
+| R1-17 | In the optional Actions experiment, submit “Hello from Model Studio” from the dashboard. Expect “4 words” and the unchanged Studio response in section 20. Check malformed and unauthorized submissions, no other exposed abilities, no writes or outbound calls, and normal startup with Actions absent. |
+
+R1-14 through R1-16 are required. Record versions and the result of R1-17 before claiming interoperability. A skipped or failed R1-17 leaves the adapter experimental and does not prevent the standalone release.
+
+### How to describe the product
+
+**Model Studio gives EmDash developers a shared way to build, test and expose AI capabilities.** Show a developer using the same ability from Playground and another plugin, under one approved model policy. Demonstrate both offline tests and a reviewed live call. Let EmDash supply [private routes and MCP access](https://docs.emdashcms.com/plugins/creating-plugins/api-routes/).
+
+Keep comparisons specific to the documented behaviors and versions reviewed. Registry coverage is time-sensitive. An undocumented feature remains unknown. Avoid claims of exclusivity or tested compatibility without evidence.
+
+## 22 · Distribution and handoff
 
 ### Two installation checks
 
@@ -505,4 +608,4 @@ Omit the conversion extension and converter for inference alone. A named Gateway
 - Supply the quick start, complete external example, SDK and error reference, host setup guides, privacy notes, provider guide, migration and rollback instructions, changelog, verified package identity and approved license. Version public API changes under semantic versioning.
 - On Node 24 with the pinned pnpm, run `pnpm typecheck`, `pnpm test`, `node --test plugins/emdash-studio/tests/*.test.mjs`, `pnpm build` and `pnpm test:browser` against populated local data. Include compiled admin checks for the clean hosts.
 
-**Ready for review** means every acceptance item has a named artifact or explicit gap. Public release requires the promised paths to pass. Retain the prior package and host configuration for rollback. No package publication, push, production credential change or deployment is authorized by this specification.
+**Ready for review** means every check has evidence or an explicit gap. Public release requires R1-01 through R1-16 to pass. Retain the prior package and host configuration for rollback. No package publication, push, production credential change or deployment is authorized by this specification.
