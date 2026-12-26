@@ -40,6 +40,6 @@ export async function disposableSite(t, services = { provider: fake() }) {
 		.values({ plugin_id: "model-studio", version: "0.1.0", status: "active" })
 		.execute();
 	const site = fixture(services, createSettingsAccess(new OptionsRepository(db), "model-studio"));
-	await site.activate();
+	await site.activate(services.defaultModel);
 	return { db, auth, owner, services, site };
 }

@@ -175,6 +175,15 @@ export function createStore(db, host) {
 		);
 	}
 
+	// Never stop another executor's winning claim on a preflight failure.
+	const failReady = ({ runId, cursor, revision }, time) =>
+		change(
+			`UPDATE runs SET state='failed',revision=revision+1 WHERE ${fresh}
+   AND cursor=? AND revision=? AND state='ready_to_send'`,
+			...fence(runId, time),
+			cursor,
+			revision,
+		);
 	async function claim(snap, time) {
 		const { runId, revision, cursor, payload } = snap;
 		const invocation = crypto.randomUUID();
@@ -182,6 +191,7 @@ export function createStore(db, host) {
 			`UPDATE runs SET invocation=?,claimedAt=?,state='dispatching',revision=revision+1,
     reservedCalls=reservedCalls+1,reservedTokens=reservedTokens+nextLimit,intent=0
     WHERE ${fresh} AND revision=? AND cursor=? AND state='ready_to_send' AND invocation IS NULL
+    AND maxCalls=? AND maxTokens=? AND reservedCalls=? AND reservedTokens=?
     AND nextLimit=? AND nextLimit>0 AND reservedCalls>=0 AND reservedCalls<maxCalls
     AND reservedTokens>=0 AND nextLimit<=maxTokens-reservedTokens`,
 			invocation,
@@ -189,6 +199,10 @@ export function createStore(db, host) {
 			...fence(runId, time),
 			revision,
 			cursor,
+			payload.draft.budget.maxCalls,
+			payload.draft.budget.maxRequestedOutputTokens,
+			snap.reservedCalls,
+			snap.reservedTokens,
 			payload.prepared.limit,
 		);
 		return won ? { runId, invocation, revision: revision + 1 } : null;
@@ -205,6 +219,16 @@ export function createStore(db, host) {
 		);
 	}
 
+	async function liveIntent(token, time) {
+		const result = await statement(
+			`SELECT 1 AS granted FROM runs WHERE ${fresh} AND ${owns} AND intent=1`,
+			...fence(token.runId, time),
+			token.invocation,
+			token.revision + 1,
+			time - dispatchTTL,
+		).first();
+		return result?.granted === 1;
+	}
 	async function settle(token, outcome, time) {
 		const snap = await read(token.runId, time);
 		if (!snap || snap.state !== "dispatching") return false;
@@ -275,5 +299,20 @@ export function createStore(db, host) {
   ) AND ${sameGen}`;
 		return (await statement(sql, scope, gen, time, scope, gen).run()).meta.changes;
 	}
-	return { review, start, read, summary, prepare, claim, intent, settle, cancel, remove, recover, sweep };
+	return {
+		review,
+		start,
+		read,
+		summary,
+		prepare,
+		failReady,
+		claim,
+		intent,
+		liveIntent,
+		settle,
+		cancel,
+		remove,
+		recover,
+		sweep,
+	};
 }

@@ -110,7 +110,7 @@ function responded(status, data) {
 	const observed = { delivery: "responded", ...counters(result?.usage ?? data?.usage) };
 	const error = (code) => ({ ...observed, ok: false, error: { code } });
 	if (status < 200 || status >= 300 || data?.success === false || data?.error || data?.errors?.length)
-		return error(classify(status, data?.errors?.[0]?.code ?? data?.error?.code));
+		return error(classify(status, data?.errors?.[0]?.code ?? data?.error?.code ?? data?.code));
 	try {
 		const { value } = parseGeneration(result);
 		return { ...observed, ok: true, value };
@@ -137,7 +137,11 @@ export async function sendOnce(call, signal, binding) {
 		return responded(200, raw);
 	} catch (e) {
 		const code =
-			e?.name === "TimeoutError" ? "TIMEOUT" : e?.name === "AbortError" ? "ABORTED" : "PROVIDER_FAILED";
+			e?.name === "TimeoutError"
+				? "TIMEOUT"
+				: e?.name === "AbortError"
+					? "ABORTED"
+					: classify(Number(e?.status ?? e?.statusCode), e?.code ?? e?.errors?.[0]?.code);
 		return { delivery: "unknown", error: { code } };
 	}
 }

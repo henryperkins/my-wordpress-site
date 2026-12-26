@@ -118,6 +118,23 @@ for (const [name, op, delivery, code, observed] of [
 		"responded",
 		"INVALID_OUTPUT",
 	],
+	[
+		"binding retirement",
+		() => {
+			throw { errors: [{ code: 5028, message: "secret" }] };
+		},
+		"unknown",
+		"MODEL_RETIRED",
+	],
+	[
+		"binding rate limit",
+		() => {
+			throw { statusCode: 429, message: "secret" };
+		},
+		"unknown",
+		"RATE_LIMITED",
+	],
+	["retired envelope", () => ({ success: false, code: 5028 }), "responded", "MODEL_RETIRED"],
 	["upstream retirement", () => new Response("", { status: 410 }), "responded", "MODEL_RETIRED"],
 	[
 		"broken stream",

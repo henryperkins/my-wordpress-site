@@ -66,10 +66,10 @@
 
 **Interface** — `dispatchStep(ref, host)` takes an opaque reference and injected server dependencies. Return sanitized control status. The store owns the ledger. No client can supply a valid grant or a prepared request.
 
-- [ ] Test races, policy and owner revocation during quota, cancellation on each side of intent, lost writes, an already committed intent and stale cached preparation. Ensure a previously committed result survives a missing acknowledgement. Test a second generation against the first generation’s resources.
-- [ ] Run `node --test scripts/model-studio-r2/dispatch.test.mjs`. Verify the failure precedes implementing the callback.
-- [ ] In one callback read fresh state, claim and reserve, check authority and quota, write intent, invoke once and settle. Re-entry reconciles existing work. Separate quota attribution from authorization. Do not add production Worker exports.
-- [ ] Rerun the tests. Exercise 1, 8 and 32 active clients at 4, 128 and 512 KiB with summary reads and cleanup. Record local timing, errors and limits. Commit the proof.
+- [x] Test races, policy and owner revocation during quota, cancellation on each side of intent, lost writes, an already committed intent and stale cached preparation. Ensure a previously committed result survives a missing acknowledgement. Test a second generation against the first generation’s resources.
+- [x] Run `node --test scripts/model-studio-r2/dispatch.test.mjs`. Verify the failure precedes implementing the callback.
+- [x] In one callback read fresh state, claim and reserve, check authority and quota, write intent, invoke once and settle. Re-entry reconciles existing work. Separate quota attribution from authorization. Do not add production Worker exports.
+- [x] Rerun the tests. Exercise 1, 8 and 32 active clients at 4, 128 and 512 KiB with summary reads and cleanup. Record local timing, errors and limits. Commit the proof.
 
 ### Decision record
 
