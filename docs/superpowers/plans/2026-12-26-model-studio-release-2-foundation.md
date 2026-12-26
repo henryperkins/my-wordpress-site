@@ -55,10 +55,10 @@
 
 **Interface** — `prepareBounded(request, reserved)` returns a detached prepared call. `verifyBounded(call, reserved)` checks the emitted body. `sendOnce(call, signal, binding)` returns the section 29 outcome using a synthetic recording binding.
 
-- [ ] Cover both token fields, no default, lower saved ceiling, overflows, unsupported profiles, tampering, duplicate send and all five delivery cases. Distinguish missing, partial and zero usage.
-- [ ] Run `node --test scripts/model-studio-r2/provider.test.mjs` and observe the missing capability.
-- [ ] Reuse the R1 request builder on a private copy. Verify the same body immediately before invocation. Extract trusted counters before parsing completion failures.
-- [ ] Repeat the test. Require exact limits for two different calls on one unchanged approval and zero outbound attempts on rejected limits. Commit the provider proof.
+- [x] Cover both token fields, no default, lower saved ceiling, overflows, unsupported profiles, tampering, duplicate send and all five delivery cases. Distinguish missing, partial and zero usage.
+- [x] Run `node --test scripts/model-studio-r2/provider.test.mjs` and observe the missing capability.
+- [x] Reuse the R1 request builder on a private copy. Verify the same body immediately before invocation. Extract trusted counters before parsing completion failures.
+- [x] Repeat the test. Require exact limits for two different calls on one unchanged approval and zero outbound attempts on rejected limits. Commit the provider proof.
 
 ### Task 4 · Replay and deployment isolation
 
