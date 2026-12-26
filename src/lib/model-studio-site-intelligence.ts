@@ -78,9 +78,9 @@ export function lakefrontSiteIntelligencePaths(meta: {
 // amounts, dates and qualifiers that do not appear in the approved wording.
 export const lakefrontSiteIntelligenceReference = {
 	label: "Lakefront Digital owner-approved reference",
-	version: "2026-12-18",
+	version: "2026-12-26",
 	approvedText:
-		"Lakefront Digital LLC. Website Consultation. Only the first consultation is free. Everything after that is quoted. " +
+		"Lakefront Digital LLC. Website Consultation. Only the first consultation is free. It lasts 30 minutes. Everything after that is quoted. " +
 		"The hosting page states a 99.9% uptime target. It is a target, not a measured record or guarantee. " +
 		"New Relic monitoring with 24/7 alerts. One founder does all the work. Do not imply a team, staff or colleagues. " +
 		"Lakefront Digital is based in Chicago, Illinois and serves small businesses across the US. " +
