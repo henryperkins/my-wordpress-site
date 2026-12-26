@@ -44,10 +44,10 @@
 
 **Interface** — `createStore(db)` provides review, start, summary, read, claim, intent, settle, expire and deletion operations on a local D1 binding. Use explicit timestamps and conditional writes. Store the consent digest and unique admission and owner-scoped request keys on the same row.
 
-- [ ] Write tests that race one approval with identical and different IDs, retry after acknowledgement loss, delete before expiry and attempt late reuse. Check exact envelope limits, escaped input and a one-byte overage. Verify stale deployment rejection.
-- [ ] Run `node --test scripts/model-studio-r2/store.test.mjs` and confirm failure for the missing store.
-- [ ] Bind inputs in prepared statements. Only one pending-to-starting update can assign a run ID. Debit the call and tokens with the unique invocation claim. Gate intent and result on that invocation, revision and live generation. Poll summaries without selecting content.
-- [ ] Repeat on local D1. Assert one run, zero duplicate claims, correct expiry, retained deduplication and no content in summaries. Commit the store proof.
+- [x] Write tests that race one approval with identical and different IDs, retry after acknowledgement loss, delete before expiry and attempt late reuse. Check exact envelope limits, escaped input and a one-byte overage. Verify stale deployment rejection.
+- [x] Run `node --test scripts/model-studio-r2/store.test.mjs` and confirm failure for the missing store.
+- [x] Bind inputs in prepared statements. Only one pending-to-starting update can assign a run ID. Debit the call and tokens with the unique invocation claim. Gate intent and result on that invocation, revision and live generation. Poll summaries without selecting content.
+- [x] Repeat on local D1. Assert one run, zero duplicate claims, correct expiry, retained deduplication and no content in summaries. Commit the store proof.
 
 ### Task 3 · Provider cap and delivery evidence
 
