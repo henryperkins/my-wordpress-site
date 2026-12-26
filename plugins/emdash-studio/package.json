@@ -5,6 +5,10 @@
   "type": "module",
   "types": "./index.d.mts",
   "exports": {
+    "./platform": {
+      "types": "./platform.d.mts",
+      "default": "./platform.mjs"
+    },
     "./testing": {
       "types": "./testing.d.mts",
       "default": "./testing.mjs"
@@ -28,6 +32,7 @@
     "admin.d.mts",
     "sdk.d.mts",
     "testing.d.mts",
+    "platform.d.mts",
     "admin.jsx",
     "assistant.jsx",
     "brief-review.jsx",
