@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-20T07:54:49.879Z",
+  "generatedAt": "2026-12-26T13:59:18.516Z",
   "title": "Design System: Lakefront Digital",
   "extensions": {
     "colorMeta": {
@@ -867,7 +867,7 @@
   ],
   "narrative": {
     "northStar": "The Civic Lakefront",
-    "overview": "Chicago's lakefront is orderly, open and clearly signed. The illustrated home page opens on the daytime Chicago skyline and returns to the lake at the evening harbor light beside Henry's introduction. The four starting points keep their compact drawings. Each expanded service cover gives a single larger symbol room to breathe inside a compass.\n\nLake Navy type sits on Foam White. Teal marks the way through short labels, numbered steps and a thin line under the current page or tab. Navy night-water sections change the pace of long pages. Harbor Gold catches the light in the drawings. Sunset Coral marks the primary action.\n\nPhotography still supplies the water beneath the skyline. Use tall, softly rounded panels for lake textures, Chicago architecture and real work on photo-led pages, including service summaries and articles. Use only approved screenshots for client work.\n\nThe mood is crisp, technical and exact. The site shows its machinery instead of promising it: spec cards that name the real tools as tags, status panels written as label-and-value rows, numbered steps and large stat figures. Components are engineered and plainly labelled: solid buttons, crisp 1px borders, and labels that say exactly what happens. The spacing is measured. Sections breathe on a 96px rhythm inside a 1200px container, while the content inside them stays specific.\n\nSurfaces stay flat and bordered until touched. Shadows are tinted navy. Motion slows to a stop like water and never bounces. The system is explicitly not a stock WordPress theme, not startup SaaS gloss and not big-agency spectacle.",
+    "overview": "Chicago's lakefront is orderly, open and clearly signed. The illustrated home page opens on the daytime Chicago skyline and returns to the lake at the evening harbor light beside Henry's introduction. The four starting points keep their compact drawings. Each expanded service cover gives a single larger symbol room to breathe inside a compass.\n\nLake Navy type sits on Foam White. Teal marks the way through short labels, numbered steps and a thin line under the current page or tab. Navy night-water sections change the pace of long pages. Harbor Gold catches the light in the drawings. Sunset Coral marks the primary action.\n\nPhotography still supplies the water beneath the skyline. Use tall, softly rounded panels for lake textures, Chicago architecture and real work on photo-led pages, including service summaries and articles. Use only approved screenshots for client work.\n\nThe mood is crisp, technical and exact. The site shows its machinery instead of promising it: spec cards that name the tools used, status panels written as label-and-value rows, numbered steps and large stat figures. Components are engineered and plainly labelled: solid buttons, crisp 1px borders, and labels that say exactly what happens. The spacing is measured. Sections breathe on a 96px rhythm inside a 1200px container, while the content inside them stays specific.\n\nSurfaces stay flat and bordered until touched. Shadows are tinted navy. Motion slows to a stop like water and never bounces. The system is explicitly not a stock WordPress theme, not startup SaaS gloss and not big-agency spectacle.",
     "keyCharacteristics": [
       "Foam White daylight pages with Lake Navy type; navy night-water sections pace long pages.",
       "Teal as wayfinding: eyebrows, rules, current-state ink, step numbers and icons.",
@@ -926,7 +926,7 @@
       },
       {
         "name": "The Tall Panel Rule",
-        "body": "Photographs are tall panels that crop to fill: **Heights:** the hero is clamp(420px, 44vw, 580px); about 560px, or a 4:5 frame up to 400px wide when stacked; service summary 600px; tab panels 520px; night media 500px, or a 260px strip when stacked (200px on phones). **Corners:** 28px at page scale, and 20px inside tabs and asides. **Full bleed:** only on night moments under navy protection, such as the 404 page and case-study results.",
+        "body": "Photographs are tall panels that crop to fill: **Heights:** the hero is clamp(420px, 44vw, 580px); about 560px, or a 4:5 frame up to 400px wide when stacked; service summary 600px; tab panels 520px; night media 500px, or a 260px strip when stacked (200px on phones). **Corners:** 28px at page scale, and 20px inside tabs and asides. **Full bleed:** only on night moments under navy protection, such as the 404 page.",
         "section": "shapes"
       },
       {
@@ -938,7 +938,7 @@
     "dos": [
       "Do put every primary action on Sunset Coral with a Lake Navy label and a trailing arrow. Pair it with an outline button (Foam White on night-water, as in the closing invitation), or with a ghost button over a photograph.",
       "Do open sections with the eyebrow, headline, lead stack: an eyebrow with a 28px teal rule, then an H2, then a 20px Ink 500 lead no wider than 60ch.",
-      "Do name the machinery. Use spec cards with tool tags, label-and-value status rows, numbered steps and stat figures, set crisply and labelled plainly.",
+      "Do name the machinery. Use spec cards with tool names, label-and-value status rows, numbered steps and stat figures, set crisply and labelled plainly.",
       "Do use a night-water section wherever a long page needs a change of pace, whatever the topic.",
       "Do choose photography from three subjects: lake-water textures, Chicago architecture, and real work. Real work means people working and, on /work, real client sites shown as screenshots.",
       "Do space light sections with the collapsing 96px/64px margins, and pad only night sections.",
