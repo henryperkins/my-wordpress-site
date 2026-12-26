@@ -589,6 +589,55 @@ for (const [path, noun] of [["/contact", "message"], ["/consultation", "request"
 	});
 }
 
+// "Sending…" is shorter than either label. The button must not shrink under the pointer or pull up what follows it.
+async function holdSend(page: Page, path: string, width: number, text: string) {
+	await page.setViewportSize({ width, height: 844 });
+	let fail!: () => void;
+	const pending = new Promise<void>((resolve) => { fail = resolve; });
+	await page.route(enquiryPost, async (route) => {
+		await pending;
+		await route.fulfill({ status: 502, json: { ok: false, message: ENQUIRY_FAILURE } });
+	});
+	const form = await openEnquiry(page, path);
+	await page.addStyleTag({ content: `html { font-size: ${text} !important }` });
+	await page.evaluate(() => document.fonts.ready);
+	await fillReply(form);
+	const submit = form.locator('button[type="submit"]');
+	const size = () => submit.evaluate((button) => {
+		const { width, height } = button.getBoundingClientRect();
+		return { width, height };
+	});
+	const idle = await size();
+	await submit.press("Enter");
+	await expect(submit).toHaveText("Sending…");
+	return { form, submit, size, idle, fail };
+}
+
+for (const [path, width, text] of [
+	["/contact", 1280, "100%"], ["/consultation", 1280, "100%"], ["/consultation", 390, "200%"],
+] as const) {
+	test(`${path} keeps the send button's size while sending at ${width}px with ${text} text`, async ({ page }) => {
+		const { submit, size, idle, fail } = await holdSend(page, path, width, text);
+		expect(await size()).toEqual(idle);
+		fail();
+		await expect(submit).not.toHaveAttribute("aria-busy", "true");
+		expect(await size()).toEqual(idle);
+	});
+}
+
+test("the send button follows a window that changes size during and after a send", async ({ page }) => {
+	const { form, submit, size, idle, fail } = await holdSend(page, "/consultation", 1280, "200%");
+	await page.setViewportSize({ width: 390, height: 844 });
+	expect((await size()).width).toBeLessThanOrEqual((await form.boundingBox())!.width);
+	fail();
+	await expect(submit).not.toHaveAttribute("aria-busy", "true");
+	expect((await size()).height).toBeGreaterThan(idle.height);
+	await submit.press("Enter");
+	await expect(submit).not.toHaveAttribute("aria-busy", "true");
+	await page.setViewportSize({ width: 1280, height: 844 });
+	expect(await size()).toEqual(idle);
+});
+
 for (const failure of ["server", "offline", "non-json"] as const) {
 	test(`${failure} failure keeps the request available for a successful retry`, async ({ page }) => {
 		let succeed = false;

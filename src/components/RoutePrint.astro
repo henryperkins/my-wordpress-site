@@ -65,14 +65,17 @@ const { icon } = Astro.props;
 			transition: transform var(--dur-slow) var(--ease-current);
 		}
 		.orbit { transform-origin: 64px 64px; }
-		:global(.lfw-path--go:is(:hover, :focus-within)) .route-print {
-			transform: translateY(-4px);
-			.window-back { transform: translate(-6px, 7px); }
-			.window-middle { transform: translate(-3px, 3.5px); }
-			.orbit { transform: rotate(42deg); }
-			.stack-base { transform: translateY(12px); }
-			.stack-middle { transform: translateY(6px); }
-			.growth-arrow { transform: translate(8px, -8px); }
+		/* A tap leaves both hover and focus behind, so on a touch screen the print keeps still. */
+		@media (hover: hover) {
+			:global(.lfw-path--go:is(:hover, :focus-within)) .route-print {
+				transform: translateY(-4px);
+				.window-back { transform: translate(-6px, 7px); }
+				.window-middle { transform: translate(-3px, 3.5px); }
+				.orbit { transform: rotate(42deg); }
+				.stack-base { transform: translateY(12px); }
+				.stack-middle { transform: translateY(6px); }
+				.growth-arrow { transform: translate(8px, -8px); }
+			}
 		}
 	}
 </style>

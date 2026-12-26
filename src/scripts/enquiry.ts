@@ -107,11 +107,18 @@ for (const root of document.querySelectorAll<HTMLElement>("[data-enquiry]")) {
 
 	const setBusy = (busy: boolean) => {
 		if (busy) {
+			// "Sending…" is shorter than the label it replaces. Hold the button's size so nothing moves until the send ends.
+			if (submit) {
+				const { width, height } = submit.getBoundingClientRect();
+				submit.style.minWidth = `min(${width}px, 100%)`;
+				submit.style.minHeight = `${height}px`;
+			}
 			submit?.setAttribute("aria-disabled", "true");
 			submit?.setAttribute("aria-busy", "true");
 		} else {
 			submit?.removeAttribute("aria-disabled");
 			submit?.removeAttribute("aria-busy");
+			if (submit) submit.style.minWidth = submit.style.minHeight = "";
 		}
 		if (submitLabel) submitLabel.textContent = busy ? "Sending…" : idleLabel;
 		if (progress) progress.textContent = busy ? progress.dataset.enquiryProgress ?? "" : "";

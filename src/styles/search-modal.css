@@ -28,16 +28,17 @@
 .modal-search-input{min-width:0;padding:var(--space-2) 0;font:400 var(--fs-body)/1.4 var(--font-body);color:var(--text-strong);caret-color:var(--current-teal)}
 .modal-search-input::placeholder{color:var(--text-muted);opacity:1}
 
-.lfw-search-close{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:40px;height:40px;margin:0;padding:0;border:1.5px solid transparent;border-radius:var(--radius-md);background:transparent;color:var(--text-strong);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color var(--dur-fast) var(--ease-current),border-color var(--dur-fast) var(--ease-current),box-shadow var(--dur-fast) var(--ease-current),transform var(--dur-instant) var(--ease-current)}
+.lfw-search-close{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:40px;height:40px;margin:0;padding:0;border:1.5px solid transparent;border-radius:var(--radius-md);background:transparent;color:var(--text-strong);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color var(--dur-fast) var(--ease-current),border-color var(--dur-fast) var(--ease-current),transform var(--dur-instant) var(--ease-current)}
 .lfw-search-close:hover{background:var(--action-ghost-bg-hover)}
 .lfw-search-close:active{transform:translateY(1px)}
 .lfw-search-close:focus-visible{outline:2px solid transparent;box-shadow:var(--ring-focus)}
 
 .modal-content{padding:var(--space-2);overscroll-behavior:contain;scrollbar-color:var(--lake-mist) transparent;scrollbar-width:thin}
 
-/* Results: an H5 title and summary. The selected result takes a Teal 50 fill and a Current Teal edge. */
+/* Results: an H5 title and summary. The selected result takes a Teal 50 fill and a Current Teal edge.
+   The snippet animates every property of a result and its favourite button. Keep the colours, not the focus ring. */
 .modal-results{gap:2px}
-a.modal-result-item{gap:var(--space-3);padding:var(--space-3) calc(36px + 2 * var(--space-3)) var(--space-3) 11px;border-radius:var(--radius-md)}
+a.modal-result-item{gap:var(--space-3);padding:var(--space-3) calc(36px + 2 * var(--space-3)) var(--space-3) 11px;border-radius:var(--radius-md);transition-property:background-color,border-color}
 a.modal-result-item:hover{background:var(--surface-sunken)}
 a.modal-result-item.active{border-color:var(--current-teal)}
 a.modal-result-item:hover .modal-result-title,a.modal-result-item.active .modal-result-title{color:var(--text-link)}
@@ -45,7 +46,7 @@ a.modal-result-item:focus-visible{outline:2px solid transparent;box-shadow:var(-
 .modal-result-content{gap:2px}
 .modal-result-title{font:700 var(--fs-h5)/1.35 var(--font-display);color:var(--text-strong);-webkit-line-clamp:2;overflow-wrap:anywhere;transition:color var(--dur-fast) var(--ease-current)}
 .modal-result-description{-webkit-line-clamp:3;font:400 var(--fs-body-sm)/1.5 var(--font-body);color:var(--text-muted);overflow-wrap:anywhere}
-.modal-favorite-button{border-radius:var(--radius-full);color:var(--text-muted)}
+.modal-favorite-button{border-radius:var(--radius-full);color:var(--text-muted);transition-property:background-color,color}
 .modal-favorite-button:hover{background:var(--action-ghost-bg-hover);color:var(--text-link)}
 .modal-favorite-button:focus-visible{outline:2px solid transparent;background:transparent;color:var(--text-link);box-shadow:var(--ring-focus)}
 .modal-favorite-button.favorite{color:var(--text-link)}
@@ -73,7 +74,7 @@ a.modal-result-item:focus-visible{outline:2px solid transparent;box-shadow:var(-
 .lfw-search-slow{display:flex;flex:1 0 100%;flex-direction:column;align-items:flex-start;gap:var(--space-2)}
 .lfw-search-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3) var(--space-5);margin-top:var(--space-3)}
 
-.lfw-search-retry{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:36px;margin:0;padding:0 14px;border:1.5px solid var(--text-strong);border-radius:var(--radius-sm);background:transparent;color:var(--text-strong);font:700 .875rem/1 var(--font-display);letter-spacing:.005em;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color var(--dur-fast) var(--ease-current),box-shadow var(--dur-fast) var(--ease-current),transform var(--dur-instant) var(--ease-current)}
+.lfw-search-retry{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:36px;margin:0;padding:0 14px;border:1.5px solid var(--text-strong);border-radius:var(--radius-sm);background:transparent;color:var(--text-strong);font:700 .875rem/1 var(--font-display);letter-spacing:.005em;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color var(--dur-fast) var(--ease-current),transform var(--dur-instant) var(--ease-current)}
 .lfw-search-retry:hover{background:var(--action-ghost-bg-hover)}
 .lfw-search-retry:active{transform:translateY(1px)}
 .lfw-search-retry:focus-visible{outline:2px solid transparent;box-shadow:var(--ring-focus)}
@@ -83,7 +84,7 @@ a.modal-result-item:focus-visible{outline:2px solid transparent;box-shadow:var(-
 .lfw-search-link:hover{color:var(--text-link-hover)}
 .lfw-search-link:hover>span:first-child{text-decoration-color:currentColor}
 .lfw-search-link .lf-icon{width:18px;height:18px;transition:transform var(--dur-fast) var(--ease-current)}
-.lfw-search-link:hover .lf-icon{transform:translateX(3px)}
+@media (hover:hover){.lfw-search-link:hover .lf-icon{transform:translateX(3px)}}
 .lfw-search-link:focus-visible{outline:2px solid transparent;box-shadow:var(--ring-focus)}
 
 /* Popular searches (the search_popular menu) while the field is empty, and again after a search finds nothing,
@@ -94,7 +95,7 @@ a.modal-result-item:focus-visible{outline:2px solid transparent;box-shadow:var(-
 .modal-container[data-lfw-state="empty"] .lfw-search-label{padding-top:var(--space-2)}
 .lfw-search-chips{display:flex;flex-wrap:wrap;gap:var(--space-2);margin:0;padding:0 var(--space-3);list-style:none}
 .lfw-search-chips>li{display:flex;max-width:100%}
-.lfw-search-chip{display:inline-flex;align-items:center;box-sizing:border-box;max-width:100%;min-height:32px;padding:6px 12px;border:1px solid var(--border-default);border-radius:var(--radius-full);background:var(--surface-card);color:var(--text-strong);font:600 .875rem/1.125rem var(--font-body);text-decoration:none;overflow-wrap:anywhere;-webkit-tap-highlight-color:transparent;transition:background-color var(--dur-fast) var(--ease-current),border-color var(--dur-fast) var(--ease-current),box-shadow var(--dur-fast) var(--ease-current)}
+.lfw-search-chip{display:inline-flex;align-items:center;box-sizing:border-box;max-width:100%;min-height:32px;padding:6px 12px;border:1px solid var(--border-default);border-radius:var(--radius-full);background:var(--surface-card);color:var(--text-strong);font:600 .875rem/1.125rem var(--font-body);text-decoration:none;overflow-wrap:anywhere;-webkit-tap-highlight-color:transparent;transition:background-color var(--dur-fast) var(--ease-current),border-color var(--dur-fast) var(--ease-current)}
 .lfw-search-chip:hover{border-color:var(--teal-300);background:var(--surface-sunken)}
 .lfw-search-chip:focus-visible{outline:2px solid transparent;box-shadow:var(--ring-focus)}
 .lfw-search-ask{margin:var(--space-4) var(--space-3) 0}

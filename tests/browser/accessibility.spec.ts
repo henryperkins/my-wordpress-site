@@ -420,7 +420,9 @@ test("linked cards keep a short link name and the whole card as the target", asy
 	const link = card.getByRole("link");
 	await link.focus();
 	await expect(link).toBeFocused();
-	await expect(card).not.toHaveCSS("box-shadow", "none");
+	await expect(card).toHaveCSS("outline-color", "rgb(39, 136, 145)");
+	await expect(card).toHaveCSS("outline-offset", "2px");
+	await expect(link).toHaveCSS("outline-style", "none");
 	await expect(link).toHaveCSS("box-shadow", "none");
 
 	// A click on the card's text, away from the link's own label, follows the link.

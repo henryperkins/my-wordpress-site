@@ -551,7 +551,7 @@ The page is a single 1200px column, padded clamp(20px, 4vw, 40px) at the sides. 
 
 ## Elevation & Depth
 
-Depth comes from tone, not shadow. Surfaces separate as a Foam White canvas, White cards and Teal 50 wells, each edged with a 1px Lake Mist border. Shadows appear in two cases: when something floats above the page (the header dropdown, tooltips, the status card on its photo), or when something responds to touch (a hovered interactive card). Every shadow is tinted Lake Navy.
+Depth comes from tone, not shadow. Surfaces separate as a Foam White canvas, White cards and Teal 50 wells, each edged with a 1px Lake Mist border. Shadows appear in two cases: when something floats above the page (the header dropdown, tooltips, the status card on its photo), or when something responds to a pointer (a hovered interactive card). Every shadow is tinted Lake Navy.
 
 Photographs that carry text sit under navy protection, measured from the copy rather than the photo, so a narrower screen never thins the navy under the text:
 - a left-to-right gradient from 94% navy at the left edge:
@@ -566,13 +566,15 @@ Photographs that carry text sit under navy protection, measured from the copy ra
 - **lg** (`box-shadow: 0 4px 10px rgba(8,42,58,.06), 0 24px 48px rgba(8,42,58,.14)`): hovered interactive cards, the header dropdown and tooltip bubbles.
 - **xl** (`box-shadow: 0 8px 16px rgba(8,42,58,.08), 0 40px 80px rgba(8,42,58,.20)`): the night status card floating on its photograph.
 - **inset** (`box-shadow: inset 0 1px 2px rgba(8,42,58,.08)`): pressed wells.
-- **Focus ring** (`box-shadow: 0 0 0 2px <canvas>, 0 0 0 4px <Current Teal>`): a double ring, with Foam Aqua in night sections. It's drawn over a transparent 2px outline, which forced-colours mode turns into the visible ring.
+- **Focus ring** (`box-shadow: 0 0 0 2px <canvas>, 0 0 0 4px <Current Teal>`): a double ring, with Foam Aqua in night sections. It's drawn over a transparent 2px outline, which forced-colours mode turns into the visible ring. It appears and clears at once: leave it out of every transition, because a fading ring trails behind a fast Tab. An interactive card animates its shadow as it lifts, so it draws the same ring as a 2px outline, 2px out.
 
 ### Named Rules
 **The Flat Until Touched Rule.** Cards rest flat, with a Lake Mist border. Only an interactive card responds to hover:
 - it rises 2px and takes the lg shadow;
 - its border turns Teal 200;
 - its photograph zooms to 1.03.
+
+On a touch screen it stays flat, because a tap leaves hover behind and the card would stay raised.
 
 **The Navy Shadow Rule.** Every shadow, scrim and protection gradient is tinted Lake Navy. No grey, no black and no coloured glows.
 
@@ -695,7 +697,7 @@ Components are engineered and plainly labelled. Every control looks built rather
   - A leading icon sits 14px in, pushing the text to 42px.
   - Textareas start at 112px tall.
 - **Notes:** a rule the visitor needs first sits between the label and the field in Ink 500 at 14px, such as "Include your area code." A placeholder only shows an example, because typing replaces it. A note that depends on what was typed, such as "You've reached the 5,000-character limit.", appears under the field in the same style and takes no room until then.
-- **Focus:** the border turns Current Teal and a solid 2px Current Teal ring joins it, 4:1 against Foam White. Night sections use Foam Aqua. Don't soften it to a translucent glow.
+- **Focus:** the border turns Current Teal and a solid 2px Current Teal ring joins it, 4:1 against Foam White. Both appear at once. Night sections use Foam Aqua. Don't soften it to a translucent glow.
 - **Error and disabled:**
   - An invalid field takes a Coral 700 border, and a solid 2px Coral 700 ring on focus.
   - The message below is Coral 700 Source Sans 3 at 600 and 14px, with a circle-alert icon, and it matches the server's message word for word.
@@ -714,7 +716,7 @@ The project form lives on /contact and the Website Consultation form on /consult
 - **Fields.** Name and email share the first row when the column has at least 36em. Otherwise stack them in that order. Leave both blank. Label the optional phone field and show its area code hint before the input. Label the optional message and show its 5,000-character limit from the start. Replace that hint with an announced warning when the field fills.
 - **Project details.** The 48px summary marks the whole group optional. Show the website, timing, editable topics and WordPress choices inside it. The checkbox and radio labels are whole targets at least 44px tall. Give choices room to wrap and stack at large text sizes. Restore any saved choices and reveal errors in the group.
 - **Selected topics.** Use one pale teal row with the short names and a “Change” button. Activating it opens the details and focuses the first selected topic. Without JavaScript, the initial row explains where to change the selection.
-- **Submit.** The large coral button says “Send message” or “Request a time by email”. The optional voice link follows that action. Both stack at phone widths. Keep alternate email and phone links under the Contact card. Direct contact links need no bundled stock photo.
+- **Submit.** The large coral button says “Send message” or “Request a time by email”. While it sends, it says “Sending…” and keeps its size. The optional voice link follows that action. Both stack at phone widths. Keep alternate email and phone links under the Contact card. Direct contact links need no bundled stock photo.
 - **Errors.** Show field errors where visitors can correct them. Failed sends keep the draft and offer an email link. A network problem may leave delivery uncertain.
 - **Sent.** The confirmation replaces the form and introduction. The email address appears in the enhanced confirmation only. Keep it out of the URL. A consultation request leaves the time unreserved. The ghost action starts a fresh form.
 - **Alex’s draft.** Show the review status before the fields. Fill only blank fields or those Alex filled earlier in the same call. Preserve visitor edits, open any changed details and focus the name field.
@@ -856,7 +858,7 @@ The full search page uses a 760px column. The six suggested topics come from the
 
 ### Forced Colours
 Windows high-contrast mode swaps the palette for system colours and drops box-shadows and painted backgrounds, so every state keeps a mark that survives:
-- **Focus:** each focus ring sits over a transparent 2px outline, which becomes the visible ring. Tabs draw theirs inside.
+- **Focus:** each focus ring sits over a transparent 2px outline, which becomes the visible ring. A card's ring is already an outline. Tabs draw theirs inside.
 - **Current and selected:** the current-page bar, the tab ink, the current contents entry and the current chip switch to Highlight. A selected chip fills Highlight, with HighlightText.
 - **Marks:** the radio dot and the prose bullet dashes turn CanvasText.
 - **Logo:** images keep their own colours, so each lockup switches to the artwork drawn for the system background: reversed on a dark palette, navy ink on a light one. The divider between crest and wordmark turns CanvasText.
@@ -880,7 +882,7 @@ The front page pairs a daytime view of the Chicago skyline with an evening view 
 - **Reading order.** Copy and its actions come first in the document. At 900px and below the drawing stacks above the copy, unless the screen is at most 740px tall, when it follows the offer. The artwork scales down on short phones and tablets to keep the actions visible, consultation link included. On compact screens with the art above the copy, the gaps shrink by up to 24px in total to keep the actions in view. At 390 × 844px it retains the original spacing and 31svh width. A different photo or an uploaded image restores the wave layout described below.
 - **Day and night.** At 901px and wider the boat enters once over 640ms, the wake over 480ms and the compass ring over 360ms. Stacked artwork starts at rest. A mouse or pen turns the compass needle and shifts the boat and clouds. Tapping the print or pressing Enter or Space on its button changes the light over Chicago. The skyline lights up over 820ms and returns to day in 640ms. The choice is local to this illustration. Without JavaScript, the day print stands alone.
 - **Scrolling.** The sailboat and wake cross the water while the clouds, birds and compass move with the page. Scrolling back reverses the movement. The day and night switch retains its own state.
-- **Starting points.** The home `services` columns pair each service glyph with a small illustration. A new glyph gets the plain dotted disc. All four links remain direct and keyboard accessible. Hover or focus separates the windows, turns the orbit, spreads the stack or raises the growth arrow. The links stay put. The drawings assemble as they enter view. With the four standard services present, selecting a drawing opens its [illustrated cover](docs/illustration-motion.md). **All topics** or Escape returns focus to the drawing. The routes are phrased as the visitor's own questions, such as "Who can look after my app?", and an Alex invitation follows them (see Alex Invitations).
+- **Starting points.** The home `services` columns pair each service glyph with a small illustration. A new glyph gets the plain dotted disc. All four links remain direct and keyboard accessible. With a pointer that hovers, hover or focus separates the windows, turns the orbit, spreads the stack or raises the growth arrow. A tap doesn't. The links stay put. The drawings assemble as they enter view. With the four standard services present, selecting a drawing opens its [illustrated cover](docs/illustration-motion.md). **All topics** or Escape returns focus to the drawing. The routes are phrased as the visitor's own questions, such as "Who can look after my app?", and an Alex invitation follows them (see Alex Invitations).
   - **Illustrated columns.** The homepage uses the [Route Columns](#route-columns) grid with larger drawings and no coloured disc behind them. Each drawing measures `clamp(80px, 10vw, 128px)` with 20px to the copy. At 600px wide and below, use `clamp(64px, 21vw, 96px)` and a 12px gap. Align the copy to the top of the drawing at every width.
 - **Service covers.** Each cover fills the screen under the header. Websites uses Teal 50 paper, WordPress uses Seafoam 100, apps use Lake Navy and Growth uses Gold 100. The title uses Manrope 800 at clamp(44px, min(5vw, 8svh), 76px) with 1.06 leading and −0.048em tracking. Its first line uses the cover’s ink. The remaining lines use Teal 600, Seafoam 700, Foam Aqua or Gold 700 respectively. The description uses Source Sans 3 at clamp(19px, 1.6vw, 24px) up to 32ch wide. The drawing sits beside the copy in a square plate on a compass dial.
   - **Actions.** Use a large coral arrow button for the service or written enquiry. When the card invites a visitor to talk with Alex, put its written alternative first and the outline phone button second. Paired buttons have 20px side padding with 12px between them. They wrap as space requires and stack at full width through 480px. On Growth, “Tell us about your goals” opens the form with Digital Marketing selected. “Ask Alex about growth” opens the call controls. The compact grid keeps its direct link and offers the written route without JavaScript.
@@ -1110,6 +1112,7 @@ The “columns” layout of a card grid names a situation the visitor recognises
   - 220ms for lifts and panels;
   - 360ms for panel entrances with an 8px rise: a tab switch, an opened dropdown or tip. Pages themselves don't fade in; the first screen, with the hero as its largest paint, shows at once.
   Honour reduced motion.
+- **Do** put movement on hover (lifts, zooms, arrow nudges) inside `@media (hover:hover)`, so a tap never leaves a card raised or an arrow shifted. Colour changes don't need it.
 - **Do** keep every no-JavaScript path working: tabs stack, forms post, dropdowns open on hover or focus, the legal table of contents is a plain list, and Alex's invitations and the mobile contact bar give way to the written routes.
 - **Do** put the written route first wherever Alex is offered: the coral action writes to Henry, and Alex's entry points are outline buttons with the phone icon, or plain links.
 

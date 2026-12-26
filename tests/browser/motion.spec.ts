@@ -310,3 +310,132 @@ if (timedSweep) test("a cancelled lighthouse sweep retires even before a prefere
 	await page.emulateMedia({ reducedMotion: "no-preference" });
 	expect(await tower.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
 });
+
+// A ring that fades trails behind a fast Tab. Report whether one is drawn, which parts of it are still animating as
+// focus arrives, and whether it has gone as focus leaves.
+const focusRing = (control: Locator, drawnOn?: string) => control.evaluate((el: HTMLElement, selector) => {
+	const target = selector ? el.closest(selector) ?? el.parentElement!.querySelector(selector)! : el;
+	const ring = () => {
+		const { boxShadow, outlineStyle, outlineColor } = getComputedStyle(target);
+		// An outline that isn't drawn still reports a colour, which follows the text.
+		return outlineStyle === "none" ? boxShadow : `${boxShadow} ${outlineColor}`;
+	};
+	const rest = ring();
+	el.focus({ preventScroll: true });
+	const arriving = target.getAnimations().map((animation) => (animation as CSSTransition).transitionProperty)
+		.filter((property) => /^(box-shadow|outline|border)/.test(property));
+	for (const animation of target.getAnimations()) animation.finish();
+	const focused = ring();
+	el.blur();
+	return { drawn: focused !== rest, arriving, gone: ring() === rest };
+}, drawnOn);
+const atOnce = { drawn: true, arriving: [], gone: true };
+
+for (const [name, path, control, drawnOn] of [
+	["a button", "/contact", '[data-enquiry] button[type="submit"]'],
+	["a field", "/contact", '[data-enquiry] [name="name"]'],
+	["a checkbox", "/contact", '[data-enquiry] [name="needs"]', ".lf-choice__box"],
+	["an icon button", "/contact", "[data-menu-toggle]"],
+	["a tag", "/search", "main a.lf-tag"],
+	["a linked card", "/blog", "main a.lf-card--interactive"],
+	["a card's action", "/services", "main .lf-card--interactive .lfw-card-go", ".lf-card--interactive"],
+] as const) {
+	test(`the focus ring on ${name} is drawn and cleared at once`, async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.goto(path);
+		await page.locator("main details").evaluateAll((all) => all.forEach((details) => details.setAttribute("open", "")));
+		expect(await focusRing(page.locator(control).first(), drawnOn)).toEqual(atOnce);
+	});
+}
+
+test("focus rings in the search window are drawn and cleared at once", async ({ page }) => {
+	let working = true;
+	await page.route("**/api/ai-search/search", (route) => working
+		? route.fulfill({ json: { success: true, result: { chunks: [{ id: "hosting", item: { key: "/hosting", metadata: { title: "Hosting" } } }] } } })
+		: route.fulfill({ status: 503, json: { success: false } }));
+	await page.goto("/");
+	await page.keyboard.press("Control+k");
+	const dialog = page.getByRole("dialog", { name: "Search", exact: true });
+	const input = dialog.getByRole("combobox", { name: "Search", exact: true });
+	const rings: Record<string, unknown> = {};
+	rings.close = await focusRing(dialog.getByRole("button", { name: "Close search" }));
+	rings.popular = await focusRing(dialog.getByRole("region", { name: "Popular searches" }).getByRole("link").first());
+	await input.fill("hosting");
+	const grid = dialog.getByRole("grid");
+	rings.result = await focusRing(grid.locator("a.modal-result-item"));
+	rings.favourite = await focusRing(grid.getByRole("button"));
+	working = false;
+	await input.fill("failure");
+	rings.retry = await focusRing(dialog.getByRole("button", { name: "Try again" }));
+	expect(rings).toEqual({ close: atOnce, popular: atOnce, result: atOnce, favourite: atOnce, retry: atOnce });
+});
+
+// Where hovering a target moves the target itself or something inside it.
+const hoverMoves = [
+	["/blog", ".lf-card--interactive", [":scope", ".lf-card__media img"]],
+	["/blog/category/content-strategy", ".lfw-featured--wide", [".lfw-featured__media img"]],
+	["/services", ".lf-card--interactive", [":scope", ".lf-btn__icon-r"]],
+	["/", ".lfw-path--go", [".route-print", ".lfw-go__arrow"]],
+] as const;
+const settledMoves = (target: Locator, parts: readonly string[]) => target.evaluate((el, selectors) => {
+	const moving = selectors.map((selector) => selector === ":scope" ? el : el.querySelector(selector)!);
+	for (const animation of el.getAnimations({ subtree: true })) if (animation instanceof CSSTransition) animation.finish();
+	return moving.map((part) => getComputedStyle(part).transform);
+}, parts);
+
+test("a mouse lifts cards, zooms photos and moves drawings and arrows", async ({ page }) => {
+	for (const [path, target, parts] of hoverMoves) {
+		await page.goto(path);
+		const el = page.locator("main " + target).first();
+		expect(await settledMoves(el, parts), path).toEqual(parts.map(() => "none"));
+		await el.hover();
+		expect(await settledMoves(el, parts), path).not.toContain("none");
+	}
+});
+
+test("a tap leaves cards, photos, drawings and arrows where they were", async ({ browser, baseURL }) => {
+	const context = await browser.newContext({ baseURL, hasTouch: true, viewport: { width: 390, height: 844 } });
+	try {
+		const page = await context.newPage();
+		// Keep the tapped page open, as a visitor finds it on the way back.
+		await page.addInitScript(() => addEventListener("click", (event) => event.preventDefault(), true));
+		for (const [path, target, parts] of hoverMoves) {
+			await page.goto(path);
+			const el = page.locator("main " + target).first();
+			await el.tap();
+			await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+			expect(await settledMoves(el, parts), path).toEqual(parts.map(() => "none"));
+		}
+	} finally {
+		await context.close();
+	}
+});
+
+// Route rows, the phone menu and the search window move on hover too. Read the rules this browser would apply.
+test("no hover movement applies on a touch screen", async ({ browser, baseURL }) => {
+	const context = await browser.newContext({ baseURL, hasTouch: true, viewport: { width: 390, height: 844 } });
+	try {
+		const page = await context.newPage();
+		await page.goto("/");
+		await page.keyboard.press("Control+k");
+		await expect(page.getByRole("dialog", { name: "Search", exact: true })).toBeVisible();
+		const active = await page.evaluate(() => {
+			const found: string[] = [];
+			const walk = (rules: CSSRuleList, hovered = false) => {
+				for (const rule of rules) {
+					if (rule instanceof CSSMediaRule && !matchMedia(rule.conditionText).matches) continue;
+					const onHover = hovered || (rule instanceof CSSStyleRule && rule.selectorText.includes(":hover"));
+					if (onHover && rule instanceof CSSStyleRule && ["transform", "translate", "scale", "rotate"]
+						.some((property) => !["", "none"].includes(rule.style.getPropertyValue(property)))) found.push(rule.selectorText);
+					if ("cssRules" in rule) walk(rule.cssRules as CSSRuleList, onHover);
+				}
+			};
+			const search = document.getElementById("lfw-ai-search")!.shadowRoot!;
+			for (const sheet of [...document.styleSheets, ...search.adoptedStyleSheets]) walk(sheet.cssRules);
+			return found;
+		});
+		expect(active).toEqual([]);
+	} finally {
+		await context.close();
+	}
+});

@@ -245,7 +245,8 @@ if (cta && ctaAttrs && isCurrent(cta.url, Astro.url)) {
 			:global(.js) .lfw-mobile:not([hidden]) { opacity: 0; transform: translateY(-8px) scale(.975, .94); }
 		}
 		.lfw-mobile__consult :global(.lf-icon) { transition: transform var(--dur-base) var(--ease-current); }
-		.lfw-mobile__consult:is(:hover, :focus-visible) :global(.lf-icon) { transform: translateX(4px); }
+		.lfw-mobile__consult:focus-visible :global(.lf-icon) { transform: translateX(4px); }
+		@media (hover: hover) { .lfw-mobile__consult:hover :global(.lf-icon) { transform: translateX(4px); } }
 	}
 	:global(.lfw-alex-trigger) {
 		flex: none;

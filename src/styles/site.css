@@ -98,7 +98,7 @@
 .lfw-route:hover{border-top-color:var(--current-teal)}
 .lfw-route:hover .lfw-route__title{color:var(--text-link)}
 .lfw-route:hover .lfw-route__go .lf-btn__label{text-decoration-color:currentColor}
-.lfw-route:hover .lfw-route__go .lf-btn__icon-r{transform:translateX(3px)}
+@media (hover:hover){.lfw-route:hover .lfw-route__go .lf-btn__icon-r{transform:translateX(3px)}}
 .lfw-route__go:focus-visible{box-shadow:none}
 .lfw-route__go:focus-visible::after{outline:2px solid transparent;box-shadow:var(--ring-focus)}
 /* Stacked: the tile sits beside the title, the text and link follow under the title; on phones they run full width */
@@ -336,7 +336,7 @@ a.lf-card{color:inherit;text-decoration:none}
 .lfw-card-title .lfw-card-go{color:inherit;text-decoration:none}
 /* A stretched link stays put when pressed. The button's 1px press drop is a transform, and a transformed link becomes the box its stretched target fills, so mid-click the target would shrink to the link and the rest of the row or card would lose the click. */
 .lfw-route__go:active,.lfw-card-go:active{transform:none}
-@supports selector(:has(a)){.lf-card--interactive:has(.lfw-card-go:focus-visible){outline:2px solid transparent;box-shadow:var(--ring-focus)}.lfw-card-go:focus-visible{outline:none;box-shadow:none}}
+@supports selector(:has(a)){.lf-card--interactive:has(.lfw-card-go:focus-visible){outline:2px solid var(--focus-ring-color);outline-offset:2px}.lfw-card-go:focus-visible{outline:none;box-shadow:none}}
 .lfw-skip{position:absolute;left:12px;top:-64px;z-index:calc(var(--z-header) + 1);padding:10px 14px;border-radius:var(--radius-md);background:var(--lake-navy);color:var(--foam-white);font:var(--type-label);text-decoration:none;transition:top var(--dur-fast) var(--ease-current)}
 .lfw-skip:focus{top:12px;color:var(--foam-white)}
 .lfw-vh{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
@@ -506,7 +506,7 @@ a.lf-tag:focus-visible{outline:2px solid transparent;box-shadow:var(--ring-focus
 .lfw-featured--wide:focus-visible{outline:2px solid transparent;box-shadow:var(--ring-focus)}
 .lfw-featured--wide .lfw-featured__media{aspect-ratio:4/3;border-radius:var(--radius-2xl);overflow:hidden;background:var(--lake-navy)}
 .lfw-featured--wide .lfw-featured__media img{display:block;width:100%;height:100%;object-fit:cover;transition:transform var(--dur-tide) var(--ease-current)}
-.lfw-featured--wide:hover .lfw-featured__media img{transform:scale(1.02)}
+@media (hover:hover){.lfw-featured--wide:hover .lfw-featured__media img{transform:scale(1.02)}}
 .lfw-featured__copy{display:flex;flex-direction:column;align-items:flex-start;gap:16px}
 .lfw-featured__title{margin:0;font:700 clamp(1.75rem,3vw,2.5rem)/1.12 var(--font-display);letter-spacing:-.022em;color:var(--text-strong);text-wrap:balance;transition:color var(--dur-fast) ease}
 .lfw-featured:hover .lfw-featured__title{color:var(--deep-water)}
@@ -604,7 +604,7 @@ html:not(.js) .lfw-subnav::before{content:"";position:absolute;left:0;right:0;bo
 .lfw-go:focus-visible{outline:2px solid transparent;border-radius:2px;box-shadow:var(--ring-focus)}
 .lfw-go__label{min-width:0;overflow-wrap:anywhere}
 .lfw-go__arrow{flex:none;transition:transform var(--dur-base) var(--ease-current)}
-.lfw-go:hover .lfw-go__arrow{transform:translateX(3px)}
+@media (hover:hover){.lfw-go:hover .lfw-go__arrow{transform:translateX(3px)}}
 /* Stretched: the whole positioned ancestor (a route item) is the target, and it carries the focus ring, the only one in forced colours too */
 .lfw-go--stretch::after{content:"";position:absolute;inset:0;border-radius:var(--radius-lg)}
 .lfw-go--stretch:focus-visible{outline:none;box-shadow:none}
@@ -684,7 +684,7 @@ html:not(.js) .lfw-subnav::before{content:"";position:absolute;left:0;right:0;bo
 .lfw-path--go:hover .lfw-path__icon{background:var(--teal-100)}
 .lfw-path--go:hover .lfw-path__title{color:var(--text-link)}
 .lfw-path--go:hover .lfw-path__go{color:var(--text-link-hover)}
-.lfw-path--go:hover .lfw-go__arrow{transform:translateX(3px)}
+@media (hover:hover){.lfw-path--go:hover .lfw-go__arrow{transform:translateX(3px)}}
 /* The rules are borders on the route's pseudo-elements, so they print and keep a system colour in forced colours: ::before is the vertical rule, ::after the horizontal one (the link's own ::after is the stretched target) */
 .lfw-path::before,.lfw-path::after{content:"";position:absolute;display:none;pointer-events:none}
 .lfw-path::before{border-left:1px solid var(--border-default)}

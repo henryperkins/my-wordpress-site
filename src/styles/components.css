@@ -27,13 +27,14 @@
 .lf-eyebrow--sm{font-size:var(--fs-micro)}
 .lf-eyebrow--lg{font-size:.9375rem}
 
-/* Button */
-.lf-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);box-sizing:border-box;height:44px;padding:0 var(--space-5);margin:0;border:1.5px solid transparent;border-radius:var(--radius-md);background:var(--action-primary-bg);color:var(--action-primary-fg);font:var(--type-button);letter-spacing:.005em;white-space:nowrap;text-decoration:none;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;transition:background-color var(--dur-fast) var(--ease-current),border-color var(--dur-fast) var(--ease-current),color var(--dur-fast) var(--ease-current),box-shadow var(--dur-fast) var(--ease-current),transform var(--dur-instant) var(--ease-current)}
+/* Button. No control transitions its focus ring: one that fades in or out trails behind a fast Tab */
+.lf-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);box-sizing:border-box;height:44px;padding:0 var(--space-5);margin:0;border:1.5px solid transparent;border-radius:var(--radius-md);background:var(--action-primary-bg);color:var(--action-primary-fg);font:var(--type-button);letter-spacing:.005em;white-space:nowrap;text-decoration:none;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;transition:background-color var(--dur-fast) var(--ease-current),border-color var(--dur-fast) var(--ease-current),color var(--dur-fast) var(--ease-current),transform var(--dur-instant) var(--ease-current)}
 .lf-btn:hover{background:var(--action-primary-bg-hover);color:var(--action-primary-fg);text-decoration:none}
 .lf-btn:active{transform:translateY(1px)}
 .lf-btn:focus-visible{outline:2px solid transparent;box-shadow:var(--ring-focus)}
 .lf-btn__icon-r{transition:transform var(--dur-base) var(--ease-current)}
-.lf-btn:hover .lf-btn__icon-r{transform:translateX(3px)}
+/* Hover moves things only where a pointer can hover: a tap leaves :hover on, and the arrow, card or photo would stay moved */
+@media (hover:hover){.lf-btn:hover .lf-btn__icon-r{transform:translateX(3px)}}
 /* Reduced motion: a trailing arrow stays put however its button, card or row is hovered (the global rule only shortens the move) */
 @media (prefers-reduced-motion:reduce){.lf-btn__icon-r{transform:none!important}}
 .lf-btn--secondary{background:var(--action-secondary-bg);color:var(--action-secondary-fg)}
@@ -57,7 +58,7 @@
 [data-theme="night"] .lf-btn:disabled,[data-theme="night"] .lf-btn[aria-disabled="true"]{background:color-mix(in srgb,var(--lake-mist) 8%,transparent);color:color-mix(in srgb,var(--lake-mist) 38%,transparent)}
 
 /* IconButton */
-.lf-iconbtn{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:40px;height:40px;padding:0;margin:0;border:1.5px solid transparent;border-radius:var(--radius-md);background:transparent;color:var(--text-strong);cursor:pointer;text-decoration:none;-webkit-tap-highlight-color:transparent;transition:background-color var(--dur-fast) var(--ease-current),border-color var(--dur-fast) var(--ease-current),color var(--dur-fast) var(--ease-current),box-shadow var(--dur-fast) var(--ease-current),transform var(--dur-instant) var(--ease-current)}
+.lf-iconbtn{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:40px;height:40px;padding:0;margin:0;border:1.5px solid transparent;border-radius:var(--radius-md);background:transparent;color:var(--text-strong);cursor:pointer;text-decoration:none;-webkit-tap-highlight-color:transparent;transition:background-color var(--dur-fast) var(--ease-current),border-color var(--dur-fast) var(--ease-current),color var(--dur-fast) var(--ease-current),transform var(--dur-instant) var(--ease-current)}
 .lf-iconbtn:hover{background:var(--action-ghost-bg-hover);color:var(--text-strong)}
 .lf-iconbtn:active{transform:translateY(1px)}
 .lf-iconbtn:focus-visible{outline:2px solid transparent;box-shadow:var(--ring-focus)}
@@ -74,11 +75,12 @@
 .lf-card--pad-lg .lf-card__body{padding:var(--space-8);gap:var(--space-4)}
 .lf-card--sunken{background:var(--surface-sunken);border-color:transparent}
 .lf-card--interactive{cursor:pointer}
-.lf-card--interactive:hover{transform:translateY(-2px);box-shadow:var(--shadow-lg);border-color:var(--teal-200)}
-.lf-card--interactive:focus-visible{outline:2px solid transparent;box-shadow:var(--ring-focus)}
+@media (hover:hover){.lf-card--interactive:hover{transform:translateY(-2px);box-shadow:var(--shadow-lg);border-color:var(--teal-200)}}
+/* The lift animates box-shadow, so a card draws the same ring as an outline: 2px wide, 2px out */
+.lf-card--interactive:focus-visible{outline:2px solid var(--focus-ring-color);outline-offset:2px}
 .lf-card__media{position:relative;flex:none;aspect-ratio:var(--lf-ratio,16/10);overflow:hidden;background:var(--surface-sunken)}
 .lf-card__media img{display:block;width:100%;height:100%;object-fit:cover;transition:transform var(--dur-tide) var(--ease-current)}
-.lf-card--interactive:hover .lf-card__media img{transform:scale(1.03)}
+@media (hover:hover){.lf-card--interactive:hover .lf-card__media img{transform:scale(1.03)}}
 
 /* Badge — small status label, uppercase tracking like the brand taglines */
 .lf-badge{display:inline-flex;align-items:center;gap:6px;box-sizing:border-box;height:22px;padding:0 9px;border-radius:var(--radius-full);background:var(--ink-100);color:var(--ink-700);font:var(--fw-extrabold) var(--fs-micro)/1 var(--font-display);letter-spacing:var(--ls-caps);text-transform:uppercase;white-space:nowrap;vertical-align:middle}
@@ -95,7 +97,7 @@
 [data-theme="night"] .lf-badge--brand{background:var(--foam-aqua);color:var(--lake-navy)}
 
 /* Tag — chips for technologies, categories, filters */
-.lf-tag{display:inline-flex;align-items:center;gap:6px;box-sizing:border-box;height:32px;padding:0 var(--space-3);margin:0;border:1px solid var(--border-default);border-radius:var(--radius-full);background:var(--surface-card);color:var(--text-strong);font:var(--fw-semibold) .875rem/1 var(--font-body);white-space:nowrap;text-decoration:none;-webkit-tap-highlight-color:transparent;transition:background-color var(--dur-fast) var(--ease-current),border-color var(--dur-fast) var(--ease-current),color var(--dur-fast) var(--ease-current),box-shadow var(--dur-fast) var(--ease-current)}
+.lf-tag{display:inline-flex;align-items:center;gap:6px;box-sizing:border-box;height:32px;padding:0 var(--space-3);margin:0;border:1px solid var(--border-default);border-radius:var(--radius-full);background:var(--surface-card);color:var(--text-strong);font:var(--fw-semibold) .875rem/1 var(--font-body);white-space:nowrap;text-decoration:none;-webkit-tap-highlight-color:transparent;transition:background-color var(--dur-fast) var(--ease-current),border-color var(--dur-fast) var(--ease-current),color var(--dur-fast) var(--ease-current)}
 .lf-tag>.lf-icon{color:var(--text-brand)}
 button.lf-tag{cursor:pointer}
 button.lf-tag:hover{border-color:var(--teal-300);background:var(--surface-sunken)}
@@ -114,11 +116,11 @@ button.lf-tag:focus-visible{outline:2px solid transparent;box-shadow:var(--ring-
 .lf-control__icon{position:absolute;left:14px;color:var(--text-muted);pointer-events:none}
 .lf-control__chev{position:absolute;right:13px;color:var(--text-muted);pointer-events:none}
 
-.lf-input{display:block;width:100%;box-sizing:border-box;height:44px;margin:0;padding:0 14px;border:1px solid var(--border-strong);border-radius:var(--radius-md);background:var(--surface-field);color:var(--text-strong);font:var(--type-body);font-size:1rem;line-height:var(--lh-snug);-webkit-appearance:none;appearance:none;transition:border-color var(--dur-fast) var(--ease-current),box-shadow var(--dur-fast) var(--ease-current),background-color var(--dur-fast) var(--ease-current)}
+.lf-input{display:block;width:100%;box-sizing:border-box;height:44px;margin:0;padding:0 14px;border:1px solid var(--border-strong);border-radius:var(--radius-md);background:var(--surface-field);color:var(--text-strong);font:var(--type-body);font-size:1rem;line-height:var(--lh-snug);-webkit-appearance:none;appearance:none;transition:border-color var(--dur-fast) var(--ease-current),background-color var(--dur-fast) var(--ease-current)}
 .lf-input::placeholder{color:var(--text-muted);opacity:1}
 .lf-input:hover{border-color:var(--ink-600)}
 /* A solid 2px ring joined to the border. An invalid field already has a coral border, so its ring is the only change on focus. */
-.lf-input:focus{outline:2px solid transparent;border-color:var(--focus-ring-color);box-shadow:0 0 0 2px var(--focus-ring-color)}
+.lf-input:focus{outline:2px solid transparent;transition:none;border-color:var(--focus-ring-color);box-shadow:0 0 0 2px var(--focus-ring-color)}
 .lf-input[aria-invalid="true"]{border-color:var(--status-danger-fg)}
 .lf-input[aria-invalid="true"]:focus{box-shadow:0 0 0 2px var(--status-danger-fg)}
 .lf-input:disabled{background:var(--ink-100);border-color:var(--ink-200);color:var(--text-disabled);cursor:not-allowed}
@@ -133,7 +135,7 @@ select.lf-input.is-placeholder{color:var(--text-muted)}
 /* Checkbox + Radio */
 .lf-choice{position:relative;display:inline-flex;align-items:flex-start;gap:10px;box-sizing:border-box;cursor:pointer;font:var(--type-body);font-size:1rem;line-height:1.4;color:var(--text-strong);-webkit-tap-highlight-color:transparent}
 .lf-choice>input{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}
-.lf-choice__box{position:relative;flex:none;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:20px;height:20px;margin-top:1px;border:1.5px solid var(--border-strong);border-radius:5px;background:var(--surface-field);color:var(--control-on-fg);transition:background-color var(--dur-fast) var(--ease-current),border-color var(--dur-fast) var(--ease-current),box-shadow var(--dur-fast) var(--ease-current)}
+.lf-choice__box{position:relative;flex:none;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:20px;height:20px;margin-top:1px;border:1.5px solid var(--border-strong);border-radius:5px;background:var(--surface-field);color:var(--control-on-fg);transition:background-color var(--dur-fast) var(--ease-current),border-color var(--dur-fast) var(--ease-current)}
 .lf-choice__box::after{content:"";display:block;box-sizing:border-box;width:6px;height:11px;margin-top:-2px;border:solid currentColor;border-width:0 2px 2px 0;opacity:0;transform:rotate(45deg) scale(.4);transition:opacity var(--dur-fast) var(--ease-current),transform var(--dur-base) var(--ease-current)}
 .lf-choice:hover .lf-choice__box{border-color:var(--ink-600)}
 .lf-choice>input:checked+.lf-choice__box{background:var(--control-on);border-color:var(--control-on)}
@@ -149,7 +151,7 @@ select.lf-input.is-placeholder{color:var(--text-muted)}
 /* Night-water: the hover edge lightens instead of darkening */
 [data-theme="night"] .lf-choice:hover>input:not(:checked)+.lf-choice__box{border-color:color-mix(in srgb,var(--lake-mist) 80%,transparent)}
 /* Card variant — bordered tile, for plan / budget / service pickers */
-.lf-choice--card{display:flex;width:100%;padding:var(--space-4);border:1px solid var(--border-default);border-radius:var(--radius-lg);background:var(--surface-card);transition:border-color var(--dur-fast) var(--ease-current),background-color var(--dur-fast) var(--ease-current),box-shadow var(--dur-fast) var(--ease-current)}
+.lf-choice--card{display:flex;width:100%;padding:var(--space-4);border:1px solid var(--border-default);border-radius:var(--radius-lg);background:var(--surface-card);transition:border-color var(--dur-fast) var(--ease-current),background-color var(--dur-fast) var(--ease-current)}
 .lf-choice--card>input{inset:0;width:100%;height:100%}
 .lf-choice--card:hover{border-color:var(--teal-300)}
 .lf-choice--card:has(>input:checked){border-color:var(--control-on);background:var(--surface-sunken);box-shadow:inset 0 0 0 1px var(--control-on)}
