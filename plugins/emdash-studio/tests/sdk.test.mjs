@@ -99,7 +99,9 @@ test("a local run validates both directions and requires role, identity, grants 
 });
 
 test("incompatible schemas, invalid examples, duplicate and reserved names fail registration", () => {
+	let counter = 0;
 	for (const invalid of [
+		z.strictObject({ x: z.int().default(() => ++counter) }),
 		z.object({ html: z.string() }),
 		z.strictObject({ model: z.object({}) }),
 		z.strictObject({ x: z.number().min(1).default(0) }),
@@ -156,4 +158,75 @@ test("fixtures are isolated from credentials, validation failures and duplicate 
 		code: "INVALID_OUTPUT",
 	});
 	assert.equal(valid.calls.length, 1);
+});
+
+test("defaults are captured per registration for the catalog, consent, execution, output and examples", async () => {
+	let limit = 0,
+		reads = 0;
+	const dynamic = z
+		.number()
+		.int()
+		.default(() => {
+			reads++;
+			return limit;
+		})
+		.describe("Per-request limit");
+	const nested = { data: { enabled: false } };
+	const subject = defineAbility({
+		...definition,
+		input: z.strictObject({
+			limit: dynamic,
+			rows: z.array(z.strictObject({ limit: dynamic })).optional(),
+			flags: z.strictObject({ data: z.strictObject({ enabled: z.boolean() }) }).default(nested),
+		}),
+		output: z.strictObject({ seen: z.number(), row: z.number(), enabled: z.boolean(), fallback: dynamic }),
+		canExecute: () => true,
+		execute: ({ input }) => {
+			const enabled = input.flags.data.enabled;
+			input.flags.data.enabled = true;
+			return { seen: input.limit, row: input.rows?.[0].limit ?? input.limit, enabled };
+		},
+		playground: {
+			enabled: true,
+			examples: [{ id: "first", label: "Defaults", input: {}, output: { seen: 0, row: 0, enabled: false } }],
+		},
+	});
+	const extensions = [ext(subject)];
+	const harness = createTestStudio({ ...config, extensions });
+	const { createStudio } = await import("emdash-studio/platform");
+	const plugin = createStudio({}, { extensions });
+	const amount = reads;
+	limit = 60;
+	nested.data.enabled = true;
+	const [info] = await plugin.routes.abilities.handler({});
+	assert.equal(info.input_schema.properties.limit.default, 0);
+	assert.equal(info.input_schema.properties.limit.description, "Per-request limit");
+	assert.equal(info.input_schema.properties.rows.items.properties.limit.default, 0);
+	assert.equal(info.output_schema.properties.fallback.default, 0);
+	const tool = plugin.mcp.tools.example__inspect;
+	assert.deepEqual(z.toJSONSchema(tool.input, { target: "draft-7" }), info.input_schema);
+	const wanted = { seen: 0, row: 0, enabled: false, fallback: 0 };
+	for (let attempt = 0; attempt < 2; attempt++) {
+		const args = { rows: [{}] };
+		assert.deepEqual(await harness.run(subject.name, args), wanted);
+		const route = plugin.routes[tool.route];
+		assert.deepEqual(await route.handler({ user: actor, input: route.input.parse(args) }), {
+			ok: true,
+			result: wanted,
+		});
+		const playground = plugin.routes["playground/example/inspect/run"];
+		assert.deepEqual(
+			(await playground.handler({ user: actor, input: { mode: "example", exampleId: "first" } })).result,
+			wanted,
+		);
+	}
+	assert.deepEqual(await harness.run(subject.name, { limit: 5, rows: [{ limit: 9 }] }), {
+		...wanted,
+		seen: 5,
+		row: 9,
+	});
+	assert.equal(reads, amount, "registered execution cannot call the default factory");
+	const later = createTestStudio({ ...config, extensions });
+	assert.deepEqual(await later.run(subject.name, {}), { seen: 60, row: 60, enabled: true, fallback: 60 });
+	assert.deepEqual(await harness.run(subject.name, {}), wanted);
 });

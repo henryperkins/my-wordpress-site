@@ -49,25 +49,26 @@ function compileAbility(ext, definition) {
 	}
 	let input, output;
 	try {
-		input = compileSchema(definition.input, "input");
-		output = compileSchema(definition.output, "output");
+		const cache = new WeakMap();
+		input = compileSchema(definition.input, "input", cache);
+		output = compileSchema(definition.output, "output", cache);
 	} catch (error) {
 		invalid(name, error instanceof TypeError ? error.message : "unsupported schema");
 	}
 	const examples = new Map();
 	for (const example of playground?.examples ?? []) {
-		const { id, label, input, output } = example;
+		const { id, label, input: rawInput, output: rawOutput } = example;
 		if (
 			!isSlug(id) ||
 			!text(label) ||
 			examples.has(id) ||
-			!definition.input.safeParse(input).success ||
-			!definition.output.safeParse(output).success ||
-			bytes(input) > 98304 ||
-			bytes(output) > 65536
+			!input.execution.safeParse(rawInput).success ||
+			!output.execution.safeParse(rawOutput).success ||
+			bytes(rawInput) > 98304 ||
+			bytes(rawOutput) > 65536
 		)
 			invalid(name, "invalid or duplicate example");
-		examples.set(id, structuredClone({ id, label, input, output }));
+		examples.set(id, structuredClone({ id, label, input: rawInput, output: rawOutput }));
 	}
 	const info = {
 		name,
@@ -89,7 +90,7 @@ function compileAbility(ext, definition) {
 		output_schema: output.json,
 		annotations: { readonly: kind === "local", destructive: kind !== "local", idempotent: kind === "local" },
 	};
-	return { ...definition, info, wire: input.wire, examples };
+	return { ...definition, input: input.execution, output: output.execution, info, wire: input.wire, examples };
 }
 
 export function compileExtensions(extensions = []) {

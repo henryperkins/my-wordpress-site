@@ -394,3 +394,59 @@ test("a quota hook that outlives its five-second budget fails closed without lat
 	await new Promise((resolve) => setImmediate(resolve));
 	assert.equal(sent, 1);
 });
+
+test("retiring the active model leaves the already tested replacement visible and actionable after restart", async (t) => {
+	t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 0, 1) });
+	const retiresAt = Date.now() + 100;
+	let tests = 0;
+	const provider = fake({
+		async listModels() {
+			return { models: [model("one", { retiresAt }), model("two")], completeness: "complete" };
+		},
+		async generateObject({ ability }) {
+			assert.equal(ability, "studio/model-test");
+			tests++;
+			return { value: { ok: true } };
+		},
+	});
+	const f = fixture({ provider });
+	await f.activate("one");
+	await f.check("two");
+	const before = await f.status();
+	assert.equal(before.activeModel, "one");
+	assert.equal(before.candidate, "two");
+	assert.equal(before.canActivate, true);
+	t.mock.timers.tick(100);
+	const cold = fixture({ provider }, f.settings);
+	const state = await cold.status();
+	assert.equal(state.revision, before.revision, "inspection is read-only");
+	assert.equal(state.activeModel, null);
+	assert.equal(state.candidate, "two");
+	assert.equal(state.canActivate, true);
+	assert.equal(state.state, "tested");
+	assert.equal((await cold.status({ id: "someone", role: 50 })).canActivate, false);
+	assert.equal((await cold.action("activate", { revision: state.revision })).activeModel, "two");
+	assert.equal(tests, 2);
+});
+
+test("a retired candidate cannot hide a working approved model or offer activation", async (t) => {
+	t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 0, 1) });
+	const retiresAt = Date.now() + 100;
+	const f = fixture({
+		provider: fake({
+			async listModels() {
+				return { models: [model("one"), model("two", { retiresAt })], completeness: "complete" };
+			},
+		}),
+	});
+	await f.activate("one");
+	await f.check("two");
+	t.mock.timers.tick(100);
+	const state = await f.status();
+	assert.equal(state.activeModel, "one");
+	assert.equal(state.candidate, null);
+	assert.equal(state.state, "active");
+	assert.equal(state.canActivate, false);
+	await assert.rejects(f.action("activate"), { code: "MODEL_RETIRED" });
+	assert.equal((await f.status()).activeModel, "one");
+});

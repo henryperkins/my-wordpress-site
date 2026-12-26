@@ -107,14 +107,20 @@ export function connectionManager(services, legacy) {
 					? "enabled"
 					: "disabled";
 		if (enabled) {
-			try {
-				if (value.active) active = await checkSelection(value.active, source, services, inherited);
-				if (value.candidate) candidate = await checkSelection(value.candidate, source, services, inherited);
-				if (active) state = "active";
-				else if (candidate && tested(value.candidate)) state = "tested";
-			} catch {
-				state = "attention";
-			}
+			// Inspect independently. A retired active model must not prevent recovery
+			// with an already tested replacement, or vice versa. GET never writes.
+			const valid = async (choice) => {
+				if (!choice) return;
+				try {
+					return await checkSelection(choice, source, services, inherited);
+				} catch (error) {
+					if (!(error instanceof StudioError)) throw error;
+				}
+			};
+			[active, candidate] = await Promise.all([valid(value.active), valid(value.candidate)]);
+			if (active) state = "active";
+			else if (candidate && tested(value.candidate)) state = "tested";
+			else if (value.active || (value.candidate && !candidate)) state = "attention";
 		}
 		const mine = candidate && value.candidate.actor === ctx.user.id;
 		return {
