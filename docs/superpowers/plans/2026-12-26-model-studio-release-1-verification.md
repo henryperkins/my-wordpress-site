@@ -4,7 +4,7 @@
 
 [Design and acceptance criteria](../specs/2026-12-26-model-studio-release-1-design.md) · [Implementation plan](2026-12-26-model-studio-release-1.md) · [Installation and SDK guide](../../../plugins/emdash-studio/PLATFORM.md)
 
-The preview is a local package for trusted native EmDash extensions. Its version is still `0.1.0`. The release owner must confirm the package identity, license and publication version. No infrastructure change, deployment, push or registry publication belongs to this verification.
+The preview is a local package for trusted native EmDash extensions. Its version is still `0.1.0`. The release owner must confirm the package identity, license and publication version. The owner requested a push to `feat/model-studio-release-1`. The branch stays separate from `main`. No infrastructure changed and no package or site was published.
 
 ## Decision record
 
@@ -83,6 +83,8 @@ Only the metadata preflight has run. The server adapter received a successful ca
 The adapter requires a binding and a non-default ID for Gateway. The owner authorized a distinct policy probe of the existing `default` instance. The probe leaves the SDK restriction intact. The [Cloudflare REST API](https://developers.cloudflare.com/ai-gateway/usage/rest-api/) also accepts Gateway headers. The existing Gateway has caching, log collection, Logpush and multiple attempts configured. Apply [per-request retry controls](https://developers.cloudflare.com/ai-gateway/configuration/manage-gateway/), request cache bypass and disable logging for a synthetic probe. Do not change the Gateway. Never claim an absence of downstream exports from a successful response alone.
 
 ## Independent trial protocol
+
+Use the [observer guide](../../model-studio-trials/README.md), offline clock and synthetic provider for the relevant trial. The clock passed 20 simulated cases across Chromium and WebKit, including exact thresholds, incomplete evidence and the prebound reference. The local provider handled three classifications, rejected three stale confirmations and made zero network requests. No independent participant timings have been recorded.
 
 Run on disposable sites. Record each attempt separately, including failures. The developer must work from the guide without help. Have an observer record step times, outcome, host and versions, prior setup, errors, any intervention and inference attempts. Keep credentials, account IDs, prompts, output and participant names out of the record. Report a separate prebound live run. Never count it toward R1-27.
 

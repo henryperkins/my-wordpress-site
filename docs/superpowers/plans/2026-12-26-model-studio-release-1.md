@@ -16,7 +16,7 @@
 - Local and fixture calls make no provider requests. Require a bound actor, per-surface permission, explicit review for interactive external calls and validated output. Keep server credentials out of client imports and responses.
 - Preserve existing CMS records, the `workers-ai` settings key, legacy registrations and Lakefront's local binding isolation. Keep the existing dependencies and peer constraints.
 - Start each task with its failing test. Check the reported failure, implement the smallest complete change, rerun the focused suite, then commit only the paths named for the task. Record actual evidence separately from pending release gates.
-- No publication, push, deployment or infrastructure changes. Local implementation uses controlled transports. After the SDK review the owner permits up to three synthetic inference attempts across REST, a real binding and the existing `default` Gateway. Keep operator settings and credentials unchanged. Record actual coverage in the [verification record](2026-12-26-model-studio-release-1-verification.md).
+- The owner authorized pushing the feature branch. Keep `main`, published packages and deployed infrastructure unchanged. Local implementation uses controlled transports. After the SDK review the owner permits up to three synthetic inference attempts across REST, a real binding and the existing `default` Gateway. Keep operator settings and credentials unchanged. Record actual coverage in the [verification record](2026-12-26-model-studio-release-1-verification.md).
 
 ## Review focus
 
@@ -119,4 +119,4 @@
 
 ## Milestone 6 · Conditional decisions
 
-Defer Markdown unless R1-09 proves image controls on both authorized transports. Keep Actions experimental unless R1-17 succeeds on the named external version. Neither adds a release requirement. Publication, pushes and deployment stay separate decisions.
+Defer Markdown unless R1-09 proves image controls on both authorized transports. Keep Actions experimental unless R1-17 succeeds on the named external version. Neither adds a release requirement. Publishing a package, merging to `main` and deploying each need a separate decision.
