@@ -5,6 +5,14 @@
   "type": "module",
   "types": "./index.d.mts",
   "exports": {
+    "./platform/admin": {
+      "types": "./platform-admin.d.mts",
+      "default": "./platform-admin.jsx"
+    },
+    "./client": {
+      "types": "./client.d.mts",
+      "default": "./client.mjs"
+    },
     "./platform": {
       "types": "./platform.d.mts",
       "default": "./platform.mjs"
@@ -32,6 +40,9 @@
     "admin.d.mts",
     "sdk.d.mts",
     "testing.d.mts",
+    "platform-admin.d.mts",
+    "platform-admin.jsx",
+    "client.d.mts",
     "platform.d.mts",
     "admin.jsx",
     "assistant.jsx",
@@ -40,6 +51,11 @@
     "media-results.jsx",
     "settings.jsx",
     "admin.css",
+    "platform-admin.css",
+    "studio-ui.jsx",
+    "connection-panel.jsx",
+    "playground.jsx",
+    "site-intelligence-reviews.jsx",
     "tests",
     "editor.jsx",
     "site-intelligence-core.mjs",

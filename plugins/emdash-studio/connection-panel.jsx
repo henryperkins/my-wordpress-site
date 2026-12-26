@@ -1,0 +1,444 @@
+import * as React from "react";
+import { ArrowRight, ArrowsClockwise, Cloud, Desktop, SlidersHorizontal } from "@phosphor-icons/react";
+import { studioRequest } from "./studio-request.mjs";
+import { Choice, Failure, Review, Waiting, titleCase } from "./studio-ui.jsx";
+
+const services = {
+	"workers-ai": "Workers AI",
+	"ai-gateway": "AI Gateway",
+	"ai-search": "AI Search",
+	catalog: "Model search",
+	schema: "Model schemas",
+};
+const remedies = {
+	"binding-missing": "Add an AI binding to the Worker, deploy it, then recheck.",
+	"binding-incompatible": "Check that the host supplied a Workers AI binding with a run method.",
+	"rest-incomplete": "Set the account ID and API token on the server, then restart the host.",
+	"gateway-required": "Ask the host to configure the required Gateway.",
+	"gateway-invalid": "Supply an existing, named Gateway on a Worker binding.",
+	"inspection-unavailable": "Inspection unavailable. Test the provider explicitly.",
+	"inspection-failed": "Ask the host to check its inspection hook and recheck.",
+	"presence-only": "Outside Studio Release 1.",
+	disabled: "The host disabled this service.",
+	unsupported: "This route is unavailable on the configured transport.",
+};
+const pendingLabels = {
+	discover: "Finding models",
+	select: "Checking model",
+	review: "Preparing review",
+	test: "Testing model",
+	activate: "Activating",
+	disable: "Disabling",
+	disconnect: "Disconnecting",
+	recheck: "Checking setup",
+};
+
+function Detection({ status }) {
+	const binding = !status || !status.provider || status.inspection.transport === "binding";
+	return (
+		<div className="sp-stack">
+			{status?.inspection.services.map((row) => (
+				<div className="sp-service" key={row.id}>
+					<div className="sp-between">
+						<strong>{services[row.id] ?? status.provider}</strong>
+						<span className="sp-tag">
+							{row.status === "detected" && (row.id === "ai-gateway" || status.inspection.transport === "rest")
+								? "Configured"
+								: titleCase(row.status)}
+						</span>
+					</div>
+					{row.reason && <p>{remedies[row.reason]}</p>}
+				</div>
+			))}
+			{status?.full && (
+				<p>
+					Full installation. The existing Workers AI master switch and default model also apply. Check Settings
+					first.
+				</p>
+			)}
+			{!status?.ready && (
+				<div className="sp-stack">
+					<h3>Set up the server connection</h3>
+					{binding && (
+						<>
+							<p>
+								Register the Workers AI adapter in the host, add this property to the Worker configuration and
+								deploy it.
+							</p>
+							<pre tabIndex={0}>{'"ai": { "binding": "AI" }'}</pre>
+							<a
+								href="https://developers.cloudflare.com/workers-ai/configuration/bindings/"
+								rel="noreferrer"
+								target="_blank"
+							>
+								Worker binding guide
+							</a>
+						</>
+					)}
+					{(!status?.provider || !binding) && (
+						<p>
+							For REST, configure the account ID and API token in the server adapter.{" "}
+							<a
+								href="https://developers.cloudflare.com/workers-ai/get-started/rest-api/"
+								rel="noreferrer"
+								target="_blank"
+							>
+								REST setup guide
+							</a>
+						</p>
+					)}
+					<p>Keep credentials on the server. Recheck after the host changes.</p>
+				</div>
+			)}
+		</div>
+	);
+}
+
+function Overview({ status, advanced }) {
+	const last = status.lastTest;
+	return (
+		<dl className="sp-properties">
+			<dt>Connection</dt>
+			<dd>{titleCase(status.state)}</dd>
+			<dt>Route</dt>
+			<dd>
+				{status.inspection.transport} · {status.gateway ?? "Direct"}
+			</dd>
+			<dt>Active model</dt>
+			<dd>{status.activeModel ?? "None"}</dd>
+			<dt>Candidate</dt>
+			<dd>{status.candidate ?? "None"}</dd>
+			<dt>Last test</dt>
+			<dd>
+				{last
+					? (last.passed ? "Passed" : "Failed") + " · " + last.model + " · " + new Date(last.at).toLocaleString()
+					: "Untested"}
+			</dd>
+			{advanced && (
+				<>
+					<dt>Revision</dt>
+					<dd>{status.configRevision ?? "Unavailable"}</dd>
+					<dt>Default</dt>
+					<dd>{status.defaultModel ?? "No preference"}</dd>
+					<dt>Host quota</dt>
+					<dd>{status.quota ? "Configured" : "No host policy"}</dd>
+					<dt>Run events</dt>
+					<dd>{status.diagnostics ? "Host receives redacted events" : "Off"}</dd>
+				</>
+			)}
+		</dl>
+	);
+}
+
+export function ConnectionPanel({
+	first,
+	status,
+	setStatus,
+	onOpen,
+	hasModel,
+	initialMode = "Cloudflare",
+	initialError,
+}) {
+	const [mode, setMode] = React.useState(first ? "Local" : initialMode);
+	const [review, setReview] = React.useState(null);
+	const [catalog, setCatalog] = React.useState(null);
+	const [model, setModel] = React.useState("");
+	const [confirm, setConfirm] = React.useState("");
+	const [error, setError] = React.useState(initialError);
+	const [busy, setBusy] = React.useState("");
+	const pending = React.useRef();
+	const advanced = mode === "Advanced";
+	const suggested = catalog?.models.find((item) => item.id === status?.defaultModel && item.eligible);
+	const eligible = catalog?.models.filter((item) => item.eligible) ?? [];
+	React.useEffect(
+		() => () => {
+			pending.current?.abort();
+		},
+		[],
+	);
+	function cancel() {
+		pending.current?.abort();
+		pending.current = null;
+		setBusy("");
+		setReview(null);
+		setConfirm("");
+	}
+	async function action(operation, params = {}) {
+		if (pending.current) return;
+		const controller = new AbortController();
+		pending.current = controller;
+		const { signal } = controller;
+		setBusy(operation);
+		setError(null);
+		setReview(null);
+		setConfirm("");
+		const post = (op, revision, args = {}) => studioRequest("connections/" + op, { revision, ...args }, signal);
+		const current = () => studioRequest("connections", undefined, signal);
+		try {
+			if (operation === "discover") {
+				setCatalog(null);
+				setModel("");
+				const next = status.enabled ? status : await post("enable", status.revision);
+				if (signal.aborted) return;
+				setStatus(next);
+				const found = await post("discover", next.revision);
+				const fresh = await current();
+				if (signal.aborted) return;
+				setStatus(fresh);
+				if (found.revision !== fresh.revision) throw new Error("Settings changed. Find models again.");
+				setCatalog(found);
+			} else {
+				const next = await (operation === "recheck" ? current() : post(operation, status.revision, params));
+				if (signal.aborted) return;
+				if (operation === "review") setReview(next);
+				else {
+					setStatus(next);
+					setCatalog(null);
+					setModel("");
+				}
+			}
+		} catch (e) {
+			if (signal.aborted) return;
+			setCatalog(null);
+			setError(new Error(pendingLabels[operation] + " failed. " + e.message));
+			try {
+				const next = await current();
+				if (!signal.aborted) setStatus(next);
+			} catch {
+				/* Recheck is always available. */
+			}
+		} finally {
+			if (!signal.aborted) {
+				pending.current = null;
+				setBusy("");
+			}
+		}
+	}
+	return (
+		<section className="sp-setup sp-stack">
+			<div className="sp-between">
+				<h2>{first ? "Get started" : "Connections"}</h2>
+				<Choice
+					label="Setup mode"
+					options={["Local", "Cloudflare", "Advanced"]}
+					value={mode}
+					onChange={(next) => {
+						cancel();
+						setMode(next);
+					}}
+				/>
+			</div>
+			{mode === "Local" ? (
+				<div className="sp-setup-columns">
+					<section className="sp-panel sp-stack">
+						<Desktop size={25} />
+						<h3>Try an ability locally</h3>
+						<p>Run a local computation or inspect a bundled example. No account or API key needed.</p>
+						<p>No data sent to an AI service.</p>
+						{status?.activeModel && <strong>Live services remain active for this site.</strong>}
+						<div>
+							<button className="sp-primary" onClick={() => onOpen("local")}>
+								Continue locally <ArrowRight />
+							</button>
+						</div>
+					</section>
+					<section className="sp-panel sp-stack">
+						<Cloud size={25} />
+						<h3>{status?.provider ?? "Workers AI"}</h3>
+						<p>
+							{status?.provider
+								? titleCase(status.state) + " · " + status.inspection.transport
+								: "No provider configured"}
+						</p>
+						<p>Connect a shared model for all registered plugins. You can return here at any time.</p>
+						<div>
+							<button onClick={() => setMode("Cloudflare")}>Check setup</button>
+						</div>
+					</section>
+				</div>
+			) : (
+				<div className="sp-setup-columns">
+					<section className="sp-panel sp-stack">
+						<div className="sp-between">
+							<h3>{status?.provider ?? "Cloudflare services"}</h3>
+							<button disabled={!!busy} onClick={() => action("recheck")}>
+								<ArrowsClockwise /> Recheck
+							</button>
+						</div>
+						<Detection status={status} />
+						{status && <Overview status={status} advanced={advanced} />}
+						{advanced && (
+							<>
+								<h3 className="sp-row">
+									<SlidersHorizontal />
+									Host controls
+								</h3>
+								<p>
+									The site operator sets routing, quotas and diagnostics. Update the server configuration and its
+									revision when processing policy changes. Recheck, test and approve again.
+								</p>
+								{status?.gateway && (
+									<p>
+										Gateway routing is required. Check provider retries, billing records and Logpush. Studio asks
+										the Gateway to skip caching and log collection.
+									</p>
+								)}
+							</>
+						)}
+						<button onClick={() => onOpen("return")}>Back to Playground</button>
+					</section>
+					<section className="sp-panel sp-stack">
+						<h3>{status?.activeModel ? "Shared model" : "Connect a model"}</h3>
+						{status?.processingNotice && <p>{status.processingNotice}</p>}
+						{status?.state === "attention" && (
+							<p>Configuration changed or a model is unavailable. Check the route and test a current model.</p>
+						)}
+						{status?.ready && (
+							<>
+								<p>Finding models requests metadata. Tests and live generation may consume paid quota.</p>
+								{status.activeModel && hasModel && (
+									<div>
+										<button className="sp-primary" disabled={!!busy} onClick={() => onOpen("model")}>
+											Try in Playground <ArrowRight />
+										</button>
+									</div>
+								)}
+								<button disabled={!!busy} onClick={() => action("discover")}>
+									{status.enabled ? "Find models" : "Connect and find models"}
+								</button>
+								{catalog && (
+									<>
+										<p>
+											{catalog.completeness === "complete"
+												? "Catalog loaded."
+												: titleCase(catalog.completeness) + " catalog. Recheck for missing entries."}{" "}
+											{eligible.length} eligible.
+										</p>
+										{suggested && <p>Suggested by the host for structured output · {suggested.label}</p>}
+										{eligible.length ? (
+											<>
+												<label>
+													Choose model
+													<select
+														value={model}
+														disabled={!!busy}
+														onChange={(event) => {
+															setReview(null);
+															setModel(event.target.value);
+														}}
+													>
+														<option value="">Select an eligible model</option>
+														{catalog.models.map((m) => (
+															<option key={m.id} value={m.id} disabled={!m.eligible}>
+																{m.label}
+																{m.eligible ? "" : " · " + (m.status === "available" ? "Incompatible" : m.status)}
+															</option>
+														))}
+													</select>
+												</label>
+												<button
+													className="sp-primary"
+													disabled={!model || !!busy}
+													onClick={() => action("select", { model })}
+												>
+													Select model
+												</button>
+											</>
+										) : (
+											<p>Check structured output support, account access and the host allowlist.</p>
+										)}
+									</>
+								)}
+								{status.candidate && !review && !catalog && (
+									<>
+										<p>Test {status.candidate} with a fixed JSON request. No draft is included.</p>
+										<button disabled={!!busy} onClick={() => action("review")}>
+											{status.canActivate ? "Review retest" : "Review test"}
+										</button>
+										{status.canActivate && (
+											<>
+												<p role="status">
+													Test passed. Activation makes this model available to all eligible abilities on this
+													site. Live runs can incur charges.
+												</p>
+												<button className="sp-primary" disabled={!!busy} onClick={() => action("activate")}>
+													Activate model
+												</button>
+											</>
+										)}
+									</>
+								)}
+								{review && (
+									<Review
+										value={review}
+										label="Run test"
+										onCancel={cancel}
+										onRun={() =>
+											action("test", {
+												reviewKey: review.reviewKey,
+												reviewedAt: review.reviewedAt,
+												confirmed: true,
+											})
+										}
+									/>
+								)}
+							</>
+						)}
+						{!status?.ready && (
+							<p>Check the server configuration to use live generation. Local runs remain available.</p>
+						)}
+						{busy && (
+							<Waiting
+								label={pendingLabels[busy]}
+								onCancel={() => {
+									cancel();
+									setError(new Error("Canceled. Usage may still be billed. Recheck for saved changes."));
+								}}
+							/>
+						)}
+						{status?.revision && !confirm && (
+							<div className="sp-row">
+								{(status.enabled || status.state === "attention") && (
+									<button
+										disabled={!!busy}
+										onClick={() => {
+											cancel();
+											setConfirm("disable");
+										}}
+									>
+										Disable SDK services
+									</button>
+								)}
+								<button
+									disabled={!!busy}
+									onClick={() => {
+										cancel();
+										setConfirm("disconnect");
+									}}
+								>
+									Disconnect
+								</button>
+							</div>
+						)}
+						{confirm && (
+							<div className="sp-stack">
+								<p>
+									Stop new SDK requests and revoke approvals for this site.
+									{confirm === "disconnect" ? " Clear selection and test history." : ""} The host keeps its
+									credentials, resources and legacy services.
+								</p>
+								<div className="sp-row">
+									<button className="sp-danger" onClick={() => action(confirm)}>
+										Confirm {confirm}
+									</button>
+									<button onClick={cancel}>Cancel</button>
+								</div>
+							</div>
+						)}
+					</section>
+				</div>
+			)}
+			<Failure error={error} />
+		</section>
+	);
+}

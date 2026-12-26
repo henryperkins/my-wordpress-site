@@ -86,7 +86,7 @@ export function createPlugin(
 			"post-target": {
 				methods: ["GET"],
 				permission: "plugins:read",
-				handler: async () => ({ collection, titleField, excerptField, bodyField }),
+				handler: async () => ({ collection, titleField, excerptField, bodyField, ...(sdk && { sdk: true }) }),
 			},
 		},
 		hooks: {

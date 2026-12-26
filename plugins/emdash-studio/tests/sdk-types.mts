@@ -38,3 +38,16 @@ const invalid: ModelInfo["executionProfile"] = { run: () => true };
 // @ts-expect-error Unknown permissions cannot register.
 defineAbility({ ...count, permission: "fictitious:write" });
 void [profile, invalid, inspected];
+
+import { bindAbility } from "emdash-studio/client";
+const generate = bindAbility<typeof faq>("writing/faq", { protocolVersion: 1, contractVersion: 1 });
+const draft = { topic: "test" };
+const review = await generate.review(draft);
+const result: string = (await generate.runReviewed(review, draft)).result.question;
+// @ts-expect-error Current input is mandatory.
+generate.runReviewed(review);
+// @ts-expect-error Use the declared content.
+generate.review({ text: "test" });
+// @ts-expect-error Local operations have no external review.
+bindAbility<typeof count>("writing/count", { protocolVersion: 1, contractVersion: 1 });
+void result;
