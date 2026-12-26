@@ -93,6 +93,29 @@ The initial live query plans chose the expiry index for two filters. Explicit in
 
 [Cloudflare Workflow limits](https://developers.cloudflare.com/workflows/reference/limits/) list 10 ms of CPU per step on Free and 30 seconds by default on Paid. Some entire benchmark requests and admin requests exceeded 10 ms. No Free plan support claim, per-step CPU guarantee, cost estimate, sustained throughput or production capacity guarantee follows from this test. Only the `standard` test environment has been exercised. Use the [D1 limits](https://developers.cloudflare.com/d1/platform/limits/) and actual account limits before promotion.
 
+## Review fixes and final private deployment
+
+The review of `fdc3aa8..2af8ee1` found issues that would have blocked approval. The changes below were reproduced with failing checks and retested locally. The direct binding evidence above predates those fixes. The updated build ran mock workflows and D1 checks on Cloudflare. No further model requests were made. The original ledger remains sealed.
+
+| Boundary | Behavior after review | Verification |
+| --- | --- | --- |
+| Guards | Adding or removing a guard changes the plan identity. Changed behavior inside a function still requires a version bump. | Recompiled without the original guard. Detail was redacted, the run failed and the recording binding received zero calls. |
+| Full plugin | The full editing plugin and its Worker share the explicit `fullPluginModel` default and read the R1 master switch and active approval. Live work requires agreement on the installation type. | A stale platform approval was refused. A current full-plugin approval worked across separate HTTP and Worker catalogs. Disabling the switch withheld the second step. |
+| Degraded service | Missing infrastructure prevents work even after quota authorization. Trusted recovery operations remain available on a healthy store to a verified owner. | Four controlled failures, including a change while claiming quota, made zero model sends. Cancellation, deletion, disable and disconnect passed. Chromium also exercised degraded controls. |
+| Binding | The provider, receiver and exact method are pinned through the final check. | Replacing the same binding’s method while quota was pending withheld reviewed and unattended sends. |
+| Confirmation | Consuming a receipt separates the POST from subsequent review invalidation. | Chromium observed a newer dispatch revision while the provider was held. The request stayed live and only one confirmation was sent. |
+| Interrupted calls | A stranded intent adds a failed journal entry with its invocation ID, reservation, attempt and unknown delivery. Totals show partial coverage when appropriate. | Cancellation and 90-second recovery after a reported first step retained both attempts and the entire 1,024-token reservation. |
+| Retirement | A D1 trigger persists the exact grant block with the known outcome. A slow or failed settings cleanup cannot withhold the recorded response. | Controlled settings and acknowledgement failures preserved usage. Local D1 and a separate synthetic row on the remote test D1 confirmed the two writes and a reported zero. The two remote fixture records were removed. |
+| Maintenance | A per-deployment cursor advances through a fixed inspection window. | A lost start after 32 older healthy waits was recovered at the following sweep. Backlog cleared without changing the waiting reviews. |
+| Portability | Both stores enforce identical deadlines and sweep stale attempts. | The shared memory and local D1 suite now checks late intent, late settlement, premature recovery, recovery with and without intent, and repeat sweep. |
+| Passive review | A review can reject a retired model without mutating EmDash settings. | A scheduled retirement rejected review, preserved the original settings and made no provider call. |
+
+A fresh private export recovered five retained completed results after applying the updated migration to the in-memory copy. The drill denied all five stale configurations, disabled the previous approvals and quarantined a simulated unresolved intent. The isolated run store then received the additive `ms_scan` table and `ms_retirement` trigger. The pre-release migration is idempotent. No production migration ran.
+
+The isolated Worker served generation `v5` at 100% on version `32de7f10-2c15-4628-a18c-0c8eee2e11d7`. The deployment check matched both test D1 IDs, the dedicated Workflow, the 15-minute schedule and absence of an AI binding. Three inert probes preceded conditional promotion from the disconnected generation. A fresh suspension test and activation succeeded. The first stored FAQ mock completed in 1,504 ms with 9 source words, 2 FAQs, 4 answer words and zero inference attempts. Desktop Chromium and narrow WebKit both exercised private sign-in, stored results, reopening, removal, the separate FAQ plugin and sign-out. A no-JavaScript visit displayed the setup message. The two browser markers were absent from instance history and the deleted D1 payloads were null. The shared test account had no remaining results at handoff.
+
+The preview uses `emdash-studio-0.1.0.tgz` with SHA-256 `9f941ae0288e4faad7c6ebf5a6414fc8d6e326096faacc1ac991ebef3e4f8beb`. The package version is still local and provisional. The SDK and database changes require another approved live pass on the eventual release candidate before a production recommendation.
+
 ## Verification and remaining gates
 
 See [the harness instructions](../../../scripts/model-studio-r2/qa/README.md) for the exact local commands. Run the site checks from the repository root using the pinned package manager.
@@ -106,7 +129,7 @@ pnpm test:browser:seeded --project=webkit --workers=3 --timeout=60000 --retries=
 git diff --check
 ```
 
-**Verification.** Typecheck covered 136 files with zero errors, warnings or hints. The site suite passed 413 tests and the Studio, foundation and qualification suites passed 355. The production build completed locally. The seeded site reported 258 passes on Chromium, plus 252 passes and six explicit Chromium-only skips on WebKit. An earlier combined invocation was interrupted during WebKit. The next WebKit run printed a complete Playwright summary before its command wrapper received a termination signal. Counts exclude interrupted tests. Development console output can include module-load errors on admin teardown. Check the browser assertions and the clean-admin page error guards separately.
+**Verification.** Typecheck covered 136 files with zero errors, warnings or hints. The site suite passed 413 tests and the Studio, foundation and qualification suites passed 373, up from 355 before review. The production build completed locally. The seeded site reported 258 passes on Chromium, plus 252 passes and six explicit Chromium-only skips on WebKit. An earlier combined invocation was interrupted during WebKit. The next WebKit run printed a complete Playwright summary before its command wrapper received a termination signal. Both standalone browser commands subsequently returned exit code zero. The counts are for one run per engine and exclude interrupted attempts. Development console output can include module-load errors on admin teardown. Check the browser assertions and the clean-admin page error guards separately.
 
 ### Human trials
 

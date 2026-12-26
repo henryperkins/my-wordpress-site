@@ -53,7 +53,9 @@ export function createRunStore(db, host) {
 	// replication is enabled. Never cache a session across requests.
 	const stmt = (sql, ...args) =>
 		(db.withSession ? db.withSession("first-primary") : db).prepare(sql).bind(...args);
-	const write = async (sql, ...args) => (await stmt(sql, ...args).run()).meta.changes === 1;
+	// Each mutation targets one unique key. D1 also counts writes made by
+	// the retirement trigger, so a successful settlement may report two.
+	const write = async (sql, ...args) => (await stmt(sql, ...args).run()).meta.changes > 0;
 	const all = async (sql, ...args) => (await stmt(sql, ...args).all()).results;
 
 	// Only the operator's explicit setup command invokes this. Upload and the
@@ -64,7 +66,15 @@ export function createRunStore(db, host) {
 			...config,
 		);
 	const control = () =>
-		stmt("SELECT revision," + controls.join(",") + " FROM ms_control WHERE " + current, ...config).first();
+		stmt(
+			"SELECT revision," +
+				controls.join(",") +
+				" FROM ms_control WHERE " +
+				current +
+				" AND EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='ms_retirement')" +
+				" AND EXISTS (SELECT 1 FROM sqlite_master WHERE type='table' AND name='ms_scan')",
+			...config,
+		).first();
 	function configure(revision, patch) {
 		const keys = Object.keys(patch);
 		if (!keys.length || !keys.every((k) => controls.includes(k))) fail("INVALID_CONTROL");
@@ -348,15 +358,57 @@ export function createRunStore(db, host) {
 		return { removed, recovered, backlog: expired.length > 64 || stale.length > 64 };
 	}
 
-	const stalled = async (now) =>
-		all(
-			`SELECT runId,state,updated,generation,policyGeneration FROM ms_runs INDEXED BY ms_progress WHERE scope=? AND deployment=? AND state IN ('running','starting','waiting_review','ready_to_send') AND updated<=? AND expires>? AND ${trusted} ORDER BY updated LIMIT 32`,
+	// Freeze a scan's cutoff and rotate through equal timestamps by run ID.
+	// Healthy waits never change the run's own update time or review revision.
+	async function stalled(now) {
+		const last = await stmt(
+			"SELECT lastUpdated,lastRun,cutoff FROM ms_scan WHERE scope=? AND deployment=? AND " + trusted,
 			scope,
 			deployment,
-			now - 300000,
+			...config,
+		).first();
+		const cutoff = last?.cutoff ?? now - 300000;
+		const rows = await all(
+			`SELECT runId,state,updated,generation,policyGeneration FROM ms_runs INDEXED BY ms_progress WHERE scope=? AND deployment=? AND state IN ('running','starting','waiting_review','ready_to_send') AND updated<=? AND expires>? AND (updated,runId)>(?,?) AND ${trusted} ORDER BY updated,runId LIMIT 33`,
+			scope,
+			deployment,
+			cutoff,
 			now,
+			last?.lastUpdated ?? -1,
+			last?.lastRun ?? "",
 			...config,
 		);
+		return { items: rows.slice(0, 32), more: rows.length > 32, cutoff, resumed: !!last };
+	}
+
+	async function finishScan(page, lease) {
+		const ownsLease = "EXISTS (SELECT 1 FROM ms_control WHERE " + current + " AND lease=?)";
+		if (page.more) {
+			const tail = page.items.at(-1);
+			return write(
+				"INSERT INTO ms_scan(scope,deployment,cutoff,lastUpdated,lastRun) SELECT ?,?,?,?,? WHERE " +
+					ownsLease +
+					" ON CONFLICT(scope) DO UPDATE SET deployment=excluded.deployment,cutoff=excluded.cutoff,lastUpdated=excluded.lastUpdated,lastRun=excluded.lastRun",
+				scope,
+				deployment,
+				page.cutoff,
+				tail.updated,
+				tail.runId,
+				...config,
+				lease,
+			);
+		}
+		return (
+			!page.resumed ||
+			write(
+				"DELETE FROM ms_scan WHERE scope=? AND deployment=? AND " + ownsLease,
+				scope,
+				deployment,
+				...config,
+				lease,
+			)
+		);
+	}
 	return {
 		provision,
 		control,
@@ -375,5 +427,6 @@ export function createRunStore(db, host) {
 		pending,
 		sweep,
 		stalled,
+		finishScan,
 	};
 }

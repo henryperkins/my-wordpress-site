@@ -33,7 +33,7 @@ test("published conformance cases exercise an independent store and actual D1", 
 	const db = await mf.getD1Database("STUDIO_RUNS", "local");
 	await db.batch(
 		ddl
-			.split(";")
+			.split(/;(?=\s*(?:CREATE|--|$))/)
 			.map((s) => s.trim())
 			.filter(Boolean)
 			.map((q) => db.prepare(q)),
@@ -45,6 +45,37 @@ test("published conformance cases exercise an independent store and actual D1", 
 		await runStoreConformance(store, { generation: "enabled", policyGeneration: "unattended" }),
 		true,
 	);
+	// Exercise D1's affected-row reporting for a retirement with a trigger,
+	// including the pending grant after early owner deletion.
+	const now = Date.now();
+	const request = trial();
+	request.now = now;
+	request.draft.pin.grantKey = "specific-activation";
+	const run = await admit(store, request);
+	const invocationId = crypto.randomUUID();
+	for (const change of [
+		{ type: "begin" },
+		{ type: "prepare", prepared: { id: "draft", input: { text: "synthetic" }, limit: 768, at: now } },
+		{ type: "claim", invocationId },
+		{ type: "intent" },
+		{
+			type: "settle",
+			entry: {
+				id: "draft",
+				status: "failed",
+				error: { code: "MODEL_RETIRED" },
+				delivery: "responded",
+				invocationId,
+				input: { text: "synthetic" },
+				usage: { outputTokens: 0 },
+			},
+		},
+		{ type: "remove" },
+	])
+		assert.equal(await commit(store, run, change, now), "applied", change.type);
+	assert.ok(await store.blocked("specific-activation"));
+	assert.equal((await store.pending())[0].grantKey, "specific-activation");
+	assert.equal(await store.blocked("future-activation"), false);
 });
 
 test("a single conditional admission survives competing IDs, a lost response, approval expiry and content deletion", async (t) => {
@@ -159,8 +190,8 @@ test("D1 owner and stalled scans use the purpose-built indexes even on a sparse 
 	const { db, store, sql } = await testStore(t);
 	await store.list("owner", undefined, epoch);
 	await store.stalled(epoch);
-	for (const [i, index] of ["ms_owner", "ms_progress"].entries()) {
-		const query = sql.at(i - 2);
+	for (const index of ["ms_owner", "ms_progress"]) {
+		const query = sql.find((q) => q.includes("INDEXED BY " + index));
 		const plan = db
 			.prepare("EXPLAIN QUERY PLAN " + query)
 			.all(...Array(query.split("?").length - 1).fill("empty"));

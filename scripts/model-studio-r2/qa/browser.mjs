@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { chromium, webkit, expect } from "@playwright/test";
 import { z } from "zod";
-import {defineAbility,defineExtension} from "emdash-studio/sdk";
-import {defineWorkflow,compileWorkflows} from "emdash-studio/workflows";
+import { defineAbility, defineExtension } from "emdash-studio/sdk";
+import { defineWorkflow, compileWorkflows } from "emdash-studio/workflows";
 import { createStudio } from "emdash-studio/platform";
 import { studio, admin, museum } from "../../../plugins/emdash-studio/tests/workflow-fixture.mjs";
 import { recordingHost, sample } from "../../../plugins/emdash-studio/tests/workflow-host.mjs";
@@ -32,10 +32,13 @@ const doc =
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 const output = process.env.STUDIO_QA_OUTPUT;
 
-async function open(t, { mobile = false, live = false, js = true, missing = false, engine = chromium, extra } = {}) {
+async function open(
+	t,
+	{ mobile = false, live = false, js = true, missing = false, engine = chromium, extra } = {},
+) {
 	const h = await recordingHost(t);
-	const services=extra??h.services;
- if(extra)for(const [name,plan] of compileWorkflows(extra)) h.plans.set(name,plan);
+	const services = extra ?? h.services;
+	if (extra) for (const [name, plan] of compileWorkflows(extra)) h.plans.set(name, plan);
 	const actions = [];
 	const client = live
 		? {
@@ -44,6 +47,8 @@ async function open(t, { mobile = false, live = false, js = true, missing = fals
 					...services.workflows,
 					durable: () => ({
 						async handle(action, ctx, body) {
+							if (h.gate.degraded && ["connection", "disable", "disconnect"].includes(action))
+								return h.gate.degraded(action, body);
 							if (action === "connection")
 								return {
 									status: "detected",
@@ -269,40 +274,141 @@ test("page navigation discards a workflow draft even when the browser restores t
 	assert.ok(actions.filter((a) => a === "playground").length > reads);
 });
 
-test("generated form, JSON, client and stored run agree on nested omitted defaults",async t=>{
- const flags=z.strictObject({flags:z.strictObject({enabled:z.boolean().default(false),offset:z.number().default(0)})});
- const label={label:"Options",description:"Nested flags"};
- const ability=defineAbility({...label,name:"flags/show",permission:"plugins:manage",contractVersion:1,input:flags,output:flags,execute:({input})=>input});
- const extension=defineExtension({id:"flags",name:"Flags",version:"1.0.0",abilities:[ability]});
- const definition=defineWorkflow({...label,name:"flags/defaults",version:"1.0.0",input:flags,output:flags,examples:[{id:"empty",label:"Omitted flags",input:{flags:{}}}]})
- .step("echo",ability,{map:({input})=>input}).finish(({steps})=>steps.echo);
- const extra={extensions:[extension],workflows:{definitions:[definition],pure:[ability]}};
- const {page,h,actions}=await open(t,{live:true,extra});
- await button(page,"Omitted flags").click();
- const expected={flags:{enabled:false,offset:0}};
- const read=async action=>(await (await page.waitForResponse(origin+prefix+"workflows/"+action)).json()).data;
- const form=read("preview");
- await button(page,"Run locally").click();
- assert.deepEqual((await form).result,expected);
- await button(page,"JSON").click();
- const editor=page.getByLabel("Workflow JSON");
- await editor.fill('{"flags":{"extra":0}}');
- await button(page,"Run locally").click();
- await expect(page.getByRole("alert").filter({hasText:"flags.extra"})).toBeVisible();
- assert.equal(actions.filter(a=>a==="workflows/preview").length,1);
- await editor.fill('{"flags":{}}');
- const json=read("preview");
- await button(page,"Run locally").click();
- assert.deepEqual((await json).result,expected);
- await button(page,"Cloudflare Workflows").click();
- const approval=read("review-start");
- await button(page,"Review run").click();
- assert.deepEqual((await approval).input,expected);
- const start=read("start");
- await button(page,"Authorize and run").click();
- const row=await start;
- const saved=await h.read(row.runId);
- assert.equal(saved.state,"succeeded");
- assert.deepEqual(saved.payload.result,expected);
- assert.equal(h.calls.length,0);
+test("generated form, JSON, client and stored run agree on nested omitted defaults", async (t) => {
+	const flags = z.strictObject({
+		flags: z.strictObject({ enabled: z.boolean().default(false), offset: z.number().default(0) }),
+	});
+	const label = { label: "Options", description: "Nested flags" };
+	const ability = defineAbility({
+		...label,
+		name: "flags/show",
+		permission: "plugins:manage",
+		contractVersion: 1,
+		input: flags,
+		output: flags,
+		execute: ({ input }) => input,
+	});
+	const extension = defineExtension({ id: "flags", name: "Flags", version: "1.0.0", abilities: [ability] });
+	const definition = defineWorkflow({
+		...label,
+		name: "flags/defaults",
+		version: "1.0.0",
+		input: flags,
+		output: flags,
+		examples: [{ id: "empty", label: "Omitted flags", input: { flags: {} } }],
+	})
+		.step("echo", ability, { map: ({ input }) => input })
+		.finish(({ steps }) => steps.echo);
+	const extra = { extensions: [extension], workflows: { definitions: [definition], pure: [ability] } };
+	const { page, h, actions } = await open(t, { live: true, extra });
+	await button(page, "Omitted flags").click();
+	const expected = { flags: { enabled: false, offset: 0 } };
+	const read = async (action) =>
+		(await (await page.waitForResponse(origin + prefix + "workflows/" + action)).json()).data;
+	const form = read("preview");
+	await button(page, "Run locally").click();
+	assert.deepEqual((await form).result, expected);
+	await button(page, "JSON").click();
+	const editor = page.getByLabel("Workflow JSON");
+	await editor.fill('{"flags":{"extra":0}}');
+	await button(page, "Run locally").click();
+	await expect(page.getByRole("alert").filter({ hasText: "flags.extra" })).toBeVisible();
+	assert.equal(actions.filter((a) => a === "workflows/preview").length, 1);
+	await editor.fill('{"flags":{}}');
+	const json = read("preview");
+	await button(page, "Run locally").click();
+	assert.deepEqual((await json).result, expected);
+	await button(page, "Cloudflare Workflows").click();
+	const approval = read("review-start");
+	await button(page, "Review run").click();
+	assert.deepEqual((await approval).input, expected);
+	const start = read("start");
+	await button(page, "Authorize and run").click();
+	const row = await start;
+	const saved = await h.read(row.runId);
+	assert.equal(saved.state, "succeeded");
+	assert.deepEqual(saved.payload.result, expected);
+	assert.equal(h.calls.length, 0);
+});
+
+test("a newer polling revision cannot abort a consumed confirmation while the provider responds", async (t) => {
+	const { page, h, actions, verify } = await open(t, { live: true });
+	const pending = Promise.withResolvers();
+	const answer = h.gate.response;
+	h.gate.response = async () => {
+		await pending.promise;
+		return answer();
+	};
+	await page.evaluate(() => {
+		const fetch = window.fetch;
+		window.fetch = (url, init) => {
+			if (String(url).endsWith("/workflows/confirm")) {
+				window.confirmSent = true;
+				init.signal?.addEventListener("abort", () => {
+					window.confirmAborted = true;
+				});
+			}
+			return fetch(url, init);
+		};
+	});
+	try {
+		await button(page, "Cloudflare Workflows").click();
+		await page.getByLabel("Text", { exact: true }).fill(sample.text);
+		await page.getByLabel("Execution mode").selectOption("reviewed");
+		await button(page, "Review run").click();
+		await button(page, "Authorize and run").click();
+		await button(page, "Review request").click();
+		await button(page, "Confirm request").click();
+		await expect.poll(() => h.calls.length).toBe(1);
+		await page.clock.fastForward(5000);
+		await expect(page.getByRole("status").filter({ hasText: "Sending" }).first()).toBeVisible();
+		assert.equal(await page.evaluate(() => window.confirmSent), true);
+		assert.equal(await page.evaluate(() => Boolean(window.confirmAborted)), false);
+		await expect(button(page, "Sync run")).toBeDisabled();
+	} finally {
+		pending.resolve();
+	}
+	await expect(page.getByRole("status").filter({ hasText: "Awaiting review · rewrite" })).toBeVisible();
+	await expect(button(page, "Review request")).toBeEnabled();
+	await expect(page.getByText(/Request canceled|selected run changed/)).toHaveCount(0);
+	assert.equal(actions.filter((a) => a === "workflows/confirm").length, 1);
+	assert.equal(h.calls.length, 1);
+	await verify("delayed-confirmation");
+});
+
+test("a degraded host still lets an administrator disable or disconnect without starting work", async (t) => {
+	const { page, h, actions } = await open(t, { live: true });
+	let enabled = true,
+		testedAt = h.now(),
+		revision = 2;
+	h.gate.degraded = (action, body) => {
+		if (action !== "connection") {
+			assert.equal(body.revision, revision++);
+			assert.equal(body.confirmed, true);
+			assert.equal(body.scope, "durable");
+			enabled = false;
+			if (action === "disconnect") testedAt = null;
+		}
+		return {
+			ready: false,
+			status: "incomplete",
+			services: [{ id: "workflows", status: "missing" }],
+			testedAt,
+			revision,
+			enabled,
+		};
+	};
+	await page.goto(url.replace("workflows", "connections"));
+	await expect(button(page, "Disable durable runs")).toBeVisible({ timeout: 2500 });
+	await expect(button(page, "Test workflow connection")).toHaveCount(0);
+	await button(page, "Disable durable runs").click();
+	await button(page, "Confirm disable").click();
+	await expect(button(page, "Disable durable runs")).toHaveCount(0);
+	await button(page, "Disconnect workflows").click();
+	await button(page, "Confirm disconnect").click();
+	await expect(button(page, "Disconnect workflows")).toHaveCount(0);
+	assert.equal(enabled, false);
+	assert.equal(testedAt, null);
+	assert.equal(h.calls.length, 0);
+	assert.ok(!actions.some((a) => ["workflows/activate", "workflows/test", "workflows/start"].includes(a)));
 });

@@ -123,14 +123,10 @@ export function bindWorkflow(name, { workflowProtocol, version } = {}) {
 		async confirm(receipt, currentInput) {
 			const input = consume("review", receipt, currentInput);
 			const { runId, stepId, revision, reviewedAt, reviewKey } = receipt;
-			const gate = controller;
-			const run = await send(
-				"confirm",
-				{ runId, stepId, revision, reviewedAt, reviewKey, input, confirmed: true },
-				gate.signal,
-			);
-			if (gate !== controller) throw changed();
-			return run;
+			// A status poll can see the dispatch claim before this POST returns.
+			// It may invalidate an unused review, never the committed request.
+			controller = undefined;
+			return send("confirm", { runId, stepId, revision, reviewedAt, reviewKey, input, confirmed: true });
 		},
 		list: (cursor, signal) => send("list", cursor ? { cursor } : {}, signal),
 		status: (runId, signal) => send("status", { runId }, signal),

@@ -62,3 +62,21 @@ CREATE TABLE IF NOT EXISTS ms_blocked (
  scope TEXT NOT NULL, grantKey TEXT NOT NULL, pending INTEGER NOT NULL,
  PRIMARY KEY(scope, grantKey)
 );
+CREATE TABLE IF NOT EXISTS ms_scan (
+ scope TEXT PRIMARY KEY,
+ deployment TEXT NOT NULL,
+ cutoff INTEGER NOT NULL,
+ lastUpdated INTEGER NOT NULL,
+ lastRun TEXT NOT NULL
+);
+
+-- Commit the exact grant block with the response. Cleanup in EmDash can
+-- fail or stall without reopening this grant or erasing the usage record.
+CREATE TRIGGER IF NOT EXISTS ms_retirement
+AFTER UPDATE OF code ON ms_runs
+WHEN OLD.state='dispatching' AND OLD.intent=1 AND NEW.state='failed'
+ AND NEW.code='MODEL_RETIRED' AND json_type(NEW.payload,'$.draft.pin.grantKey')='text'
+BEGIN
+ INSERT OR IGNORE INTO ms_blocked(scope,grantKey,pending)
+ VALUES (NEW.scope,json_extract(NEW.payload,'$.draft.pin.grantKey'),1);
+END;

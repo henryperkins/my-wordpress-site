@@ -354,3 +354,257 @@ test("a run advancing after the first summary never returns newer content with a
 	assert.equal(current.state, "succeeded");
 	assert.ok(current.result);
 });
+
+test("recompiling without a dependency guard redacts the old plan and cannot dispatch", async (t) => {
+	const { compileWorkflows } = await import("emdash-studio/workflows");
+	const h = await recordingHost(t);
+	const { runId } = await h.start();
+	await h.progress(runId);
+	h.gate.allowed = false;
+	const { canExecute, ...unguarded } = h.services.workflows.models[0];
+	assert.equal(typeof canExecute, "function");
+	const original = h.services.workflows.definitions[0];
+	const replacement = { ...original, steps: original.steps.map((s) => ({ ...s, ability: unguarded })) };
+	const rebuilt = compileWorkflows({
+		...h.services,
+		extensions: [{ ...h.services.extensions[0], abilities: [unguarded] }],
+		workflows: { definitions: [replacement], models: [unguarded] },
+	});
+	h.plans.set(name, rebuilt.get(name));
+	const detail = await h.invoke("detail", { runId });
+	await h.engine.dispatch(runId, 0);
+	assert.equal(h.calls.length, 0);
+	assert.equal(detail.redacted, true);
+	assert.equal((await h.read(runId)).code, "PLAN_CHANGED");
+});
+
+test("reviewing a scheduled retirement rejects it without changing the approved settings", async (t) => {
+	const { selection } = await import("../model-policy.mjs");
+	const h = await recordingHost(t);
+	const { runId } = await h.start("reviewed");
+	const r = await h.progress(runId);
+	const entries = h.site.settings.entries;
+	const value = JSON.parse(entries.get("sdk-model-v1"));
+	const a = value.value.active;
+	Object.assign(a, await selection({ ...a.model, retiresAt: Date.now() - 1 }, value.value.source));
+	const before = JSON.stringify(value);
+	entries.set("sdk-model-v1", before);
+	await assert.rejects(h.invoke("review", { runId, stepId: r.stepId, revision: r.revision }), {
+		code: "MODEL_RETIRED",
+	});
+	assert.equal(h.calls.length, 0);
+	assert.ok(before === entries.get("sdk-model-v1"), "settings changed on a read-only review");
+});
+
+for (const mode of ["unattended", "reviewed"])
+	test("replacing the method on the same binding vetoes " + mode + " dispatch", async (t) => {
+		const h = await recordingHost(t);
+		const { runId } = await h.start(mode);
+		const r = await h.progress(runId);
+		const invoked = [];
+		h.gate.quota = () => {
+			h.binding.run = async (...args) => {
+				invoked.push(args);
+				return { response: { text: "replacement" } };
+			};
+			return { allow: true };
+		};
+		if (mode === "reviewed") {
+			const receipt = await h.invoke("review", { runId, stepId: r.stepId, revision: r.revision });
+			await h.invoke("confirm", { ...receipt, confirmed: true });
+		} else await h.engine.dispatch(runId, 0);
+		assert.equal(invoked.length, 0);
+		assert.equal(h.calls.length, 0);
+		const row = await h.read(runId);
+		assert.equal(row.state, "failed");
+		assert.equal(row.attempts, 0);
+	});
+
+for (const reason of ["cancel", "recover"])
+	test("uncertain second call preserves per-step debit and partial usage on " + reason, async (t) => {
+		const h = await recordingHost(t);
+		const { runId } = await h.start();
+		await h.progress(runId);
+		await h.engine.dispatch(runId, 0);
+		const next = await h.progress(runId);
+		const invocationId = crypto.randomUUID();
+		assert.equal(await h.store.commit(runId, next, { type: "claim", invocationId, now: h.now() }), "applied");
+		assert.equal(
+			await h.store.commit(runId, await h.read(runId), { type: "intent", now: h.now() }),
+			"applied",
+		);
+		if (reason === "recover") {
+			h.tick(90000);
+			await h.store.sweep(h.now());
+		} else await h.invoke("cancel", { runId, revision: (await h.read(runId)).revision });
+		const row = await h.invoke("detail", { runId });
+		assert.equal(row.state, "outcome_unknown");
+		assert.equal(row.attempts, 2);
+		assert.deepEqual(row.usage, { partial: true, inputTokens: 17, outputTokens: 21 });
+		assert.equal(row.prepared, undefined);
+		assert.equal(row.steps.length, 2);
+		const unknown = row.steps.at(-1);
+		assert.equal(unknown.invocationId, invocationId);
+		assert.equal(unknown.attempts, 1);
+		assert.equal(unknown.delivery, "unknown");
+		assert.equal(unknown.status, "failed");
+		assert.equal(unknown.reserved, 384);
+		assert.equal(unknown.error.code, "OUTCOME_UNKNOWN");
+		assert.equal(row.reservedTokens, 1024);
+		await h.engine.dispatch(runId, 1);
+		assert.equal(h.calls.length, 1);
+	});
+
+async function fullHost(t) {
+	const { createPlugin } = await import("emdash-studio");
+	const { createCloudflareRunner } = await import("emdash-studio/cloudflare/workflows");
+	const h = await recordingHost(t, { noPolicy: true });
+	t.mock.method(Date, "now", h.now);
+	const settings = h.site.settings;
+	const env = {
+		STUDIO_RUNS: h.d1,
+		STUDIO_WORKFLOWS: {
+			create: async () => {},
+			get: async () => {
+				throw Error("absent");
+			},
+		},
+	};
+	const sdk = {
+		...h.services,
+		workflows: { ...h.services.workflows, durable: () => createCloudflareRunner({ host: h.env, env }) },
+	};
+	const plugin = createPlugin({ model }, { sdk });
+	const call = (path, input) => {
+		const route = plugin.routes[path];
+		return route.handler({
+			user: h.owner,
+			settings,
+			request: new Request(host.origin),
+			input: route.input ? route.input.parse(input) : input,
+		});
+	};
+	const act = async (op, params = {}) =>
+		call("connections/" + op, { revision: (await call("connections")).revision, ...params });
+	const setMaster = (enabled) =>
+		settings.entries.set(
+			"workers-ai",
+			JSON.stringify({
+				revision: crypto.randomUUID(),
+				value: { enabled, model: null, overrides: {}, parameters: {} },
+			}),
+		);
+	return { h, call, act, setMaster, sdk, env };
+}
+test("the full installation never treats an old platform approval as inherited authority", async (t) => {
+	const { h, call, setMaster } = await fullHost(t);
+	setMaster(false);
+	assert.equal((await call("connections")).enabled, false);
+	assert.equal((await call("workflows/connection")).target, null);
+	h.env.fullPluginModel = model;
+	assert.equal((await call("workflows/connection")).target, null);
+	assert.equal(h.calls.length, 0);
+});
+test("the full installation shares a current approval across HTTP and background and rechecks its master switch", async (t) => {
+	const { runStudioWorkflow } = await import("emdash-studio/cloudflare/workflows");
+	const { h, call, act, setMaster, sdk, env } = await fullHost(t);
+	h.env.fullPluginModel = model;
+	await act("enable");
+	await act("select", { model });
+	const { reviewedAt, reviewKey } = await act("review");
+	await act("test", { confirmed: true, reviewedAt, reviewKey });
+	await act("activate");
+	assert.equal((await call("workflows/connection")).target?.model, model);
+	const { key } = await h.engine.preflight(h.owner.id);
+	await h.store.configure((await h.store.control()).revision, { policyKey: key });
+	const body = {
+		workflowProtocol: 1,
+		name,
+		version: "1.0.0",
+		mode: "unattended",
+		input: sample,
+		budget,
+		requestId: crypto.randomUUID(),
+	};
+	const receipt = await call("workflows/review-start", JSON.stringify(body));
+	const { runId } = await call(
+		"workflows/start",
+		JSON.stringify({ ...body, admissionId: receipt.admissionId, confirmed: true }),
+	);
+	// Recompile a separate Worker instance without the request's top-level plugin.
+	h.gate.quota = () => {
+		if (h.calls.length) setMaster(false);
+		return { allow: true };
+	};
+	await runStudioWorkflow({
+		event: { instanceId: runId, payload: { runId } },
+		step: { do: async (n, o, f) => f() },
+		env,
+		host: { ...h.env },
+		catalog: { ...sdk },
+	});
+	assert.equal(h.calls.length, 1);
+	assert.equal((await h.read(runId)).state, "failed");
+	assert.equal((await call("workflows/connection")).target, null);
+});
+
+test("retirement writes the exact grant block and known usage before external revocation", async (t) => {
+	const h = await recordingHost(t);
+	const { runId } = await h.start();
+	const before = await h.progress(runId);
+	const key = before.payload.draft.pin.grantKey;
+	h.gate.response = () =>
+		Response.json(
+			{ errors: [{ code: 5028 }], usage: { prompt_tokens: 7, completion_tokens: 0 } },
+			{ status: 410 },
+		);
+	const revoking = Promise.withResolvers(),
+		release = Promise.withResolvers();
+	h.site.settings.compareAndSet = async () => {
+		revoking.resolve();
+		await release.promise;
+		throw Error("settings unavailable");
+	};
+	const dispatch = h.engine.dispatch(runId, 0);
+	try {
+		await Promise.race([revoking.promise, dispatch]);
+		const after = await h.read(runId);
+		assert.equal(after.code, "MODEL_RETIRED");
+		assert.equal(after.state, "failed");
+		assert.deepEqual(after.usage, { inputTokens: 7, outputTokens: 0 });
+		assert.equal(await h.store.blocked(key), true);
+		assert.equal((await h.store.pending())[0].grantKey, key);
+	} finally {
+		release.resolve();
+		await dispatch;
+	}
+	assert.equal(h.calls.length, 1);
+	await assert.rejects(h.start(), { code: "MODEL_RETIRED" });
+});
+test("retirement writes survive an unavailable standalone grant write and an uncertain settlement acknowledgement", async (t) => {
+	const h = await recordingHost(t);
+	const { runId } = await h.start();
+	const before = await h.progress(runId);
+	const key = before.payload.draft.pin.grantKey;
+	h.gate.response = () =>
+		Response.json(
+			{ errors: [{ code: 5028 }], usage: { prompt_tokens: 17, completion_tokens: 2 } },
+			{ status: 410 },
+		);
+	h.store.blockGrant = async () => {
+		throw Error("lost separate write");
+	};
+	h.d1.lose = (q) => q.includes("usage=?");
+	h.site.settings.compareAndSet = async () => {
+		throw Error("revocation offline");
+	};
+	await h.engine.dispatch(runId, 0);
+	const after = await h.read(runId);
+	assert.equal(after.code, "MODEL_RETIRED");
+	assert.deepEqual(after.usage, { inputTokens: 17, outputTokens: 2 });
+	assert.equal(await h.store.blocked(key), true);
+	assert.equal((await h.store.pending())[0].grantKey, key);
+	assert.equal(h.calls.length, 1);
+	await h.invoke("delete", { runId, revision: after.revision });
+	assert.equal(await h.store.blocked(key), true);
+});

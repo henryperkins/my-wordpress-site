@@ -4,7 +4,12 @@ import { createRunStore } from "./workflow-store.mjs";
 import { compileWorkflows } from "./workflows.mjs";
 import { compileExtensions } from "./sdk-runtime.mjs";
 import { createWorkflowEngine, progress } from "./workflow-engine.mjs";
-import { connectionAction, connectionActions, inspectWorkflows } from "./workflow-connections.mjs";
+import {
+	canRecover,
+	connectionAction,
+	connectionActions,
+	inspectWorkflows,
+} from "./workflow-connections.mjs";
 import { fail } from "./workflow-values.mjs";
 import { terminal } from "./workflow-transitions.mjs";
 
@@ -62,14 +67,29 @@ export function createWorkflowBinding(binding) {
 	};
 }
 
-function runtime(env, host, catalog, plans, now = Date.now) {
+function runtime(env, host, catalog, plans, installation, now = Date.now) {
 	const store = createRunStore(env.STUDIO_RUNS, host);
-	const runner = createWorkflowBinding(env.STUDIO_WORKFLOWS);
+	let binding;
+	try {
+		binding = env.STUDIO_WORKFLOWS;
+	} catch {
+		// Recovery still has its store. All execution requires a healthy runner.
+	}
+	const runner = createWorkflowBinding(binding);
 	const options = {
 		host,
+		installation,
 		store,
 		runner,
 		now,
+		requireReady() {
+			if (
+				inspectWorkflows({ env, host, catalog }).status !== "detected" ||
+				!binding ||
+				env.STUDIO_WORKFLOWS !== binding
+			)
+				fail("DURABLE_UNAVAILABLE", 503);
+		},
 		services: catalog,
 		plans: plans ?? compileWorkflows(catalog, compileExtensions(catalog.extensions)),
 	};
@@ -79,15 +99,24 @@ function runtime(env, host, catalog, plans, now = Date.now) {
 export function createCloudflareRunner({ env, host }) {
 	return {
 		inspectWorkflows: (catalog) => inspectWorkflows({ env, host, catalog }),
-		async handle(action, ctx, body, plans, catalog) {
+		async handle(action, ctx, body, plans, catalog, installation) {
 			const inspection = inspectWorkflows({ env, host, catalog });
-			if (inspection.status !== "detected") {
+			const degraded = inspection.status !== "detected";
+			if (
+				degraded &&
+				(!canRecover({ env, host }) ||
+					!["connection", "disable", "disconnect", "list", "status", "detail", "cancel", "delete"].includes(
+						action,
+					))
+			) {
 				if (action === "connection") return { ...inspection, ready: false };
 				fail("DURABLE_UNAVAILABLE", 503);
 			}
-			const config = runtime(env, host, catalog, plans);
+			const config = runtime(env, host, catalog, plans, installation);
 			if (connectionActions.has(action))
 				return connectionAction(action, ctx, body, { ...config, inspection });
+			if (degraded && action === "detail")
+				return { ...(await config.engine.handle("status", ctx, body)), redacted: true };
 			return config.engine.handle(action, ctx, body);
 		},
 	};
@@ -148,7 +177,10 @@ export async function runStudioWorkflow({ event, step, env, host, catalog }) {
 		if (c.probeId === runId) return { state: "probe" };
 		return observe();
 	});
-	if (status.state === "probe") return runProbe(step, store, runId);
+	if (status.state === "probe") {
+		if (inspectWorkflows({ env, host, catalog }).status !== "detected") return { state: "inert" };
+		return runProbe(step, store, runId);
+	}
 	let rounds = 0;
 	const waits = new Map();
 	while (rounds++ < 132) {
@@ -206,7 +238,7 @@ export async function maintainStudioRuns({
 	now = Date.now,
 }) {
 	if (!host.maintenance || new Date(scheduledTime).getUTCMinutes() % 15) return { status: "skipped" };
-	const { store, runner, engine } = runtime(env, host, catalog);
+	const { store, runner, engine } = runtime(env, host, catalog, undefined, undefined, now);
 	const c = await store.control();
 	if (!c) return { status: "inert" };
 	const quarter = Math.floor(scheduledTime / 900000);
@@ -219,9 +251,10 @@ export async function maintainStudioRuns({
 	};
 	try {
 		const result = await store.sweep(time, stop);
-		for (const ref of await store.stalled(time)) {
+		const page = await store.stalled(time);
+		for (const ref of page.items) {
 			const row = await store.read(ref.runId, time);
-			if (!row) continue;
+			if (!row || row.updated !== ref.updated || row.state !== ref.state) continue;
 			if (
 				row.generation !== c.generation ||
 				(row.policyGeneration && row.policyGeneration !== c.policyGeneration)
@@ -236,17 +269,21 @@ export async function maintainStudioRuns({
 			for (const { grantKey } of await store.pending()) {
 				if (await host.reconcileGrant(grantKey)) await store.resolved(grantKey);
 			}
+		if (!(await store.finishScan(page, time + 120000))) fail("SWEEP_CONFLICT", 409);
 		const latest = await store.control();
+		// Report a pending inspection page separately from overdue expiry or
+		// claim cleanup. A large population of healthy waits is not a lost tick.
+		const backlog = result.backlog || page.more;
 		const complete =
 			latest?.lease === time + 120000 &&
 			(await store.configure(latest.revision, {
 				lease: null,
 				quarter,
-				backlog: Number(result.backlog),
+				backlog: Number(backlog),
 				...(result.backlog ? {} : { heartbeat: now() }),
 			}));
 		if (!complete) fail("SWEEP_CONFLICT", 409);
-		return { status: "complete", ...result };
+		return { status: "complete", ...result, backlog };
 	} catch {
 		const row = await store.control();
 		if (row?.lease === time + 120000) await store.configure(row.revision, { lease: null });

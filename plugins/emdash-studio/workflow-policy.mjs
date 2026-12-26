@@ -72,7 +72,7 @@ export function modelRequest(state, ability, input, host) {
 	};
 }
 
-export function createPolicy({ plans, store, services, host, now }) {
+export function createPolicy({ plans, store, services, host, now, requireReady = () => {}, installation }) {
 	const ids = new WeakMap();
 	const identity = (plan) => {
 		if (!ids.has(plan)) ids.set(plan, fingerprint(plan.identity));
@@ -84,7 +84,14 @@ export function createPolicy({ plans, store, services, host, now }) {
 		const actor = requireActor(ctx.user, "plugins:manage");
 		for (const step of plan?.steps ?? []) requireActor(ctx.user, step.ability.permission);
 		if (!live) return { actor, modelState: null };
-		const state = await connectionManager(services).resolve(ctx, "active", undefined, passive);
+		// HTTP knows the installation directly. A cold Worker has only the
+		// host's explicit default and must use the same R1 settings lookup.
+		const inherited = host.fullPluginModel;
+		if (inherited !== undefined && (typeof inherited !== "string" || !inherited.trim())) deny();
+		if (installation?.kind === "full" && (!inherited || inherited !== installation.model)) deny();
+		if (installation?.kind === "platform" && inherited !== undefined) deny();
+		const legacy = inherited ? { model: inherited } : undefined;
+		const state = await connectionManager(services, legacy).resolve(ctx, "active", undefined, passive);
 		const { service, choice, source, model } = state;
 		const grantKey = await fingerprint({ source, grant: choice.grant, selection: choice.key });
 		if (expired(model) || (await store.blocked(grantKey))) fail("MODEL_RETIRED", 410);
@@ -92,7 +99,16 @@ export function createPolicy({ plans, store, services, host, now }) {
 		const binding = directTarget(provider);
 		return {
 			actor,
-			modelState: { service, source, grantKey, model, revoke: state.revoke, provider, binding },
+			modelState: {
+				service,
+				source,
+				grantKey,
+				model,
+				revoke: state.revoke,
+				provider,
+				binding,
+				method: binding?.run,
+			},
 		};
 	}
 
@@ -152,20 +168,22 @@ export function createPolicy({ plans, store, services, host, now }) {
 		const { modelState } = await resolve(owner, null, true, passive);
 		return inspectPolicy(modelState);
 	}
-	async function materialize(owner, plan, body) {
+	async function materialize(owner, plan, body, passive = false) {
+		requireReady();
 		if (!plan || body.version !== plan.version) fail("PLAN_CHANGED", 409);
 		const mode = body.mode;
 		checkMode(plan, mode, true);
 		const input = validateValue(plan.input, body.input);
 		const control = await store.control();
 		if (!control?.generation || !healthy(control, now())) fail("DURABLE_UNAVAILABLE", 503);
-		const { actor, modelState } = await resolve(owner, plan, isLive(mode));
+		const { actor, modelState } = await resolve(owner, plan, isLive(mode), passive);
 		const pin = {
 			generation: control.generation,
 			policyGeneration: null,
 			plan: await identity(plan),
 			deployment: host.deployment,
 			grantKey: modelState?.grantKey ?? null,
+			fullPluginModel: isLive(mode) ? (host.fullPluginModel ?? null) : null,
 			policyKey: null,
 		};
 		let limits = {},
@@ -193,7 +211,7 @@ export function createPolicy({ plans, store, services, host, now }) {
 		};
 		return { draft, actor, modelState, plan };
 	}
-	async function current(row) {
+	async function current(row, passive = false) {
 		const { draft } = row.payload;
 		const plan = plans.get(row.name);
 		if (
@@ -206,7 +224,7 @@ export function createPolicy({ plans, store, services, host, now }) {
 			row.stepId !== (plan.steps[row.cursor]?.id ?? null)
 		)
 			fail("PLAN_CHANGED", 409);
-		const actual = await materialize(row.owner, plan, draft);
+		const actual = await materialize(row.owner, plan, draft, passive);
 		if (
 			canonical(actual.draft) !== canonical(draft) ||
 			row.generation !== draft.pin.generation ||
@@ -215,5 +233,5 @@ export function createPolicy({ plans, store, services, host, now }) {
 			deny();
 		return actual;
 	}
-	return { preflight, resolve, materialize, current, identity };
+	return { preflight, resolve, materialize, current, identity, requireReady };
 }

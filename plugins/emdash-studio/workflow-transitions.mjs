@@ -60,7 +60,23 @@ export function transition(row, change) {
 	if (terminal(state)) return type === "remove" ? { payload: null, deleted: 1 } : null;
 	if (type === "cancel" || type === "recover") {
 		if (type === "recover" && (state !== "dispatching" || row.claimedAt > now - claimTTL)) return null;
-		if (row.intent) return { state: "outcome_unknown", code: "OUTCOME_UNKNOWN", attempts: row.attempts + 1 };
+		if (state === "dispatching" && row.intent) {
+			// Intent survived but no response was committed. Preserve the attempt
+			// in the same journal as an uncertain provider reply, including usage gaps.
+			const { input, limit, at = row.claimedAt } = payload.prepared;
+			return settlement(row, {
+				id: row.stepId,
+				input,
+				invocationId: row.invocationId,
+				delivery: "unknown",
+				status: "failed",
+				error: { code: "OUTCOME_UNKNOWN" },
+				attempts: 1,
+				elapsed: Math.max(0, now - row.claimedAt),
+				waited: Math.max(0, row.claimedAt - at),
+				...(limit ? { reserved: limit } : {}),
+			});
+		}
 		return type === "cancel"
 			? { state: "canceled", code: "CANCELED" }
 			: { state: "failed", code: "CLAIM_STRANDED" };
@@ -115,7 +131,11 @@ export function transition(row, change) {
 		}
 	}
 	if (type !== "settle" || state !== "dispatching" || row.claimedAt <= now - claimTTL) return null;
-	const { entry } = change;
+	return settlement(row, change.entry, change.nextStepId);
+}
+
+function settlement(row, entry, nextStepId) {
+	const { payload, mode } = row;
 	const sent = entry.delivery !== "not_sent";
 	if (entry.id !== row.stepId || entry.invocationId !== row.invocationId || (!row.intent && sent))
 		return null;
@@ -130,7 +150,7 @@ export function transition(row, change) {
 		attempts: row.attempts + Number(sent),
 		usage: canonical(aggregateUsage(steps)),
 		cursor: row.cursor + Number(success),
-		stepId: success ? (change.nextStepId ?? null) : row.stepId,
+		stepId: success ? (nextStepId ?? null) : row.stepId,
 		wake: success && mode === "reviewed" ? entry.id : null,
 		claimedAt: null,
 		invocationId: null,

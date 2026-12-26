@@ -151,7 +151,11 @@ export function compileWorkflows(
 		});
 		const identity = freeze({
 			manifest,
-			dependencies: steps.map((s) => ({ fixture: s.fixture, instructions: s.ability.instructions ?? null })),
+			dependencies: steps.map((s) => ({
+				fixture: s.fixture,
+				instructions: s.ability.instructions ?? null,
+				guarded: typeof s.ability.canExecute === "function",
+			})),
 		});
 		plans.set(
 			name,

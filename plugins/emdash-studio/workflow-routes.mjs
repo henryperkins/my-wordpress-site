@@ -72,7 +72,7 @@ function decode(schema, input) {
 	return result.data;
 }
 
-export function workflowRoutes(services, privateHandler, abilities) {
+export function workflowRoutes(services, privateHandler, abilities, installation) {
 	const plans = compileWorkflows(services, abilities);
 	const allowed = (plan, user) => plan.steps.every(({ ability }) => hasPermission(user, ability.permission));
 	const routes = {};
@@ -121,7 +121,7 @@ export function workflowRoutes(services, privateHandler, abilities) {
 				try {
 					const adapter = services.workflows.durable(ctx);
 					if (!adapter || typeof adapter.handle !== "function") fail("DURABLE_UNAVAILABLE", 503);
-					const data = await adapter.handle(action, ctx, body, plans, services);
+					const data = await adapter.handle(action, ctx, body, plans, services, installation);
 					if (action === "list")
 						return {
 							...data,

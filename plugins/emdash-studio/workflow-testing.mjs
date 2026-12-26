@@ -91,6 +91,43 @@ export async function runStoreConformance(store, pin, now = Date.now()) {
 	expect(page.items.length === 1 && !Object.hasOwn(page.items[0], "payload"), "summary");
 	await apply({ type: "remove" });
 	expect((await load()) === null && (await store.admit(admission)).run.runId === id, "tombstone");
+	for (const withIntent of [false, true]) {
+		const req = { ...request, requestId: crypto.randomUUID(), draft: { ...draft, first: "draft" } };
+		const approval = await store.stage(req);
+		const { run } = await store.admit({ ...req, admissionId: approval.admissionId });
+		const get = () => store.read(run.runId, now, owner);
+		const change = async (data, at = now) => store.commit(run.runId, await get(), { ...data, now: at });
+		const id = crypto.randomUUID();
+		expect((await change({ type: "begin" })) === "applied", "open claim");
+		expect(
+			(await change({
+				type: "prepare",
+				prepared: { id: "draft", input: entry.input, limit: 128, at: now },
+			})) === "applied",
+			"prepare claim",
+		);
+		expect((await change({ type: "claim", invocationId: id })) === "applied", "claim");
+		if (withIntent) expect((await change({ type: "intent" })) === "applied", "record intent");
+		const attempted = withIntent
+			? { type: "settle", entry: { ...entry, invocationId: id } }
+			: { type: "intent" };
+		expect((await change(attempted, now + 90000)) === "conflict", "claim deadline");
+		expect((await change({ type: "recover" }, now + 89999)) === "conflict", "premature recovery");
+		expect((await store.sweep(now + 90000)).recovered === 1, "stale claim sweep");
+		const settled = await store.read(run.runId, now + 90000, owner);
+		expect(
+			settled.state === (withIntent ? "outcome_unknown" : "failed") &&
+				settled.reservedTokens === 128 &&
+				settled.attempts === Number(withIntent),
+			"stranded claim",
+		);
+		if (withIntent)
+			expect(
+				settled.payload.steps.at(-1)?.invocationId === id && !settled.payload.prepared,
+				"unknown invocation",
+			);
+		expect((await store.sweep(now + 90000)).recovered === 0, "single recovery");
+	}
 	expect((await store.sweep(now + 86400000)).removed >= 1, "sweep");
 	return true;
 }

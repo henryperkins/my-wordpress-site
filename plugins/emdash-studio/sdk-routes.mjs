@@ -192,7 +192,11 @@ function playgroundRoutes(ability, manager, services) {
 export function installSDK(registry, services, legacy) {
 	const manager = connectionManager(services, legacy);
 	const abilities = compileExtensions(services.extensions);
-	const extra = { ...manager.routes(privateHandler), ...workflowRoutes(services, privateHandler, abilities) };
+	const installation = legacy ? { kind: "full", model: legacy.model } : { kind: "platform" };
+	const extra = {
+		...manager.routes(privateHandler),
+		...workflowRoutes(services, privateHandler, abilities, installation),
+	};
 	extra.playground = {
 		methods: ["GET"],
 		permission: "plugins:read",

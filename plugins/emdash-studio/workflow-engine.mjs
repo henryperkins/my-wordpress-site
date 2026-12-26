@@ -14,8 +14,17 @@ export const progress = (row) =>
 		? { state: row.state, cursor: row.cursor, stepId: row.stepId, expires: row.expires }
 		: { state: "inert" };
 
-export function createWorkflowEngine({ plans, services, host, store, runner, now = Date.now }) {
-	const policy = createPolicy({ plans, services, host, store, now });
+export function createWorkflowEngine({
+	plans,
+	services,
+	host,
+	store,
+	runner,
+	now = Date.now,
+	requireReady,
+	installation,
+}) {
+	const policy = createPolicy({ plans, services, host, store, now, requireReady, installation });
 	async function emit(row, entry) {
 		if (!services.onWorkflowEvent) return;
 		const { name, version, runId, mode, state, reservedCalls, reservedTokens } = row;
@@ -163,7 +172,7 @@ export function createWorkflowEngine({ plans, services, host, store, runner, now
 	}
 	async function admit(action, owner, body) {
 		const plan = plans.get(body.name);
-		const { draft, modelState } = await policy.materialize(owner, plan, body);
+		const { draft, modelState } = await policy.materialize(owner, plan, body, action === "review-start");
 		const request = { owner, draft, requestId: body.requestId, now: now() };
 		if (action === "review-start") {
 			const calls = plan.steps
@@ -196,6 +205,7 @@ export function createWorkflowEngine({ plans, services, host, store, runner, now
 			};
 		}
 		if (body.confirmed !== true) changed();
+		policy.requireReady();
 		const { run, admitted } = await store.admit({ ...request, admissionId: body.admissionId });
 		if (admitted) await ensure(await store.read(run.runId, now(), owner));
 		return (await store.summary(owner, run.runId, now())) ?? run;

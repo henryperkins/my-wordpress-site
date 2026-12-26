@@ -178,6 +178,15 @@ export function WorkflowConnection({ onOpen }) {
 									))}
 								</dl>
 							)}
+							{Number.isSafeInteger(info.revision) && (info.enabled || info.testedAt) && (
+								<>
+									<p>You can still stop new work or clear this deployment’s connection test.</p>
+									<div className="sp-row">
+										{info.enabled && ask("Disable durable runs", "disable")}
+										{ask("Disconnect workflows", "disconnect")}
+									</div>
+								</>
+							)}
 						</>
 					)}
 					<WorkflowSetup />

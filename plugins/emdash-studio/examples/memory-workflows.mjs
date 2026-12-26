@@ -56,6 +56,7 @@ export function createMemoryStore() {
 			maxCalls: draft.budget?.maxCalls ?? 0,
 			maxTokens: draft.budget?.maxRequestedOutputTokens ?? 0,
 			attempts: 0,
+			usage: {},
 			intent: 0,
 			invocationId: null,
 			payload: { draft: structuredClone(draft), steps: [] },
@@ -95,8 +96,28 @@ export function createMemoryStore() {
 		if (!active) {
 			if (c.type !== "remove") return "conflict";
 			r.payload = null;
-		} else if (c.type === "cancel") r.state = r.intent ? "outcome_unknown" : "canceled";
-		else if (c.type === "begin" && r.state === "starting") r.state = "running";
+		} else if (c.type === "cancel" || c.type === "recover") {
+			if (c.type === "recover" && (r.state !== "dispatching" || c.now - r.claimedAt < 90000))
+				return "conflict";
+			if (r.intent) {
+				const { input, limit, at = r.claimedAt } = r.payload.prepared;
+				append(r, {
+					id: r.stepId,
+					invocationId: r.invocationId,
+					input,
+					attempts: 1,
+					status: "failed",
+					delivery: "unknown",
+					error: { code: "OUTCOME_UNKNOWN" },
+					elapsed: c.now - r.claimedAt,
+					waited: r.claimedAt - at,
+					...(limit ? { reserved: limit } : {}),
+				});
+			} else {
+				r.state = c.type === "cancel" ? "canceled" : "failed";
+				r.code = c.type === "cancel" ? "CANCELED" : "CLAIM_STRANDED";
+			}
+		} else if (c.type === "begin" && r.state === "starting") r.state = "running";
 		else if (c.type === "advance" && r.state === "running" && r.stepId === c.entry.id) {
 			r.payload.steps.push(structuredClone(c.entry));
 			r.cursor++;
@@ -115,46 +136,66 @@ export function createMemoryStore() {
 			r.invocationId = c.invocationId;
 			r.claimedAt = c.now;
 			r.state = "dispatching";
-		} else if (c.type === "intent" && r.state === "dispatching" && !r.intent) r.intent = 1;
+		} else if (c.type === "intent" && r.state === "dispatching" && !r.intent && c.now - r.claimedAt < 90000)
+			r.intent = 1;
 		else if (
 			c.type === "settle" &&
 			r.state === "dispatching" &&
+			c.now - r.claimedAt < 90000 &&
+			c.entry.id === r.stepId &&
 			c.entry.invocationId === r.invocationId &&
 			(r.intent || c.entry.delivery === "not_sent")
 		) {
-			const passed = c.entry.status === "passed";
-			if (c.entry.delivery !== "not_sent") r.attempts++;
-			if (passed) {
-				r.cursor++;
-				r.stepId = c.nextStepId ?? null;
-			}
-			r.state = passed ? "running" : c.entry.delivery === "unknown" ? "outcome_unknown" : "failed";
-			r.payload.steps.push(structuredClone(c.entry));
-			delete r.payload.prepared;
-			r.invocationId = null;
-			r.intent = 0;
+			append(r, c.entry, c.nextStepId);
 		} else if (c.type === "succeed" && r.state === "running" && !r.stepId) {
 			r.payload.result = structuredClone(c.result);
 			r.state = "succeeded";
 		} else if (c.type === "fail" && r.state !== "dispatching") {
 			r.state = "failed";
 			r.code = c.code;
-		} else if (c.type === "recover" && r.state === "dispatching" && r.claimedAt <= c.now - 90000)
-			r.state = r.intent ? "outcome_unknown" : "failed";
-		else return "conflict";
+		} else return "conflict";
 		r.revision++;
 		r.updated = c.now;
 		return "applied";
 	}
+	function append(r, entry, nextStepId) {
+		const passed = entry.status === "passed" && entry.delivery === "responded";
+		if (entry.delivery !== "not_sent") r.attempts++;
+		if (passed) {
+			r.cursor++;
+			r.stepId = nextStepId ?? null;
+		} else r.code = entry.delivery === "unknown" ? "OUTCOME_UNKNOWN" : entry.error?.code;
+		r.state = passed ? "running" : entry.delivery === "unknown" ? "outcome_unknown" : "failed";
+		r.payload.steps.push(structuredClone(entry));
+		for (const key of ["inputTokens", "outputTokens"]) {
+			const values = r.payload.steps
+				.filter((s) => s.delivery === "responded" || s.delivery === "unknown")
+				.map((s) => s.usage?.[key])
+				.filter((n) => Number.isSafeInteger(n) && n >= 0);
+			if (!values.length) continue;
+			const sum = values.reduce((a, b) => a + b, 0);
+			if (Number.isSafeInteger(sum)) r.usage[key] = sum;
+			else delete r.usage[key];
+			if (values.length < r.attempts) r.usage.partial = true;
+		}
+		delete r.payload.prepared;
+		r.claimedAt = null;
+		r.invocationId = null;
+		r.intent = 0;
+	}
 	async function sweep(now) {
-		let removed = 0;
+		let removed = 0,
+			recovered = 0;
 		for (const [key, row] of receipts)
 			if (row.expires <= now) {
 				receipts.delete(key);
 				runs.delete(row.id);
 				removed++;
 			}
-		return { removed, recovered: 0, backlog: false };
+		for (const [id, r] of runs)
+			if (r.state === "dispatching" && (await commit(id, r, { type: "recover", now })) === "applied")
+				recovered++;
+		return { removed, recovered, backlog: false };
 	}
 	return { stage, admit, read, commit, list, sweep };
 }

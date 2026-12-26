@@ -50,7 +50,11 @@ try {
 	const [tables, trigger] = gate.split("CREATE TRIGGER");
 	await db.batch(
 		[
-			...(migration + tables)
+			...migration
+				.split(/;(?=\s*(?:CREATE|--|$))/)
+				.map((s) => s.trim())
+				.filter(Boolean),
+			...tables
 				.split(";")
 				.map((s) => s.trim())
 				.filter(Boolean),

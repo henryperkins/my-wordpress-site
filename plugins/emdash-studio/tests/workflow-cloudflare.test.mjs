@@ -162,7 +162,7 @@ async function local(t) {
 	const db = env.STUDIO_RUNS;
 	await db.batch(
 		ddl
-			.split(";")
+			.split(/;(?=\s*(?:CREATE|--|$))/)
 			.map((s) => s.trim())
 			.filter(Boolean)
 			.map((q) => db.prepare(q)),
@@ -288,4 +288,145 @@ test("missing asynchronous inspector support yields a non-fatal unknown status",
 	});
 	assert.equal(report.status, "unknown");
 	assert.doesNotMatch(JSON.stringify(report), /SECRET/);
+});
+
+async function awaitingModel(t) {
+	const api = await load();
+	const { recordingHost } = await import("./workflow-host.mjs");
+	const h = await recordingHost(t);
+	t.mock.method(Date, "now", h.now);
+	const env = {
+		STUDIO_RUNS: h.d1,
+		STUDIO_WORKFLOWS: {
+			get() {
+				throw Error("no instance");
+			},
+			create() {
+				throw Error("no create");
+			},
+		},
+	};
+	const { runId } = await h.start();
+	const row = await h.progress(runId);
+	assert.equal(row.state, "ready_to_send");
+	const adapter = api.createCloudflareRunner({ env, host: h.env });
+	const ctx = { user: h.owner, request: new Request(host.origin) };
+	const call = (action, params = {}, user = ctx) =>
+		adapter.handle(
+			action,
+			user,
+			{ workflowProtocol: 1, name: row.name, version: row.version, runId, ...params },
+			h.plans,
+			h.services,
+		);
+	const resume = () =>
+		api.runStudioWorkflow({
+			env,
+			host: h.env,
+			catalog: h.services,
+			event: { instanceId: runId, payload: { runId } },
+			step: { do: async (name, options, work) => work() },
+		});
+	return { h, env, row, call, resume, ctx };
+}
+for (const cause of ["inspector", "maintenance", "binding", "during quota"])
+	test("live dispatch rechecks current Workflow infrastructure – " + cause, async (t) => {
+		const { h, env, row, resume } = await awaitingModel(t);
+		if (cause === "inspector") h.env.inspectWorkflows = () => ({ status: "unknown" });
+		if (cause === "maintenance") h.env.maintenance = false;
+		if (cause === "binding") delete env.STUDIO_WORKFLOWS;
+		if (cause === "during quota")
+			h.gate.quota = () => {
+				h.env.inspectWorkflows = () => ({ status: "incomplete" });
+				return { allow: true };
+			};
+		await resume();
+		const after = await h.read(row.runId);
+		assert.equal(h.calls.length, 0);
+		assert.equal(after.state, "failed");
+		assert.equal(after.code, "DURABLE_UNAVAILABLE");
+		assert.equal(after.attempts, 0);
+		assert.equal(after.reservedCalls, Number(cause === "during quota"));
+	});
+test("degraded execution preserves trusted owner summaries, cancellation, deletion and revocation", async (t) => {
+	const { h, env, row, call, ctx } = await awaitingModel(t);
+	delete env.STUDIO_WORKFLOWS;
+	h.services.workflows.definitions = [];
+	h.plans.clear();
+	h.env.inspectWorkflows = () => ({ status: "incomplete" });
+	const conn = await call("connection");
+	assert.equal(conn.ready, false);
+	assert.equal(conn.enabled, true);
+	assert.equal(conn.revision, (await h.store.control()).revision);
+	await assert.rejects(call("test", { scope: "durable", confirmed: true, revision: conn.revision }), {
+		code: "DURABLE_UNAVAILABLE",
+	});
+	await assert.rejects(call("sync"), { code: "DURABLE_UNAVAILABLE" });
+	await assert.rejects(
+		call("cancel", { revision: row.revision }, { ...ctx, request: new Request("https://other.invalid") }),
+		{ code: "ORIGIN_DENIED" },
+	);
+	assert.equal((await call("list")).items[0].runId, row.runId);
+	assert.equal((await call("detail")).redacted, true);
+	const disabled = await call("disable", { scope: "unattended", confirmed: true, revision: conn.revision });
+	assert.equal((await h.store.control()).policyGeneration, null);
+	const canceled = await call("cancel", { revision: row.revision });
+	assert.equal(canceled.state, "canceled");
+	assert.equal((await call("status")).state, "canceled");
+	h.owner.disabled = true;
+	await assert.rejects(call("delete", { revision: canceled.revision }), { code: "PERMISSION_DENIED" });
+	h.owner.disabled = false;
+	assert.ok((await call("delete", { revision: canceled.revision })).deleted);
+	const off = await call("disconnect", { scope: "durable", confirmed: true, revision: disabled.revision });
+	assert.equal(off.enabled, false);
+	assert.equal((await h.store.control()).generation, null);
+	assert.equal(h.calls.length, 0);
+});
+
+test("maintenance rotates past a full page of waiting reviews to recover a newer lost admission", async (t) => {
+	const { recordingHost } = await import("./workflow-host.mjs");
+	const { maintainStudioRuns } = await load();
+	const h = await recordingHost(t);
+	t.mock.method(Date, "now", h.now);
+	const observed = [],
+		recreated = [];
+	const env = {
+		STUDIO_RUNS: h.d1,
+		STUDIO_WORKFLOWS: {
+			get: async (id) => ({
+				status: async () => {
+					observed.push(id);
+					if (id === missing) throw Object.assign(Error("not found"), { status: 404 });
+					return { status: "waiting" };
+				},
+			}),
+			create: async ({ id }) => {
+				recreated.push(id);
+			},
+		},
+	};
+	for (let i = 0; i < 32; i++) {
+		const start = await h.start("reviewed");
+		assert.equal((await h.progress(start.runId)).state, "waiting_review");
+	}
+	h.tick(1);
+	const { runId: missing } = await h.start("reviewed");
+	const sweep = async (n) => {
+		h.tick(n);
+		return maintainStudioRuns({
+			env,
+			host: h.env,
+			catalog: h.services,
+			scheduledTime: Math.floor(h.now() / 900000) * 900000,
+			now: h.now,
+		});
+	};
+	const first = await sweep(900000);
+	assert.equal(observed.length, 32);
+	const next = await sweep(900000);
+	assert.deepEqual(recreated, [missing]);
+	assert.equal(first.backlog, true);
+	assert.equal(next.backlog, false);
+	assert.equal((await h.store.control()).backlog, 0);
+	assert.equal(h.calls.length, 0);
 });

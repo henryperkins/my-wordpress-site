@@ -9,6 +9,38 @@ const status = (id, found, valid = found) => ({
 	status: !found ? "missing" : valid ? "detected" : "incomplete",
 });
 
+function validHost(host) {
+	return (
+		[
+			host?.site,
+			host?.environment,
+			host?.origin,
+			host?.alias,
+			host?.deployment,
+			host?.runnerId,
+			host?.storageId,
+			host?.connectionRevision,
+		].every(present) &&
+		typeof host.storageNotice === "string" &&
+		!!host.storageNotice.trim() &&
+		new URL(host.origin).origin === host.origin
+	);
+}
+
+// A runner outage must not remove the owner's way to stop work. The store
+// still has to match this exact deployment, and every action resolves its actor.
+export function canRecover({ env, host }) {
+	try {
+		return (
+			validHost(host) &&
+			typeof host.resolveOwner === "function" &&
+			typeof env?.STUDIO_RUNS?.prepare === "function"
+		);
+	} catch {
+		return false;
+	}
+}
+
 export function inspectWorkflows({ env, host, catalog }) {
 	try {
 		if (host?.inspectWorkflows) {
@@ -36,23 +68,7 @@ export function inspectWorkflows({ env, host, catalog }) {
 			status("maintenance", host?.maintenance === true),
 			status("owner", typeof host?.resolveOwner === "function"),
 			status("definitions", catalog?.workflows?.definitions?.length > 0),
-			status(
-				"host",
-				host,
-				[
-					host?.site,
-					host?.environment,
-					host?.origin,
-					host?.alias,
-					host?.deployment,
-					host?.runnerId,
-					host?.storageId,
-					host?.connectionRevision,
-				].every(present) &&
-					typeof host.storageNotice === "string" &&
-					!!host.storageNotice.trim() &&
-					new URL(host.origin).origin === host.origin,
-			),
+			status("host", host, validHost(host)),
 		];
 		return { status: services.every((s) => s.status === "detected") ? "detected" : "incomplete", services };
 	} catch {
@@ -135,8 +151,8 @@ export async function connectionAction(action, ctx, body, options) {
 	const { host, store, runner, engine, now, inspection } = options;
 	const actor = trustedRequest(ctx, host);
 	const unavailable = { ...inspection, ready: false, adapterVersion };
-	if (inspection.status !== "detected") {
-		if (action === "connection") return unavailable;
+	const degraded = inspection.status !== "detected";
+	if (degraded && !["connection", "disable", "disconnect"].includes(action)) {
 		fail("DURABLE_UNAVAILABLE", 503);
 	}
 	let c;
@@ -182,6 +198,8 @@ export async function connectionAction(action, ctx, body, options) {
 		c = await store.control();
 		if (!c) conflict();
 	}
+	if (degraded)
+		return { ...unavailable, revision: c.revision, enabled: !!c.generation, testedAt: c.testedAt };
 	let target = null,
 		policy = null;
 	try {

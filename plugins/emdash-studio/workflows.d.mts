@@ -139,6 +139,7 @@ export interface DurableAdapter {
 		body: Record<string, unknown>,
 		plans: ReadonlyMap<string, WorkflowPlan>,
 		services: unknown,
+		installation?: { kind: "platform" } | { kind: "full"; model: string },
 	): Promise<Record<string, unknown>>;
 }
 export type WorkflowEventHandler = (

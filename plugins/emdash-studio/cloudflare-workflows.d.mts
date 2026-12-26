@@ -14,6 +14,8 @@ export interface WorkflowHost {
 	connectionRevision: string;
 	storageNotice: string;
 	maintenance: boolean;
+	/** For the full editing plugin only. Must match its configured default model. */
+	fullPluginModel?: string;
 	resolveOwner(id: string): Promise<{ user: Actor & { disabled?: boolean }; settings: unknown }>;
 	reconcileGrant?(grantKey: string): Promise<boolean>;
 	inspectWorkflows?(): { status: ConnectionStatus };

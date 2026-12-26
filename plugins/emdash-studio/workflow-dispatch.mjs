@@ -38,8 +38,8 @@ const seenUsage = (usage) =>
 	);
 
 export function createDispatcher({ host, store, services, policy, now, emit }) {
-	async function check(row, signal) {
-		const { plan, actor, modelState, draft } = await policy.current(row);
+	async function check(row, signal, passive = false) {
+		const { plan, actor, modelState, draft } = await policy.current(row, passive);
 		const { steps, prepared } = row.payload;
 		const step = plan.steps[row.cursor];
 		if (!prepared || !modelState || step?.ability.kind !== "model" || prepared.id !== step.id)
@@ -59,7 +59,7 @@ export function createDispatcher({ host, store, services, policy, now, emit }) {
 		return { modelState, actor, step, plan, input: mapped.input };
 	}
 
-	async function review(row, body) {
+	async function review(row, body, passive = true) {
 		if (
 			row.mode !== "reviewed" ||
 			row.state !== "waiting_review" ||
@@ -67,7 +67,7 @@ export function createDispatcher({ host, store, services, policy, now, emit }) {
 			body.revision !== row.revision
 		)
 			stale();
-		const { step, modelState, input } = await check(row);
+		const { step, modelState, input } = await check(row, undefined, passive);
 		const reviewedAt = body.reviewedAt ?? now();
 		const display = {
 			name: row.name,
@@ -107,7 +107,7 @@ export function createDispatcher({ host, store, services, policy, now, emit }) {
 			stale();
 		}
 		if (!ageOK(receipt, now())) stale();
-		const expected = await review(row, receipt);
+		const expected = await review(row, receipt, false);
 		if (canonical(sig(receipt)) !== canonical(sig(expected))) stale();
 		return true;
 	}
@@ -149,7 +149,7 @@ export function createDispatcher({ host, store, services, policy, now, emit }) {
 		if (won !== "applied") return;
 		const started = now();
 		const { step, actor, modelState, plan } = initial;
-		const { provider, model, service, binding } = modelState;
+		const { provider, model, service, binding, method } = modelState;
 		const invocation = Object.freeze({
 			invocationId,
 			runId,
@@ -173,7 +173,9 @@ export function createDispatcher({ host, store, services, policy, now, emit }) {
 			if (
 				fresh.modelState.provider !== provider ||
 				fresh.modelState.binding !== binding ||
+				fresh.modelState.method !== method ||
 				directTarget(provider) !== binding ||
+				binding?.run !== method ||
 				signal.aborted
 			)
 				fail("POLICY_CHANGED", 409);
@@ -218,11 +220,12 @@ export function createDispatcher({ host, store, services, policy, now, emit }) {
 					!ageOK(receipt, now())
 				)
 					return veto("POLICY_CHANGED");
-				if (provider !== services.provider || directTarget(provider) !== binding)
+				if (provider !== services.provider || directTarget(provider) !== binding || binding?.run !== method)
 					return veto("POLICY_CHANGED");
+				policy.requireReady();
 				attempted = true;
-				if (call) return sendOnce(call, signal, binding);
-				if (binding) return sendReviewed(approved, signal, binding);
+				if (call) return sendOnce(call, signal, binding, method);
+				if (binding) return sendReviewed(approved, signal, binding, method);
 				// Other R1 providers may be interactively reviewed. Without a raw
 				// transport response, a thrown failure cannot prove non-delivery.
 				try {
@@ -266,15 +269,6 @@ export function createDispatcher({ host, store, services, policy, now, emit }) {
 			entry.error = { code: outcome.delivery === "unknown" ? "OUTCOME_UNKNOWN" : outcome.error.code };
 			entry.status = "failed";
 		}
-		if (outcome.error?.code === "MODEL_RETIRED") {
-			await store.blockGrant(modelState.grantKey);
-			try {
-				await modelState.revoke();
-				await store.resolved(modelState.grantKey);
-			} catch {
-				/* Maintenance reconciles only this grant. */
-			}
-		}
 		try {
 			await store.commit(runId, holder, {
 				type: "settle",
@@ -286,6 +280,21 @@ export function createDispatcher({ host, store, services, policy, now, emit }) {
 			/* Resolve uncertain acknowledgement by invocation. Never send again. */
 		}
 		const saved = await store.read(runId, now());
+		if (outcome.error?.code === "MODEL_RETIRED") {
+			// D1 commits the revocation marker with a settled retirement. If a
+			// cancellation won the CAS, still block only this deployment's grant.
+			const key = modelState.grantKey;
+			try {
+				if (!(await store.control())) return;
+				if (!(await store.blocked(key))) await store.blockGrant(key);
+				if (await store.blocked(key)) {
+					await bounded(null, 3000, () => modelState.revoke());
+					await store.resolved(key);
+				}
+			} catch {
+				/* Maintenance reconciles the durable marker for this grant. */
+			}
+		}
 		if (saved?.payload.steps.some((s) => s.invocationId === invocationId)) await emit(saved, entry);
 	}
 	return { dispatch, review, confirmable, check };

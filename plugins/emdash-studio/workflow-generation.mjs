@@ -152,7 +152,7 @@ function responded(status, data) {
 	}
 }
 
-export async function sendOnce(call, signal, binding) {
+export async function sendOnce(call, signal, binding, method = binding?.run) {
 	const proof = prepared.get(call);
 	const veto = (code) => ({ delivery: "not_sent", error: { code } });
 	try {
@@ -163,12 +163,13 @@ export async function sendOnce(call, signal, binding) {
 	// Reuse of this object or a serialized copy can never grant a second invocation.
 	prepared.delete(call);
 	if (signal.aborted) return veto("ABORTED");
-	if (typeof binding?.run !== "function") return veto("PROVIDER_UNAVAILABLE");
-	return deliver(binding, proof.model, call.body, signal);
+	return deliver(binding, method, proof.model, call.body, signal);
 }
-async function deliver(binding, model, body, signal) {
+async function deliver(binding, method, model, body, signal) {
+	if (typeof method !== "function" || method !== binding?.run)
+		return { delivery: "not_sent", error: { code: "PROVIDER_UNAVAILABLE" } };
 	try {
-		const raw = await binding.run(model, body, { returnRawResponse: true, signal });
+		const raw = await Reflect.apply(method, binding, [model, body, { returnRawResponse: true, signal }]);
 		if (raw instanceof Response) return responded(raw.status, await readResult(raw));
 		return responded(200, raw);
 	} catch (e) {
@@ -184,7 +185,7 @@ async function deliver(binding, model, body, signal) {
 
 // Reviewed calls use the unmodified R1 tuning. A dedicated raw binding path
 // retains delivery evidence and trusted counters even for refusals.
-export async function sendReviewed(request, signal, binding) {
+export async function sendReviewed(request, signal, binding, method = binding?.run) {
 	let body;
 	try {
 		body = buildBody(structuredClone(request));
@@ -193,5 +194,5 @@ export async function sendReviewed(request, signal, binding) {
 		return { delivery: "not_sent", error: { code: "UNSUPPORTED" } };
 	}
 	if (signal.aborted) return { delivery: "not_sent", error: { code: "ABORTED" } };
-	return deliver(binding, request.model, body, signal);
+	return deliver(binding, method, request.model, body, signal);
 }

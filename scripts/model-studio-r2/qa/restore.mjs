@@ -18,6 +18,14 @@ try {
 	);
 	db.exec(readFileSync(join(base, "trial-restore.sql"), "utf8"));
 	assert.equal(db.prepare("PRAGMA integrity_check").get().integrity_check, "ok");
+	// Upgrade the isolated copy before testing the current adapter. A backup
+	// from the previous preview predates the scan table and retirement trigger.
+	db.exec(
+		readFileSync(
+			new URL("../../../plugins/emdash-studio/migrations/0001_studio_runs.sql", import.meta.url),
+			"utf8",
+		),
+	);
 	const d1 = {
 		prepare(sql) {
 			const s = db.prepare(sql);
@@ -50,11 +58,14 @@ try {
 		storageNotice,
 	};
 	const history = db
-		.prepare("SELECT owner,runId,created FROM ms_runs WHERE scope=? AND state='succeeded'")
+		.prepare(
+			"SELECT owner,runId,created FROM ms_runs WHERE scope=? AND state='succeeded' AND deleted=0 AND payload IS NOT NULL",
+		)
 		.all(scope);
 	assert.ok(history.length);
 	const { owner, runId, created } = history[0];
 	const oldStore = createRunStore(d1, source);
+	assert.equal((await oldStore.control()).revision, old.revision);
 	const before = await oldStore.read(runId, created, owner);
 	assert.equal(before.state, "succeeded");
 	assert.equal(before.payload.result.sourceWords, 9);
