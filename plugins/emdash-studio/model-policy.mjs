@@ -5,7 +5,7 @@ import { bytes, canonical } from "./sdk-schema.mjs";
 const slug = z.string().regex(/^[a-z][a-z0-9-]{0,62}$/);
 const label = z.string().trim().min(1).max(200);
 const parameters = z.record(z.string(), z.union([z.string(), z.number(), z.boolean()]));
-const identity = z.object({
+export const identity = z.object({
 	id: slug,
 	name: label,
 	transport: slug,

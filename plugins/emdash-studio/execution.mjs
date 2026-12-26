@@ -88,7 +88,7 @@ export async function buildReview(ctx, ability, input, state, reviewedAt = Date.
 		instructions: ability.instructions,
 		schema: ability.info.output_schema,
 		provider: service.name,
-		model: model.id,
+		...(model ? { model: model.id } : { converter: service.name }),
 		transport: service.transport,
 		gateway: service.effectiveOptions.gatewayId ?? null,
 		processingNotice: service.processingNotice,
@@ -112,16 +112,17 @@ function fresh(review) {
 	if (age < 0 || age >= 300000) throw changed();
 }
 
-export async function dispatchModel(ctx, services, state, args) {
+// The host resolves the approved service first. Both external operations then
+// share confirmation, cancellation, quota, expiry and the final revision check.
+export async function dispatchApproved(ctx, services, state, args, operation, send) {
 	const { ability, input, surface, review, runId = crypto.randomUUID() } = args;
 	const { service, model } = state;
+	if ((surface === "settings" || surface === "playground") && !review) throw changed();
 	if (review) {
 		fresh(review);
 		const expected = await buildReview(ctx, ability, input, state, review.reviewedAt);
 		if (expected.reviewKey !== review.reviewKey || review.confirmed !== true) throw changed();
 	}
-	const provider = services.provider;
-	const operation = surface === "settings" ? "test" : "generate";
 	return bounded(ctx.request?.signal, 45000, async (signal) => {
 		await permit(
 			services,
@@ -133,13 +134,23 @@ export async function dispatchModel(ctx, services, state, args) {
 				surface,
 				serviceId: service.id,
 				destinationId: service.destinationId,
-				model: model.id,
+				...(model && { model: model.id }),
 			},
 			signal,
 		);
 		await state.recheck();
 		assertSignal(signal);
 		fresh(review);
+		return send(signal, runId);
+	});
+}
+
+export async function dispatchModel(ctx, services, state, args) {
+	const { ability, input, surface } = args;
+	const { model } = state;
+	const provider = services.provider;
+	const operation = surface === "settings" ? "test" : "generate";
+	return dispatchApproved(ctx, services, state, args, operation, async (signal, runId) => {
 		if (expired(model)) {
 			await state.revoke();
 			throw retired();
