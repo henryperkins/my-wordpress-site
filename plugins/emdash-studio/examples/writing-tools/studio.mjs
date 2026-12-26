@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { defineAbility, defineExtension, defineModelAbility } from "emdash-studio/sdk";
 
-const countWords = defineAbility({
+export const countWords = defineAbility({
 	name: "writing/count-words",
 	contractVersion: 1,
 	label: "Count words",

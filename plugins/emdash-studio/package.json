@@ -36,6 +36,14 @@
     "./admin": {
       "types": "./admin.d.mts",
       "default": "./admin.jsx"
+    },
+    "./workflows": {
+      "types": "./workflows.d.mts",
+      "default": "./workflows.mjs"
+    },
+    "./workflows/testing": {
+      "types": "./workflow-testing.d.mts",
+      "default": "./workflow-testing.mjs"
     }
   },
   "files": [
@@ -65,7 +73,9 @@
     "editor.jsx",
     "site-intelligence-core.mjs",
     "site-intelligence.mjs",
-    "site-intelligence.jsx"
+    "site-intelligence.jsx",
+    "workflows.d.mts",
+    "workflow-testing.d.mts"
   ],
   "dependencies": {
     "@emdash-cms/auth": "^1.6.0",

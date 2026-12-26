@@ -1,0 +1,21 @@
+{
+  "name": "@example/briefs",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "exports": {
+    "./studio": {
+      "types": "./studio.d.mts",
+      "default": "./studio.mjs"
+    }
+  },
+  "files": [
+    "studio.mjs",
+    "studio.d.mts"
+  ],
+  "peerDependencies": {
+    "emdash-studio": "0.1.0",
+    "zod": "^4.6.7",
+    "@example/writing-tools": "1.0.0"
+  }
+}
