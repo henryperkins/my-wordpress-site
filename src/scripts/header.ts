@@ -138,7 +138,11 @@ if (header && inner) {
 
 	const sizes = new ResizeObserver(measure);
 	sizes.observe(inner);
-	for (const control of controls) sizes.observe(control, { box: "border-box" });
+	// The logo determines the identity's width. Observing the wrapper would
+	// trigger another resize when collapsing the menu reveals the page name.
+	for (const control of controls) {
+		sizes.observe(control.querySelector(".lfw-logo-link") ?? control, { box: "border-box" });
+	}
 	document.fonts.addEventListener("loadingdone", measure);
 	mobile.addEventListener("change", measure);
 }

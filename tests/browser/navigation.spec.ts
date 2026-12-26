@@ -17,6 +17,10 @@ test("a long CMS menu collapses above the mobile breakpoint", async ({ page }) =
 });
 
 test("text changes switch between navigation layouts and keep focus without a window resize", async ({ page }) => {
+	const resizeErrors: string[] = [];
+	page.on("pageerror", error => {
+		if (error.message.includes("ResizeObserver")) resizeErrors.push(error.message);
+	});
 	await page.setViewportSize({ width: 1280, height: 840 });
 	await page.emulateMedia({ reducedMotion: "reduce" });
 	await page.goto("/services#growth");
@@ -46,6 +50,7 @@ test("text changes switch between navigation layouts and keep focus without a wi
 		await expect(menu).toBeHidden();
 		await expect(first).toBeFocused();
 	}
+	expect(resizeErrors).toEqual([]);
 });
 
 test("mobile header leaves the primary action to the page", async ({ page }) => {
