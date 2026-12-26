@@ -803,7 +803,7 @@ html:not(.js) .lfw-subnav::before{content:"";position:absolute;left:0;right:0;bo
 
 /* @chrome:start (Header.astro without search, Footer.astro light) */
 /* Header: the bar has no search button, so the logo takes the free space and whatever follows it (the links and header button, the admin icon, the menu button) keeps to the right edge, collapsed or not */
-.lfw-header__in>.lfw-logo-link{margin-right:auto}
+.lfw-header__identity{margin-right:auto;display:grid;flex:none}
 /* Footer: light, on every page. The logo and the place line beside the primary links, over a Lake Mist rule; then the copyright and legal links, and the contact links with "Back to top" */
 .lfw-footer{background:var(--surface-canvas)}
 .lfw-footer__in{padding-top:48px;padding-bottom:32px}

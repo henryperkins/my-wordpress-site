@@ -71,7 +71,7 @@ if (searchFailed) {
 }
 ---
 
-<Base title={query ? `Search: ${query}` : "Search"} description="Search the site." canonical={query ? undefined : new URL("/search", Astro.url).href} robots={query ? "noindex" : undefined}>
+<Base title={query ? `Search: ${query}` : "Search"} navigationTitle="Search" description="Search the site." canonical={query ? undefined : new URL("/search", Astro.url).href} robots={query ? "noindex" : undefined}>
 	<section class="lfw-search lfw-container">
 		<h1 class="lfw-vh">Search the site</h1>
 		<SearchForm query={query} autofocus={!query} />

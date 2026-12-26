@@ -4,7 +4,7 @@ The Lakefront Digital marketing site as an [EmDash](https://docs.emdashcms.com/t
 
 ## What's included
 
-- **Home, Services and Hosting** built from 11 Lakefront blocks that editors add, reorder and edit in the admin
+- **Home, Services, Hosting, Growth and About** built from 11 Lakefront blocks that editors add, reorder and edit in the admin
 - **Contact and Website Consultation** with enquiries saved in EmDash Forms and email alerts attempted through Cloudflare Email Sending
 - **[Alex voice agent](docs/alex-intake.md)** for service questions, editable drafts, verified enquiries and live consultation scheduling
 - **Terms and Conditions** and **Privacy Policy** on the legal layout: numbered sections, table of contents, print
@@ -28,6 +28,12 @@ See [Illustrated homepage](docs/illustration-motion.md) for the scroll effects, 
 | Enquiry endpoint | `POST /api/enquiry` | `src/lib/enquiry.ts` |
 | AI search endpoint | `POST /api/ai-search/search` | `aiSearch()` plugin from `@emdash-cms/cloudflare/plugins` |
 | 404 | fallback | `src/pages/404.astro` |
+
+## Page navigation
+
+The header, mobile menu and footer use the same EmDash `primary` menu. Use page URLs without fragments. The theme leaves section shortcuts out of this menu and marks the current page without linking it. “Talk with Alex” opens the assistant on the current page.
+
+On a populated site, publishing the theme does not install the sample pages. Check for existing entries or drafts first. With owner approval, publish the Growth and About entries from the [starter content](seed/seed.json) through EmDash and verify `/growth` and `/about` before changing their menu links. Set `header_cta` to “Request a consultation” at `/consultation`. Keep the `growth` section of Services, the `about` section of Home and the `enquiry` form anchors available for existing links.
 
 ## Replacing the blog template in this repository
 
@@ -179,7 +185,7 @@ For focused tests against an existing development database, run `pnpm dev --port
 - Text fields that take lists use one item per line, and `label | value` where two parts are needed.
 - A photo you upload replaces the block's bundled photo.
 - Blocks aren't indexed by either search, so fill in each page's **Summary** and **Search keywords**.
-- The block that comes first provides the page's `h1` (Hero, Page intro or Service summary).
+- The block that comes first provides the page's `h1` (Hero, Page intro, Split feature, managed hosting intro or Service summary).
 
 ## Blog
 

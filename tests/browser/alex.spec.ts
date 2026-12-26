@@ -92,7 +92,7 @@ test("the assistant is a header button on wide screens and a menu link once the 
 		await page.getByRole("button", { name: "Open menu" }).click();
 		const menu = page.getByRole("navigation", { name: "Menu", exact: true });
 		const links = menu.getByRole("link");
-		await expect(links.nth(-2)).toHaveAccessibleName("Book a consultation");
+		await expect(links.nth(-2)).toHaveAccessibleName("Request a consultation");
 		await expect(links.last()).toHaveAccessibleName("Talk with Alex");
 		await expect(links.last()).toHaveAccessibleDescription("AI assistant");
 		await expect(links.last().getByText("AI assistant")).toBeVisible();

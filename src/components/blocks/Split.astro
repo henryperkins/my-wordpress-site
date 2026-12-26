@@ -17,6 +17,8 @@ import { cta, eyebrowItems, lines, pairs, paragraphs } from "../../lib/text";
 type Props = BlockComponentProps<Extract<PageContentBlock, { _type: "lf_split" }>>;
 
 const { value, blockKey, index } = Astro.props;
+// The blog index already has a page title above its embedded blocks.
+const Heading = index === 0 && Astro.url.pathname.replace(/\/$/, "") !== "/blog" ? "h1" : "h2";
 const night = !!value.night;
 const flip = !!value.photo_first;
 const body = paragraphs(value.body);
@@ -40,7 +42,7 @@ const details = eyebrowItems(value.person_detail);
 				<div class:list={[night ? "lfw-split" : "lfw-about", flip && (night ? "lfw-split--flip" : "lfw-about--flip")]}>
 					<div class={night ? "lfw-col" : "lfw-about__copy"}>
 						{value.eyebrow && <Eyebrow rule="leading">{value.eyebrow}</Eyebrow>}
-						<h2 class="lfw-h2">{value.headline}</h2>
+						<Heading class={Heading === "h1" ? "lfw-h1" : "lfw-h2"}>{value.headline}</Heading>
 						{value.lead && <p class="lfw-lead">{value.lead}</p>}
 						{body.map((text) => <p class="lfw-p">{text}</p>)}
 						{
@@ -58,7 +60,7 @@ const details = eyebrowItems(value.person_detail);
 						<Ctas primary={cta(value.primary_cta_label, value.primary_cta_url)} secondary={cta(value.secondary_cta_label, value.secondary_cta_url)} secondaryVariant={night ? "ghost" : "outline"} />
 					</div>
 					<div class={night ? "lfw-night__media" : "lfw-about__media"}>
-						<Photo image={value.image} photo={value.photo} fallback={night ? "glass" : "window"} layout={night ? "split" : "about"} />
+						<Photo image={value.image} photo={value.photo} fallback={night ? "glass" : "window"} priority={index === 0} layout={night ? "split" : "about"} />
 						{
 							panel && (
 								<div class="lfw-night__panel">
@@ -98,7 +100,7 @@ const details = eyebrowItems(value.person_detail);
 				<div class:list={["lfw-plainsplit__grid", card && "lfw-plainsplit__grid--card", harbor && "lfw-plainsplit__grid--harbor"]}>
 					<div class="lfw-plainsplit__copy">
 						{value.eyebrow && <Eyebrow rule={night ? "leading" : "none"}>{value.eyebrow}</Eyebrow>}
-						<h2 class="lfw-h2 lfw-h2--tight">{value.headline}</h2>
+						<Heading class={Heading === "h1" ? "lfw-h1" : "lfw-h2 lfw-h2--tight"}>{value.headline}</Heading>
 						{value.lead && <p class="lfw-lead">{value.lead}</p>}
 						{body.map((text) => <p class="lfw-p">{text}</p>)}
 						{/* Two columns that read down each column, so the list keeps its order; one column on phones */}

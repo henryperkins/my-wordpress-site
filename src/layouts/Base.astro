@@ -10,7 +10,7 @@ import MobileEnquiry from "../components/MobileEnquiry.astro";
 import AlexWidget from "../components/AlexWidget.astro";
 import Footer from "../components/Footer.astro";
 import Header from "../components/Header.astro";
-import { headerAction, itemsOf, loadMenus } from "../lib/menus";
+import { headerAction, itemsOf, loadMenus, pageItems } from "../lib/menus";
 import type { SiteLogo } from "../lib/types";
 import "../styles/tokens.css";
 import "../styles/components.css";
@@ -20,6 +20,7 @@ import "../styles/theme.css";
 interface Props {
 	title: string;
 	pageTitle?: string | null;
+	navigationTitle?: string;
 	description?: string | null;
 	image?: string | null;
 	canonical?: string | null;
@@ -78,7 +79,7 @@ const path = Astro.url.pathname.replace(/\/$/, "");
 const pilot = ["/services", "/hosting"].includes(path);
 const extended = import.meta.env.PUBLIC_LAKEFRONT_MOBILE_PAGES === "extended" && (!path || type === "article");
 const mobileActions = journey("mobile") && !Astro.locals.user && (pilot || extended);
-const primary = itemsOf(menus.primary);
+const primary = pageItems(itemsOf(menus.primary));
 const cta = headerAction(menus.header_cta);
 ---
 
@@ -138,7 +139,7 @@ const cta = headerAction(menus.header_cta);
 		<EmDashBodyStart page={pageCtx} />
 		<div class="lfw" id="top">
 			<a class="lfw-skip" href="#main">Skip to content</a>
-			<Header siteTitle={siteTitle} logo={logo} items={primary} cta={cta} popular={itemsOf(menus.search_popular)} admin={!!Astro.locals.user} />
+			<Header siteTitle={siteTitle} pageTitle={Astro.props.navigationTitle ?? bare} logo={logo} items={primary} cta={cta} popular={itemsOf(menus.search_popular)} admin={!!Astro.locals.user} />
 			<main id="main" class="lfw-page" tabindex="-1">
 				<slot />
 			</main>

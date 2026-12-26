@@ -214,7 +214,7 @@ test("illustrated starting points remain direct links without scripts", async ({
 		const choices = page.locator(".lfw-paths--prints");
 		await expect(choices.getByRole("link")).toHaveCount(4);
 		await expect(choices.locator(".route-print[aria-hidden=true]")).toHaveCount(4);
-		await expect(choices.getByRole("link", { name: "See growth services" })).toHaveAttribute("href", "/services#growth");
+		await expect(choices.getByRole("link", { name: "See growth services" })).toHaveAttribute("href", "/growth");
 		const move = choices.getByRole("link", { name: "Move your site to us" });
 		await move.focus();
 		await expect(move).toBeFocused();
@@ -273,10 +273,10 @@ test("every illustrated starting point leads to the promised service", async ({ 
 	}
 	await page.goto("/");
 	await page.locator(".lfw-paths--prints").getByRole("link", { name: "See growth services" }).click();
-	await expect(page).toHaveURL(/\/services#growth$/);
+	await expect(page).toHaveURL(/\/growth$/);
 	await page.evaluate(() => document.fonts.ready);
-	await expect(page.locator("#growth")).toBeInViewport();
-	await page.locator("#growth").getByRole("link", { name: "SEO", exact: true }).click();
-	await expect(page).toHaveURL(/\/services#seo$/);
-	await expect(page.locator("#seo")).toBeVisible();
+	await expect(page.locator("main h1")).toBeInViewport();
+	await page.getByRole("link", { name: "Ask about SEO", exact: true }).click();
+	await expect(page).toHaveURL(/\/contact\?service=seo#enquiry$/);
+	await expect(page.locator('[data-service-key="seo"]')).toBeChecked();
 });

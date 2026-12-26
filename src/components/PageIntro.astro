@@ -1,9 +1,11 @@
 ---
 import Eyebrow from "./Eyebrow.astro";
+import RoutePrint from "./RoutePrint.astro";
 
 interface Props {
 	eyebrow?: string | null;
 	title: string;
+	illustration?: string;
 	lead?: string | null;
 	night?: boolean;
 	id?: string;
@@ -13,11 +15,11 @@ interface Props {
 	titleAttrs?: Record<string, unknown>;
 }
 
-const { eyebrow, title, lead, night = false, id, solo = false, level = 1, titleAttrs = {} } = Astro.props;
+const { eyebrow, title, illustration, lead, night = false, id, solo = false, level = 1, titleAttrs = {} } = Astro.props;
 const Heading = level === 1 ? "h1" : "h2";
 ---
 
-<section class:list={["lfw-intro", night && "lfw-intro--night", solo && "lfw-intro--solo"]} data-theme={night ? "night" : undefined} id={id}>
+<section class:list={["lfw-intro", illustration && "lfw-intro--illustrated", night && "lfw-intro--night", solo && "lfw-intro--solo"]} data-theme={night ? "night" : undefined} id={id}>
 	<div class="lfw-container">
 		<div class="lfw-intro__in">
 			{eyebrow && <Eyebrow rule="leading">{eyebrow}</Eyebrow>}
@@ -25,5 +27,32 @@ const Heading = level === 1 ? "h1" : "h2";
 			{lead && <p class="lfw-lead">{lead}</p>}
 			<slot />
 		</div>
+		{illustration && <div class="lfw-intro__print"><RoutePrint icon={illustration} /></div>}
 	</div>
 </section>
+
+<style>
+	.lfw-intro--illustrated {
+		background: var(--gold-100) var(--paper-grain);
+		padding-block: var(--space-12);
+	}
+	.lfw-intro--illustrated .lfw-container {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 25%;
+		gap: var(--space-12);
+		align-items: center;
+	}
+	.lfw-intro--illustrated .lfw-lead { color: var(--ink-600); }
+	.lfw-intro--illustrated h1 { text-wrap: balance; max-width: 17ch; }
+	@media (max-width: 760px) {
+		.lfw-intro--illustrated { padding-block: var(--space-10); }
+		.lfw-intro--illustrated .lfw-container {
+			grid-template-columns: 1fr;
+			gap: var(--space-4);
+		}
+		.lfw-intro__print {
+			grid-row: 1;
+			width: clamp(96px, 28vw, 148px);
+		}
+	}
+</style>

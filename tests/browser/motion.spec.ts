@@ -80,56 +80,39 @@ test("only the side-by-side print has an entrance, and all three parts finish wi
 	expect(await print.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
 });
 
-test("the desktop line follows pointer and keyboard focus without changing the current section", async ({ page, browserName }) => {
+test("the desktop underline stays on the page while other links receive hover and focus", async ({ page, browserName }) => {
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.goto("/services#growth");
 	await enableHeaderLinkTabbing(page, browserName);
 	const nav = page.locator(".lfw-nav");
-	const current = nav.locator("a[aria-current]");
+	const current = nav.locator('[aria-current="page"]');
 	const hosting = nav.getByRole("link", { name: "Hosting" });
-	const lineAt = async (link: Locator) => {
-		await expect.poll(() => link.evaluate((el) => {
-			const bar = el.closest("nav")!;
-			const line = getComputedStyle(bar, "::before");
-			const position = new DOMMatrixReadOnly(line.transform);
-			const box = el.getBoundingClientRect();
-			const x = bar.getBoundingClientRect().left + position.m41;
-			return line.opacity === "1" && Math.abs(x + position.a * parseFloat(line.width) / 2 - box.left - box.width / 2) < 1;
+	const expectMarker = async () => {
+		await expect(current).toHaveText("Services");
+		await expect.poll(() => current.evaluate((el) => {
+			const line = getComputedStyle(el, "::after");
+			return line.display !== "none" && line.height === "2px" && line.opacity === "1";
 		})).toBe(true);
 	};
-	await expect(current).toHaveText("Growth");
-	await lineAt(current);
+	await expectMarker();
 	await hosting.hover();
-	await lineAt(hosting);
+	await atRest(nav);
+	await expectMarker();
 	await page.mouse.move(2, 2);
-	await lineAt(current);
-	await current.focus();
-	await page.keyboard.press("Shift+Tab");
+	await page.locator("[data-header] .lfw-logo-link").focus();
+	await page.keyboard.press("Tab");
 	await expect(hosting).toBeFocused();
 	await expect(hosting).toHaveCSS("outline-style", "solid");
 	await expect(hosting).toHaveCSS("outline-width", "2px");
-	await atRest(nav);
-	await lineAt(hosting);
-	await expect(current).toHaveText("Growth");
-	await expect(current).toHaveAttribute("aria-current", "location");
+	await expectMarker();
 	await nav.getByRole("link", { name: "About" }).hover();
-	await lineAt(nav.getByRole("link", { name: "About" }));
-	await page.mouse.move(2, 2);
-	await lineAt(hosting);
-	await page.keyboard.press("Shift+Tab");
-	await lineAt(nav.getByRole("link", { name: "Services" }));
-	await page.keyboard.press("Shift+Tab");
-	await expect(page.locator("[data-header] .lfw-logo-link")).toBeFocused();
-	await lineAt(current);
-	await page.keyboard.press("Tab");
-	await page.keyboard.press("Tab");
-	await lineAt(hosting);
+	await atRest(nav);
+	await expectMarker();
 	await page.emulateMedia({ reducedMotion: "reduce" });
-	await expect(nav).not.toHaveAttribute("data-ink");
 	await expect(hosting).toBeFocused();
-	await expect.poll(() => current.evaluate((el) => getComputedStyle(el, "::after").height)).toBe("2px");
+	await expectMarker();
 	await page.emulateMedia({ reducedMotion: "no-preference" });
-	await lineAt(hosting);
+	await expectMarker();
 });
 
 test("reversing the menu during dismissal keeps focus and links usable", async ({ page, browserName }) => {
@@ -163,7 +146,10 @@ test("reversing the menu during dismissal keeps focus and links usable", async (
 	await expect(menu).toBeHidden();
 	await toggle.press("Enter");
 	await menu.getByRole("link", { name: "Growth" }).click();
-	await expect(page).toHaveURL(/\/services#growth$/);
+	await expect(page).toHaveURL(/\/growth$/);
+	await expect(page.locator("main h1")).toBeInViewport();
+	await expect(page.locator(".lfw-header__page")).toHaveText("Growth");
+	await expect(page.locator(".lfw-header__page")).toBeInViewport();
 });
 
 test("each service drawing responds to keyboard focus without starting a timed sweep", async ({ page }) => {

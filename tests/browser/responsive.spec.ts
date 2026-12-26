@@ -65,7 +65,7 @@ test("enlarged desktop links remain visible with scripts disabled", async ({ bro
 			text.forEach((el, i) => { el.style.fontSize = sizes[i] * 2 + "px"; });
 		});
 		const header = page.getByRole("banner");
-		await expect(header.getByRole("link", { name: "Book a consultation" })).toBeInViewport({ ratio: 1 });
+		await expect(header.getByRole("link", { name: "Request a consultation" })).toBeInViewport({ ratio: 1 });
 		await expect(header.getByRole("link", { name: "Growth" })).toBeInViewport({ ratio: 1 });
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1081);
 	} finally {
@@ -79,7 +79,7 @@ test("at double text size the article help card and its consultation link fit th
 	await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
 	await page.evaluate(() => document.fonts.ready);
 	const help = page.getByRole("complementary", { name: "Get help" });
-	const action = help.getByRole("link", { name: "Book a consultation" });
+	const action = help.getByRole("link", { name: "Request a consultation" });
 	await expect(action).toBeVisible();
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 	const button = await action.boundingBox();

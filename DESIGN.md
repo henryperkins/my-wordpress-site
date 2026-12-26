@@ -535,7 +535,7 @@ The page is a single 1200px column, padded clamp(20px, 4vw, 40px) at the sides. 
 - A section an editor has anchored follows the same rule, whichever block it is. A light section stops 16px under the bar. A block that pads inside its own box (a night band, an intro or a hero) stops flush against it, so its own padding gives the space.
 - On screens up to 480px tall the header normally scrolls with the page. From 136px to 480px tall, the open menu keeps the bar visible and lets its links scroll. Escape keeps the focused Menu button in view. Once keyboard focus leaves the button, the header scrolls with the page again.
 - At 1080px, or whenever its menu would overflow, the links collapse into a menu button, and the coral header button and the assistant's button leave the bar.
-- When text size or spacing changes, the header checks the actual width of each control. If the current control moves into the menu, focus goes to the toggle. When the full bar returns, keyboard focus from the open menu returns to the current section or first link. Without JavaScript, enlarged desktop links and actions can take a second row and the header scrolls with the page.
+- When text size or spacing changes, the header checks the actual width of each control. If the current control moves into the menu, focus goes to the toggle. When the full bar returns, keyboard focus from the open menu returns to the first available navigation link. Without JavaScript, enlarged desktop links and actions can take a second row and the header scrolls with the page.
 - The enquiry card's padding drops to 16px when its column is narrower than 26em. The timeline, the selection summary, contact choices, article help and action labels use smaller insets where large text needs more room. On phones up to 375px wide, the legal contact card gives the published address extra space.
 - The collapsed bar keeps the full logo and a labelled Menu button. The consultation link and the assistant sit together below a divider in the menu.
 - Without JavaScript the menu panel is always open, so the header scrolls with the page instead of pinning it.
@@ -735,9 +735,9 @@ The project form lives on /contact and the Website Consultation form on /consult
   - The logo takes the bar's free space, so whatever follows it keeps to the right edge: the links and the button, the admin icon, or the menu button.
 - **Links:**
   - The four primary links use Manrope 700 at 15px and 22px decorative illustrations. Each link has 14px side padding and 8px corners with a teal wash on hover. At 1081–1199px the illustrations shrink to 18px with 10px side padding, and below 1100px the padding drops to 8px. Longer menus can collapse earlier.
-  - The current page shows Deep Water text over a 2px Current Teal bar, sitting 2px above the bottom and inset 14px.
-  - With motion enabled, the bar follows the pointer or keyboard focus in 220ms. It returns to the current link on exit. Hover never changes the active page or section. Forced colours and reduced motion keep the static underline.
-  - A matching section link such as Growth (*/services#growth*) or About (*/#about*) takes the underline and `aria-current="location"`. Following a link to an unlisted section, such as the SEO tab, restores the page marker. Without JavaScript the server can only mark the page.
+  - Each menu link opens a different page at the top. Keep section shortcuts inside the page, except for Talk with Alex.
+  - The server marks the current page with `aria-current="page"`, Deep Water text, a Teal 50 background and a 2px teal underline. The marker stays in place through hover, focus and tab changes. It has no link, so it cannot restart the page or clear a form.
+  - Growth opens with the chart illustration on Harbor Gold 100. About pairs the founder introduction with a Chicago photograph. A leading split block uses its headline as the H1.
 - **Groups:**
   - A button with a chevron that turns 180° when open.
   - The dropdown is a White panel at least 220px wide, with 14px corners, a Lake Mist border and the lg shadow. It rises 8px as it enters.
@@ -748,9 +748,9 @@ The project form lives on /contact and the Website Consultation form on /consult
   - On high-density WebKit screens with rounded panels the menu reuses a lossless rendering of the same shadow and border. The 2× and 3× edge assets have transparent centres. The border colour (#ADCBCA) is drawn into them, so it stays a literal value in the CSS. Link labels, current state and actions remain HTML.
   - The panel sits 8px below the bar over the page. It has 12px corners and a maximum width of 390px. On short screens it fills the width directly under the bar and scrolls with the page.
   - Rows are at least 48px tall with 18px Manrope 700 labels. Labels drop to 16px at widths up to 355px. Screens up to 408px tall use 44px targets.
-  - Illustrated links pair the current label with a 2px underline and a pale teal row. At enlarged text sizes the AI disclosure can wrap under Alex's label.
+  - The page name stays visible under the logo when the menu is collapsed. Illustrated links pair the current label with a 2px underline and a pale teal row. At enlarged text sizes the AI disclosure can wrap under Alex's label.
   - Child links indent 16px behind a 2px Lake Mist rule.
-  - Below a fine divider, the consultation link has a right arrow. On its destination page it uses a fragment link, preserving query parameters and entered enquiry details.
+  - Below a fine divider, the consultation link has a right arrow. On its destination page the title replaces the link. The introduction has its own link to the form.
   - “Talk with Alex” follows with “AI assistant” as its visible and accessible description. Without JavaScript the assistant stays hidden.
   - Escape closes the panel and returns focus to the Menu button. The panel also closes when focus leaves the header, a visitor chooses a link or search opens. A tap outside dismisses the panel without activating the page below.
   - Closing it while the header is pinned keeps the page where it was, and a menu taller than the screen scrolls inside its panel.
@@ -769,7 +769,7 @@ The project form lives on /contact and the Website Consultation form on /consult
   - **Top row:** two sides, 48px apart, that wrap. When they don't fit side by side, the links drop under the logo, left-aligned.
     - Left, 12px apart: the 44px colour lockup linking home, then the Site Settings tagline in body small, Ink 500.
     - The tagline's first "·" is drawn as a 4px dot, 10px from its neighbours and raised 0.14em. The place before it stays whole and the rest wraps in its own box, so "Chicago ·" never ends a line. A tagline without a "·" is plain text.
-    - Right: the primary menu's top-level links in `<nav aria-label="Footer">`, 40px apart. Manrope 600 at 15px in Deep Water, with 6px above and below. On hover they turn Lake Navy with an underline 4px below.
+    - Right: the primary menu's top-level links in `<nav aria-label="Footer">`, 40px apart. Manrope 600 at 15px in Deep Water, with 6px above and below. On hover they turn Lake Navy with an underline 4px below. The current page keeps its own teal underline.
   - **Rule:** 1px Lake Mist, 28px under the top row.
   - **Bottom row,** 12px under the rule: two groups, 32px apart (4px when they wrap), with 24px between items.
     - Left: "© year" and the site title in body small, Ink 500, then the `footer_legal` links (Terms and Conditions, Privacy Policy, Search).

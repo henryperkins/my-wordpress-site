@@ -29,7 +29,9 @@ test("service cover previews use the released questions, copy and destinations",
 test("the released presentation retains CMS objects, destinations, illustration and form routing", () => {
 	const source = structuredClone(data);
 	const header = data.menus.find(m => m.name === "header_cta").items[0];
-	assert.deepEqual(enquiryAction(header), { ...header, label: "Request a consultation" });
+	assert.deepEqual(enquiryAction(header), header);
+	const previous = { ...header, label: "Book a consultation", url: "/consultation#enquiry" };
+	assert.deepEqual(enquiryAction(previous), { ...previous, label: "Request a consultation" });
 	const home = render("home");
 	assert.deepEqual(home[0], blocks("home")[0]);
 	assert.equal(home[0].primary_cta_label, copy.button);
@@ -128,5 +130,6 @@ test("an app or store hint is an exact, service-bound URL value only", () => {
 	assert.equal(projectHref("performance", "store"), "/contact?service=performance#enquiry");
 	assert.deepEqual(pageOrigin("/hosting", "e-commerce"), { service: "wordpress", context: "store" });
 	assert.deepEqual(pageOrigin("/hosting", "e-commerce", "apps"), { service: "hosting", context: "app" });
+	assert.deepEqual(pageOrigin("/growth"), { service: "marketing" });
 	assert.deepEqual(pageOrigin("/", undefined, "cover-apps"), { service: "hosting", context: "app" });
 });

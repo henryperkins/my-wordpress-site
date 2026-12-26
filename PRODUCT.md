@@ -48,7 +48,7 @@ lakefrontdigital.io is the marketing site for Lakefront Digital (Lakefront Digit
 ## Operating Context
 
 - **Three ways to get in touch: two forms and an assistant.**
-  - "Request a consultation" goes to `/consultation#enquiry`. The link appears in the desktop header and the mobile menu. "Request a time by email" asks Henry to arrange a time. Only Alex can confirm a booking after the calendar accepts it.
+  - "Request a consultation" opens `/consultation` from the header or mobile menu. In-page requests can go straight to `/consultation#enquiry`. "Request a time by email" asks Henry to arrange a time. Only Alex can confirm a booking after the calendar accepts it.
   - "Send Henry a message" opens `/contact#enquiry`. The homepage pairs it with "Talk with Alex" and a supporting "Request a free consultation with Henry" link. The closing band retains its own invitations.
   - Service links preselect an editable need at `/contact?service=<slug>#enquiry`. Stores use `service=wordpress&context=store` and apps use `service=hosting&context=app`. These hints distinguish the opening questions for shared service selections.
   - Long mobile pages offer "Message Henry" and "Talk with Alex" while reading away from other contact actions. See [the enquiry journey](docs/enquiry-journey.md).
@@ -61,7 +61,7 @@ lakefrontdigital.io is the marketing site for Lakefront Digital (Lakefront Digit
     - Alex identifies itself as Lakefront Digital’s AI assistant. The website discloses recording and transcription before the start control. Keep the spoken disclosure in the ElevenLabs greeting too.
     - A suggested question can help a visitor get started. Sharing the topic is optional for each call. A topic never authorizes an action. The visitor’s latest request and their edits to the form take precedence.
     - [Alex voice agent](docs/alex-intake.md) is the reference for the published configuration, greeting, procedures, permissions, intake and booking outcomes.
-- **Main menu:** Services · Hosting · Growth · About (owner-approved 2026-11-05, from the home concept). Growth goes to `/services#growth`, the growth services section of /services (the live menu on 2026-11-23; it went to `/services#seo` when the menu was approved). About goes to the home page's accountability section (`/#about`) until an /about page exists.
+- **Main menu.** Services · Hosting · Growth · About each open a separate page. Only “Talk with Alex” moves within the current page. Keep `/services#growth` and `/#about` available for old links and the assistant. Publish and check the Growth and About pages before assigning their URLs in the live EmDash menu.
 - **The consultation form** asks for name, work email, an optional phone number and notes.
 - **The project form** asks for:
   - current website

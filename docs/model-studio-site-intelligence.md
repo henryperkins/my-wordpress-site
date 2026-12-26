@@ -8,18 +8,18 @@ Start with **Check a phrase** in a new **Site intelligence** tab alongside Assis
 
 ## A review that can end without an edit
 
-Imagine the owner wants people searching for **backups** to find the right service. These counts come from the six block-layout pages in the [starter content](../seed/seed.json), using the [Lakefront page reader](../src/lib/model-studio-pages.ts). They illustrate the experience. They say nothing about the current production database.
+Imagine the owner wants people searching for **backups** to find the right service. These counts come from the eight block-layout pages in the [starter content](../seed/seed.json), using the [Lakefront page reader](../src/lib/model-studio-pages.ts). They illustrate the experience. They say nothing about the current production database.
 
 | Sample page | Mentions in extracted copy | Title | Summary | Search keywords |
 | --- | ---: | --- | --- | --- |
 | Home | 3 | Absent | Absent | Absent |
 | Services | 2 | Absent | Absent | Absent |
 | Hosting | 1 | Absent | Absent | Present |
-| Contact, Website Consultation and Guides to getting found online | 0 each | Absent | Absent | Absent |
+| Growth, About, Contact, Website Consultation and Guides to getting found online | 0 each | Absent | Absent | Absent |
 
 **Services** mentions backups for both existing and new WordPress sites. Only **Hosting** includes the term in its search keywords. Its “Daily backups” section explains what happens when a site needs to be restored. The owner might prefer to keep that detail in one place.
 
-The sixth page is the draft `blog` entry, titled **Guides to getting found online** in EmDash. The example includes it, without editing the draft, so both tools cover the same six block pages.
+The example includes the draft `blog` entry, titled **Guides to getting found online** in EmDash. Internal links and Editorial consistency also check the four sample articles. All three checks exclude legal pages.
 
 A link check should inspect the whole source page. The existing WordPress site card mentions backups and links to `/hosting#specs`. Two other cards link to `/hosting` and `/hosting#apps` without using the word “backups”. Show all three placements under one destination. Preserve the section names so the editor can judge which link helps a reader.
 
@@ -52,7 +52,7 @@ The [current Assistant](../plugins/emdash-studio/README.md#read-only-assistant) 
 | Permission lost | “Access changed. Reconnect to check again.” | Stop, clear results and links, discard late responses. Never reveal inaccessible titles or totals. |
 | Interrupted check | “Partial check. 4 pages checked.” | Show confirmed observations with their scope. Suppress site-wide absence claims. Offer a fresh check. |
 | Unsupported block or field | “Some text was skipped.” | Mark the affected entry incomplete. Show unknown for unreadable evidence. |
-| Complete, no match | “No matches in the 6 pages checked.” | Show the phrase and exclusions. Offer a new phrase. |
+| Complete, no match | “No matches in the 8 block pages checked.” | Show the phrase and exclusions. Offer a new phrase. |
 | Published version changed | “This page changed since the check.” | Invalidate the old comparison and offer **Check again**. |
 
 For the live pilot, use an authenticated private route and a [user-scoped EmDash grant](https://docs.emdashcms.com/guides/ai-tools/#permissions) restricted to content reads. Verify the caller and grant owner, permit only compatible read-only tools and construct their arguments on the server. In installed EmDash 1.8, a single-item read can overlay a pending draft for an editor. Prove the published version before extracting or returning any evidence, including the public slug. Skip ambiguous entries. Test this with a published entry carrying an unpublished rewrite and a scheduled revision. Lakefront’s token-backed adapter implements this boundary behind the off-by-default `STUDIO_SITE_TOKEN` secret.
@@ -65,7 +65,7 @@ These are sequencing proposals. Each release depends on evidence from the preced
 
 | Release | Editor outcome | Scope and decision to advance |
 | --- | --- | --- |
-| **0.2 · Phrase review** | “Where do we mention backups?” | Start with the six-page example, then an authorized pilot. Ship when counts, source links, permissions, pending drafts and partial results pass the checks below. |
+| **0.2 · Phrase review** | “Where do we mention backups?” | Try the example, then run an authorized pilot. Ship when counts, source links, permissions, pending drafts and partial results pass the checks below. |
 | **0.3 · Internal links** | “Which articles could point to Hosting?” | Add article text and a separate reader for actual links. Match relevant passages to a chosen published destination. Show source and target together. Suppress existing links, self-links and ambiguous cases. Test anchors, query strings, aliases, locales and unpublished targets. |
 | **0.4 · Editorial consistency** | “Do our pages describe the same offer?” | Compare selected passages with an owner-approved reference. Highlight amounts, dates and qualifiers. Distinguish absent support from a contradiction. Add optional AI review only after the user sees the exact excerpts, provider and quota implications. Require citations for every conclusion. |
 | **0.5 · Ask the site** | “What else needs attention before I change this offer?” | Let Assistant run a bounded set of the proven checks. Show its interpreted scope and source entries. Unsupported questions get a clear limit. Admit a new question type only when its answer can be reproduced through the corresponding check. |

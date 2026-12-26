@@ -136,7 +136,7 @@ function destination(el: Element): Route | undefined {
 	if (el.hash && el.hash !== "#enquiry") return;
 	const target = pageGroup(el.pathname);
 	if (target === "contact") return "write";
-	if (target === "consultation" && el.hash === "#enquiry") return "meet";
+	if (target === "consultation" && (el.hash === "#enquiry" || el.closest("[data-header]"))) return "meet";
 }
 
 function placement(el: Element): Placement {

@@ -66,12 +66,12 @@ if (full) test.describe("staged contact routes", () => {
 		await page.emulateMedia({ reducedMotion: "reduce" });
 	});
 
-	test("the first screen fits all three choices and the desktop header retains direct scheduling", async ({ page }) => {
+	test("the first screen fits all three choices and the desktop header opens the consultation page", async ({ page }) => {
 		const { requests } = await fixture(page);
 		await page.goto("/");
 		const header = page.locator("[data-header]");
 		const hero = page.locator(".lfw-hero__pair");
-		await expect(header.locator(".lfw-header__cta")).toHaveAttribute("href", "/consultation#enquiry");
+		await expect(header.locator(".lfw-header__cta")).toHaveAttribute("href", "/consultation");
 		await expect(header.locator(".lfw-header__cta")).toHaveText(copy.consultation);
 		await expect(page.locator(".lfw-cover .lfw-lead")).toHaveText("Work directly with Henry Perkins, even if someone else built your site. Alex, our AI assistant, can help draft your message.");
 		await expect(page.locator("#lfw-alex-title")).toHaveText(copy.alex.heading);
@@ -133,11 +133,11 @@ if (full) test.describe("staged contact routes", () => {
 		expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
 	});
 
-	test("each invitation keeps its reviewed label and the original consultation destination", async ({ page }) => {
+	test("the menu opens the consultation page and in-page invitations still reach the form", async ({ page }) => {
 		await fixture(page);
 		await page.goto("/");
 		await expect(page.locator("#consultation .lf-btn")).toHaveText(copy.consultation);
-		await expect(page.locator("[data-header] .lfw-header__cta")).toHaveAttribute("href", "/consultation#enquiry");
+		await expect(page.locator("[data-header] .lfw-header__cta")).toHaveAttribute("href", "/consultation");
 		await expect(page.locator("[data-header] .lfw-header__cta")).toHaveText(copy.consultation);
 		await expect(page.locator("[data-mobile-enquiry] [data-mobile-write]")).toHaveText("Message Henry");
 		await expect(page.locator("[data-invite=unsure] a")).toHaveText(copy.alex.invitations.unsure);
@@ -158,14 +158,14 @@ if (full) test.describe("staged contact routes", () => {
 		await page.goto("/contact?service=hosting#enquiry");
 		await expect(page.locator("[data-invite=project] a")).toHaveText(copy.alex.invitations.project);
 		await page.goto("/consultation");
-		await expect(page.locator('[data-header] .lfw-header__cta')).toHaveAttribute("href", "#enquiry");
+		await expect(page.locator('[data-header] .lfw-header__cta')).toHaveAttribute("aria-current", "page");
 		await expect(page.locator('main a[href="#enquiry"]')).toHaveText(copy.consultation);
 		await expect(page.locator(".lfw-contact__intro h2")).toHaveText(copy.consultation);
 		await expect(page.locator('[data-enquiry] [type="submit"]')).toHaveText("Request a time by email");
 		await expect(page.locator('[data-invite=availability] a')).toHaveText("Check availability with Alex");
 		// The missing-page links name the same destination the same way as the header.
 		await page.goto("/missing-page");
-		await expect(page.locator('.lfw-404__links a[href="/consultation#enquiry"]')).toHaveText(copy.consultation);
+		await expect(page.locator('.lfw-404__links a[href="/consultation"]')).toHaveText(copy.consultation);
 	});
 
 	test("contact actions reflow at 320px with doubled text", async ({ page }) => {

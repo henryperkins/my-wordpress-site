@@ -36,7 +36,13 @@ export const linkAttrs = (item: { url: string; target?: string | null }) => ({
 	rel: item.target === "_blank" ? "noopener noreferrer" : undefined,
 });
 
-/** True when a menu URL points at the page being rendered (hash and query ignored). */
+// Section shortcuts belong in the page body. Omit them from both copies of
+// the primary menu, including on older sites still using section destinations.
+export const pageItems = (items: MenuItem[]): MenuItem[] =>
+	items.filter(item => !item.url.includes("#")).map(item =>
+		item.children?.length ? { ...item, children: pageItems(item.children as MenuItem[]) } : item);
+
+/** Match the current page even on a deep link, referral or form retry. */
 export const isCurrent = (url: string, current: URL): boolean => {
 	try {
 		const target = new URL(url, current);
@@ -47,14 +53,7 @@ export const isCurrent = (url: string, current: URL): boolean => {
 	}
 };
 
-/**
- * True when a menu link should carry aria-current="page". A URL with a fragment (/#about, /services#seo) points at part
- * of a page rather than the page, so it never does, even on that page.
- */
-export const isCurrentPage = (url: string, current: URL): boolean => {
-	try {
-		return !new URL(url, current).hash && isCurrent(url, current);
-	} catch {
-		return false;
-	}
-};
+// A placeholder anchor identifies the current page without reloading it,
+// discarding form fields, or turning a menu choice into a scroll action.
+export const pageAttrs = (item: MenuItem, current: URL) =>
+	isCurrent(item.url, current) ? { "aria-current": "page" as const } : linkAttrs(item);

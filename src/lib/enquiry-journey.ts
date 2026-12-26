@@ -82,6 +82,7 @@ export function articleService(categories: string[]) {
 export function pageService(path: string, panel?: string, section?: string): Service | undefined {
 	switch (path.replace(/\/$/, "")) {
 		case "/hosting": return panel === "e-commerce" ? "wordpress" : "hosting";
+		case "/growth": return "marketing";
 		case "/services": return section === "growth" ? "marketing" : serviceKey(panel);
 		case "": return section === "hosting" ? "hosting" : undefined;
 	}

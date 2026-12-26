@@ -99,6 +99,8 @@ if (verify) test.describe("anonymous enquiry measurement", () => {
 		await select.click();
 		await expect.poll(() => rows.filter(([event]) => event === "cta_selected").length).toBe(1);
 		expect(rows).toContainEqual(["cta_selected", "home", "hero", "write", "desktop"]);
+		await page.locator(".lfw-header__cta").click();
+		await expect.poll(() => rows).toContainEqual(["cta_selected", "home", "header", "meet", "desktop"]);
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.getByRole("button", { name: "Open menu" }).click();
 		await page.locator("[data-mobile-nav] [data-alex-trigger]").click();

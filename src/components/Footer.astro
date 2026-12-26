@@ -1,7 +1,7 @@
 ---
 import Icon from "./Icon.astro";
 import Logo from "./Logo.astro";
-import { linkAttrs } from "../lib/menus";
+import { linkAttrs, pageAttrs } from "../lib/menus";
 import type { MenuItem, SiteLogo } from "../lib/types";
 
 // Light footer, on every page. The top row holds the logo and the Site Settings tagline beside the primary menu's
@@ -55,7 +55,7 @@ const rest = dot > 0 ? line.slice(dot + 1).trim() : "";
 						<ul role="list">
 							{items.map((item) => (
 								<li>
-									<a {...linkAttrs(item)}>{item.label}</a>
+									<a {...pageAttrs(item, Astro.url)}>{item.label}</a>
 								</li>
 							))}
 						</ul>

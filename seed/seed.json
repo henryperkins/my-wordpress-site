@@ -3,7 +3,7 @@
 	"version": "1",
 	"meta": {
 		"name": "Lakefront Digital",
-		"description": "Lakefront Digital marketing site: Home, Services and Hosting built from Lakefront blocks, Contact and Consultation enquiry forms emailed through Cloudflare, a draft blog with four SEO article outlines, Terms and Privacy Policy, search and a 404 page.",
+		"description": "Lakefront Digital marketing site: Home, Services, Hosting, Growth and About built from Lakefront blocks, Contact and Consultation enquiry forms emailed through Cloudflare, a draft blog with four SEO article outlines, Terms and Privacy Policy, search and a 404 page.",
 		"author": "Lakefront Digital"
 	},
 	"settings": {
@@ -1874,12 +1874,12 @@
 				{
 					"type": "custom",
 					"label": "Growth",
-					"url": "/services#growth"
+					"url": "/growth"
 				},
 				{
 					"type": "custom",
 					"label": "About",
-					"url": "/#about"
+					"url": "/about"
 				}
 			]
 		},
@@ -1889,8 +1889,8 @@
 			"items": [
 				{
 					"type": "custom",
-					"label": "Book a consultation",
-					"url": "/consultation#enquiry"
+					"label": "Request a consultation",
+					"url": "/consultation"
 				}
 			]
 		},
@@ -2033,7 +2033,7 @@
 									"title": "A site that needs more customers",
 									"text": "SEO, content, social media and analytics to help people find you.",
 									"link_label": "See growth services",
-									"link_url": "/services#growth"
+									"link_url": "/growth"
 								}
 							]
 						},
@@ -2162,7 +2162,7 @@
 									"title": "A site that needs more customers",
 									"text": "Help people find your business online.",
 									"link_label": "See growth services",
-									"link_url": "/services#growth"
+									"link_url": "/growth"
 								}
 							]
 						},
@@ -2457,6 +2457,92 @@
 							"text": "We’ll review your current site and quote the move and ongoing care.",
 							"cta_label": "Ask about moving your site",
 							"cta_url": "/contact?service=hosting#enquiry"
+						}
+					]
+				}
+			},
+			{
+				"id": "page-growth",
+				"slug": "growth",
+				"status": "published",
+				"data": {
+					"title": "Growth",
+					"template": "blocks",
+					"summary": "Help customers find your business through local search, useful content and social media. See which pages they visit with Google Analytics.",
+					"keywords": "website growth, SEO, local search, content, social media, Google Analytics, digital marketing",
+					"content": [
+						{
+							"_type": "lf_page_intro",
+							"_version": 1,
+							"_key": "growth-intro",
+							"eyebrow": "Growth services",
+							"headline": "How do customers find you?",
+							"lead": "We look at how people reach your site and what might stop them from getting in touch. Then we help you decide what to change first."
+						},
+						{
+							"_type": "lf_card_grid",
+							"_version": 1,
+							"_key": "growth-questions",
+							"layout": "rows",
+							"headline": "What would you like to improve?",
+							"cards": [
+								{
+									"icon": "search",
+									"title": "Show up in local searches",
+									"text": "We check your listings and the words on your pages against the terms customers use to find you.",
+									"link_label": "Ask about SEO",
+									"link_url": "/contact?service=seo#enquiry"
+								},
+								{
+									"icon": "pen-line",
+									"title": "Answer customer questions",
+									"text": "We turn questions you hear every day into service descriptions, articles and updates for your site.",
+									"link_label": "Ask about content",
+									"link_url": "/contact?service=content#enquiry"
+								},
+								{
+									"icon": "share-2",
+									"title": "Connect your social accounts",
+									"text": "We link your profiles, show recent posts on your site and make it easy to share a page.",
+									"link_label": "Ask about social media",
+									"link_url": "/contact?service=social#enquiry"
+								},
+								{
+									"icon": "chart-line",
+									"title": "See what brings people in",
+									"text": "We set up Google Analytics and show you which sites and campaigns bring people to your site.",
+									"link_label": "Ask about analytics",
+									"link_url": "/contact?service=analytics#enquiry"
+								}
+							]
+						}
+					]
+				}
+			},
+			{
+				"id": "page-about",
+				"slug": "about",
+				"status": "published",
+				"data": {
+					"title": "About",
+					"template": "blocks",
+					"summary": "Meet Henry Perkins, the founder of Lakefront Digital in Chicago. Henry plans, builds and manages websites for small businesses across the US.",
+					"keywords": "about Lakefront Digital, founder, Henry Perkins, Chicago, small business websites, ongoing care",
+					"content": [
+						{
+							"_type": "lf_split",
+							"_version": 1,
+							"_key": "about-intro",
+							"eyebrow": "About Lakefront Digital",
+							"headline": "Meet Henry Perkins",
+							"lead": "Henry runs Lakefront Digital from Chicago. He works directly with small business owners across the US.",
+							"body": "When you send a message, Henry reads it. He’s also the person who plans your site, builds it and keeps it running after launch.\n\nAlready have a website? We can take over a WordPress site someone else built or help you run an app on another platform.",
+							"photo": "el-night",
+							"photo_first": true,
+							"primary_cta_label": "Send Henry a message",
+							"primary_cta_url": "/contact#enquiry",
+							"secondary_cta_label": "Explore services",
+							"secondary_cta_url": "/services"
 						}
 					]
 				}

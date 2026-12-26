@@ -2287,7 +2287,7 @@ const siteScope = {
 	noun: "block pages",
 	excludes: "Excludes legal pages and posts",
 	compareWith: "Title, summary and search keywords",
-	exampleCount: 6,
+	exampleCount: 8,
 };
 const liveSiteScope = {
 	...siteScope,
@@ -2468,7 +2468,7 @@ test("Site intelligence example compares starter pages, inspects evidence and su
 		timeout: 20_000,
 	});
 	await expect(studio.getByText("Complete", { exact: true })).toBeVisible();
-	await expect(studio.getByText(/6 block pages checked · 0 skipped · 0 incomplete · 6 mentions in page copy/)).toBeVisible();
+	await expect(studio.getByText(/8 block pages checked · 0 skipped · 0 incomplete · 6 mentions in page copy/)).toBeVisible();
 	await expect(studio.getByText(/Source: Lakefront Digital sample content/)).toBeVisible();
 
 	const rows = studio.locator(".ms-si-table tbody tr");
@@ -2488,12 +2488,14 @@ test("Site intelligence example compares starter pages, inspects evidence and su
 		"Absent",
 		"Present",
 	]);
-	await expect(studio.getByText("No match in Contact, Website Consultation or Guides to getting found online.")).toBeVisible();
+	await expect(
+		studio.getByText("No match in Growth, About, Contact, Website Consultation or Guides to getting found online."),
+	).toBeVisible();
 	await expect(studio.getByText(/Only Hosting includes “backups” in its search fields/)).toBeVisible();
 
 	const checkedPages = studio.locator(".ms-si-checked");
 	await checkedPages.locator("summary").click();
-	await expect(checkedPages.locator("li")).toHaveCount(6);
+	await expect(checkedPages.locator("li")).toHaveCount(8);
 	await expect(checkedPages.locator("li").filter({ hasText: "Contact" })).toContainText("No match");
 
 	await studio.getByRole("button", { name: "Inspect Services" }).click();
@@ -2555,12 +2557,12 @@ test("Site intelligence example compares starter pages, inspects evidence and su
 	await phraseInput.fill("backup");
 	await button("Check pages").click();
 	await expect(studio.getByRole("heading", { name: /1 page mentions “backup”/ })).toBeVisible();
-	await expect(studio.getByText(/6 block pages checked · 0 skipped · 0 incomplete · 2 mentions in page copy/)).toBeVisible();
+	await expect(studio.getByText(/8 block pages checked · 0 skipped · 0 incomplete · 2 mentions in page copy/)).toBeVisible();
 	await expect(studio.locator(".ms-si-table tbody tr")).toHaveCount(1);
 	await expect(studio.locator(".ms-si-table tbody tr").first()).toContainText("Hosting");
 	await expect(studio.locator(".ms-si-table tbody tr").first()).not.toContainText("Services");
 	await expect(
-		studio.getByText("No match in Home, Services, Contact, Website Consultation or Guides to getting found online."),
+		studio.getByText("No match in Home, Services, Growth, About, Contact, Website Consultation or Guides to getting found online."),
 	).toBeVisible();
 	await rows.getByRole("button", { name: "Inspect Hosting" }).click();
 	await expect(studio.getByText("Block 3 · What our WordPress hosting includes · Backup and recovery")).toBeVisible();
@@ -2575,8 +2577,8 @@ test("Site intelligence example compares starter pages, inspects evidence and su
 	await expect(phraseInput).toBeFocused();
 	await phraseInput.fill("sasquatch");
 	await button("Check pages").click();
-	await expect(studio.getByRole("heading", { name: "No matches in the 6 block pages checked." })).toBeVisible();
-	await expect(studio.getByText(/6 block pages checked · 0 skipped · 0 incomplete · 0 mentions in page copy/)).toBeVisible();
+	await expect(studio.getByRole("heading", { name: "No matches in the 8 block pages checked." })).toBeVisible();
+	await expect(studio.getByText(/8 block pages checked · 0 skipped · 0 incomplete · 0 mentions in page copy/)).toBeVisible();
 	await expect(studio.getByText(/Phrase: “sasquatch” · block pages in English · Excludes legal pages and posts/)).toBeVisible();
 	await expect(studio.locator(".ms-si-table")).toHaveCount(0);
 	await expect(studio.getByText(/No match in/)).toHaveCount(0);
@@ -2586,9 +2588,9 @@ test("Site intelligence example compares starter pages, inspects evidence and su
 	await phraseInput.fill("migration");
 	await button("Check pages").click();
 	await expect(studio.getByRole("heading", { name: "2 pages match “migration”" })).toBeVisible();
-	await expect(studio.getByText(/6 block pages checked · 0 skipped · 0 incomplete · 0 mentions in page copy/)).toBeVisible();
+	await expect(studio.getByText(/8 block pages checked · 0 skipped · 0 incomplete · 0 mentions in page copy/)).toBeVisible();
 	await expect(
-		studio.getByText("No match in Home, Services, Website Consultation or Guides to getting found online."),
+		studio.getByText("No match in Home, Services, Growth, About, Website Consultation or Guides to getting found online."),
 	).toBeVisible();
 	const migrationRows = studio.locator(".ms-si-table tbody tr");
 	await expect(migrationRows).toHaveCount(2);
@@ -2747,6 +2749,8 @@ test("Site intelligence private routes require authorization and CSRF and keep l
 		"Home",
 		"Services",
 		"Hosting",
+		"Growth",
+		"About",
 		"Contact",
 		"Website Consultation",
 		"Guides to getting found online",
@@ -2762,7 +2766,7 @@ test("Site intelligence private routes require authorization and CSRF and keep l
 	expect(consistencyExampleResponse.ok()).toBe(true);
 	const consistencyExample = (await consistencyExampleResponse.json()).data;
 	expect(consistencyExample.reference.label).toBe("Lakefront Digital owner-approved reference");
-	expect(consistencyExample.entries).toHaveLength(10);
+	expect(consistencyExample.entries).toHaveLength(12);
 
 	const assistantSite = await request.post(root + "assistant/site", {
 		headers,
@@ -3246,7 +3250,7 @@ test("Site intelligence internal links example shows destination, suppression an
 	await expect(studio.getByRole("heading", { name: /No link suggestions for “Hosting”/ })).toBeVisible({
 		timeout: 20_000,
 	});
-	await expect(studio.getByText(/10 pages and articles checked · 2 already link · 1 destination skipped/)).toBeVisible();
+	await expect(studio.getByText(/12 pages and articles checked · 2 already link · 1 destination skipped/)).toBeVisible();
 	await expect(studio.locator(".ms-si-destination")).toContainText("Hosting");
 	await expect(studio.locator(".ms-si-destination")).toContainText("/hosting");
 	const checked = studio.locator(".ms-si-checked");
@@ -3282,15 +3286,15 @@ test("Site intelligence editorial consistency example compares copy with the app
 	await expect(studio.locator(".ms-si-reference")).toContainText("Lakefront Digital owner-approved reference");
 	await expect(studio.locator(".ms-si-reference")).toContainText("2026-12-26");
 	await button("Try example").click();
-	await expect(studio.getByRole("heading", { name: "No contradictions in 10 pages and articles" })).toBeVisible({
+	await expect(studio.getByRole("heading", { name: "No contradictions in 12 pages and articles" })).toBeVisible({
 		timeout: 20_000,
 	});
-	await expect(studio.getByText(/10 pages and articles checked · 0 contradictory · 0 missing qualifier/)).toBeVisible();
+	await expect(studio.getByText(/12 pages and articles checked · 0 contradictory · 0 missing qualifier/)).toBeVisible();
 	await studio.locator("details.ms-si-reference summary").click();
 	await expect(studio.locator("details.ms-si-reference")).toContainText("Only the first consultation is free. It lasts 30 minutes.");
 	const checked = studio.locator(".ms-si-checked");
 	await checked.locator("summary").click();
-	await expect(checked.locator("li")).toHaveCount(10);
+	await expect(checked.locator("li")).toHaveCount(12);
 	await expect(checked.locator("li").filter({ hasText: "Hosting" })).toContainText("No findings");
 });
 

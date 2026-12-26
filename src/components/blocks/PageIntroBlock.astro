@@ -8,9 +8,10 @@ type Props = BlockComponentProps<Extract<PageContentBlock, { _type: "lf_page_int
 
 const { value, index } = Astro.props;
 const stats = pairs(value.stats);
+const growth = index === 0 && Astro.url.pathname.replace(/\/$/, "") === "/growth" && !value.night;
 ---
 
-<PageIntro eyebrow={value.eyebrow} title={value.headline} lead={value.lead} night={!!value.night} id={value.anchor_id || undefined} level={index === 0 ? 1 : 2}>
+<PageIntro illustration={growth ? "chart-column" : undefined} eyebrow={value.eyebrow} title={value.headline} lead={value.lead} night={!!value.night} id={value.anchor_id || undefined} level={index === 0 ? 1 : 2}>
 	{
 		stats.length > 0 && (
 			<div class="lfw-stats" style={`--n:${Math.min(stats.length, 4)}`}>

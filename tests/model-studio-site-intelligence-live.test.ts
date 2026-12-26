@@ -321,6 +321,7 @@ test("Lakefront example exposes link and consistency reviews without connecting 
 	const status = await plugin.routes["site-intelligence"].handler(statusContext());
 	assert.equal(status.configured, true);
 	assert.equal(status.example, true);
+	assert.equal(status.scope.exampleCount, 8);
 	assert.equal(status.live, false);
 	assert.equal(status.links.configured, true);
 	assert.equal(status.links.example, true);
@@ -331,7 +332,10 @@ test("Lakefront example exposes link and consistency reviews without connecting 
 
 	const linksExample = await plugin.routes["site-intelligence/links/example"].handler(statusContext());
 	assert.equal(linksExample.source, "example");
-	assert.equal(linksExample.entries.length, 10);
+	assert.equal(linksExample.entries.length, 12);
+	const pages = linksExample.entries.filter((entry: { collection: string }) => entry.collection === "pages");
+	assert.equal(pages.length, status.scope.exampleCount);
+	for (const path of ["/growth", "/about"]) assert.ok(pages.some((entry: { path: string }) => entry.path === path));
 	const hosting = linksExample.entries.find((entry: { label: string }) => entry.label === "Hosting");
 	assert.equal(hosting.collection, "pages");
 	assert.equal(hosting.path, "/hosting");
@@ -364,7 +368,7 @@ test("Lakefront example exposes link and consistency reviews without connecting 
 
 	const consistencyExample = await plugin.routes["site-intelligence/consistency/example"].handler(statusContext());
 	assert.equal(consistencyExample.reference.label, "Lakefront Digital owner-approved reference");
-	assert.equal(consistencyExample.entries.length, 10);
+	assert.equal(consistencyExample.entries.length, 12);
 	assert.equal(consistencyExample.reference.rules[0].detect, undefined);
 	const sample = await buildConsistencyCheck(consistencyExample);
 	assert.deepEqual(sample.findings.map((finding: { term: string }) => finding.term), []);

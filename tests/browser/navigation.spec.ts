@@ -21,20 +21,21 @@ test("text changes switch between navigation layouts and keep focus without a wi
 	await page.emulateMedia({ reducedMotion: "reduce" });
 	await page.goto("/services#growth");
 	await page.evaluate(() => document.fonts.ready);
-	const current = page.locator('.lfw-nav [aria-current="location"]');
+	const nav = page.locator(".lfw-nav");
+	const first = nav.getByRole("link", { name: "Hosting" });
 	const toggle = page.locator("[data-menu-toggle]");
 	const menu = page.locator("[data-mobile-nav]");
-	await expect(current).toHaveText("Growth");
+	await expect(nav.locator('[aria-current="page"]')).toHaveText("Services");
 	for (const rule of [".lfw-nav > a { font-size: 35px }", "html { font-size: 200% }"]) {
-		await current.focus();
+		await first.focus();
 		const larger = await page.addStyleTag({ content: rule });
 		await expect(toggle).toBeVisible();
 		await expect(toggle).toBeFocused();
-		await expect(current).toBeHidden();
+		await expect(nav).toBeHidden();
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1280);
 		await toggle.press("Enter");
 		const growth = menu.getByRole("link", { name: "Growth" });
-		await expect(growth).toHaveAttribute("aria-current", "location");
+		await expect(menu.locator('[aria-current="page"]')).toHaveText("Services");
 		await growth.focus();
 		await page.keyboard.press("Escape");
 		await expect(toggle).toBeFocused();
@@ -43,7 +44,7 @@ test("text changes switch between navigation layouts and keep focus without a wi
 		await larger.evaluate((el) => el.remove());
 		await expect(toggle).toBeHidden();
 		await expect(menu).toBeHidden();
-		await expect(current).toBeFocused();
+		await expect(first).toBeFocused();
 	}
 });
 
@@ -56,36 +57,45 @@ test("mobile header leaves the primary action to the page", async ({ page }) => 
 	await expect(page.getByRole("contentinfo").getByRole("link", { name: "Search", exact: true })).toHaveAttribute("href", "/search");
 	await page.getByRole("button", { name: "Open menu" }).click();
 	const menu = page.getByRole("navigation", { name: "Menu", exact: true });
-	await expect(menu.getByRole("link", { name: "Book a consultation" })).toBeVisible();
+	await expect(menu.getByRole("link", { name: "Request a consultation" })).toBeVisible();
 	await expect(menu.locator(".lf-btn")).toHaveCount(0);
 	await expect(page.locator(".lfw-hero").getByRole("link", { name: "Book a consultation" })).toHaveCount(1);
 });
 
-test("the section marker follows direct links, service tabs and history in both layouts", async ({ page }) => {
+test("service tabs keep the page marker and history restores the right page", async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: "reduce" });
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.goto("/services#growth");
-	const expectCurrent = async (name: string, type: "page" | "location") => {
-		for (const nav of [".lfw-nav", ".lfw-mobile"]) {
-			const current = page.locator(nav + " a[aria-current]");
-			await expect(current).toHaveCount(1);
+	const expectCurrent = async (name: string) => {
+		for (const nav of [".lfw-nav", ".lfw-mobile", ".lfw-footer__nav"]) {
+			const current = page.locator(nav + " [aria-current]");
 			await expect(current).toHaveText(name);
-			await expect(current).toHaveAttribute("aria-current", type);
+			await expect(current).toHaveAttribute("aria-current", "page");
+			await expect(current).not.toHaveAttribute("href");
 		}
 	};
-	await expectCurrent("Growth", "location");
+	await expectCurrent("Services");
 	await page.locator('[role="tab"][aria-controls="seo"]').click();
 	await expect(page).toHaveURL(/\/services#seo$/);
-	await expectCurrent("Services", "page");
+	await expectCurrent("Services");
 	await page.locator(".lfw-nav").getByRole("link", { name: "Growth" }).click();
-	await expectCurrent("Growth", "location");
+	await expect(page).toHaveURL(/\/growth$/);
+	await expectCurrent("Growth");
+	await expect(page.locator("main h1")).toBeInViewport();
+	expect(await page.evaluate(() => window.scrollY)).toBe(0);
 	await page.goBack();
-	await expectCurrent("Services", "page");
+	await expect(page).toHaveURL(/\/services#seo$/);
+	await expectCurrent("Services");
 	await page.goForward();
-	await expectCurrent("Growth", "location");
-	await page.locator(".lfw-nav").getByRole("link", { name: "About" }).click();
-	await expectCurrent("About", "location");
+	await expect(page).toHaveURL(/\/growth$/);
+	await expectCurrent("Growth");
+	await page.locator(".lfw-footer__nav").getByRole("link", { name: "About" }).click();
+	await expect(page).toHaveURL(/\/about$/);
+	await expectCurrent("About");
+	await expect(page.locator("main h1")).toBeInViewport();
+	expect(await page.evaluate(() => window.scrollY)).toBe(0);
 	await page.getByRole("banner").locator(".lfw-logo-link").click();
+	await expect(page).toHaveURL(/\/$/);
 	await expect(page.locator("header nav [aria-current]")).toHaveCount(0);
 });
 
@@ -119,6 +129,9 @@ test("the labelled menu floats over the page and returns focus on Escape", async
 	const menu = page.getByRole("navigation", { name: "Menu", exact: true });
 	const growth = page.locator("#growth");
 	await expect(growth).toBeInViewport();
+	const label = page.locator(".lfw-header__page");
+	await expect(label).toHaveText("Services");
+	await expect(label).toBeInViewport();
 	await page.evaluate(() => document.fonts.ready);
 	const position = async () => Math.round((await growth.boundingBox())!.y);
 	const before = await position();
@@ -129,7 +142,7 @@ test("the labelled menu floats over the page and returns focus on Escape", async
 	await expect(toggle.getByText("Close")).toBeVisible();
 	expect(await toggle.boundingBox()).toEqual(tapTarget);
 	await expect(toggle).toHaveAttribute("aria-expanded", "true");
-	await expect(menu.locator('[aria-current="location"]')).toHaveText("Growth");
+	await expect(menu.locator('[aria-current="page"]')).toHaveText("Services");
 	expect(await position()).toBe(before);
 	const rows = await menu.getByRole("link").evaluateAll((links) => links.map((link) => link.getBoundingClientRect().height));
 	expect(Math.min(...rows)).toBeGreaterThanOrEqual(48);
@@ -140,13 +153,15 @@ test("the labelled menu floats over the page and returns focus on Escape", async
 	await expect(toggle).toBeFocused();
 	expect(await position()).toBe(before);
 	await toggle.click();
+	await menu.locator('[aria-current="page"]').click();
+	await expect(toggle).toHaveAttribute("aria-expanded", "true");
 	await page.mouse.click(10, 650);
 	await expect(toggle).toHaveAttribute("aria-expanded", "false");
 	await expect(page).toHaveURL(/\/services#growth$/);
 	await toggle.click();
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await expect(toggle).toHaveAttribute("aria-expanded", "false");
-	await expect(page.locator(".lfw-nav [aria-current]")).toHaveText("Growth");
+	await expect(page.locator(".lfw-nav [aria-current]")).toHaveText("Services");
 });
 
 test("the landscape menu keeps the last action reachable and closes on focus leaving", async ({ page }) => {
@@ -192,7 +207,7 @@ test("the open menu and return focus stay visible on rotation from a deep sectio
 	await toggle.press("Enter");
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await expect(toggle).toHaveAttribute("aria-expanded", "false");
-	await expect(page.locator('.lfw-nav [aria-current="location"]')).toBeFocused();
+	await expect(page.locator(".lfw-nav").getByRole("link", { name: "Hosting" })).toBeFocused();
 });
 
 test("scrolling the short menu leaves its toggle and keyboard return in view", async ({ page }) => {
@@ -235,7 +250,7 @@ test("the high-density WebKit menu loads its edge without moving or shrinking li
 			const panel = page.locator("[data-mobile-nav]");
 			await expect(panel).toBeVisible();
 			expect(await toggle.boundingBox()).toEqual(before);
-			await expect(panel.getByRole("link", { name: "Growth" })).toHaveAttribute("aria-current", "location");
+			await expect(panel.locator('[aria-current="page"]')).toHaveText("Services");
 			expect((await panel.boundingBox())!.height).toBeGreaterThanOrEqual(6 * 48);
 			if (browserName === "webkit") {
 				await expect(panel).toHaveCSS("box-shadow", "none");
@@ -261,25 +276,24 @@ test("the high-density WebKit menu loads its edge without moving or shrinking li
 	}
 });
 
-test("menu links to part of a page are never marked as the current page", async ({ page }) => {
-	await page.setViewportSize({ width: 1440, height: 900 });
-	for (const path of ["/", "/services", "/consultation"]) {
+test("the menus link only to other pages, with Alex as the single section action", async ({ page }) => {
+	const pages = ["/services", "/hosting", "/growth", "/about"];
+	for (const path of ["/", ...pages, "/consultation"]) {
 		await page.goto(path);
-		// The desktop links and the mobile panel (hidden here, but rendered) share the rule.
-		const links = await page.locator('nav[aria-label="Primary"] a, nav[aria-label="Menu"] a').evaluateAll((elements) =>
-			elements.map((a) => ({ href: a.getAttribute("href") ?? "", current: a.getAttribute("aria-current") })));
-		expect(links.length).toBeGreaterThan(0);
-		for (const { href, current } of links) {
-			const target = new URL(href, page.url());
-			const label = `${href} on ${path}`;
-			if (target.hash) expect(current, label).toBeNull();
-			else if (target.pathname.replace(/\/+$/, "") === path.replace(/\/+$/, "")) expect(current, label).toBe("page");
-		}
+		const primary = pages.filter(url => url !== path);
+		const actions = path === "/consultation" ? [] : ["/consultation"];
+		// Both layouts are server-rendered, even when the mobile panel is closed.
+		const links = (selector: string) => page.locator(selector).evaluateAll(
+			items => items.map(item => item.getAttribute("href")),
+		);
+		expect(await links(".lfw-nav a[href], .lfw-header__cta[href], .lfw-header__in .lfw-alex-trigger[href]"), path)
+			.toEqual([...primary, ...actions, "#talk-with-alex"]);
+		expect(await links(".lfw-mobile a[href]"), path).toEqual([...primary, ...actions, "#talk-with-alex"]);
+		expect(await links(".lfw-footer__nav a[href]"), path).toEqual(primary);
 	}
 });
 
-// Editors can give any block an anchor, and menus and buttons link to it (Growth goes to /services#growth). However the
-// link is followed, the section's eyebrow and heading must stop below the pinned header, not under it.
+// Existing bookmarks and in-page links still need to land clear of the pinned header.
 for (const width of [390, 1440]) {
 	test(`anchored sections stop clear of the pinned header at ${width}px`, async ({ page }) => {
 		await page.setViewportSize({ width, height: 844 });
@@ -302,7 +316,7 @@ for (const width of [390, 1440]) {
 				await page.goto(path);
 				await page.evaluate((target) => { location.hash = target; }, id);
 				await expect.poll(() => landing(id), { message: `${path}#${id} followed on the page` }).toEqual({ clear: true, inView: true });
-				// Arriving from another page, as from the header menu.
+				// Arriving from another page.
 				await page.goto("about:blank");
 				await page.goto(`${path}#${id}`);
 				await expect.poll(() => landing(id), { message: `${path}#${id} opened from another page` }).toEqual({ clear: true, inView: true });
@@ -326,14 +340,17 @@ test("pages without their own image share the built-in card", async ({ page, req
 	expect(card.headers()["content-type"]).toBe("image/jpeg");
 });
 
-test("consultation navigation keeps entered details", async ({ page }) => {
+test("the header opens the consultation introduction and its form link keeps entered details", async ({ page }) => {
 	await page.setViewportSize({ width: 1440, height: 900 });
-	await page.goto("/consultation");
+	await page.goto("/services#growth");
+	await page.locator(".lfw-header__cta").click();
+	await expect(page).toHaveURL(/\/consultation$/);
+	await expect(page.locator("main h1")).toBeInViewport();
 	await page.locator('input[name="name"]').fill("Alex Sample");
 	await page.locator('textarea[name="notes"]').fill("Please keep this draft.");
 	let documents = 0;
 	page.on("request", (request) => { if (request.isNavigationRequest()) documents++; });
-	await page.locator(".lfw-header__cta").click();
+	await page.locator(".lfw-product__summary").getByRole("link").click();
 	await expect(page).toHaveURL(/\/consultation#enquiry$/);
 	await expect(page.locator('input[name="name"]')).toHaveValue("Alex Sample");
 	await expect(page.locator('textarea[name="notes"]')).toHaveValue("Please keep this draft.");
@@ -351,9 +368,12 @@ for (const width of [390, 1440]) {
 			let documents = 0;
 			page.on("request", (request) => { if (request.isNavigationRequest()) documents++; });
 			if (width < 1081 && javaScriptEnabled) await page.getByRole("button", { name: "Open menu" }).click();
-			const link = width < 1081
-				? page.getByRole("navigation", { name: "Menu", exact: true }).getByRole("link", { name: "Book a consultation" })
-				: page.locator(".lfw-header__cta");
+			const current = page.locator(width < 1081 ? ".lfw-mobile__consult" : ".lfw-header__cta");
+			await expect(current).toBeVisible();
+			await expect(current).toHaveAttribute("aria-current", "page");
+			await expect(current).not.toHaveAttribute("href");
+			if (width < 1081 && javaScriptEnabled) await page.keyboard.press("Escape");
+			const link = page.locator(".lfw-product__summary").getByRole("link");
 			await expect(link).toHaveAttribute("href", "#enquiry");
 			// Exercise native keyboard navigation in the no-JavaScript lane.
 			if (javaScriptEnabled) await link.click();
@@ -420,14 +440,19 @@ test("a missing page offers search and direct page links without JavaScript", as
 		await search.fill("hosting");
 		await page.getByRole("button", { name: "Search", exact: true }).click();
 		await expect(page).toHaveURL(/\/search\?q=hosting$/);
+		await expect(page.locator(".lfw-header__page")).toHaveText("Search");
 		await expect(search).toHaveValue("hosting");
 		await expect(page.locator(".lfw-result__title").first()).toBeVisible();
 		await expect(page.locator(".lfw-results .lf-badge, .lfw-result__path")).toHaveCount(0);
 		await page.goBack();
 		await page.getByRole("link", { name: "Browse pages" }).click();
+		// The expanded no-script menu keeps the action in view even as the directory grows.
+		await expect(page.locator(".lfw-mobile__consult")).toBeInViewport();
 		const pages = page.getByRole("navigation", { name: "Browse pages" });
 		await expect(pages.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
-		await expect(pages.getByRole("link", { name: "Website Consultation" })).toBeInViewport();
+		await expect(pages.getByRole("link", { name: "Growth" })).toHaveAttribute("href", "/growth");
+		await expect(pages.getByRole("link", { name: "About" })).toHaveAttribute("href", "/about");
+		await expect(pages.getByRole("link", { name: "Website Consultation" })).toHaveAttribute("href", "/consultation");
 		await pages.getByRole("link", { name: "Hosting" }).click();
 		await expect(page).toHaveURL(/\/hosting$/);
 	} finally {
@@ -487,5 +512,13 @@ test("without JavaScript navigation and every service remain available", async (
 	await expect(page.locator('[data-tabs]')).not.toContainText(/Service \d+ of \d+/);
 	await page.locator("#growth").getByRole("link", { name: "Social media" }).click();
 	await expect(page.locator("#social")).toBeInViewport();
+	const menu = page.locator(".lfw-mobile");
+	await expect(menu.locator('[aria-current="page"]')).toHaveText("Services");
+	await menu.getByRole("link", { name: "Growth" }).click();
+	await expect(page).toHaveURL(/\/growth$/);
+	await expect(menu.locator('[aria-current="page"]')).toHaveText("Growth");
+	await menu.getByRole("link", { name: "About" }).click();
+	await expect(page).toHaveURL(/\/about$/);
+	await expect(menu.locator('[aria-current="page"]')).toHaveText("About");
 	await context.close();
 });

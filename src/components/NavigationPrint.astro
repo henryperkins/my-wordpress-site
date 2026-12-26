@@ -9,9 +9,10 @@ function byDestination(href: string): Illustration {
 		const target = new URL(href, Astro.url);
 		if (target.origin === Astro.url.origin) {
 			const path = target.pathname.replace(/\/+$/, "") || "/";
-			if (path === "/services") return target.hash === "#growth" ? "growth" : "browser";
+			if (path === "/services") return "browser";
+			if (path === "/growth") return "growth";
 			if (path === "/hosting") return "hosting";
-			if (path === "/about" || (path === "/" && target.hash === "#about")) return "light";
+			if (path === "/about") return "light";
 		}
 	} catch {
 		// A missing or invalid destination still gets the neutral symbol.

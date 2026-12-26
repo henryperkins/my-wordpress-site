@@ -234,7 +234,7 @@ test("the grid is the default and explicit destinations remain direct", async ({
 	const links = page.locator(".lfw-path__go");
 	await expect(links).toHaveCount(4);
 	await expect(links.nth(1)).toHaveAttribute("href", "/contact?service=hosting#enquiry");
-	await expect(links.last()).toHaveAttribute("href", "/services#growth");
+	await expect(links.last()).toHaveAttribute("href", "/growth");
 	await page.locator(".cover-open").nth(1).click();
 	await page.locator('[data-cover="cover-wordpress"] .lf-btn').click();
 	await expect(page).toHaveURL(/\/contact\?service=hosting#enquiry$/);
@@ -245,8 +245,8 @@ test("the grid is the default and explicit destinations remain direct", async ({
 	await page.keyboard.press("Escape");
 	await expect(page.locator(".cover-open").nth(1)).toBeFocused();
 	await links.last().click();
-	await expect(page).toHaveURL(/\/services#growth$/);
-	await expect(page.locator("#growth")).toBeInViewport();
+	await expect(page).toHaveURL(/\/growth$/);
+	await expect(page.locator("main h1")).toBeInViewport();
 });
 
 test("the menu receives Escape first and All topics restores keyboard focus", async ({ page, browserName }) => {

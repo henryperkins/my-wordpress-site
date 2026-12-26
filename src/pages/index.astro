@@ -38,7 +38,7 @@ else homeUnpublished(Astro);
 
 {
 	page && seo ? (
-		<Base title={seo.title} pageTitle={seo.ogTitle} description={seo.description} image={seo.ogImage} canonical={seo.canonical} robots={seo.robots}
+		<Base title={seo.title} navigationTitle={page.data.title} pageTitle={seo.ogTitle} description={seo.description} image={seo.ogImage} canonical={seo.canonical} robots={seo.robots}
 			content={{ collection: "pages", id: page.data.id, slug: "home" }} alexIntro={page.data.home_alex_intro}>
 			<PageBlocks page={page} />
 		</Base>

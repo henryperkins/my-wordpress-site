@@ -38,7 +38,7 @@ test("sample menus, block links and service presets resolve before any draft is 
 			}
 		}
 	}
-	assert.ok(routes.get("/services")?.has("growth"), "Alex and the menu link to #growth");
+	assert.ok(routes.get("/services")?.has("growth"), "Alex and old bookmarks still link to #growth");
 	const checkLinks = (object) => {
 		for (const [key, value] of Object.entries(object)) {
 			if (value && typeof value === "object") checkLinks(value);
@@ -52,4 +52,15 @@ test("sample menus, block links and service presets resolve before any draft is 
 	};
 	checkLinks(seed.menus);
 	for (const page of pages) checkLinks(page.data.content ?? []);
+});
+
+test("each navigation choice opens its own published page at the top", () => {
+	const destinations = seed.menus
+		.filter(menu => menu.name === "primary" || menu.name === "header_cta")
+		.flatMap(menu => menu.items.map(item => item.url));
+	assert.deepEqual(destinations, ["/services", "/hosting", "/growth", "/about", "/consultation"]);
+	for (const path of destinations) {
+		const page = pages.find(entry => "/" + entry.slug === path);
+		assert.ok(page?.data.content[0].headline, path);
+	}
 });

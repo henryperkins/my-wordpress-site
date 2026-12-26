@@ -1,6 +1,4 @@
-import { followNavigation } from "./nav-ink";
-
-// Responsive CMS navigation, section links and focus return when search closes.
+// Responsive CMS navigation and focus return when search closes.
 const header = document.querySelector<HTMLElement>("[data-header]");
 const inner = header?.querySelector<HTMLElement>(".lfw-header__in");
 const toggle = header?.querySelector<HTMLButtonElement>("[data-menu-toggle]");
@@ -9,39 +7,6 @@ const groups = [...(header?.querySelectorAll<HTMLElement>("[data-navgroup]") ?? 
 
 if (header && inner) {
 	const primary = header.querySelector<HTMLElement>(".lfw-nav");
-	const positionInk = primary ? followNavigation(primary) : undefined;
-	// The server marks the current page. A matching section takes its place in each
-	// layout until the visitor navigates to another part of the page.
-	const path = (url: Location | HTMLAnchorElement) => url.pathname.replace(/\/+$/, "") || "/";
-	for (const nav of header.querySelectorAll("nav")) {
-		const links = [...nav.querySelectorAll<HTMLAnchorElement>("a[href]")].filter((link) => !link.closest(".lfw-mobile__actions"));
-		const sections = links.filter((link) => link.hash && link.origin === location.origin && path(link) === path(location));
-		if (!sections.length) continue;
-		const pages = links.filter((link) => link.getAttribute("aria-current") === "page");
-		const buttons = [...nav.querySelectorAll(".lfw-nav__btn")];
-		const pageButtons = buttons.filter((button) => button.classList.contains("is-current"));
-		const syncCurrent = () => {
-			const section = sections.find((link) => link.hash === location.hash);
-			for (const link of sections) {
-				if (link === section) link.setAttribute("aria-current", "location");
-				else link.removeAttribute("aria-current");
-			}
-			for (const link of pages) {
-				if (section) link.removeAttribute("aria-current");
-				else link.setAttribute("aria-current", "page");
-			}
-			for (const button of buttons) {
-				const current = section ? button.closest("[data-navgroup]")?.contains(section) : pageButtons.includes(button);
-				button.classList.toggle("is-current", !!current);
-			}
-			positionInk?.();
-		};
-		syncCurrent();
-		window.addEventListener("hashchange", syncCurrent);
-		window.addEventListener("pageshow", syncCurrent);
-		window.addEventListener("lakefront:sectionchange", syncCurrent);
-	}
-
 	const isOpen = () => toggle?.getAttribute("aria-expanded") === "true";
 	const syncDivider = () => header.classList.toggle("is-scrolled", window.scrollY > 8 || isOpen());
 	syncDivider();
@@ -129,7 +94,7 @@ if (header && inner) {
 
 	toggle?.addEventListener("click", () => setOpen(!isOpen()));
 	panel?.addEventListener("click", (event) => {
-		if ((event.target as Element).closest("a")) setOpen(false);
+		if ((event.target as Element).closest("a[href]")) setOpen(false);
 	});
 	document.addEventListener("keydown", (event) => {
 		if (event.key !== "Escape") return;
@@ -161,16 +126,13 @@ if (header && inner) {
 			const width = links.reduce((sum, item) => sum + item.getBoundingClientRect().width, 0);
 			collapse = width + (links.length - 1) * parseFloat(style.columnGap) > available + 1;
 		}
-		const changed = header.hasAttribute("data-collapsed") !== collapse;
 		header.toggleAttribute("data-collapsed", collapse);
-		if (changed) positionInk?.();
 		if (menuShown()) {
 			if (onBar) toggle?.focus({ preventScroll: true });
 		} else if (isOpen() || active === toggle) {
 			setOpen(false);
-			const current = primary?.querySelector<HTMLElement>(":scope > a[aria-current], .lfw-nav__btn.is-current");
-			const first = primary?.querySelector<HTMLElement>(":scope > a, .lfw-nav__btn");
-			(current ?? first ?? inner.querySelector<HTMLElement>(".lfw-logo-link"))?.focus({ preventScroll: true });
+			const first = primary?.querySelector<HTMLElement>(":scope > a[href], .lfw-nav__btn");
+			(first ?? inner.querySelector<HTMLElement>(".lfw-logo-link"))?.focus({ preventScroll: true });
 		}
 	};
 

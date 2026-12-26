@@ -1,3 +1,39 @@
+/* Keep the page name in the sticky bar when the full menu folds away.
+   Its text must not change the measured width of the logo or the breakpoint. */
+.lfw-header__page {
+	display: none;
+	contain: inline-size;
+	text-align: center;
+	font: 700 .875rem/1.1 var(--font-display);
+	color: var(--deep-water);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+@media (max-width: 1080px) {
+	.lfw-header__page { display: block; }
+}
+.lfw-header[data-collapsed] .lfw-header__page { display: block; }
+
+/* The underline belongs to the page, even when a different link has focus. */
+.lfw-header .lfw-nav > a[aria-current],
+.lfw-header .lfw-nav__btn.is-current,
+.lfw-header__cta[aria-current] {
+	background: var(--teal-50);
+	color: var(--deep-water);
+}
+.lfw-header__cta[aria-current] {
+	padding: var(--space-3) var(--space-4);
+	border-radius: var(--radius-md);
+	font: var(--type-nav-link);
+	text-decoration: underline 2px var(--current-teal);
+	text-underline-offset: 6px;
+}
+.lfw-footer__nav a[aria-current] {
+	color: var(--deep-water);
+	font-weight: 700;
+	text-decoration: underline 2px var(--current-teal);
+}
 /* Use the cover palette and keep the links and hit areas stationary. */
 .lfw-header .lfw-nav-print {
 	display: block;
@@ -86,7 +122,7 @@
 	box-sizing: border-box;
 }
 .lfw-header .lfw-mobile__actions .lfw-nav-print { padding: 2px; }
-.lfw-header .lfw-mobile__actions > a > :last-child { margin-left: auto; }
+.lfw-header .lfw-mobile__actions > a[href] > :last-child { margin-left: auto; }
 /* At large text sizes keep the consultation label intact and let the
    disclosure follow Alex's name on a separate line. */
 .lfw-header .lfw-mobile__actions { container: menu-actions / inline-size; }

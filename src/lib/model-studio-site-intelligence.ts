@@ -11,6 +11,8 @@ import {
 	type SiteReadTokenDatabase,
 } from "./model-studio-site-intelligence-live.ts";
 
+const examplePages = seed.content.pages.filter((entry) => entry.data.template !== "legal");
+
 export const lakefrontSiteIntelligenceScope = {
 	collection: "pages",
 	locale: "en",
@@ -25,32 +27,21 @@ export const lakefrontSiteIntelligenceScope = {
 	noun: "block pages",
 	excludes: "Excludes legal pages and posts",
 	compareWith: "Title, summary and search keywords",
-	exampleCount: 6,
+	exampleCount: examplePages.length,
 };
 
 export async function lakefrontSiteIntelligenceExample() {
-	return seed.content.pages
-		.filter((entry) => (entry.data.template ?? "blocks") !== "legal")
-		.map((entry) => ({
-			id: entry.id ?? "page-" + entry.slug,
-			slug: entry.slug,
-			label: entry.data.title ?? entry.slug,
-			version: "Starter seed",
-			fields: entry.data,
-		}));
+	return examplePages.map((entry) => ({
+		id: entry.id ?? "page-" + entry.slug,
+		slug: entry.slug,
+		label: entry.data.title ?? entry.slug,
+		version: "Starter seed",
+		fields: entry.data,
+	}));
 }
 
 export async function lakefrontSiteIntelligenceLinkExample() {
-	const pages = seed.content.pages
-		.filter((entry) => (entry.data.template ?? "blocks") !== "legal")
-		.map((entry) => ({
-			collection: "pages",
-			id: entry.id ?? "page-" + entry.slug,
-			slug: entry.slug,
-			label: entry.data.title ?? entry.slug,
-			version: "Starter seed",
-			fields: entry.data,
-		}));
+	const pages = (await lakefrontSiteIntelligenceExample()).map((entry) => ({ collection: "pages", ...entry }));
 	const posts = seed.content.posts.map((entry) => ({
 		collection: "posts",
 		id: entry.id ?? "post-" + entry.slug,

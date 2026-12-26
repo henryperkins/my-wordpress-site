@@ -184,7 +184,7 @@ test("site intelligence keeps block, repeater and field locations and active lay
 	});
 });
 
-test("the six-page Lakefront example matches the proposal table and evidence", async () => {
+test("the Lakefront starter pages match the proposal table and evidence", async () => {
 	const scope = {
 		collection: "pages",
 		locale: "en",
@@ -223,7 +223,7 @@ test("the six-page Lakefront example matches the proposal table and evidence", a
 		checkedAt: "2026-12-18T00:00:01.000Z",
 		total: entries.length,
 	});
-	assert.equal(entries.length, 6);
+	assert.equal(entries.length, 8);
 	assert.deepEqual(
 		result.entries.map((item) => [item.label, item.copy.count, item.fields.title.state, item.fields.summary.state, item.fields.keywords.state]),
 		[
@@ -232,10 +232,10 @@ test("the six-page Lakefront example matches the proposal table and evidence", a
 			["Hosting", 1, "absent", "absent", "present"],
 		],
 	);
-	assert.deepEqual(result.counts, { checked: 6, skipped: 0, incomplete: 0, matching: 3, mentions: 6 });
+	assert.deepEqual(result.counts, { checked: 8, skipped: 0, incomplete: 0, matching: 3, mentions: 6 });
 	assert.deepEqual(
 		result.checked.filter((item) => !item.matched).map((item) => item.label),
-		["Contact", "Website Consultation", "Guides to getting found online"],
+		["Growth", "About", "Contact", "Website Consultation", "Guides to getting found online"],
 	);
 	const home = result.entries.find((item) => item.label === "Home");
 	const panel = home.copy.passages.find((passage) => passage.field === "panel_rows");
