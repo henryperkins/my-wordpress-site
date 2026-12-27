@@ -60,6 +60,28 @@ Two independent code reviews, a developer trial and a cold read of the screens l
 | A dropped connection erased a phrase check or a site question. | The work is hidden, then comes back with the connection. |
 | A mistake in a registration stopped the whole site with a vague message. | It still stops the site, but the terminal names what to change. |
 
+### Found by the merge review
+
+A review of the finished branch at `a0f898d` then found 11 more problems that the passing tests had missed. Each one was reproduced with a failing test before it was fixed. Problems 6, 8 and 9 only affect sites with background runs.
+
+| | Problem | What happens now |
+| --- | --- | --- |
+| 1 | If access couldn't be checked, the page hid itself but left an open **Run a model test?** dialog on top. Pressing Enter could still send the test. | Hiding the page closes both model dialogs and forgets the choice. The test has to be started again. |
+| 2 | Going back to the default model that was approved before turned shared AI back on, while the page said it would need a test. | Settings names the model and says so before you save, whether it's the model or the switch that brings it back. |
+| 3 | **Run my own test** on an old screen could throw away a test a colleague had passed since. | The click does nothing except show what changed. Taking over needs another click. |
+| 4 | **Load example** in the Playground replaced text typed in Tools or Workflows without asking. | It asks first, as Tools and Workflows already did. |
+| 5 | A slow AI answer was dropped once 20 newer runs had started. | A run that's still going never leaves the list, and its answer goes in as the newest. |
+| 6 | An open run kept showing its text and an open approval after the background runner went away. | Both go as soon as the page notices, by itself or when you press a button. They come back once the server returns them again. |
+| 7 | An approval showed `0.0000004` as 0, and copied answers were rounded. | Numbers are shown and copied exactly. |
+| 8 | Removing the last workflow hid the runs that were still stored. | Administrators can still see, stop and delete them. |
+| 9 | If a workflow lost its permission to run within limits, a choice made earlier crashed the page's **Review and start**. | The choice and its numbers are dropped, and the page asks how to run it. |
+| 10 | The code guide said "It uses no AI" about abilities that don't say either way. | It says that isn't known, and to check the plugin before sending data. |
+| 11 | Pasting 100,000 characters made the text box disappear. | The text stays in its box, with the limit or about how much to cut. |
+
+Fixing these added three small facts to what the server already tells administrators: which earlier default would bring shared AI back, whether background runs are stored, and that a run can't be read during an outage. No route, permission or error code changed.
+
+### Older than the redesign
+
 One problem was older than the redesign: in the theme preview, following a link to a section of another page renamed that page in the preview list.
 
 ## Before and after
@@ -83,9 +105,9 @@ AI and Cloudflare Workflows were simulated in every check.
 
 | Check | Result |
 | --- | --- |
-| Unit tests | 807 pass: 329 for the plugin, 419 for the site and 59 for the qualification scripts |
-| Every screen on simulated services, for both installs | 115 of 115 in Chromium, and 115 of 115 in WebKit |
-| Model Studio inside the real EmDash admin, on a local copy of this site, in Chromium | 62 of 62 |
+| Unit tests | 571 pass: 333 for the plugin, 179 more for the site and 59 for the qualification scripts |
+| Every screen on simulated services, for both installs | 136 of 136 in Chromium, and 136 of 136 in WebKit |
+| Model Studio inside the real EmDash admin, on a local copy of this site, in Chromium | 62 of 62, and the merge review's settings and draft cases walked through again |
 | Installing the packaged files in four empty sites: Node and Worker, with and without the example extensions | 4 of 4 |
 | Packaged qualification checks, on each install | 9 of 9 on each |
 | Accessibility rules (axe) on 23 screens, light and dark, at desktop and phone width | No findings |
@@ -103,6 +125,7 @@ Every control in section 16 of the design was also matched to its new place in t
 
 ## What this doesn't show
 
+- **The admin after a deploy.** The deploy's own check loads public pages and the RSS feed. It doesn't open Model Studio, so look at it once after a release.
 - **Real people.** The reader and the developer were AI stand-ins. The reader had also seen this project's notes, so it wasn't a true beginner's view. Before release, watch one real administrator and one real developer try it. The target of under 30 minutes for a first integration still needs a person.
 - **Real AI.** No model was called, so real answers, delays and charges weren't checked.
 - **Real background runs.** The simulated runner uses the shipped adapter and its rules, but nothing ran on Cloudflare Workflows. `scripts/model-studio-r2/qa/live-browser.mjs` checks that on a deployed test site.

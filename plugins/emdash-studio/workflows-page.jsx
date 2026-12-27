@@ -2,17 +2,19 @@ import * as React from "react";
 import { ArrowRight } from "@phosphor-icons/react";
 import { fieldLabel, titleCase } from "./answer-text.mjs";
 import { originOf } from "./catalog-view.mjs";
+import { useExampleText } from "./example-text.jsx";
 import { Fields, focusField } from "./fields.jsx";
-import { completeDraft, isFormSafe, parseDraft, validateDraft, wouldReplace } from "./form.mjs";
+import { completeDraft, draftProblem, isFormSafe, parseDraft, tooLong } from "./form.mjs";
 import { canonical } from "./json.mjs";
 import { inputNeeds, stepText } from "./run-words.mjs";
 import { aiState, backgroundState, plural } from "./status-words.mjs";
 import { useOpenRun, useStatus, useStudio } from "./studio-state.jsx";
-import { AdminsOnly, Confirm, Failure, json, PageHead, Properties, To, Waiting } from "./studio-ui.jsx";
+import { AdminsOnly, Failure, json, PageHead, Properties, To, Waiting } from "./studio-ui.jsx";
 import { Catalog, ToolFailure } from "./tools.jsx";
 import { RunAnswer, RunFailure, WhatHappened } from "./workflow-result.jsx";
 import { RunReview } from "./workflow-review.jsx";
 import { offlineMode, useWorkflowRun } from "./workflow-run.jsx";
+import { workflowLimits } from "./workflow-values.mjs";
 
 const back = { place: { view: "workflows" }, label: "Workflows" };
 const settings = (page) => ({ view: "settings", page });
@@ -73,7 +75,7 @@ function useChoices(flow) {
 				: shared === "on"
 					? { page: "background", text: "Background runs can’t use the shared model yet.", action: "See what’s needed" }
 					: { page: "ai", text: "Needs shared AI, which isn’t on.", action: "Open shared AI" };
-	return { runner, limits, blocked, unattended: !!background?.unattended };
+	return { runner, limits, blocked, known: !!background, unattended: !!background?.unattended };
 }
 
 function Option({ name, checked, disabled, onChange, title, children, blocked, extra }) {
@@ -115,6 +117,25 @@ export function limitsProblem(budget, limits) {
 	);
 }
 
+// Limits are allowed for one version of one workflow, and the site can change or withdraw them. A choice
+// made before that can't start any more, so drop it and its numbers, and say so.
+export function useLimits(run, { limits, known, durable }) {
+	const { mode, budget } = run.plan;
+	const offline = offlineMode(run.header);
+	const chosen = mode === "unattended";
+	const [lapsed, setLapsed] = React.useState(false);
+	React.useEffect(() => {
+		if (!chosen || !known) return;
+		setLapsed(!limits);
+		if (!limits) run.choose({ mode: offline, durable });
+		else if (limitsProblem(budget, limits)) run.choose({ mode, durable, budget: { ...limits.budget } });
+	}, [chosen, known, limits && canonical(limits)]);
+	return lapsed && mode === offline;
+}
+export const LimitsWithdrawn = () => (
+	<p role="status">This workflow can’t run within limits any more. Choose how to run it.</p>
+);
+
 export function Limits({ limits, budget, onChange, labels = ["AI requests", "Answer length, in tokens"] }) {
 	const least = leastLimits(limits);
 	return (
@@ -154,7 +175,6 @@ export function Limits({ limits, budget, onChange, labels = ["AI requests", "Ans
 }
 
 function RunIt({ flow, run, choices }) {
-	const [replacing, setReplacing] = React.useState(null);
 	const [problem, setProblem] = React.useState(null);
 	const form = React.useRef();
 	const group = React.useId();
@@ -176,12 +196,15 @@ function RunIt({ flow, run, choices }) {
 	const simple = draft !== null && isFormSafe(schema, draft);
 	// A setting may have been turned off since this choice was made.
 	const usable =
-		plan.mode === "unattended" ? !choices.blocked && choices.unattended : testing ? !plan.durable || choices.runner === "ready" : !choices.blocked;
+		plan.mode === "unattended"
+			? !choices.blocked && choices.unattended && !!choices.limits
+			: testing ? !plan.durable || choices.runner === "ready" : !choices.blocked;
 	// Go back to an ordinary test run if background runs have gone since this one was set to be kept.
 	const stranded = testing && plan.durable && !["ready", "checking"].includes(choices.runner);
 	React.useEffect(() => {
 		if (stranded) run.choose({ mode: offline });
 	}, [stranded]);
+	const lapsed = useLimits(run, choices);
 	const stored = !testing || plan.durable;
 	const keep = testing && choices.runner === "ready" && !missing.length && (
 		<label className="sp-tick">
@@ -200,7 +223,7 @@ function RunIt({ flow, run, choices }) {
 	}
 	function submit() {
 		const input = completeDraft(schema, draft);
-		const issue = validateDraft(schema, input);
+		const issue = draftProblem(schema, input, workflowLimits.input);
 		run.reset();
 		setProblem(issue);
 		if (issue) return focusField(form.current, issue.path);
@@ -210,7 +233,11 @@ function RunIt({ flow, run, choices }) {
 		else run.test(input);
 	}
 	const refused = run.latest?.state === "failed" && !run.latest.trace?.steps.length ? run.latest.error : null;
-	const issue = problem ?? (refused?.path?.length ? { path: refused.path.join("."), message: "Check this and run it again." } : null);
+	const issue =
+		problem ??
+		((simple && tooLong(schema, completeDraft(schema, draft), workflowLimits.input)) ||
+			(refused?.path?.length ? { path: refused.path.join("."), message: "Check this and run it again." } : null));
+	const text = useExampleText({ raw: run.raw, schema, examples: run.examples, load: ({ input }) => edit(input) });
 	return (
 		<section className="sp-panel sp-stack" aria-label="Run it" ref={form}>
 			<h3>Run it</h3>
@@ -227,16 +254,7 @@ function RunIt({ flow, run, choices }) {
 					<div className="sp-row">
 						<span>Try it with an example</span>
 						{run.examples.map((example) => (
-							<button
-								key={example.id}
-								type="button"
-								onClick={() => {
-									// Swapping one example for another loses nothing.
-									const own = run.examples.every((item) => wouldReplace(run.raw, item.input));
-									if (own) setReplacing(example);
-									else edit(example.input);
-								}}
-							>
+							<button key={example.id} type="button" onClick={() => text.use(example)}>
 								{example.label}
 							</button>
 						))}
@@ -302,6 +320,7 @@ function RunIt({ flow, run, choices }) {
 						{keep}
 					</>
 				)}
+				{lapsed && <LimitsWithdrawn />}
 				{plan.mode === "unattended" && choices.limits && plan.budget && (
 					<Limits
 						limits={choices.limits}
@@ -350,19 +369,7 @@ function RunIt({ flow, run, choices }) {
 					expire={run.expire}
 				/>
 			)}
-			{replacing && (
-				<Confirm
-					title="Replace your text?"
-					label="Replace"
-					onCancel={() => setReplacing(null)}
-					onConfirm={() => {
-						edit(replacing.input);
-						setReplacing(null);
-					}}
-				>
-					The example takes the place of what you’ve typed here.
-				</Confirm>
-			)}
+			{text.question}
 		</section>
 	);
 }

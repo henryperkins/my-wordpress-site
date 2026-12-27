@@ -24,6 +24,7 @@ import {
 	tokenLimit,
 	tuningProblem,
 } from "./ai-options.mjs";
+import { Hidden } from "./studio-ui.jsx";
 
 const endpoint = "/_emdash/api/plugins/model-studio/settings/ai";
 const labels = {
@@ -351,7 +352,7 @@ function Parameters({ task, model, value, onChange, t }) {
 
 // One form with one Save. The shared model sits between the two groups because it follows the default,
 // but testing it and turning it on are separate decisions with their own buttons.
-export function AISettings({ onSaved, onDirty, onBusy, sharing, sharedModel, shared, notes = {} }) {
+export function AISettings({ onSaved, onDirty, onBusy, sharing, sharingNow, shared, notes = {} }) {
 	const { i18n } = useLingui();
 	const t = (message) => i18n._(message);
 	const [saved, setSaved] = React.useState(null);
@@ -363,6 +364,14 @@ export function AISettings({ onSaved, onDirty, onBusy, sharing, sharedModel, sha
 	const [picker, setPicker] = React.useState(null);
 	const [test, setTest] = React.useState(null);
 	const form = React.useRef(null);
+	const hidden = React.useContext(Hidden);
+	// These dialogs sit outside the page, so hiding it doesn't hide them. One of them starts a paid test, and
+	// that decision has to be made again once access has been checked.
+	React.useEffect(() => {
+		if (!hidden) return;
+		setTest(null);
+		setPicker(null);
+	}, [hidden]);
 	const dirty = !!saved && !!draft && (saved.invalid === true || !sameSettings(saved.value, draft));
 	React.useEffect(() => {
 		onDirty(dirty);
@@ -409,8 +418,13 @@ export function AISettings({ onSaved, onDirty, onBusy, sharing, sharedModel, sha
 	const connected = saved.source !== "offline";
 	const defaultName = draft.model ?? saved.siteModel;
 	const replaced = defaultName !== (saved.value.model ?? saved.siteModel);
-	const stopsSharing = !!sharedModel && (replaced || (saved.value.enabled && !draft.enabled));
-	const resumesSharing = sharing && !saved.value.enabled && draft.enabled;
+	// What saving does to shared AI. Its approval belongs to one model, so it's paused while another model is
+	// the default or AI is off, and comes back as soon as neither is true.
+	const approved = sharingNow?.model ?? sharingNow?.paused;
+	const stopsSharing = !!sharingNow?.model && (replaced || !draft.enabled);
+	const resumesSharing = !sharingNow?.model && !!approved && dirty && draft.enabled && defaultName === approved;
+	const mayResume = sharing && !sharingNow && draft.enabled && (replaced || !saved.value.enabled);
+	const waits = dirty && (replaced || draft.enabled !== saved.value.enabled);
 	const canPick = !!listing?.models.length;
 	const changed = changedTasks(saved.siteModel, saved.value, draft);
 	const find = (name) => listing?.models.find((m) => m.name === name);
@@ -695,7 +709,9 @@ export function AISettings({ onSaved, onDirty, onBusy, sharing, sharedModel, sha
 			<fieldset disabled={locked} className="ms-assignments ms-default rounded-lg border bg-kumo-base">
 				{assignment("default")}
 			</fieldset>
-			{shared?.({ waiting: dirty && (replaced || draft.enabled !== saved.value.enabled) })}
+			{shared?.({
+				waiting: resumesSharing ? "resumes" : waits && (draft.enabled ? "test" : "off"),
+			})}
 			<fieldset
 				disabled={locked}
 				className="ms-assignments rounded-lg border bg-kumo-base"
@@ -716,10 +732,19 @@ export function AISettings({ onSaved, onDirty, onBusy, sharing, sharedModel, sha
 					)}
 				</p>
 			)}
-			{resumesSharing && (
+			{(resumesSharing || mayResume) && (
 				<p role="status" className="ms-si-stale rounded-md border p-3">
-					{t(
-						"If shared AI was on before, saving this turns it back on too. Your plugins can use it again without a new test, and each use may be billed.",
+					{resumesSharing ? (
+						<>
+							{t("Saving this turns shared AI back on with")} {approved}.{" "}
+							{t(
+								"It was tested and turned on before, so your plugins can use it without a new test, and each use may be billed.",
+							)}
+						</>
+					) : (
+						t(
+							"If shared AI was on with this model before, saving this turns it back on. Your plugins can then use it without a new test, and each use may be billed.",
+						)
 					)}
 				</p>
 			)}
@@ -770,7 +795,7 @@ export function AISettings({ onSaved, onDirty, onBusy, sharing, sharedModel, sha
 					{t("Restore defaults")}
 				</Button>
 			</div>
-			<Dialog.Root open={!!picker} onOpenChange={(open) => !open && setPicker(null)}>
+			<Dialog.Root open={!!picker && !hidden} onOpenChange={(open) => !open && setPicker(null)}>
 				<Dialog className="ms-catalog-dialog space-y-3 p-5">
 					{picker && (
 						<Catalog
@@ -787,7 +812,7 @@ export function AISettings({ onSaved, onDirty, onBusy, sharing, sharedModel, sha
 					</Button>
 				</Dialog>
 			</Dialog.Root>
-			<Dialog.Root open={!!test} onOpenChange={(open) => !open && setTest(null)}>
+			<Dialog.Root open={!!test && !hidden} onOpenChange={(open) => !open && setTest(null)}>
 				<Dialog className="ms-test-dialog space-y-4 p-6">
 					<Dialog.Title>{t("Run a model test?")}</Dialog.Title>
 					<Dialog.Description>

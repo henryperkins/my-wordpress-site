@@ -206,6 +206,8 @@ export function installSDK(registry, services, legacy) {
 				identity: await fingerprint(actor),
 				canManage: hasPermission(ctx.user, "plugins:manage"),
 				workflows: !!services.workflows?.definitions?.length,
+				// Stored runs can outlive the last workflow, and their owner can still stop and delete them.
+				runs: !!services.workflows?.durable,
 				allowed: [...abilities.values()]
 					.filter((a) => a.info.playground && hasPermission(ctx.user, a.permission))
 					.map((a) => a.name),

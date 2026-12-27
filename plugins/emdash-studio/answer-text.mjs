@@ -13,9 +13,15 @@ export const titleCase = (value) =>
 		.replaceAll(/[-_]/g, " ");
 export const fieldLabel = (key, schema) => schema?.title || titleCase(key);
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
-// Only a count gets separators. A year, a ZIP code or an ID would read wrong with one.
-const number = (value, useGrouping = false) =>
-	Number.isFinite(value) ? value.toLocaleString("en-US", { maximumFractionDigits: 6, useGrouping }) : String(value);
+// Someone may approve this number or copy it, so it's never rounded. A small one such as 4e-7 is written
+// out in full. Only a count gets separators. A year, a ZIP code or an ID would read wrong with one.
+function number(value, separators = false) {
+	const text = String(value);
+	const [digits, power] = text.split("e-");
+	const places = power && Number(power) + (digits.split(".")[1]?.length ?? 0);
+	const [whole, part] = (places <= 20 ? value.toFixed(places) : text).split(".");
+	return (separators ? whole.replace(/\B(?=(\d{3})+$)/g, ",") : whole) + (part ? "." + part : "");
+}
 
 // A nullable field keeps its title beside the branches, not inside them.
 function branch(schema = {}, value) {

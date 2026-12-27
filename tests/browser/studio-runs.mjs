@@ -204,5 +204,12 @@ export async function storedRuns(
 		},
 		overdue: () => configure({ heartbeat: Date.now() - 24 * 60 * 60 * 1000 }),
 		configure,
+		// The same site after a deployment that removes every workflow. Its earlier runs are still stored.
+		retired: () =>
+			installed(
+				kind,
+				{ ...services, workflows: { durable: () => createCloudflareRunner({ env, host }) } },
+				{ settings: site.settings, options, full },
+			),
 	};
 }

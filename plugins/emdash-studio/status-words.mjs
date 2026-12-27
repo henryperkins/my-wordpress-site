@@ -28,6 +28,8 @@ export const aiText = {
 	choose: "No model chosen yet",
 };
 
+// Whether there can be background runs to manage. They can outlive the last registered workflow.
+export const hasRuns = (access) => !!(access.workflows || access.runs);
 // Runs live in their own store. While it still answers, their owner can list, stop and delete them.
 export const canListRuns = (info) => Number.isSafeInteger(info?.revision);
 // During a runner outage the server hides what stored runs contain.
@@ -37,7 +39,10 @@ export function backgroundState(info, error) {
 	if (!info) return error ? "unreachable" : "checking";
 	if (info.ready) return "ready";
 	if (info.status === "detected") return !info.maintenanceHealthy ? "overdue" : info.testedAt ? "off" : "untested";
-	if (canListRuns(info)) return "unavailable";
+	if (canListRuns(info)) {
+		const lacking = info.services?.filter((service) => service.status !== "detected") ?? [];
+		return lacking.length === 1 && lacking[0].id === "definitions" ? "empty" : "unavailable";
+	}
 	return info.status === "unknown" ? "unreachable" : info.reason ? "unfinished" : "missing";
 }
 
@@ -49,6 +54,7 @@ export const backgroundText = {
 	untested: "Not tested yet",
 	overdue: "Paused, maintenance is overdue",
 	unavailable: "Not available right now",
+	empty: "No workflows registered now",
 	unfinished: "Setup isn’t finished",
 	missing: "Not set up",
 };

@@ -6,7 +6,7 @@ import { Sending } from "./review.jsx";
 import { RunTrace } from "./run-trace.jsx";
 import { ended, modeWords, stateText } from "./run-words.mjs";
 import { wouldReplace } from "./form.mjs";
-import { backgroundState, canListRuns, readRuns, runsHidden } from "./status-words.mjs";
+import { backgroundState, canListRuns, hasRuns, readRuns, runsHidden } from "./status-words.mjs";
 import { useOpenRun, useStatus, useStudio, useVisit } from "./studio-state.jsx";
 import {
 	AdminsOnly,
@@ -62,6 +62,10 @@ const notes = {
 	},
 	unavailable: {
 		text: "The background runner isn’t available. You can still see, stop and delete your runs. Their text and results will show again when it’s back.",
+		action: "See details",
+	},
+	empty: {
+		text: "No workflows are registered now, so new runs can’t start. You can still see, stop and delete earlier ones.",
 		action: "See details",
 	},
 };
@@ -387,6 +391,7 @@ function StoredRun({ initial, flow: manifest }) {
 	const latest = React.useRef(initial.revision);
 	const loaded = React.useRef();
 	const op = React.useRef(0);
+	const [reading, read] = React.useReducer((n) => n + 1, 0);
 	const { runId } = initial;
 	const missed = React.useRef(false);
 	const forget = () => drafts.delete("run:" + place.opened);
@@ -398,13 +403,18 @@ function StoredRun({ initial, flow: manifest }) {
 		flow.invalidate();
 		setApproval(null);
 	}
+	// What was read before may be something the server wouldn't return now. Drop it and ask again, even when
+	// nothing about the run itself has changed.
+	function reread(value = null) {
+		loaded.current = undefined;
+		setDetails(value);
+		dismiss();
+	}
 	function accept(item) {
 		if (item.revision < latest.current) return false;
 		if (item.revision !== latest.current) {
 			latest.current = item.revision;
-			dismiss();
-			loaded.current = undefined;
-			setDetails(null);
+			reread();
 			setAsking(false);
 		}
 		setRow(item);
@@ -414,9 +424,7 @@ function StoredRun({ initial, flow: manifest }) {
 		if (missing) {
 			setLost(true);
 			missed.current = true;
-			loaded.current = undefined;
-			setDetails(null);
-			dismiss();
+			reread();
 			op.current++;
 		}
 		setError(err);
@@ -460,16 +468,24 @@ function StoredRun({ initial, flow: manifest }) {
 				if (!active || signal.aborted) return;
 				setStalled(false);
 				if (!accept(current)) return;
-				if (manifest && current.revision !== loaded.current) {
+				let outage = !!current.redacted;
+				if (outage) reread(current);
+				else if (manifest && current.revision !== loaded.current) {
 					const value = await flow.detail(runId, signal);
 					if (!active || signal.aborted || value.revision < latest.current) return;
-					if (value.redacted) dismiss();
 					if (value.revision === current.revision) {
-						loaded.current = value.revision;
-						setDetails(value);
+						if (value.redacted) reread(value);
+						else {
+							loaded.current = value.revision;
+							setDetails(value);
+							// Its text is back, so an earlier message about an outage isn't true any more.
+							setError((old) => (old?.code === "DURABLE_UNAVAILABLE" ? null : old));
+						}
 					}
+					outage = !!snapshot && value.redacted;
 				}
-				if (!ended(current.state)) {
+				// A run that's over has nothing new to say, unless its text is hidden for now.
+				if (!ended(current.state) || outage) {
 					timer = setTimeout(poll, delay);
 					delay = Math.min(5000, Math.ceil(delay * 1.55));
 				}
@@ -483,8 +499,7 @@ function StoredRun({ initial, flow: manifest }) {
 		function focus() {
 			if (!document.hidden) {
 				delay = 900;
-				loaded.current = undefined;
-				setDetails(null);
+				reread();
 				poll();
 			} else {
 				clearTimeout(timer);
@@ -502,7 +517,7 @@ function StoredRun({ initial, flow: manifest }) {
 			document.removeEventListener("visibilitychange", focus);
 			window.removeEventListener("focus", focus);
 		};
-	}, [flow, runId, manifest, row.revision, lost]);
+	}, [flow, runId, manifest, row.revision, lost, reading]);
 	async function act(action) {
 		const id = ++op.current;
 		setBusy(action);
@@ -526,9 +541,20 @@ function StoredRun({ initial, flow: manifest }) {
 						: flow.sync(runId);
 			setApproval(null);
 			const result = await request;
-			if (id === op.current) accept(result);
+			if (id !== op.current) return;
+			accept(result);
+			if (action === "sync") {
+				loaded.current = undefined;
+				read();
+			}
 		} catch (e) {
-			if (id === op.current) refused(e);
+			if (id !== op.current) return;
+			refused(e);
+			// The runner has gone, so its text may no longer be shown. Checking again says what may be.
+			if (e.code === "DURABLE_UNAVAILABLE") {
+				reread();
+				read();
+			}
 		} finally {
 			if (id === op.current) setBusy("");
 		}
@@ -587,9 +613,11 @@ function StoredRun({ initial, flow: manifest }) {
 				)}
 				{hidden && (
 					<p>
-						{runsHidden(info)
-							? "The background runner isn’t available, so this run’s text and result are hidden until it’s back."
-							: "This workflow or who can use it changed after the run started, so its text and result can’t be shown."}
+						{backgroundState(info) === "empty"
+							? "This workflow isn’t registered any more, so its text and result can’t be shown."
+							: runsHidden(info)
+								? "The background runner isn’t available, so this run’s text and result are hidden until it’s back."
+								: "This workflow or who can use it changed after the run started, so its text and result can’t be shown."}
 					</p>
 				)}
 				{waiting && !hidden && details && !approval && (
@@ -689,12 +717,13 @@ function StoredRun({ initial, flow: manifest }) {
 function OpenedRun({ opened }) {
 	const { runs } = useVisit();
 	const { access } = useStudio();
-	const { workflows, errors, refresh } = useStatus(access.canManage && access.workflows ? "workflows" : "");
+	const listed = access.canManage && access.workflows;
+	const { workflows, errors, refresh } = useStatus(listed ? "workflows" : "");
 	if (opened.visit) {
 		const run = runs.find((entry) => entry.id === opened.visit);
 		return run ? <VisitRun run={run} /> : <RunList />;
 	}
-	if (!workflows)
+	if (listed && !workflows)
 		return (
 			<div className="ms-platform sp-page">
 				<PageHead back={back} title="Run" />
@@ -722,12 +751,9 @@ function RunList() {
 			<PageHead title="Runs">
 				<p>What you’ve run, and what’s waiting for you.</p>
 			</PageHead>
-			{access.workflows &&
-				(access.canManage ? (
-					<StoredRuns />
-				) : (
-					<AdminsOnly>Only administrators can start or see background runs.</AdminsOnly>
-				))}
+			{access.canManage
+				? hasRuns(access) && <StoredRuns />
+				: access.workflows && <AdminsOnly>Only administrators can start or see background runs.</AdminsOnly>}
 			<ThisVisit />
 		</div>
 	);

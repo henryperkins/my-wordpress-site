@@ -2,7 +2,7 @@ import * as React from "react";
 import { ClockCounterClockwise, CloudCheck, PlugsConnected, ShieldCheck } from "@phosphor-icons/react";
 import { ConnectionPanel } from "./connection-panel.jsx";
 import { SharedAI } from "./shared-ai.jsx";
-import { aiState, aiText, backgroundState, backgroundText, plural } from "./status-words.mjs";
+import { aiState, aiText, backgroundState, backgroundText, hasRuns, plural } from "./status-words.mjs";
 import { useStatus, useStudio } from "./studio-state.jsx";
 import { AdminsOnly, CopyText, Failure, Fold, PageHead, Properties, Row, Rows, To, Waiting } from "./studio-ui.jsx";
 import { BackgroundConnection } from "./workflow-connection.jsx";
@@ -111,7 +111,7 @@ const routes = {
 // Facts Studio already has, in one place. Roles belong to EmDash, so nothing here changes them.
 function DataPage() {
 	const { access, extras } = useStudio();
-	const { ai, background, errors } = useStatus("ai", access.workflows ? "background" : "");
+	const { ai, background, errors } = useStatus("ai", hasRuns(access) ? "background" : "");
 	const { transport, services = [] } = ai?.inspection ?? {};
 	const cloudflare = services.some(({ id }) => id === "workers-ai");
 	const route =
@@ -156,7 +156,11 @@ function DataPage() {
 						["This visit", "Your last 20 runs and what you’ve typed, in this browser tab only, until you leave Model Studio."],
 						[
 							"Background runs",
-							access.workflows ? "Text and results for 24 hours, on this site’s hosting." : "None. No workflows are registered.",
+							access.workflows
+								? "Text and results for 24 hours, on this site’s hosting."
+								: access.runs
+									? "No workflows are registered now. Earlier runs keep their text and results for 24 hours, on this site’s hosting."
+									: "None. No workflows are registered.",
 						],
 						["Storage", background?.storageNotice],
 						[
@@ -271,7 +275,7 @@ function AssistantPage() {
 
 function Hub() {
 	const { access } = useStudio();
-	const { ai, background, errors } = useStatus("ai", access.workflows ? "background" : "");
+	const { ai, background, errors } = useStatus("ai", hasRuns(access) ? "background" : "");
 	return (
 		<div className="ms-platform sp-page">
 			<PageHead title="Settings" />
@@ -298,7 +302,7 @@ function Hub() {
 								tag={
 									!access.sdk
 										? "Needs the SDK"
-										: access.workflows
+										: hasRuns(access)
 											? backgroundText[backgroundState(background, errors.background)]
 											: "No workflows yet"
 								}

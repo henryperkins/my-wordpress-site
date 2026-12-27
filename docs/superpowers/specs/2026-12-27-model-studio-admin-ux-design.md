@@ -224,7 +224,8 @@ Building something with this?  Open in the Playground
 **Examples are two different things, so they get two buttons:**
 
 - **See an example answer** shows the saved text and its saved answer. Nothing runs or is sent, and it never touches what you've typed.
-- **Use example text** puts the example in the box for you to edit and run. If you've already typed something, it asks before replacing it.
+- **Use example text** puts the example in the box for you to edit and run. If you've already typed something, it asks before replacing it. **Load example** in the Playground asks too, because both edit the same text.
+- **Text that's too long stays in its box.** The page says what the limit is, or about how much to cut.
 
 A tool that doesn't use AI has a plain **Run** button and works with no setup.
 
@@ -372,17 +373,18 @@ A background run also has **Review and send** while it waits, **Check progress**
 | Never set up | What they're for, what's missing and a link to the setup. No error. *This visit* still works |
 | Ready | Your runs |
 | Turned off | Your runs, and a note that new ones can't start until it's turned on in Settings |
-| Runner unavailable | Your runs, with **Stop** and **Delete** still working. "The background runner isn't available. You can still see, stop and delete your runs. Their text and results will show again when it's back." The server hides them until then, and I'd keep that rule |
+| Runner unavailable | Your runs, with **Stop** and **Delete** still working. "The background runner isn't available. You can still see, stop and delete your runs. Their text and results will show again when it's back." The server hides them until then, and I'd keep that rule. An open run's text and any approval go too, as soon as the page notices, and come back only once the server returns them again |
+| No workflows registered any more | Your earlier runs, with **Stop** and **Delete** still working. "No workflows are registered now, so new runs can't start. You can still see, stop and delete earlier ones." |
 | Can't reach stored runs | "Your runs couldn't be loaded. Any that are active may still be going." with **Try again** |
 
-*This visit* holds your last 20 runs, under these rules:
+*This visit* holds your last 20 finished runs, and any that are still going, under these rules:
 
 - **It stays in the browser tab's memory.** Nothing goes into storage or the address.
 - **Background runs aren't copied into it.** They're read from the server each time. Once one is deleted, expired or out of reach, its text and result are gone from every screen.
 - **Approvals never go in:** no review, receipt or key.
 - **It clears** when you leave Model Studio, when your account changes or when you lose access. So does everything you've typed. **Clear finished** empties the list yourself, and keeps any run that's still waiting for an answer.
 - **It survives moving between tabs,** and so does what you've typed. Today that's dropped, and a browser test checks for it, so that test changes on purpose.
-- **A run you've started finishes** if you open another tab, so a paid answer isn't lost.
+- **A run you've started finishes** if you open another tab or start others, so a paid answer isn't lost. Newer runs never push out one that's still going, and its answer goes in as the newest.
 - **Back opens the run you were looking at.** The browser's history holds a random label for it, never its ID.
 
 ## 11. Results
@@ -481,8 +483,9 @@ Turning it on sends nothing.
 ```
 
 - **You keep your text** through both steps.
-- **A decision covers only what's on screen.** If someone changes shared AI while you're reading, your click does nothing and the page shows the new state.
-- **Changing the default model turns shared AI off** until the new one is tested and turned on. In a full install, turning AI off pauses shared AI, and turning it back on resumes it without a new test. Settings says which before you save.
+- **A decision covers only what's on screen.** If someone changes shared AI while you're reading, your click does nothing and the page shows the new state. That includes getting a test ready, because it would remove a test a colleague has passed since.
+- **Hiding the page closes any test you were deciding on.** If access can't be checked, a model test that was open has to be started again.
+- **Changing the default model turns shared AI off** until the new one is tested and turned on. In a full install, turning AI off pauses shared AI, and turning it back on resumes it without a new test. Going back to the default model that was approved before resumes it too. Settings says which will happen before you save, and names the model.
 - **Turning shared AI off asks first,** because turning it on again needs a new test. In a full install, the question also says that Model Studio's own tools keep using AI.
 - **A passed test isn't wasted.** If turning on fails, or you close the page, you come back to step 2 for up to 24 hours. A new test is needed after that, for a different administrator, or if the model or connection changes. The page says which one applies.
 - **A colleague's passed test is never thrown away by accident.** The page says another administrator has one that only they can use. Getting your own ready removes it, so that's a separate button.

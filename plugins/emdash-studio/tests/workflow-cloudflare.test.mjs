@@ -368,6 +368,8 @@ test("degraded execution preserves trusted owner summaries, cancellation, deleti
 	);
 	assert.equal((await call("list")).items[0].runId, row.runId);
 	assert.equal((await call("detail")).redacted, true);
+	// The cheap check says so as well, so an open page can hide what it already shows.
+	assert.equal((await call("status")).redacted, true);
 	const disabled = await call("disable", { scope: "unattended", confirmed: true, revision: conn.revision });
 	assert.equal((await h.store.control()).policyGeneration, null);
 	const canceled = await call("cancel", { revision: row.revision });

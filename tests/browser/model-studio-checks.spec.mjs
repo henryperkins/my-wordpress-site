@@ -184,9 +184,20 @@ test("a shared theme link still opens if you look at another screen first", asyn
 });
 
 // A Workers AI account that answers from memory.
+const other = "@cf/test/other";
 const account = (run = async () => ({ response: { ok: true } })) => ({
 	run,
-	models: async () => [{ name: defaultModel, task: { name: "Text Generation" }, tags: [], properties: [], source: 1 }],
+	models: async () =>
+		[defaultModel, other].map((name) => ({ name, task: { name: "Text Generation" }, tags: ["JSON Mode"], properties: [], source: 1 })),
+	schema: async () => ({
+		input: {
+			properties: {
+				messages: { type: "array" },
+				response_format: { properties: { type: { enum: ["json_schema"] }, json_schema: {} } },
+				max_tokens: { type: "integer" },
+			},
+		},
+	}),
 });
 const settings = "?studioView=settings&studioPage=ai";
 
@@ -203,11 +214,96 @@ test("turning AI off and on says what happens to shared AI, before it's saved", 
 	await expect(page.getByText(/Settings saved/)).toBeVisible();
 	expect((await site.status()).activeModel).toBe(null);
 	await toggle.click();
-	await expect(page.getByText("If shared AI was on before, saving this turns it back on too.", { exact: false })).toBeVisible();
+	await expect(page.getByText(`Saving this turns shared AI back on with ${defaultModel}.`, { exact: false })).toBeVisible();
 	await ui.button("Save settings").click();
 	await expect(ui.heading("Shared AI is on")).toBeVisible();
 	expect((await site.status()).activeModel).toBe(defaultModel);
 	expect(issues).toEqual([]);
+});
+
+test("going back to an earlier default says that it turns shared AI back on", async ({ page }) => {
+	const site = installed("full", studio, { full: { getAI: async () => account() } });
+	await site.activate();
+	const { issues } = await mount(page, { kind: "full", site, start: settings });
+	const ui = view(page);
+	const model = page.getByRole("region", { name: "Default model", exact: true });
+	const toggle = page.getByRole("switch", { name: "Enable Workers AI" });
+	const resumes = page.getByText(`Saving this turns shared AI back on with ${defaultModel}.`, { exact: false });
+	const shared = ui.region("Shared AI");
+	const active = async () => (await site.status()).activeModel;
+	async function save() {
+		await ui.button("Save settings").click();
+		await expect(page.getByText(/Settings saved/)).toBeVisible();
+	}
+	async function useOther() {
+		await model.getByRole("button", { name: "Browse models" }).click();
+		await ui.button("Choose " + other).press("Enter");
+		await expect(model).toContainText(other);
+	}
+	await useOther();
+	await expect(page.getByText("Saving this turns off shared AI.", { exact: false })).toBeVisible();
+	await save();
+	expect(await active()).toBe(null);
+	await expect(resumes).toHaveCount(0);
+	// Back to the model that was tested and turned on before.
+	await ui.button("Use the site’s own default").click();
+	await expect(resumes).toContainText("your plugins can use it without a new test, and each use may be billed.");
+	await expect(shared).toContainText("Saving your changes turns shared AI back on, without a new test.");
+	await expect(shared).not.toContainText("Then you can test");
+	await save();
+	await expect(ui.heading("Shared AI is on")).toBeVisible();
+	expect(await active()).toBe(defaultModel);
+
+	// With the switch as well, only the model that was approved comes back.
+	await useOther();
+	await toggle.click();
+	await save();
+	await toggle.click();
+	await expect(ui.button("Save settings")).toBeEnabled();
+	await expect(page.getByText(/turns shared AI back on|shared AI was on/)).toHaveCount(0);
+	await toggle.click();
+	await ui.button("Restore defaults").click();
+	await expect(toggle).toBeChecked();
+	await expect(resumes).toBeVisible();
+	await toggle.click();
+	await expect(page.getByText(/turns shared AI back on|shared AI was on/)).toHaveCount(0);
+	await toggle.click();
+	await save();
+	expect(await active()).toBe(defaultModel);
+	expect(issues).toEqual([]);
+});
+
+test("a model test can't be sent while access is being checked", async ({ page }) => {
+	const sent = [];
+	const site = installed("full", studio, {
+		full: { getAI: async () => account(async () => (sent.push("test"), { response: {} })) },
+	});
+	await mount(page, { kind: "full", site, start: settings });
+	const ui = view(page);
+	const writing = page.getByRole("region", { name: "Writing", exact: true });
+	const dialog = page.getByRole("dialog");
+	for (const name of ["Test model", "Change"]) {
+		await writing.getByRole("button", { name }).click();
+		await expect(dialog).toBeVisible();
+		await page.route("**/model-studio/playground", (route) => route.abort());
+		await refocus(page);
+		await expect(page.getByText("Your work is hidden until your access is checked.", { exact: false })).toBeVisible();
+		await expect(dialog).toHaveCount(0);
+		await expect(ui.button("Try again")).toBeVisible();
+		for (let i = 0; i < 4; i++) {
+			await page.keyboard.press("Tab");
+			await page.keyboard.press("Enter");
+		}
+		await page.unroute("**/model-studio/playground");
+		await ui.button("Try again").click();
+		await expect(writing).toBeVisible();
+		await expect(dialog).toHaveCount(0);
+	}
+	expect(sent).toEqual([]);
+	// It's still possible to start again and decide afresh.
+	await writing.getByRole("button", { name: "Test model" }).click();
+	await ui.button("Run test").press("Enter");
+	await expect.poll(() => sent.length).toBe(1);
 });
 
 test("without the SDK, turning AI back on says nothing about sharing it", async ({ page }) => {
@@ -220,7 +316,7 @@ test("without the SDK, turning AI back on says nothing about sharing it", async 
 	await expect(page.getByText(/Settings saved/)).toBeVisible();
 	await toggle.click();
 	await expect(ui.button("Save settings")).toBeEnabled();
-	await expect(page.getByText(/shared AI was on before/)).toHaveCount(0);
+	await expect(page.getByText(/shared AI was on|turns shared AI back on/)).toHaveCount(0);
 });
 
 test("settings hold you back only for a save or a paid test, and say why", async ({ page }) => {

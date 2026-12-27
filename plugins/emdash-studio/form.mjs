@@ -3,13 +3,14 @@ import { bytes, canonical } from "./json.mjs";
 const object = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const count = (value) => value.toLocaleString("en-US");
 const characters = (n) => count(n) + (n === 1 ? " character" : " characters");
+// What the server takes in one request, less room for what goes with the input.
+export const requestLimit = 98304 - 1024;
 export function parseDraft(raw) {
 	let parsed;
 	try {
 		parsed = JSON.parse(raw);
-		if (bytes(parsed) > 98304) throw new RangeError();
+		canonical(parsed);
 	} catch (error) {
-		if (error instanceof RangeError) throw new Error("The JSON draft exceeds 98,304 bytes.");
 		// The browser says where it stopped reading. That's the part worth knowing.
 		if (error instanceof SyntaxError) throw new Error("This isn’t valid JSON yet. " + error.message.replace(/\.?$/, "."));
 		throw new Error("Enter valid JSON with finite numbers and at most 48 levels.");
@@ -152,6 +153,34 @@ export function validateDraft(schema, value, path = "", optional = false) {
 			if (value !== null) return problem("Use null.");
 	}
 	return null;
+}
+
+// Point at the longest text, because that's what to shorten.
+function sizeProblem(value, limit) {
+	const over = bytes(value) - limit;
+	if (over <= 0) return null;
+	let longest = { path: "input", text: "" };
+	function look(item, path) {
+		if (typeof item === "string") {
+			if (item.length > longest.text.length) longest = { path, text: item };
+		} else if (Array.isArray(item)) item.forEach((child, i) => look(child, path + "[" + i + "]"));
+		else if (object(item)) for (const [key, child] of Object.entries(item)) look(child, field(path, key));
+	}
+	look(value, "");
+	const { path, text } = longest;
+	const cut = text && Math.ceil(over / (bytes(text) / text.length));
+	return { path, message: "This is too long for one run." + (cut ? " Shorten it by about " + characters(cut) + "." : "") };
+}
+
+// Everything that can be checked before a run.
+export const draftProblem = (schema, value, limit = requestLimit) =>
+	validateDraft(schema, value) ?? sizeProblem(value, limit);
+
+// What to say about text that's too long as soon as it's there. The field's own limit is the better one to name.
+export function tooLong(schema, value, limit = requestLimit) {
+	const size = sizeProblem(value, limit);
+	const issue = size && validateDraft(schema, value);
+	return issue?.path === size?.path ? issue : size;
 }
 
 const formats = {

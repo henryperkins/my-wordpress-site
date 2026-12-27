@@ -125,15 +125,28 @@ export function abilityCode(item) {
 			http: raw("This sends the input to AI as soon as it arrives, and may be billed."),
 		};
 	const here = "This runs " + owned(originOf(item).name) + " code on your site";
+	// Registered without the SDK. Not knowing isn't the same as no.
+	const unknown = usesAI(item) === null;
+	const check = "Its registration doesn’t say whether it uses AI. Check the plugin that registers it before you send any data.";
+	const also = unknown ? " " + check : "";
 	return {
-		code: direct(
-			item,
+		code: direct(item, [
 			changes
-				? ["This changes the site. Ask the person first, in your own interface."]
-				: [here + "."],
+				? "This changes the site. Ask the person first, in your own interface."
+				: unknown
+					? "This runs at once."
+					: here + ".",
+			...(unknown ? [check] : []),
+		]),
+		note:
+			(changes ? "This changes your site as soon as it runs. Ask the person first." : unknown ? "This runs at once." : here + ".") + also,
+		http: raw(
+			changes
+				? "This changes your site as soon as it arrives." + also
+				: unknown
+					? "This runs as soon as it arrives." + also
+					: here + " as soon as it arrives. It uses no AI.",
 		),
-		note: changes ? "This changes your site as soon as it runs. Ask the person first." : here + ".",
-		http: raw(changes ? "This changes your site as soon as it arrives." : here + " as soon as it arrives. It uses no AI."),
 	};
 }
 

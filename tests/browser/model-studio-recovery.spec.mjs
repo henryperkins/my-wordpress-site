@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { defineAbility, defineExtension } from "emdash-studio/sdk";
+import { defineAbility, defineExtension, defineModelAbility } from "emdash-studio/sdk";
 import { defineWorkflow } from "emdash-studio/workflows";
 import { faq, studio } from "../../plugins/emdash-studio/tests/workflow-fixture.mjs";
 import { brief, choice, draft, expect, focus, kept, own, test, words } from "./studio-fixtures.mjs";
@@ -113,6 +113,45 @@ test.describe("two administrators", () => {
 		expect(paid).toHaveLength(2);
 		expected(/ERR_FAILED/);
 		expect(issues).toEqual([]);
+	});
+
+	test("an old screen can't throw away a colleague's newer test", async ({ page }) => {
+		const { site, paid, status, pass } = paying();
+		await pass("one", colleague);
+		await mount(page, { site, start: settings });
+		const ui = view(page);
+		const setup = ui.region("Shared AI");
+		const mine = ui.button("Run my own test");
+		await expect(setup).toContainText("Another administrator tested one");
+		// Another model, then the same one again. Each time the click was about an earlier test.
+		for (const model of ["two", "two"]) {
+			await pass(model, colleague);
+			await mine.click();
+			await expect(setup.getByRole("alert")).toContainText("Shared AI changed while you were here, so nothing was sent or turned on.");
+			await expect(setup).toContainText("Another administrator tested " + model);
+			await expect(ui.region("Send a short test?")).toHaveCount(0);
+			expect(await status(colleague)).toMatchObject({ canActivate: true, candidate: model });
+		}
+		expect(paid).toHaveLength(3);
+		await mine.click();
+		await expect(ui.region("Send a short test?")).toBeVisible();
+		expect((await status(colleague)).canActivate).toBe(false);
+	});
+
+	test("choosing a model says when a colleague's test would go, and stops if it's new", async ({ page }) => {
+		const { site, status, pass } = paying({ defaultModel: "one" });
+		await mount(page, { site, start: settings });
+		const ui = view(page);
+		const setup = ui.region("Shared AI");
+		await ui.button("Choose another model").click();
+		await ui.button("Find models").click();
+		await setup.getByLabel("Model").selectOption("one");
+		await pass("two", colleague);
+		await ui.button("Get the test ready").click();
+		await expect(setup.getByRole("alert")).toContainText("Shared AI changed while you were here");
+		await expect(setup).toContainText("Another administrator tested two, and only they can use that test to turn it on.");
+		await expect(setup).toContainText("Getting it ready removes theirs");
+		expect((await status(colleague)).canActivate).toBe(true);
 	});
 
 	test("a decision only ever covers what's on screen", async ({ page }) => {
@@ -379,6 +418,91 @@ test.describe("forms", () => {
 		await ui.text("Note").fill("");
 		await ui.button("Validate input").click();
 		await expect(page.getByText("Enter at least 3 characters, or leave this out.", { exact: false })).toBeVisible();
+	});
+});
+
+test.describe("what's sent", () => {
+	test("an approval shows a number exactly as it's sent", async ({ page }) => {
+		const sent = [];
+		const shape = z.strictObject({ dose: z.number(), limit: z.number() });
+		const measure = defineModelAbility({
+			name: "shop/measure",
+			contractVersion: 1,
+			label: "Measure",
+			description: "Checks a dose.",
+			permission: "plugins:manage",
+			model: "default",
+			instructions: "Repeat the numbers.",
+			input: shape,
+			output: shape,
+			playground: { enabled: true, examples: [{ id: "a", label: "A", input: { dose: 1, limit: 2 }, output: { dose: 1, limit: 2 } }] },
+		});
+		const site = installed("platform", {
+			extensions: [shop(measure)],
+			provider: providerFor("platform", {
+				async generateObject({ ability: name, input }) {
+					if (name === "studio/model-test") return { value: { ok: true } };
+					sent.push(input);
+					return { value: input };
+				},
+			}),
+		});
+		await site.activate();
+		await mount(page, { site, start: "?studioView=tools&ability=shop/measure" });
+		const ui = view(page);
+		await page.getByLabel("Dose").fill("0.0000004");
+		await page.getByLabel("Limit").fill("1234.56789012");
+		await ui.button("Review and send").click();
+		const text = page.getByRole("group", { name: "Text to send" });
+		await expect(text).toContainText("0.0000004");
+		await expect(text).toContainText("1234.56789012");
+		await ui.button("Send").click();
+		await expect(ui.region("Result")).toContainText("0.0000004");
+		await expect(ui.region("Result")).toContainText("1234.56789012");
+		expect(sent).toEqual([{ dose: 4e-7, limit: 1234.56789012 }]);
+	});
+
+	for (const [place, start, name, run] of [
+		["a tool", words, "Text", "Run"],
+		["a workflow", brief, "Text", "Start test run"],
+		["the ability Playground", "?studioView=playground&ability=writing/count-words", "Text", "Run locally"],
+		["the workflow Playground", "?studioView=playground&workflow=briefs/faq-brief", "Text", "Run mock"],
+	])
+		test(`text that's far too long stays where it was pasted in ${place}`, async ({ page }) => {
+			const { issues } = await mount(page, { services: studio, start });
+			const ui = view(page);
+			const field = ui.text(name);
+			await field.fill("a".repeat(100_000));
+			await expect(field).toHaveValue(/^a{100000}$/);
+			await expect(page.getByText("structured input")).toHaveCount(0);
+			await ui.button(run).click();
+			await expect(page.getByText(/Use at most [\d,]+ characters\.|too long for one run/).first()).toBeVisible();
+			await expect(field).toHaveAttribute("aria-invalid", "true");
+			await field.fill(own);
+			await ui.button(run).click();
+			await expect(page.getByText(/Use at most|too long for one run/)).toHaveCount(0);
+			await expect(page.getByText(/Finished|Done|Completed|Validated|finished/).first()).toBeVisible();
+			expect(issues).toEqual([]);
+		});
+
+	test("a tool with no limit of its own says how much to cut", async ({ page }) => {
+		const loose = ability("loose", { label: "Loose", input: z.strictObject({ title: z.string(), text: z.string().min(1) }) });
+		const { paths } = await mount(page, {
+			services: { extensions: [shop({ ...loose, execute: ({ input }) => ({ text: input.title }) })] },
+			start: "?studioView=tools&ability=shop/loose",
+		});
+		const ui = view(page);
+		await ui.text("Title").fill("Hello");
+		await ui.text("Text").fill("b".repeat(100_000));
+		// It says so before anyone presses a button, beside the field that has to change.
+		await expect(alert(page)).toContainText(/This is too long for one run\. Shorten it by about 2,7\d\d characters\./);
+		await ui.button("Run").click();
+		await expect(ui.text("Text")).toBeFocused();
+		expect(paths.filter((path) => path.endsWith("/run"))).toEqual([]);
+		await ui.text("Text").fill("b".repeat(97_000));
+		await expect(alert(page)).toHaveCount(0);
+		await ui.button("Run").click();
+		await expect(ui.region("Result")).toContainText("Hello");
 	});
 });
 
@@ -718,6 +842,140 @@ test.describe("background runs", () => {
 		await expect(page.getByText(own)).toHaveCount(0);
 	});
 
+	const outaged = "The background runner isn’t available, so this run’s text and result are hidden until it’s back.";
+	for (const noticed of ["Check progress", "Review and send", "nothing at all"])
+		test(`an open run hides its text in an outage, noticed by pressing ${noticed}`, async ({ page, runs }) => {
+			const { site, outage, calls } = await runs({});
+			await mount(page, { site, start: brief });
+			const ui = view(page);
+			await start(page, ui, own);
+			await expect(page.getByText(own, { exact: true })).toBeVisible();
+			// An approval that's already open goes too.
+			if (noticed === "nothing at all") {
+				await ui.button("Review and send").click();
+				await expect(ui.heading("Send step 2 to AI?")).toBeVisible();
+			}
+			outage();
+			if (noticed !== "nothing at all") await ui.button(noticed).click();
+			await expect(page.getByText(outaged)).toBeVisible({ timeout: 9000 });
+			await expect(page.getByText(own)).toHaveCount(0);
+			await expect(page.locator(".sp-review")).toHaveCount(0);
+			for (const name of ["Review and send", "Use this text again"]) await expect(ui.button(name)).toHaveCount(0);
+			await expect(ui.button("Stop")).toBeEnabled();
+			// Nothing about the run has changed, so its revision is the same when the runner comes back.
+			outage(false);
+			await expect(page.getByText(own, { exact: true })).toBeVisible({ timeout: 9000 });
+			await expect(ui.button("Review and send")).toBeVisible();
+			await expect(page.getByText(outaged)).toHaveCount(0);
+			await expect(alert(page)).toHaveCount(0);
+			expect(calls).toEqual([]);
+		});
+
+	test("a finished run that's hidden by an outage comes back by itself", async ({ page, runs }) => {
+		const { site, outage } = await runs({});
+		await mount(page, { site, start: brief });
+		const ui = view(page);
+		await start(page, ui, own);
+		outage();
+		await ui.button("Stop").click();
+		await expect(ui.region("Result")).toContainText("Stopped by you");
+		await expect(page.getByText(outaged)).toBeVisible();
+		await expect(page.getByText(own)).toHaveCount(0);
+		await expect(ui.button("Delete")).toBeEnabled();
+		outage(false);
+		await expect(page.getByText(own, { exact: true })).toBeVisible({ timeout: 9000 });
+	});
+
+	for (const kind of ["platform", "full"])
+		test(`${kind}: runs of a workflow that's gone can still be stopped and deleted`, async ({ page, runs }) => {
+			const { site, retired, db } = await runs({ kind });
+			const first = await mount(page, { kind, site, start: brief });
+			await start(page, view(page), own);
+			expect(first.issues).toEqual([]);
+			await page.unrouteAll();
+			// The same site after a deployment that registers no workflows.
+			const { issues, paths, expected } = await mount(page, { kind, site: retired(), start: "?studioView=runs" });
+			const ui = view(page);
+			await expect(page.getByText("No workflows are registered now, so new runs can’t start.", { exact: false })).toBeVisible();
+			await ui.button("briefs/faq-brief").click();
+			await expect(page.getByText("This workflow isn’t registered any more, so its text and result can’t be shown.")).toBeVisible();
+			await expect(page.getByText(own)).toHaveCount(0);
+			await ui.button("Stop").click();
+			await expect(ui.region("Result")).toContainText("Stopped by you");
+			await ui.button("Delete").click();
+			await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+			await expect(page.getByText("None in the last 24 hours.", { exact: false })).toBeVisible();
+			expect(db.prepare("SELECT payload FROM ms_runs WHERE payload LIKE '%library%'").all()).toEqual([]);
+			// The rest of Studio agrees that there's something to manage.
+			await ui.tab("Overview").click();
+			await expect(ui.row("Background runs")).toHaveAccessibleDescription("No workflows registered now");
+			await expect(ui.row("Waiting for you")).toHaveAccessibleDescription("Nothing");
+			await ui.tab("Settings").click();
+			await ui.row("Background runs").click();
+			await expect(ui.button("Turn off")).toBeVisible();
+			expect(paths).not.toContain("workflows/start");
+			// WebKit reports the first page's last check, which opening the second one cut off.
+			expected(/access control checks/);
+			expect(issues).toEqual([]);
+		});
+
+	for (const [kind, where, button] of [
+		["Workflows", brief, "Start test run"],
+		["Playground", "?studioView=playground&workflow=briefs/faq-brief", "Review run"],
+	])
+		test(`${kind}: limits that were withdrawn or changed can't be started`, async ({ page, runs }) => {
+			const { site } = await runs({});
+			const { issues, paths } = await mount(page, { site, start: where });
+			const ui = view(page);
+			let change = (grant) => grant;
+			await page.route("**/workflows/connection", async (route) => {
+				const data = await site.call("workflows/connection");
+				const policy = { ...data.policy, grants: data.policy.grants.map(change) };
+				await route.fulfill({ json: { success: true, data: { ...data, policy } } });
+			});
+			const away = async () => {
+				await ui.tab("Runs").click();
+				await ui.tab(kind).click();
+				if (kind === "Workflows") await ui.row("FAQ brief").click();
+				else await page.getByRole("link", { name: "FAQ brief" }).click();
+				await expect(ui.text("Text")).toHaveValue(own);
+			};
+			const mode = page.getByLabel("Execution mode");
+			const unattended = choice(page, "Real run, within limits I set");
+			async function choose() {
+				if (kind === "Workflows") return unattended.check();
+				await ui.button("Cloudflare Workflows").click();
+				await mode.selectOption("unattended");
+			}
+			await ui.text("Text").fill(own);
+			await choose();
+			// The site's limits got smaller. The old number can't stay behind where nobody can correct it.
+			change = (grant) => ({ ...grant, budget: { ...grant.budget, maxRequestedOutputTokens: 768 } });
+			await away();
+			await ui.button(kind === "Workflows" ? "Review and start" : "Review run").click();
+			const refusedNumbers = page.getByText(/Enter whole numbers/);
+			await expect(page.locator(".sp-review").or(alert(page)).first()).toBeVisible();
+			await expect(refusedNumbers).toHaveCount(0);
+			// Permission for this workflow is withdrawn while another keeps its own.
+			change = (grant) => ({ ...grant, workflow: "shop/other" });
+			await away();
+			if (kind === "Workflows") {
+				await expect(unattended).toHaveCount(0);
+				await expect(choice(page, "Test run")).toBeChecked();
+			} else await expect(mode).toHaveValue("mock");
+			await expect(page.getByText("This workflow can’t run within limits any more. Choose how to run it.")).toBeVisible();
+			await expect(ui.button(button)).toBeEnabled();
+			// The same goes for a permission that's about another version.
+			change = (grant) => grant;
+			await away();
+			await choose();
+			change = (grant) => ({ ...grant, version: "9.0.0" });
+			await away();
+			await expect(page.getByText("This workflow can’t run within limits any more. Choose how to run it.")).toBeVisible();
+			expect(paths).not.toContain("workflows/start");
+			expect(issues.filter((text) => !/Failed to load resource/.test(text))).toEqual([]);
+		});
+
 	test("a failed test says why, and the next one can start", async ({ page, runs }) => {
 		const { site, store, configure } = await runs({ on: false });
 		await mount(page, { site, start: "?studioView=settings&studioPage=background" });
@@ -888,6 +1146,91 @@ test.describe("nothing is lost by accident", () => {
 		await ui.button("Generate FAQs").click();
 		await expect(ui.region("Result")).toContainText("Written by AI");
 	});
+
+	test("a slow answer is still there after twenty newer runs", async ({ page }) => {
+		const answer = Promise.withResolvers();
+		const site = installed("platform", {
+			...studio,
+			provider: providerFor("platform", {
+				async generateObject({ ability: name }) {
+					if (name === "studio/model-test") return { value: { ok: true } };
+					await answer.promise;
+					return { value: faq.playground.examples[0].output };
+				},
+			}),
+		});
+		await site.activate();
+		const { issues } = await mount(page, { site, start: draft });
+		const ui = view(page);
+		const [first] = faq.playground.examples[0].output.items ?? [];
+		await ui.text("Content").fill(own);
+		await ui.button("Review and send").click();
+		await ui.button("Send").click();
+		await expect(page.getByText("Waiting for the answer…")).toBeVisible();
+		await ui.tab("Tools").click();
+		await ui.row("Count words").click();
+		for (let i = 1; i <= 21; i++) {
+			await ui.text("Text").fill("word ".repeat(i).trim());
+			await ui.button("Run").click();
+			await expect(ui.region("Result")).toContainText("Words: " + i);
+		}
+		await ui.tab("Runs").click();
+		const rows = page.getByRole("list", { name: "This visit" }).getByRole("listitem");
+		const waiting = rows.filter({ hasText: "Generate FAQs" });
+		await expect(rows).toHaveCount(21);
+		await expect(waiting).toHaveCount(1);
+		await ui.button("Clear finished").click();
+		await expect(rows).toHaveCount(1);
+		await waiting.getByRole("button").click();
+		await expect(ui.button("Cancel")).toBeVisible();
+		await page.goBack();
+		answer.resolve();
+		await expect(waiting).toContainText("Finished");
+		await expect(rows).toHaveCount(1);
+		await waiting.getByRole("button").click();
+		await expect(ui.region("Result")).toContainText(first.question);
+		await ui.tab("Tools").click();
+		await ui.row("Generate FAQs").click();
+		await expect(ui.region("Result")).toContainText(first.question);
+		expect(issues).toEqual([]);
+	});
+
+	for (const [kind, everyday, tab, title, example] of [
+		["ability", words, "Tools", "Count words", "Load example"],
+		["workflow", brief, "Workflows", "FAQ brief", "Museum hours"],
+	])
+		test(`loading an example in the ${kind} Playground asks before it replaces your text`, async ({ page }) => {
+			await mount(page, { services: studio, start: everyday });
+			const ui = view(page);
+			const field = ui.text("Text");
+			const question = page.getByRole("dialog", { name: "Replace your text?" });
+			await field.fill(own);
+			await page.getByRole("link", { name: "Open in the Playground" }).click();
+			await expect(field).toHaveValue(own);
+			await ui.button(example).click();
+			await question.getByRole("button", { name: "Cancel" }).click();
+			await expect(field).toHaveValue(own);
+			await page.goBack();
+			await expect(ui.heading(title)).toBeVisible();
+			await expect(field).toHaveValue(own);
+			// JSON that isn't finished is somebody's work too.
+			await page.goForward();
+			await ui.button("JSON").click();
+			const code = page.getByRole("textbox", { name: kind === "ability" ? "Input JSON" : "Workflow JSON" });
+			await code.fill('{"text": "Half a');
+			await ui.button(example).click();
+			await question.getByRole("button", { name: "Cancel" }).click();
+			await expect(code).toHaveValue('{"text": "Half a');
+			await ui.button(example).click();
+			await question.getByRole("button", { name: "Replace" }).click();
+			await expect(code).not.toHaveValue(/Half a/);
+			// Nothing to lose, so nothing to ask.
+			await code.fill("{}");
+			await ui.button(example).click();
+			await expect(question).toHaveCount(0);
+			await expect(code).not.toHaveValue("{}");
+			await ui.tab(tab).click();
+		});
 
 	test("using earlier text again asks before it replaces something newer", async ({ page }) => {
 		await mount(page, { services: studio, start: words });

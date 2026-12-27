@@ -56,9 +56,14 @@ const leaving = {
 function AI({ shared }) {
 	const { guard, access } = useStudio();
 	const { ai: basics, setAI, checkAI, setDesign } = useFull();
-	const { ai, refresh } = useStatus();
-	const [fields, setFields] = React.useState(true);
 	const [state, setState] = React.useState({ dirty: false, busy: "" });
+	const { ai, refresh } = useStatus();
+	const { dirty } = state;
+	const [fields, setFields] = React.useState(true);
+	// Saving can turn shared AI off or back on. Look again before this page says which.
+	React.useEffect(() => {
+		if (dirty) refresh("ai");
+	}, [dirty, refresh]);
 	React.useEffect(() => {
 		const controller = new AbortController();
 		studioRequest("assistant", undefined, controller.signal)
@@ -80,7 +85,7 @@ function AI({ shared }) {
 			<AISettings
 				shared={shared}
 				sharing={access.sdk}
-				sharedModel={ai?.activeModel}
+				sharingNow={ai && { model: ai.activeModel, paused: ai.pausedModel }}
 				notes={fields ? {} : { assistant: "Not in use, because this site isn’t connected to post fields." }}
 				onBusy={onBusy}
 				onDirty={onDirty}

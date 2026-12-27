@@ -12,7 +12,7 @@ import {
 	Wrench,
 } from "@phosphor-icons/react";
 import { groupCatalog } from "./catalog-view.mjs";
-import { aiState, aiText, backgroundState, backgroundText, canListRuns, plural, readRuns } from "./status-words.mjs";
+import { aiState, aiText, backgroundState, backgroundText, canListRuns, hasRuns, plural, readRuns } from "./status-words.mjs";
 import { useStatus, useStudio } from "./studio-state.jsx";
 import { PageHead, Row, Rows, To } from "./studio-ui.jsx";
 import { useToolEntries, withoutPage } from "./tools.jsx";
@@ -108,7 +108,7 @@ function Status() {
 							: aiText[shared]
 					}
 				/>
-				{access.workflows && (
+				{hasRuns(access) && (
 					<>
 						<Row
 							icon={ClockCounterClockwise}

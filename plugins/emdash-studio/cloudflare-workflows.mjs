@@ -115,7 +115,8 @@ export function createCloudflareRunner({ env, host }) {
 			const config = runtime(env, host, catalog, plans, installation);
 			if (connectionActions.has(action))
 				return connectionAction(action, ctx, body, { ...config, inspection });
-			if (degraded && action === "detail")
+			// The status says it as well, so an open page can hide a run's text without asking for it.
+			if (degraded && ["status", "detail"].includes(action))
 				return { ...(await config.engine.handle("status", ctx, body)), redacted: true };
 			return config.engine.handle(action, ctx, body);
 		},

@@ -91,21 +91,39 @@ export function connectionManager(services, legacy) {
 		let inherited,
 			switchedOff = false,
 			veto = false;
+		const foreign = !!legacy && services.provider?.id !== "workers-ai";
 		if (legacy) {
 			const stored = await readPreferences(ctx);
 			inherited = stored.value.model ?? legacy.model;
 			switchedOff = !stored.invalid && !stored.value.enabled;
-			veto = stored.invalid || switchedOff || services.provider?.id !== "workers-ai";
+			veto = stored.invalid || switchedOff || foreign;
 		}
 		const [connection, entry] = await Promise.all([describe(services, inherited), record(ctx)]);
 		const ready = connection.ready && !veto;
 		const enabled = ready && entry.value.enabled === true && connection.source === entry.value.source;
-		return { ...entry, ...connection, ready, enabled, inherited, switchedOff };
+		const usable = connection.ready && !foreign;
+		return { ...entry, ...connection, ready, enabled, inherited, switchedOff, usable };
+	}
+
+	// In a full install, an approval is only paused while AI is off or another model is the default. Saving
+	// its own model as the default again brings it back without a new test. Name that model, so Settings can
+	// say so before anyone saves.
+	async function paused({ value, enabled, usable }) {
+		const model = value.active?.model.id;
+		if (!legacy || !model || enabled || !usable || !value.enabled) return null;
+		const { source } = await describe(services, model);
+		if (source !== value.source) return null;
+		try {
+			return (await checkSelection(value.active, source, services, model)).id;
+		} catch (error) {
+			if (!(error instanceof StudioError)) throw error;
+			return null;
+		}
 	}
 
 	async function status(ctx) {
-		const { value, revision, service, enabled, ready, report, source, inherited, invalid, switchedOff } =
-			await load(ctx);
+		const loaded = await load(ctx);
+		const { value, revision, service, enabled, ready, report, source, inherited, invalid, switchedOff } = loaded;
 		let active, candidate;
 		let state = !service
 			? "missing"
@@ -147,6 +165,7 @@ export function connectionManager(services, legacy) {
 			diagnostics: !!services.onRun,
 			defaultModel: inherited ?? services.defaultModel ?? null,
 			activeModel: active?.id ?? null,
+			pausedModel: await paused(loaded),
 			candidate: candidate?.id ?? null,
 			canActivate: !!mine && tested(value.candidate),
 			lastTest: value.lastTest ?? null,

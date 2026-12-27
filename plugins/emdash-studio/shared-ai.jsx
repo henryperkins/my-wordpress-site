@@ -1,5 +1,5 @@
 import * as React from "react";
-import { studioRequest } from "./studio-request.mjs";
+import { clientError, studioRequest } from "./studio-request.mjs";
 import { Review } from "./review.jsx";
 import { explainFailure } from "./run-words.mjs";
 import { aiState } from "./status-words.mjs";
@@ -8,6 +8,13 @@ import { Confirm, Failure, To, Waiting } from "./studio-ui.jsx";
 
 const day = 24 * 60 * 60 * 1000;
 const settings = { view: "settings", page: "ai" };
+
+// Why this waits for a save, by what the save will do.
+const saveFirst = {
+	resumes: "Saving your changes turns shared AI back on, without a new test.",
+	off: "Save your changes first.",
+	test: "Save your changes first. Then you can test the model your plugins will share.",
+};
 
 // Testing a model and turning it on stay two separate decisions, with one provider or another.
 export function SharedAI({ onReady, onClose, home = false, waiting = false }) {
@@ -63,21 +70,25 @@ export function SharedAI({ onReady, onClose, home = false, waiting = false }) {
 		},
 		[],
 	);
-	// Selecting again also takes over a setup that another administrator left unfinished.
-	const prepare = (model) =>
-		run("Getting the test ready", async (post, status) => {
-			// A test may have passed since this page last looked. Show it, so nobody pays twice or loses it.
-			const now = aiState(status);
-			if (now !== state && ["on", "tested", "theirs"].includes(now)) {
-				setChoosing(false);
-				return { status };
-			}
-			const enabled = status.enabled ? status : await post("enable", status);
-			const selected = await post("select", enabled, { model: model ?? enabled.candidate ?? enabled.defaultModel });
-			setChoosing(false);
-			setModels(null);
-			return { status: selected, review: await post("review", selected) };
-		});
+	// Selecting again also takes over a setup that another administrator left unfinished, and throws away any
+	// test they've passed. So this goes ahead only while what's stored is still what's on screen.
+	async function prepare(model) {
+		const done = await run(
+			"Getting the test ready",
+			async (post, status) => {
+				if (["revision", "candidate", "defaultModel"].some((key) => status[key] !== ai[key]))
+					throw clientError("REVIEW_CHANGED", "Shared AI changed.");
+				const enabled = status.enabled ? status : await post("enable", status);
+				const selected = await post("select", enabled, { model: model ?? enabled.candidate ?? enabled.defaultModel });
+				return { status: selected, review: await post("review", selected) };
+			},
+			// This person's own test may have passed since, or someone turned it on. Then there's nothing left to test.
+			{ settled: (latest) => ["on", "tested"].includes(aiState(latest)) },
+		);
+		if (!done) return;
+		setChoosing(false);
+		setModels(null);
+	}
 	const find = () =>
 		run("Finding models", async (post, status) => {
 			const enabled = status.enabled ? status : await post("enable", status);
@@ -140,6 +151,12 @@ export function SharedAI({ onReady, onClose, home = false, waiting = false }) {
 		state === "tested"
 			? "Step 2 of 2: turn it on for this site"
 			: testing && (picker ? "Step 1 of 2: choose a model to test" : state !== "theirs" && "Step 1 of 2: test the model");
+	const theirs = state === "theirs" && (
+		<p>
+			Another administrator tested <strong>{target}</strong>, and only they can use that test to turn it on. You can
+			run your own instead. Getting it ready removes theirs, and sending it may be billed.
+		</p>
+	);
 	const stuck = ["checking", "unreachable", "off", "missing", "attention"].includes(state);
 	return (
 		<section className="sp-setup sp-stack" aria-label="Shared AI">
@@ -218,13 +235,14 @@ export function SharedAI({ onReady, onClose, home = false, waiting = false }) {
 					</div>
 				</>
 			)}
-			{waiting && <p role="status">Save your changes first. Then you can test the model your plugins will share.</p>}
+			{waiting && <p role="status">{saveFirst[waiting]}</p>}
 			{!waiting && testing && !busy && !review && (
 				<>
 					{ai.state === "attention" && (
 						<p>Something changed since shared AI was last set up, so it needs a new test.</p>
 					)}
 					{lapsed && <p>The last test was more than 24 hours ago, so it needs a new one.</p>}
+					{theirs}
 					{picker ? (
 						models ? (
 							<>
@@ -280,12 +298,7 @@ export function SharedAI({ onReady, onClose, home = false, waiting = false }) {
 						)
 					) : (
 						<>
-							{state === "theirs" ? (
-								<p>
-									Another administrator tested <strong>{target}</strong>, and only they can use that test to turn it
-									on. You can run your own instead. Getting it ready removes theirs, and sending it may be billed.
-								</p>
-							) : (
+							{!theirs && (
 								<p>
 									Your plugins will share <strong>{target}</strong> through {ai.provider}.{" "}
 									{ai.full && "It’s this site’s default model."}

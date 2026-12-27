@@ -235,6 +235,30 @@ test("Studio's own abilities get code for the route they really have", async () 
 	assert.match(apply.note, /changes your site/);
 });
 
+test("an ability that doesn't say whether it uses AI is never called free of it", () => {
+	const plain = {
+		name: "shop/import",
+		label: "Import",
+		route: "abilities/shop/import/run",
+		input_schema: { type: "object", properties: { text: { type: "string" } }, required: ["text"], additionalProperties: false },
+		output_schema: { type: "object", properties: {}, additionalProperties: false },
+	};
+	const warning = /doesn’t say whether it uses AI\. Check the plugin that registers it before you send any data\./;
+	for (const item of [plain, { ...plain, annotations: { destructive: true } }]) {
+		const { code, note, http } = abilityCode(item);
+		assert.deepEqual(problems({ "unknown.ts": code }), []);
+		for (const text of [code, note, http.note]) {
+			assert.match(text, warning);
+			assert.doesNotMatch(text, /no AI/i);
+		}
+	}
+	assert.match(abilityCode({ ...plain, annotations: { destructive: true } }).http.note, /changes your site/);
+	// One that does say keeps its own words.
+	const local = { ...plain, kind: "local", extension: "shop", extensionName: "Shop", extensionVersion: "1.0.0" };
+	assert.match(abilityCode(local).http.note, /It uses no AI\./);
+	assert.doesNotMatch(abilityCode(local).note, warning);
+});
+
 test("copied workflow code compiles and runs, with or without a saved example", async () => {
 	const it = fixture(studio);
 	const [brief] = (await it.call("workflows/catalog")).items;

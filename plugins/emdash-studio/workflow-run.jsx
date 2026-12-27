@@ -61,6 +61,7 @@ export function useWorkflowRun(header, where) {
 	);
 	const request = (input) => ({ mode: plan.mode, input, ...(plan.budget && { budget: plan.budget }) });
 	return {
+		header,
 		examples: detail?.examples ?? [],
 		noExamples,
 		readExamples,

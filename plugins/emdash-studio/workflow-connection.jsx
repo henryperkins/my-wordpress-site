@@ -43,6 +43,7 @@ const titles = {
 	untested: "Test the connection first",
 	overdue: "New runs are paused",
 	unavailable: "The background runner isn’t available",
+	empty: "No workflows are registered now",
 	unfinished: "Setup isn’t finished",
 	missing: "Background runs aren’t set up yet",
 	unreachable: "Background runs couldn’t be checked",
@@ -62,6 +63,8 @@ function explain(state, info) {
 			return "The site’s scheduled maintenance hasn’t run on time, and it’s what deletes old runs. Whoever hosts the site can restore it. New runs can start once it completes a sweep.";
 		case "unavailable":
 			return "You can still see, stop and delete runs, and turn this off. Whoever hosts the site can check what’s missing below.";
+		case "empty":
+			return "You can still see, stop and delete earlier runs, and turn this off. New runs can start once a developer registers a workflow.";
 		default:
 			return info?.reason === "migration"
 				? "Check the run database binding and apply its migration."

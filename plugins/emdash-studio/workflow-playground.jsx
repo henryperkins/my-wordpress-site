@@ -2,7 +2,8 @@ import * as React from "react";
 import { Play } from "@phosphor-icons/react";
 import { CodePanel } from "./code-panel.jsx";
 import { Fields, focusField } from "./fields.jsx";
-import { isFormSafe, parseDraft, validateDraft } from "./form.mjs";
+import { useExampleText } from "./example-text.jsx";
+import { draftProblem, isFormSafe, parseDraft } from "./form.mjs";
 import { canonical } from "./json.mjs";
 import { workflowCode } from "./plugin-code.mjs";
 import { plural } from "./status-words.mjs";
@@ -11,7 +12,8 @@ import { Choice, Failure, json, PageHead, To, Waiting } from "./studio-ui.jsx";
 import { RunReview } from "./workflow-review.jsx";
 import { offlineMode, useWorkflowRun } from "./workflow-run.jsx";
 import { CodeValue, Timeline } from "./workflow-timeline.jsx";
-import { Limits, limitsProblem } from "./workflows-page.jsx";
+import { workflowLimits } from "./workflow-values.mjs";
+import { Limits, limitsProblem, LimitsWithdrawn, useLimits } from "./workflows-page.jsx";
 
 const here = "In this request";
 const stored = "Cloudflare Workflows";
@@ -46,6 +48,7 @@ export function WorkflowRunner({ manifest }) {
 	if (live && background.unattended && limits) modes.push("unattended");
 	// Something may have been turned off since this mode was chosen. Never request one that isn't listed.
 	const withdrawn = plan.durable && !!background && !modes.includes(plan.mode);
+	const lapsed = useLimits(run, { limits, known: !!background, durable: true });
 	React.useEffect(() => {
 		if (withdrawn) run.choose({ mode: offline, durable: true });
 	}, [withdrawn]);
@@ -73,7 +76,7 @@ export function WorkflowRunner({ manifest }) {
 		setIssue(null);
 		try {
 			const input = parseDraft(raw);
-			const problem = validateDraft(schema, input);
+			const problem = draftProblem(schema, input, workflowLimits.input);
 			if (problem) {
 				setIssue(problem);
 				focusField(form.current, problem.path);
@@ -95,9 +98,19 @@ export function WorkflowRunner({ manifest }) {
 		/* An unfinished draft is a changed draft. */
 	}
 	const stale = trace && run.latest.against !== against;
+	const text = useExampleText({
+		raw,
+		schema,
+		examples: run.examples,
+		load({ input }) {
+			edit(json(input));
+			if (!isFormSafe(schema, input)) setView("JSON");
+		},
+	});
 	const { code, note } = workflowCode(manifest);
 	return (
 		<article className="sp-stack">
+			{text.question}
 			<PageHead
 				title={manifest.label}
 				action={
@@ -128,14 +141,7 @@ export function WorkflowRunner({ manifest }) {
 							<div className="sp-row">
 								<small>Examples</small>
 								{run.examples.map((example) => (
-									<button
-										type="button"
-										key={example.id}
-										onClick={() => {
-											edit(json(example.input));
-											if (!isFormSafe(schema, example.input)) setView("JSON");
-										}}
-									>
+									<button type="button" key={example.id} onClick={() => text.use(example)}>
 										{example.label}
 									</button>
 								))}
@@ -230,6 +236,7 @@ export function WorkflowRunner({ manifest }) {
 								)}
 							</p>
 						)}
+						{lapsed && <LimitsWithdrawn />}
 						{ready && auto && limits && plan.budget && (
 							<>
 								<p>Work continues after this tab closes. These limits apply to one run.</p>

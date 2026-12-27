@@ -43,8 +43,10 @@ export type Summary = Identity & {
 	attempts: number;
 	code?: string | null;
 	usage: Usage & { partial?: boolean };
+	/** The runner isn't available, so the run's content can't be read now. Hide what you already show. */
+	redacted?: boolean;
 };
-export type Detail<W extends WorkflowDefinition> = Summary &
+export type Detail<W extends WorkflowDefinition> = Omit<Summary, "redacted"> &
 	(
 		| { redacted: true }
 		| {

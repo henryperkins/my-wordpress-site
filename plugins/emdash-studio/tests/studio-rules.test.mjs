@@ -4,7 +4,7 @@ import test from "node:test";
 import { z } from "zod";
 import { answerHTML, answerSummary, answerText, describeAnswer } from "../answer-text.mjs";
 import { accessNote, filterCatalog, groupCatalog, originOf, usesAI } from "../catalog-view.mjs";
-import { completeDraft, parseDraft, validateDraft, wouldReplace } from "../form.mjs";
+import { completeDraft, draftProblem, parseDraft, tooLong, validateDraft, wouldReplace } from "../form.mjs";
 import { aiUse, explainFailure, inputNeeds, skipText, stateText, stepText } from "../run-words.mjs";
 import { placeSearch, readPlace } from "../studio-location.mjs";
 import { aiState } from "../status-words.mjs";
@@ -199,6 +199,48 @@ test("an answer keeps figures and labels as they were written", () => {
 	assert.match(shown, /Before: Old\nAfter: New/);
 });
 
+test("a number is shown and copied exactly as it is", () => {
+	const schema = json(z.strictObject({ n: z.number(), words: z.number().meta({ title: "words on the page" }) }));
+	const text = (n) => answerText(describeAnswer(schema, { n, words: 1 })).split("\n")[0];
+	for (const [value, shown] of [
+		[4e-7, "0.0000004"],
+		[-1.25e-9, "-0.00000000125"],
+		[1234.56789012, "1234.56789012"],
+		[0.1 + 0.2, "0.30000000000000004"],
+		[9007199254740991, "9007199254740991"],
+		[0, "0"],
+		[1e21, "1e+21"],
+		[5e-324, "5e-324"],
+	]) {
+		assert.equal(text(value), "N: " + shown);
+		assert.equal(Number(shown), value);
+	}
+	const count = (words) => answerText(describeAnswer(schema, { n: 1, words })).split("\n").at(-1);
+	assert.equal(count(1234567.25), "1,234,567.25 words on the page");
+	assert.equal(count(-1234), "-1,234 words on the page");
+});
+
+test("text that's too long names the field to shorten, and by how much", () => {
+	const schema = json(z.strictObject({ title: z.string(), parts: z.array(z.strictObject({ text: z.string() })) }), "input");
+	const draft = (text) => ({ title: "Hello", parts: [{ text: "Short" }, { text }] });
+	assert.equal(draftProblem(schema, draft("a".repeat(5000))), null);
+	assert.equal(tooLong(schema, draft("a".repeat(5000))), null);
+	for (const letter of ["a", "é", "\n"]) {
+		const text = letter.repeat(100_000);
+		const { path, message } = draftProblem(schema, draft(text));
+		assert.equal(path, "parts[1].text");
+		const cut = Number(message.match(/Shorten it by about ([\d,]+) characters\./)[1].replaceAll(",", ""));
+		assert.equal(draftProblem(schema, draft(text.slice(cut))), null);
+	}
+	// The field's own limit is the better one to name. A missing field isn't what pasting did wrong.
+	const short = json(z.strictObject({ title: z.string(), text: z.string().max(200) }), "input");
+	const pasted = "a".repeat(100_000);
+	assert.match(tooLong(short, { title: "Hello", text: pasted }).message, /^Use at most 200 characters\.$/);
+	assert.equal(tooLong(short, { text: pasted }).path, "text");
+	// A draft keeps text it can't send yet, so nothing typed disappears.
+	assert.deepEqual(parseDraft(JSON.stringify({ text: pasted })), { text: pasted });
+});
+
 test("a form sends what it shows, and names the field that's wrong", () => {
 	const schema = json(
 		z.strictObject({
@@ -293,8 +335,12 @@ test("shared AI always has one next step, and a test belongs to whoever ran it",
 
 test("this visit keeps twenty runs in memory and never an approval", () => {
 	let list = [];
-	for (let i = 0; i < visitLimit + 5; i++) list = openEntry(list, { id: "v" + i, kind: "ability", name: "a/b", mode: "local" });
-	assert.equal(list.length, visitLimit);
+	for (let i = 0; i < visitLimit + 5; i++) {
+		if (i) list = closeEntry(list, "v" + (i - 1), { state: "succeeded" });
+		list = openEntry(list, { id: "v" + i, kind: "ability", name: "a/b", mode: "local" });
+	}
+	assert.equal(list.length, visitLimit + 1);
+	assert.equal(list.at(-1).id, "v4");
 	assert.equal(list[0].id, "v24");
 	assert.equal(list[0].state, "running");
 	const secret = "f".repeat(64);
@@ -313,12 +359,27 @@ test("this visit keeps twenty runs in memory and never an approval", () => {
 	// A late answer for a run that was canceled or cleared changes nothing.
 	const before = dropEntry(list, "v24");
 	assert.equal(closeEntry(before, "v24", { state: "succeeded", result: "late" }), before);
-	list = closeEntry(list, "v23", { state: "canceled" });
-	assert.equal(closeEntry(list, "v23", { state: "succeeded", result: "late" }), list);
+	list = closeEntry(openEntry(before, { id: "v25", kind: "ability", name: "a/b", mode: "live" }), "v25", { state: "canceled" });
+	assert.equal(closeEntry(list, "v25", { state: "succeeded", result: "late" }), list);
 	// Clearing the list keeps whatever is still on its way. Its answer may already be paid for.
 	const going = openEntry(list, { id: "live", kind: "ability", name: "a/b", mode: "live" });
 	assert.ok(going.length > 1 && clearFinished(going).every((entry) => entry.state === "running"));
 	assert.ok(clearFinished(going).some((entry) => entry.id === "live"));
+	// Runs that start and finish meanwhile never push it out, and its answer isn't the first to go afterwards.
+	for (const newer of [visitLimit - 1, visitLimit, visitLimit + 1]) {
+		let runs = openEntry([], { id: "slow", kind: "ability", name: "a/b", mode: "live" });
+		for (let i = 0; i < newer; i++) {
+			runs = openEntry(runs, { id: "n" + i, kind: "ability", name: "a/c", mode: "local" });
+			runs = closeEntry(runs, "n" + i, { state: "succeeded" });
+		}
+		assert.equal(runs.at(-1).state, "running");
+		assert.equal(runs.length, Math.min(newer, visitLimit) + 1);
+		runs = closeEntry(runs, "slow", { state: "succeeded", result: { text: "Paid for" } });
+		assert.equal(runs.length, Math.min(newer + 1, visitLimit));
+		assert.deepEqual(runs.filter((entry) => entry.id === "slow").map((entry) => entry.result), [{ text: "Paid for" }]);
+		runs = closeEntry(openEntry(runs, { id: "next", kind: "ability", name: "a/c", mode: "local" }), "next", { state: "succeeded" });
+		assert.ok(runs.some((entry) => entry.id === "slow"));
+	}
 	// Stored runs are read from the server each time, so only their reference may be kept.
 	assert.throws(() => openEntry([], { id: "x", kind: "background", input: { text: "private" } }));
 });

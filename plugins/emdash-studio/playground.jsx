@@ -25,7 +25,8 @@ import {
 	usesAI,
 } from "./catalog-view.mjs";
 import { Fields, focusField } from "./fields.jsx";
-import { isFormSafe, parseDraft, validateDraft } from "./form.mjs";
+import { useExampleText } from "./example-text.jsx";
+import { draftProblem, isFormSafe, parseDraft } from "./form.mjs";
 import { abilityAddress, abilityCode } from "./plugin-code.mjs";
 import { Review } from "./review.jsx";
 import { RunTrace } from "./run-trace.jsx";
@@ -193,7 +194,7 @@ function Runner({ item, detail }) {
 		run.reset();
 		try {
 			const input = parseDraft(raw);
-			const issue = validateDraft(schema, input);
+			const issue = draftProblem(schema, input);
 			if (issue) throw Object.assign(new Error(issue.path + " · " + issue.message), { path: issue.path });
 			if (show)
 				run.setNotice("Local checks passed. Server checks, including formats and permissions, are pending.");
@@ -215,9 +216,19 @@ function Runner({ item, detail }) {
 		if (mode === "live") run.prepare(input);
 		else run.runLocal(input);
 	}
+	const text = useExampleText({
+		raw,
+		schema,
+		examples: detail.examples,
+		load({ input }) {
+			edit(json(input));
+			if (!isFormSafe(schema, input)) setView("JSON");
+		},
+	});
 	const { code, note, http } = abilityCode(item);
 	return (
 		<div className="sp-columns">
+			{text.question}
 			<section className="sp-panel sp-stack" aria-label="Input">
 				<div className="sp-between">
 					<h3>Input</h3>
@@ -289,13 +300,7 @@ function Runner({ item, detail }) {
 						</div>
 						<div className="sp-row">
 							{example && (
-								<button
-									type="button"
-									onClick={() => {
-										edit(json(example.input));
-										if (!isFormSafe(schema, example.input)) setView("JSON");
-									}}
-								>
+								<button type="button" onClick={() => text.use(example)}>
 									Load example
 								</button>
 							)}

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createPlugin } from "emdash-studio";
+import { defaultModel } from "../generate.mjs";
 import { fake, fixture, input, model, post, writing, store, admin } from "./sdk-fixture.mjs";
 
 test("inspection is local, optional, admin only and does not publish unknown diagnostic values", async () => {
@@ -201,6 +202,55 @@ test("a legacy disable vetoes SDK generation without modifying the original sett
 		full.routes["connections/enable"].handler({ settings, user: admin, input: { revision: null } }),
 	);
 	assert.deepEqual((await settings.getVersioned("workers-ai")).value, disabled);
+});
+
+test("a full install names the model whose approval a saved default would bring back", async () => {
+	const settings = store();
+	const ids = [defaultModel, "@cf/test/second"];
+	const provider = fake({
+		id: "workers-ai",
+		listModels: async () => ({ models: ids.map((id) => model(id)), completeness: "complete" }),
+	});
+	const make = (extra) =>
+		createPlugin({}, { sdk: { extensions: [writing], provider, ...extra } });
+	let full = make();
+	const call = (op = "", input = {}) =>
+		full.routes["connections" + (op && "/" + op)].handler({ settings, user: admin, input });
+	const act = async (op, input) => call(op, { revision: (await call()).revision, ...input });
+	const choose = async (value) => {
+		const { revision = null } = (await settings.getVersioned("workers-ai")) ?? {};
+		await settings.compareAndSet("workers-ai", revision, { enabled: true, model: null, overrides: {}, parameters: {}, ...value });
+	};
+	const now = async () => {
+		const { activeModel, pausedModel } = await call();
+		return [activeModel, pausedModel];
+	};
+	assert.deepEqual(await now(), [null, null]);
+	await act("enable");
+	await act("select", { model: ids[0] });
+	const { reviewedAt, reviewKey } = await act("review");
+	await act("test", { reviewedAt, reviewKey, confirmed: true });
+	// A passed test alone brings nothing back.
+	await choose({ model: ids[1] });
+	assert.deepEqual(await now(), [null, null]);
+	await choose({});
+	await act("activate");
+	assert.deepEqual(await now(), [defaultModel, null]);
+	await choose({ model: ids[1] });
+	assert.deepEqual(await now(), [null, defaultModel]);
+	await choose({ enabled: false });
+	assert.deepEqual(await now(), [null, defaultModel]);
+	// Reading it changed nothing, so the approval really does come back.
+	await choose({});
+	assert.deepEqual(await now(), [defaultModel, null]);
+	// It's gone once it's turned off, once a new setup replaces it, or if the connection itself changed.
+	await choose({ enabled: false });
+	full = make({ provider: { ...provider, configRevision: "2" } });
+	assert.deepEqual(await now(), [null, null]);
+	full = make();
+	await choose({ model: ids[1] });
+	await act("enable");
+	assert.deepEqual(await now(), [null, null]);
 });
 
 test("quota gates synthetic and approved calls, never receives content, and blocks drift during waits", async () => {

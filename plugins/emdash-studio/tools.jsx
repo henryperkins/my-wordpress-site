@@ -13,14 +13,15 @@ import {
 	shortLength,
 	usesAI,
 } from "./catalog-view.mjs";
+import { useExampleText } from "./example-text.jsx";
 import { Fields, focusField } from "./fields.jsx";
-import { completeDraft, isFormSafe, parseDraft, validateDraft, wouldReplace } from "./form.mjs";
+import { completeDraft, draftProblem, isFormSafe, parseDraft, tooLong } from "./form.mjs";
 import { Review } from "./review.jsx";
 import { explainFailure } from "./run-words.mjs";
 import { SharedAI } from "./shared-ai.jsx";
 import { plural } from "./status-words.mjs";
 import { useDraft, useOpenRun, useStatus, useStudio } from "./studio-state.jsx";
-import { AdminsOnly, Confirm, Failure, json, PageHead, Row, Rows, To, Waiting } from "./studio-ui.jsx";
+import { AdminsOnly, Failure, json, PageHead, Row, Rows, To, Waiting } from "./studio-ui.jsx";
 
 // Built-in tools first, then whatever is registered for direct use.
 export function useToolEntries() {
@@ -228,7 +229,6 @@ function ToolForm({ item, detail, refresh }) {
 	const schema = item.input_schema;
 	const [raw, setRaw] = useDraft("ability:" + item.name, "{}");
 	const [exampleId, setExample] = useDraft("example:" + item.name, detail.examples[0]?.id);
-	const [replacing, setReplacing] = React.useState(false);
 	const [setup, setSetup] = React.useState(false);
 	const run = useAbilityRun(item, "Tools");
 	const form = React.useRef();
@@ -250,7 +250,7 @@ function ToolForm({ item, detail, refresh }) {
 	}
 	function check() {
 		const input = completeDraft(schema, draft);
-		const issue = validateDraft(schema, input);
+		const issue = draftProblem(schema, input);
 		if (!issue) return input;
 		run.reset();
 		run.setError(Object.assign(new Error(issue.message), { path: issue.path }));
@@ -263,12 +263,12 @@ function ToolForm({ item, detail, refresh }) {
 		if (live) run.prepare(input);
 		else run.runLocal(input);
 	}
+	const text = useExampleText({ raw, schema, examples: detail.examples, load: ({ input }) => edit(input) });
 	const refused = run.error?.details ?? (run.latest?.state === "failed" ? run.latest.error : null);
 	const issue = run.error?.path
 		? run.error
-		: refused?.path?.length
-			? { path: refused.path.join("."), message: "Check this and run it again." }
-			: null;
+		: ((simple && tooLong(schema, completeDraft(schema, draft))) ||
+			(refused?.path?.length ? { path: refused.path.join("."), message: "Check this and run it again." } : null));
 	const facts = !live
 		? "Runs " + owned(item.extensionName) + " code on your site. No AI."
 		: ai?.activeModel && ready
@@ -305,11 +305,7 @@ function ToolForm({ item, detail, refresh }) {
 									See an example answer
 								</button>
 								{simple && (
-									<button
-										type="button"
-										disabled={busy}
-										onClick={() => (wouldReplace(raw, example.input) ? setReplacing(true) : edit(example.input))}
-									>
+									<button type="button" disabled={busy} onClick={() => text.use(example)}>
 										Use example text
 									</button>
 								)}
@@ -368,19 +364,7 @@ function ToolForm({ item, detail, refresh }) {
 					<ArrowRight aria-hidden="true" />
 				</To>
 			</p>
-			{replacing && (
-				<Confirm
-					title="Replace your text?"
-					label="Replace"
-					onCancel={() => setReplacing(false)}
-					onConfirm={() => {
-						setReplacing(false);
-						edit(example.input);
-					}}
-				>
-					The example takes the place of what you’ve typed here.
-				</Confirm>
-			)}
+			{text.question}
 		</>
 	);
 }

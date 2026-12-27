@@ -155,7 +155,8 @@ export async function mount(page, { kind = "platform", services, user = admin, s
 			const text = f.plugin.routes[path]?.request?.body === "text";
 			const data = await f.call(
 				path,
-				raw ? (text ? raw : JSON.parse(raw)) : text ? "{}" : {},
+				// EmDash hands a GET route its query as the input.
+				raw ? (text ? raw : JSON.parse(raw)) : text ? "{}" : Object.fromEntries(url.searchParams),
 				session.user,
 				new Request(url, { method: req.method(), headers: req.headers() }),
 			);
