@@ -28,9 +28,14 @@ import {
 const endpoint = "/_emdash/api/plugins/model-studio/settings/ai";
 const labels = {
 	default: "Default model",
-	assistant: "Assistant",
-	post: "Post suggestions",
-	theme: "Theme suggestions",
+	post: "Writing",
+	theme: "Design",
+	assistant: "Post-field questions",
+};
+const uses = {
+	post: "Used by Write a post, and by suggestions in the post and page editors.",
+	theme: "Used by Customize theme.",
+	assistant: "Used by Ask about your site, only when someone turns on AI help there.",
 };
 const states = { supported: "JSON mode", test: "Needs test", unsupported: "Other workflow", retired: "Retired" };
 const issues = {
@@ -344,7 +349,9 @@ function Parameters({ task, model, value, onChange, t }) {
 	);
 }
 
-export function AISettings({ onSaved, onDirty, onBusy }) {
+// One form with one Save. The shared model sits between the two groups because it follows the default,
+// but testing it and turning it on are separate decisions with their own buttons.
+export function AISettings({ onSaved, onDirty, onBusy, sharing, sharedModel, shared, notes = {} }) {
 	const { i18n } = useLingui();
 	const t = (message) => i18n._(message);
 	const [saved, setSaved] = React.useState(null);
@@ -362,7 +369,7 @@ export function AISettings({ onSaved, onDirty, onBusy }) {
 	}, [dirty]);
 	async function perform(key, action) {
 		setBusy(key);
-		onBusy(true);
+		onBusy(key === "save" ? "save" : tasks.includes(key) ? "test" : "");
 		setError("");
 		setNotice("");
 		try {
@@ -371,7 +378,7 @@ export function AISettings({ onSaved, onDirty, onBusy }) {
 			setError(e.message || t("Request failed."));
 		} finally {
 			setBusy("");
-			onBusy(false);
+			onBusy("");
 		}
 	}
 	function load() {
@@ -400,6 +407,10 @@ export function AISettings({ onSaved, onDirty, onBusy }) {
 		);
 	const models = resolveModels(saved.siteModel, draft);
 	const connected = saved.source !== "offline";
+	const defaultName = draft.model ?? saved.siteModel;
+	const replaced = defaultName !== (saved.value.model ?? saved.siteModel);
+	const stopsSharing = !!sharedModel && (replaced || (saved.value.enabled && !draft.enabled));
+	const resumesSharing = sharing && !saved.value.enabled && draft.enabled;
 	const canPick = !!listing?.models.length;
 	const changed = changedTasks(saved.siteModel, saved.value, draft);
 	const find = (name) => listing?.models.find((m) => m.name === name);
@@ -501,6 +512,95 @@ export function AISettings({ onSaved, onDirty, onBusy }) {
 			setNotice(t("Settings saved. New requests will use these choices."));
 		});
 	}
+	const locked = !!busy || !draft.enabled || !saved.value.enabled;
+	function assignment(slot) {
+		const base = slot === "default";
+		const name = base ? (draft.model ?? saved.siteModel) : models[slot];
+		const explicit = base ? draft.model : draft.overrides[slot];
+		const model = find(name);
+		const checked = saved.checks[slot];
+		const tested = !base && hasCheck(slot);
+		const available = connected && model && ["supported", "test"].includes(model.support) && !listing?.stale;
+		return (
+			<section key={slot} aria-label={t(labels[slot])} className="border-t">
+				<div className="ms-row">
+					<div className="ms-choice">
+						<h3 className="font-semibold">
+							{t(labels[slot])}{" "}
+							{!explicit && (
+								<span className="text-xs text-kumo-subtle">
+									{t(base ? "Set in the site’s code" : "Uses the default model")}
+								</span>
+							)}
+						</h3>
+						<code className="text-xs">{name}</code>
+						<p className="text-xs text-kumo-subtle">
+							{t(base ? "Every tool below uses this model unless you choose another for it." : uses[slot])}
+							{notes[slot] && " " + t(notes[slot])}
+						</p>
+					</div>
+					<div className="ms-actions">
+						{explicit && (
+							<Button type="button" variant="ghost" size="sm" onClick={() => select(slot, null)}>
+								{t(base ? "Use the site’s own default" : "Use the default model")}
+							</Button>
+						)}
+						<Button
+							type="button"
+							variant="secondary"
+							size="sm"
+							disabled={!canPick}
+							onClick={() => setPicker(slot)}
+						>
+							{t(base ? "Browse models" : "Change")} <CaretDown />
+						</Button>
+						{!base && (
+							<Button
+								type="button"
+								variant="secondary"
+								size="sm"
+								icon={<Play />}
+								loading={busy === slot}
+								disabled={!available || invalid(slot) || !draft.enabled || !saved.value.enabled}
+								onClick={() => form.current.reportValidity() && setTest(slot)}
+							>
+								{t("Test model")}
+							</Button>
+						)}
+					</div>
+				</div>
+				{!listing?.issue && listing && !available && (
+					<p className="text-kumo-danger">{t("Unavailable in the current catalog. Choose a replacement.")}</p>
+				)}
+				{tested && (
+					<p className={"ms-icon text-xs " + (checked.passed ? "text-kumo-subtle" : "text-kumo-danger")}>
+						{checked.passed && <CheckCircle />}
+						{t(checked.passed ? "Sample passed" : "Sample failed")} · {new Date(checked.at).toLocaleString()} ·{" "}
+						{checked.elapsed} ms
+					</p>
+				)}
+				{!base && needsTest(slot) && (
+					<p className="text-xs text-kumo-subtle">{t("Test this assignment before saving.")}</p>
+				)}
+				{!base && available && <ModelDetails model={model} t={t} params={draft.parameters[slot]} />}
+				{!base && available && (
+					<Parameters
+						key={name}
+						task={slot}
+						model={model}
+						t={t}
+						value={draft.parameters[slot] ?? {}}
+						onChange={(values) => {
+							const parameters = { ...draft.parameters };
+							if (Object.keys(values).length) parameters[slot] = values;
+							else delete parameters[slot];
+							edit({ ...draft, parameters });
+						}}
+					/>
+				)}
+			</section>
+		);
+	}
 	return (
 		<form
 			ref={form}
@@ -512,7 +612,7 @@ export function AISettings({ onSaved, onDirty, onBusy }) {
 			}}
 		>
 			<div className="ms-row">
-				<h2 className="text-lg font-semibold">{t("Workers AI settings")}</h2>
+				<h3 className="text-base font-semibold">{t("AI for this site")}</h3>
 				<Switch
 					label={t("Enable Workers AI")}
 					checked={draft.enabled}
@@ -592,105 +692,37 @@ export function AISettings({ onSaved, onDirty, onBusy }) {
 					)}
 				</p>
 			)}
+			<fieldset disabled={locked} className="ms-assignments ms-default rounded-lg border bg-kumo-base">
+				{assignment("default")}
+			</fieldset>
+			{shared?.({ waiting: dirty && (replaced || draft.enabled !== saved.value.enabled) })}
 			<fieldset
-				disabled={!!busy || !draft.enabled || !saved.value.enabled}
+				disabled={locked}
 				className="ms-assignments rounded-lg border bg-kumo-base"
+				aria-label={t("Models for Model Studio’s own tools")}
 			>
 				<div className="ms-icon font-semibold">
 					<SlidersHorizontal />
-					{t("Model assignments")}
+					{t("Models for Model Studio’s own tools")}
 				</div>
-				{["default", ...tasks].map((slot) => {
-					const base = slot === "default";
-					const name = base ? (draft.model ?? saved.siteModel) : models[slot];
-					const explicit = base ? draft.model : draft.overrides[slot];
-					const model = find(name);
-					const checked = saved.checks[slot];
-					const tested = !base && hasCheck(slot);
-					const available = connected && model && ["supported", "test"].includes(model.support) && !listing?.stale;
-					return (
-						<section key={slot} aria-label={t(labels[slot])} className="border-t">
-							<div className="ms-row">
-								<div className="ms-choice">
-									<h3 className="font-semibold">
-										{t(labels[slot])}{" "}
-										{!explicit && (
-											<span className="text-xs text-kumo-subtle">{t(base ? "Site default" : "Inherited")}</span>
-										)}
-									</h3>
-									<code className="text-xs">{name}</code>
-									{base && (
-										<p className="text-xs text-kumo-subtle">
-											{t("Tasks inherit this model unless you choose an override.")}
-										</p>
-									)}
-									{slot === "post" && (
-										<p className="text-xs text-kumo-subtle">{t("Also used for post and page suggestions in the editor.")}</p>
-									)}
-								</div>
-								<div className="ms-actions">
-									{explicit && (
-										<Button type="button" variant="ghost" size="sm" onClick={() => select(slot, null)}>
-											{t(base ? "Use site default" : "Use default")}
-										</Button>
-									)}
-									<Button
-										type="button"
-										variant="secondary"
-										size="sm"
-										disabled={!canPick}
-										onClick={() => setPicker(slot)}
-									>
-										{t(base ? "Browse models" : "Change")} <CaretDown />
-									</Button>
-									{!base && (
-										<Button
-											type="button"
-											variant="secondary"
-											size="sm"
-											icon={<Play />}
-											loading={busy === slot}
-											disabled={!available || invalid(slot) || !draft.enabled || !saved.value.enabled}
-											onClick={() => form.current.reportValidity() && setTest(slot)}
-										>
-											{t("Test model")}
-										</Button>
-									)}
-								</div>
-							</div>
-							{!listing?.issue && listing && !available && (
-								<p className="text-kumo-danger">{t("Unavailable in the current catalog. Choose a replacement.")}</p>
-							)}
-							{tested && (
-								<p className={"ms-icon text-xs " + (checked.passed ? "text-kumo-subtle" : "text-kumo-danger")}>
-									{checked.passed && <CheckCircle />}
-									{t(checked.passed ? "Sample passed" : "Sample failed")} · {new Date(checked.at).toLocaleString()} ·{" "}
-									{checked.elapsed} ms
-								</p>
-							)}
-							{!base && needsTest(slot) && (
-								<p className="text-xs text-kumo-subtle">{t("Test this assignment before saving.")}</p>
-							)}
-							{!base && available && <ModelDetails model={model} t={t} params={draft.parameters[slot]} />}
-							{!base && available && (
-								<Parameters
-									key={name}
-									task={slot}
-									model={model}
-									t={t}
-									value={draft.parameters[slot] ?? {}}
-									onChange={(values) => {
-										const parameters = { ...draft.parameters };
-										if (Object.keys(values).length) parameters[slot] = values;
-										else delete parameters[slot];
-										edit({ ...draft, parameters });
-									}}
-								/>
-							)}
-						</section>
-					);
-				})}
+				{["post", "theme", "assistant"].map(assignment)}
 			</fieldset>
+			{stopsSharing && (
+				<p role="status" className="ms-si-stale rounded-md border p-3">
+					{t(
+						replaced
+							? "Saving this turns off shared AI. Your plugins were approved to use a different model, so test the new one and turn it on again above."
+							: "Saving this also stops shared AI for every plugin, until you turn AI back on.",
+					)}
+				</p>
+			)}
+			{resumesSharing && (
+				<p role="status" className="ms-si-stale rounded-md border p-3">
+					{t(
+						"If shared AI was on before, saving this turns it back on too. Your plugins can use it again without a new test, and each use may be billed.",
+					)}
+				</p>
+			)}
 			{error && (
 				<div role="alert" className="ms-actions text-kumo-danger">
 					{error}
@@ -705,8 +737,8 @@ export function AISettings({ onSaved, onDirty, onBusy }) {
 				<p className="text-kumo-subtle">
 					{t("Unsaved changes")} ·{" "}
 					{draft.enabled !== saved.value.enabled
-						? t("All Studio tasks")
-						: changed.map((key) => t(labels[key])).join(", ") || t("Model assignments")}
+						? t("AI for this site")
+						: changed.map((key) => t(labels[key])).join(", ") || t("Default model")}
 				</p>
 			)}
 			<div className="ms-row">

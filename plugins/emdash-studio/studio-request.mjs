@@ -35,7 +35,9 @@ export async function studioRequest(path, body, signal) {
 			typeof window !== "undefined" &&
 			(response.status === 401 || (response.status === 403 && error?.code !== "POLICY_DENIED"))
 		) {
-			window.dispatchEvent(new Event("model-studio:access-lost"));
+			window.dispatchEvent(
+				new CustomEvent("model-studio:access-lost", { detail: { status: response.status, path } }),
+			);
 		}
 		throw Object.assign(
 			clientError(

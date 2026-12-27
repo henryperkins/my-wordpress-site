@@ -24,7 +24,8 @@ export function modelStudio(options = {}) {
 	return {
 		...identity,
 		displayName: "Model Studio",
-		description: "Draft posts, review page search text and preview theme changes with Cloudflare Workers AI.",
+		description:
+			"Connect AI once and share it across your plugins. Includes tools for writing, design and site checks.",
 		format: "native",
 		entrypoint: "emdash-studio",
 		adminEntry: options.adminEntry ?? adminEntry,
@@ -73,7 +74,7 @@ export function createPlugin(
 		capabilities: ["hooks.page-fragments:register"],
 		admin: {
 			entry: options.adminEntry ?? adminEntry,
-			pages: [{ path: "/studio", label: "Model Studio", icon: "paint-brush" }],
+			pages: [{ path: "/studio", label: "Model Studio", icon: "plugs" }],
 		},
 		mcp,
 		routes: {

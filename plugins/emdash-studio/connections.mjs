@@ -18,7 +18,12 @@ import {
 const key = "sdk-model-v1";
 const admin = "plugins:manage";
 const lifetime = 24 * 60 * 60 * 1000;
-const disabled = () => new StudioError("POLICY_DENIED", "Enable the SDK connection first.", 403);
+const disabled = () =>
+	new StudioError(
+		"POLICY_DENIED",
+		"Shared AI is off for this site. An administrator can turn it on in Model Studio, under Settings.",
+		403,
+	);
 const testAbility = {
 	name: "studio/model-test",
 	instructions: "Return a JSON object containing ok set to true.",

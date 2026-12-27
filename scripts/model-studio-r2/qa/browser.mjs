@@ -5,16 +5,19 @@ import { chromium, webkit, expect } from "@playwright/test";
 import { z } from "zod";
 import { defineAbility, defineExtension } from "emdash-studio/sdk";
 import { defineWorkflow, compileWorkflows } from "emdash-studio/workflows";
+import { createPlugin } from "emdash-studio";
 import { createStudio } from "emdash-studio/platform";
 import { studio, admin, museum } from "../../../plugins/emdash-studio/tests/workflow-fixture.mjs";
-import { recordingHost, sample } from "../../../plugins/emdash-studio/tests/workflow-host.mjs";
+import { name as twoCalls, recordingHost, sample } from "../../../plugins/emdash-studio/tests/workflow-host.mjs";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 
+// Both installs share these screens. STUDIO_QA_KIND=full runs the same checks in the full one.
+const full = process.env.STUDIO_QA_KIND === "full";
 const { build } = createRequire(import.meta.resolve("wrangler"))("esbuild");
 const assets = await build({
 	stdin: {
-		contents: `import * as React from "react";import {createRoot} from "react-dom/client";import {pages} from "emdash-studio/platform/admin";const Page=pages["/studio"];createRoot(document.querySelector("main")).render(<React.StrictMode><Page/></React.StrictMode>)`,
+		contents: `import * as React from "react";import {createRoot} from "react-dom/client";import {pages} from "emdash-studio/${full ? "admin" : "platform/admin"}";const Page=pages["/studio"];createRoot(document.querySelector("main")).render(<React.StrictMode><Page/></React.StrictMode>)`,
 		loader: "jsx",
 		resolveDir: process.cwd(),
 	},
@@ -26,16 +29,21 @@ const assets = await build({
 });
 const origin = "https://site.invalid",
 	prefix = "/_emdash/api/plugins/model-studio/";
-const url = origin + "/_emdash/admin/plugins/model-studio/studio?studioView=workflows";
+const studioURL = origin + "/_emdash/admin/plugins/model-studio/studio";
+// The Playground has every execution control. The Workflows tab is the everyday version of the same run.
+const bench = (name = "briefs/faq-brief") => studioURL + "?studioView=playground&workflow=" + name;
 const doc =
 	'<!doctype html><html lang="en"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Model Studio</title><link rel="stylesheet" href="/style.css"><style>body{color-scheme:light dark;background:Canvas;color:CanvasText;font-family:system-ui;margin:auto;max-width:1290px;padding:clamp(12px,3vw,40px)}</style></head><body><main><noscript>Enable JavaScript to run workflows.</noscript></main><script src="/app.js"></script></body></html>';
 const button = (page, name) => page.getByRole("button", { name, exact: true });
+const tab = (page, name) =>
+	page.getByRole("navigation", { name: "Model Studio" }).getByRole("link", { name, exact: true });
 const output = process.env.STUDIO_QA_OUTPUT;
 
 async function open(
 	t,
-	{ mobile = false, live = false, js = true, missing = false, engine = chromium, extra } = {},
+	{ mobile = false, live = false, js = true, missing = false, engine = chromium, extra, url } = {},
 ) {
+	url ??= bench(live && !extra ? twoCalls : undefined);
 	const h = await recordingHost(t);
 	const services = extra ?? h.services;
 	if (extra) for (const [name, plan] of compileWorkflows(extra)) h.plans.set(name, plan);
@@ -77,7 +85,7 @@ async function open(
 		: missing
 			? {}
 			: studio;
-	const plugin = createStudio({}, client);
+	const plugin = full ? createPlugin({}, { sdk: client }) : createStudio({}, client);
 	const browser = await engine.launch();
 	t.after(() => browser.close());
 	const page = await browser.newPage({
@@ -162,7 +170,10 @@ for (const mobile of [false, true])
 			await button(page, "Run mock").click();
 			await expect(page.getByText("9 source words · 2 FAQs · 4 answer words")).toBeVisible();
 			await verify(mobile ? "mobile" : "desktop");
-			await page.getByText("Generate FAQs", { exact: true }).first().click();
+			await page
+				.getByRole("region", { name: "Timeline" })
+				.getByText("Generate FAQs", { exact: true })
+				.click();
 			await expect(page.locator("details[open]").getByText("Mapped input", { exact: true })).toBeVisible();
 			await button(page, "Short passage").click();
 			await button(page, "Run mock").click();
@@ -174,7 +185,7 @@ for (const mobile of [false, true])
 			await expect(page.getByRole("alert")).toContainText("20");
 			assert.ok(!actions.includes("workflows/connection"));
 			await button(page, "Cloudflare Workflows").click();
-			await expect(button(page, "Open Connections")).toBeVisible();
+			await expect(page.getByRole("link", { name: "Open background runs" })).toBeVisible();
 			assert.equal(
 				await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]).includes("museum")),
 				false,
@@ -205,27 +216,28 @@ test("reviewed approvals invalidate on edit, resume through My runs and stop pol
 	await field.fill("new text");
 	await field.fill(sample.text);
 	release();
-	await expect(button(page, "Authorize and run")).toHaveCount(0);
+	await expect(button(page, "Start run")).toHaveCount(0);
 	await button(page, "Review run").click();
-	await button(page, "Authorize and run").click();
-	await expect(button(page, "Review request")).toBeVisible();
-	await button(page, "My runs").click();
-	await button(page, "Open run").first().click();
-	await button(page, "Review request").click();
-	await expect(button(page, "Confirm request")).toBeVisible();
+	await button(page, "Start run").click();
+	await expect(button(page, "Review and send")).toBeVisible();
+	await tab(page, "Runs").click();
+	await button(page, "Two calls").first().click();
+	await button(page, "Review and send").click();
+	await expect(button(page, "Send")).toBeVisible();
 	assert.equal(h.calls.length, 0);
 	await verify("review");
 	h.tick(300000);
 	await page.clock.fastForward(300000);
-	await expect(button(page, "Confirm request")).toHaveCount(0);
-	await button(page, "Review request").click();
+	await expect(button(page, "Send")).toHaveCount(0);
+	await expect(page.getByRole("alert")).toContainText("Five minutes passed, so nothing was sent.");
+	await button(page, "Review and send").click();
 	assert.equal(h.calls.length, 0);
-	await button(page, "Confirm request").click();
-	await expect(page.getByRole("status").filter({ hasText: "Awaiting review · rewrite" })).toBeVisible();
-	await expect(button(page, "Review request")).toBeVisible();
+	await button(page, "Send").click();
+	await expect(page.getByRole("status").filter({ hasText: "Step 2 of 2 is ready to send" })).toBeVisible();
+	await expect(button(page, "Review and send")).toBeVisible();
 	assert.equal(h.calls.length, 1);
-	await button(page, "Cancel run").click();
-	await expect(page.getByRole("status").filter({ hasText: "Canceled" }).first()).toBeVisible();
+	await button(page, "Stop").click();
+	await expect(page.getByRole("status").filter({ hasText: "Stopped by you" }).first()).toBeVisible();
 	const count = actions.filter((a) => a === "workflows/status").length;
 	await page.waitForTimeout(1600);
 	assert.equal(actions.filter((a) => a === "workflows/status").length, count);
@@ -243,10 +255,11 @@ test("unattended preflight, uncertainty, privacy and recovery actions", async (t
 	await button(page, "Review run").click();
 	await expect(page.getByText("Maximum requested output tokens", { exact: true })).toBeVisible();
 	await verify("budget");
-	await button(page, "Authorize and run").click();
-	await expect(page.getByText(/Usage may have been billed/).first()).toBeVisible();
+	await button(page, "Approve and start").click();
+	await expect(page.getByRole("alert")).toContainText("no answer came back. It may have been billed.");
+	await expect(page.getByRole("alert")).toContainText("It’s never retried for you.");
 	assert.equal(h.calls.length, 1);
-	await expect(page.getByText("Retry", { exact: true })).toHaveCount(0);
+	await expect(page.getByRole("button", { name: /retry/i })).toHaveCount(0);
 	await verify("uncertain");
 	await page.evaluate(() => window.dispatchEvent(new Event("model-studio:access-lost")));
 	await expect(page.getByText("Access changed.", { exact: false })).toBeVisible();
@@ -254,8 +267,11 @@ test("unattended preflight, uncertainty, privacy and recovery actions", async (t
 });
 
 test("blank installation and disabled JavaScript provide guidance", async (t) => {
-	const { page } = await open(t, { missing: true });
-	await expect(page.getByRole("heading", { name: "Register a workflow" })).toBeVisible();
+	const { page } = await open(t, { missing: true, url: studioURL + "?studioView=workflows" });
+	await expect(page.getByText("Workflows appear here once a developer registers them.")).toBeVisible();
+	await page.getByRole("link", { name: "How to build one" }).click();
+	await expect(page.getByRole("heading", { name: "Build your own" })).toBeVisible();
+	await expect(page.getByRole("heading", { name: "Run them in order as a workflow" })).toBeVisible();
 	const nojs = await open(t, { js: false });
 	assert.match(await nojs.page.locator("body").innerText(), /Enable JavaScript to run workflows\./);
 	await expect(nojs.page.getByRole("button")).toHaveCount(0);
@@ -300,7 +316,7 @@ test("generated form, JSON, client and stored run agree on nested omitted defaul
 		.step("echo", ability, { map: ({ input }) => input })
 		.finish(({ steps }) => steps.echo);
 	const extra = { extensions: [extension], workflows: { definitions: [definition], pure: [ability] } };
-	const { page, h, actions } = await open(t, { live: true, extra });
+	const { page, h, actions } = await open(t, { live: true, extra, url: bench("flags/defaults") });
 	await button(page, "Omitted flags").click();
 	const expected = { flags: { enabled: false, offset: 0 } };
 	const read = async (action) =>
@@ -323,7 +339,7 @@ test("generated form, JSON, client and stored run agree on nested omitted defaul
 	await button(page, "Review run").click();
 	assert.deepEqual((await approval).input, expected);
 	const start = read("start");
-	await button(page, "Authorize and run").click();
+	await button(page, "Start run").click();
 	const row = await start;
 	const saved = await h.read(row.runId);
 	assert.equal(saved.state, "succeeded");
@@ -356,20 +372,20 @@ test("a newer polling revision cannot abort a consumed confirmation while the pr
 		await page.getByLabel("Text", { exact: true }).fill(sample.text);
 		await page.getByLabel("Execution mode").selectOption("reviewed");
 		await button(page, "Review run").click();
-		await button(page, "Authorize and run").click();
-		await button(page, "Review request").click();
-		await button(page, "Confirm request").click();
+		await button(page, "Start run").click();
+		await button(page, "Review and send").click();
+		await button(page, "Send").click();
 		await expect.poll(() => h.calls.length).toBe(1);
 		await page.clock.fastForward(5000);
-		await expect(page.getByRole("status").filter({ hasText: "Sending" }).first()).toBeVisible();
+		await expect(page.getByRole("status").filter({ hasText: "Waiting for the AI’s answer" }).first()).toBeVisible();
 		assert.equal(await page.evaluate(() => window.confirmSent), true);
 		assert.equal(await page.evaluate(() => Boolean(window.confirmAborted)), false);
-		await expect(button(page, "Sync run")).toBeDisabled();
+		await expect(button(page, "Check progress")).toBeDisabled();
 	} finally {
 		pending.resolve();
 	}
-	await expect(page.getByRole("status").filter({ hasText: "Awaiting review · rewrite" })).toBeVisible();
-	await expect(button(page, "Review request")).toBeEnabled();
+	await expect(page.getByRole("status").filter({ hasText: "Step 2 of 2 is ready to send" })).toBeVisible();
+	await expect(button(page, "Review and send")).toBeEnabled();
 	await expect(page.getByText(/Request canceled|selected run changed/)).toHaveCount(0);
 	assert.equal(actions.filter((a) => a === "workflows/confirm").length, 1);
 	assert.equal(h.calls.length, 1);
@@ -398,15 +414,16 @@ test("a degraded host still lets an administrator disable or disconnect without 
 			enabled,
 		};
 	};
-	await page.goto(url.replace("workflows", "connections"));
-	await expect(button(page, "Disable durable runs")).toBeVisible({ timeout: 2500 });
-	await expect(button(page, "Test workflow connection")).toHaveCount(0);
-	await button(page, "Disable durable runs").click();
-	await button(page, "Confirm disable").click();
-	await expect(button(page, "Disable durable runs")).toHaveCount(0);
-	await button(page, "Disconnect workflows").click();
-	await button(page, "Confirm disconnect").click();
-	await expect(button(page, "Disconnect workflows")).toHaveCount(0);
+	await page.goto(studioURL + "?studioView=settings&studioPage=background");
+	await expect(button(page, "Turn off")).toBeVisible({ timeout: 2500 });
+	await expect(button(page, "Test the connection")).toHaveCount(0);
+	await expect(button(page, "Test again")).toHaveCount(0);
+	await button(page, "Turn off").click();
+	await button(page, "Confirm").click();
+	await expect(button(page, "Turn off")).toHaveCount(0);
+	await button(page, "Disconnect").click();
+	await button(page, "Confirm").click();
+	await expect(button(page, "Disconnect")).toHaveCount(0);
 	assert.equal(enabled, false);
 	assert.equal(testedAt, null);
 	assert.equal(h.calls.length, 0);

@@ -1,133 +1,124 @@
 import * as React from "react";
+import { plural } from "./status-words.mjs";
+import { Review, Sending, useDeadline, withCost } from "./review.jsx";
+import { stepText } from "./run-words.mjs";
+import { useStudio } from "./studio-state.jsx";
+import { Fold, json, Properties } from "./studio-ui.jsx";
 import { CodeValue, date } from "./workflow-timeline.jsx";
 
-export function Processing({ target }) {
-	return (
-		<>
-			<dl className="sp-properties">
-				<dt>Provider</dt>
-				<dd>{target.provider}</dd>
-				<dt>Model</dt>
-				<dd>{target.model}</dd>
-				<dt>Route</dt>
-				<dd>
-					{target.transport}
-					{target.gateway ? " · Gateway " + target.gateway : ""}
-				</dd>
-			</dl>
-			<p>{target.processingNotice} Inference can incur charges and counts against provider quota.</p>
-		</>
-	);
-}
-// Move focus only when the user explicitly opens a new review.
-function ReviewHeading({ children }) {
+// What someone agrees to before a stored run starts. The facts come first, the contract is one fold away.
+export function RunReview({ review, manifest, dismiss, confirm, expire, busy, detailed }) {
+	const { time, inTime } = useDeadline(review, expire, busy);
 	const heading = React.useRef();
-	React.useEffect(() => {
-		heading.current?.focus();
-	}, []);
-	return (
-		<h3 tabIndex={-1} ref={heading}>
-			{children}
-		</h3>
-	);
-}
-export function RunReview({ review, manifest, dismiss, confirm, busy }) {
+	React.useLayoutEffect(() => heading.current?.focus(), []);
 	const automatic = review.mode === "unattended";
 	const model = review.target;
+	const calls = model ? review.calls.length : 0;
 	return (
-		<section className="sp-stack sp-review" aria-label="Review this run">
-			<div className="sp-between">
-				<ReviewHeading>Review this run</ReviewHeading>
-				<span className="sp-tag">
-					{automatic ? "Unattended" : review.mode === "reviewed" ? "Review each step" : review.mode}
-				</span>
-			</div>
-			<strong>
-				{manifest.label} · {manifest.steps.length} {manifest.steps.length === 1 ? "step" : "steps"} ·{" "}
-				{manifest.steps.filter((s) => s.conditional).length} conditional
-			</strong>
-			<dl className="sp-properties">
-				<dt>Maximum AI calls</dt>
-				<dd>{model ? review.calls.length : 0}</dd>
-				{automatic && (
-					<>
-						<dt>Maximum requested output tokens</dt>
-						<dd>{review.calls.reduce((sum, s) => sum + s.limit, 0)}</dd>
-						<dt>Authorized</dt>
-						<dd>
-							{review.budget.maxCalls} {review.budget.maxCalls === 1 ? "call" : "calls"} ·{" "}
-							{review.budget.maxRequestedOutputTokens} output tokens
-						</dd>
-					</>
-				)}
-				<dt>Storage</dt>
-				<dd>Cloudflare D1 · 24 hours from start</dd>
-				<dt>Review expires</dt>
-				<dd>{date(review.expires)}</dd>
-			</dl>
-			<CodeValue label="Initial input" value={review.input} />
-			<p>{review.storageNotice}</p>
+		<section className="sp-review sp-stack" aria-label="Review this run">
+			<h3 ref={heading} tabIndex={-1}>
+				Ready to start?
+			</h3>
+			{!model ? (
+				<p>No AI is used. The run carries on if you close this page.</p>
+			) : automatic ? (
+				<p>
+					This can send up to {plural(review.budget.maxCalls, "request")} to <strong>{model.model}</strong> through{" "}
+					{model.provider}, without asking you again.{" "}
+					{calls > 1
+						? "A later request can include earlier AI answers, so you won’t see each one first."
+						: "You won’t see the exact request first."}
+				</p>
+			) : (
+				<p>
+					Nothing goes to AI yet. The run pauses before each AI step until you approve exactly what’s sent, up to{" "}
+					{plural(calls, "request")} to <strong>{model.model}</strong> through {model.provider}.
+				</p>
+			)}
+			<Sending input={review.input} schema={manifest.input_schema} />
+			{automatic && (
+				<p>
+					Answers are limited to {review.budget.maxRequestedOutputTokens.toLocaleString("en-US")} tokens in total.
+					The limits cap requests and answer length, not the bill.
+				</p>
+			)}
 			<p>
-				Stored input, intermediate values and results expire after 24 hours. Backups, Workflow history and
-				provider records have separate retention policies. Infrastructure usage can incur charges.
+				{model && withCost(model.processingNotice) + " "}Your text and the result are stored on this site’s hosting for 24
+				hours, which can add hosting costs. {review.storageNotice}
 			</p>
-			<p>Closing the tab or signing out leaves the run active. Open My runs to cancel future steps.</p>
-			{model ? (
-				<>
-					<Processing target={model} />
-					<p>
-						{automatic
-							? "Later steps can receive earlier model output and any prior values. Their exact inputs may change with each response. The token and call limits do not cap charges."
-							: "Each model step will wait for you to confirm its exact input."}
-					</p>
-					{review.calls.map((c) => (
-						<div key={c.stepId} className="sp-stack">
+			<p>Closing this page or signing out doesn’t stop the run. You can stop it in Runs.</p>
+			<div className="sp-row">
+				<button type="button" className="sp-primary" disabled={busy} onClick={inTime(confirm)}>
+					{automatic ? "Approve and start" : "Start run"}
+				</button>
+				<button type="button" disabled={busy} onClick={dismiss}>
+					Cancel
+				</button>
+				<small>Approve it by {time}, or review it again.</small>
+			</div>
+			<Fold title="Technical details" open={detailed}>
+				<Properties
+					rows={[
+						["Mode", review.mode],
+						["Steps", manifest.steps.length + " · " + manifest.steps.filter((s) => s.conditional).length + " conditional"],
+						["Maximum AI calls", calls],
+						automatic && ["Maximum requested output tokens", review.calls.reduce((sum, s) => sum + s.limit, 0)],
+						automatic && [
+							"Authorized",
+							plural(review.budget.maxCalls, "call") + " · " + review.budget.maxRequestedOutputTokens + " output tokens",
+						],
+						model && ["Provider", model.provider],
+						model && ["Model", model.model],
+						model && ["Route", model.transport + (model.gateway ? " · Gateway " + model.gateway : "")],
+						["Storage", "Site run store · 24 hours from start"],
+						["Review expires", date(review.expires)],
+					].filter(Boolean)}
+				/>
+				<CodeValue label="Initial input" value={review.input} />
+				<p>
+					Stored input, intermediate values and results expire after 24 hours. Backups, workflow history and
+					provider records have separate retention policies.
+				</p>
+				{model &&
+					review.calls.map((call) => (
+						<div key={call.stepId} className="sp-stack">
 							<strong>
-								{c.stepId} · {c.ability}
-								{c.limit ? " · " + c.limit + " tokens" : ""}
+								{call.stepId} · {call.ability}
+								{call.limit ? " · " + call.limit + " tokens" : ""}
 							</strong>
-							<p>{c.instructions}</p>
+							<p>{call.instructions}</p>
 							<details>
 								<summary>Output schema</summary>
-								<pre tabIndex={0}>{JSON.stringify(c.schema, null, 2)}</pre>
+								<pre tabIndex={0}>{json(call.schema)}</pre>
 							</details>
 						</div>
 					))}
-				</>
-			) : (
-				<p>No inference requests.</p>
-			)}
-			<div className="sp-row">
-				<button disabled={busy} onClick={dismiss}>
-					Cancel
-				</button>
-				<button disabled={busy} className="sp-primary" onClick={confirm}>
-					Authorize and run
-				</button>
-			</div>
+			</Fold>
 		</section>
 	);
 }
-export function StepReview({ review, dismiss, confirm, busy }) {
+
+// One AI request inside a run that's waiting. The receipt covers this exact input and nothing else.
+export function StepReview({ review, manifest, dismiss, confirm, expire, busy, detailed }) {
+	const { items } = useStudio();
+	const index = manifest.steps.findIndex((step) => step.id === review.stepId);
+	const step = manifest.steps[index];
 	return (
-		<section className="sp-stack sp-review" aria-label="Review this request">
-			<ReviewHeading>Review this request</ReviewHeading>
-			<code>
-				{review.runId} · {review.stepId}
-			</code>
-			<Processing target={review} />
-			<strong>{review.instructions}</strong>
-			<CodeValue label="Exact input" value={review.input} />
-			<CodeValue label="Output schema" value={review.schema} />
-			<p>Confirm one model call. Review expires at {date(review.reviewedAt + 300000)}.</p>
-			<div className="sp-row">
-				<button disabled={busy} onClick={dismiss}>
-					Dismiss
-				</button>
-				<button disabled={busy} className="sp-primary" onClick={confirm}>
-					Confirm request
-				</button>
-			</div>
-		</section>
+		<Review
+			value={review}
+			schema={step?.input_schema}
+			title={"Send step " + (index + 1) + " to AI?"}
+			label="Send"
+			cancel="Not now"
+			busy={busy}
+			detailed={detailed}
+			onRun={confirm}
+			onCancel={dismiss}
+			onExpire={expire}
+		>
+			<p>
+				{step && stepText(step, items)} This text goes to <strong>{review.model}</strong> through {review.provider}:
+			</p>
+		</Review>
 	);
 }

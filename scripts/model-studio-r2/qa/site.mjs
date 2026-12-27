@@ -80,15 +80,27 @@ try {
 		await page.screenshot({ path: join(shots, "clean-" + host + "-" + name + ".png") });
 	};
 	console.log(host, variant, "EmDash HTTP passed, loading admin");
-	await visit("model-studio/studio?studioView=workflows");
+	const studio = "model-studio/studio?studioView=";
+	await visit(studio + "workflows" + (blank ? "" : "&workflow=briefs/faq-brief"));
 	await expect(page.getByText("Loading EmDash...", { exact: true })).toHaveCount(0, { timeout: 148000 });
 	const welcome = page.getByRole("button", { name: "Get Started", exact: true });
-	await page.locator(".wf-page").waitFor({ state: "attached", timeout: 140000 });
+	const shell = page.locator(".sp-shell");
+	await shell.waitFor({ state: "attached", timeout: 140000 });
 	if (await welcome.isVisible()) await welcome.click();
-	await expect(page.locator(".wf-page")).toBeVisible();
+	await expect(shell).toBeVisible();
+	const tab = async (name) => {
+		await shell.getByRole("navigation", { name: "Model Studio" }).getByRole("link", { name, exact: true }).click();
+		// Focus moves to the new page's title, so a screen reader announces it.
+		await expect(shell.locator("h2:focus")).toHaveCount(1);
+	};
 	if (blank) {
-		await visible("Register a workflow");
+		await visible("Workflows appear here once a developer registers them.");
 		await capture("blank");
+		await tab("Tools");
+		await visible("Tools appear here once a developer registers them.");
+		await page.getByRole("link", { name: "How to build one" }).click();
+		await visible("Build your own");
+		await capture("blank-guide");
 	} else {
 		const { name, version } = items[0];
 		const short = {
@@ -100,13 +112,28 @@ try {
 		};
 		const skip = await api("workflows/preview", short);
 		assert.deepEqual(skip.result, { sourceWords: 4, faqs: null, answerWords: 0 });
+		const result = shell.getByRole("region", { name: "Result" });
 		await click("Museum hours");
-		await click("Run mock");
-		await visible("9 source words · 2 FAQs · 4 answer words");
+		await click("Start test run");
+		await expect(result).toContainText("9 source words");
+		await expect(result).toContainText("When does it open?");
+		await expect(result).toContainText("What does entry cost?");
+		await expect(result).toContainText("4 answer words");
 		await capture("mock");
 		await click("Short passage");
-		await click("Run mock");
-		await visible("4 source words · 0 FAQs · 0 answer words");
+		await click("Start test run");
+		await expect(result).toContainText("4 source words");
+		await expect(result).toContainText("The passage has fewer than eight words.");
+		await expect(result).toContainText("FAQs: None");
+		await expect(result).toContainText("0 answer words");
+		await tab("Overview");
+		await capture("overview");
+		await tab("Playground");
+		await shell.getByRole("link", { name: "Count words" }).click();
+		await click("Load example");
+		await click("Run locally");
+		await expect(result).toContainText("Words: 4");
+		await capture("playground");
 		await visit("faq-briefs/briefs");
 		await click("Preview offline");
 		await visible("9 source words · 4 answer words");

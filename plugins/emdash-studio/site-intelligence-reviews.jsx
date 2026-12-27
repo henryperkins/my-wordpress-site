@@ -3,11 +3,12 @@ import { Badge, Banner, Button, Input, LinkButton, Loader, Select } from "@cloud
 import {
 	ArrowsClockwise,
 	ArrowSquareOut,
-	CheckCircle,
 	MagnifyingGlass,
 	WarningCircle,
 } from "@phosphor-icons/react";
 import { apiFetch, parseApiResponse } from "emdash/plugin-utils";
+import { accessChanged, accessError as unavailable, accountName, CheckSource, useDefaultSource, useKeptSession } from "./check-source.jsx";
+import { useDraft } from "./studio-state.jsx";
 import { parsePhrase } from "./site-intelligence-core.mjs";
 import { buildConsistencyCheck } from "./site-intelligence-consistency.mjs";
 import { buildLinkCheck } from "./site-intelligence-links.mjs";
@@ -83,20 +84,23 @@ function reasonLabel(reason) {
 	return "No matching passage";
 }
 
-function useAccessStatus({ configuredKey, onAccessChange }) {
+// `onChecked` hears each time the same account's access is confirmed, so a kept result can be verified.
+function useAccessStatus({ configuredKey, onAccessChange, onChecked }) {
 	const [status, setStatus] = React.useState(null);
 	const [checking, setChecking] = React.useState(true);
 	const [error, setError] = React.useState("");
-	const sessionRef = React.useRef(null);
+	const sessionRef = useKeptSession(configuredKey + ":session");
 	const refreshRef = React.useRef(null);
 	const disposedRef = React.useRef(false);
 	const onAccessChangeRef = React.useRef(onAccessChange);
+	const onCheckedRef = React.useRef(onChecked);
 	onAccessChangeRef.current = onAccessChange;
+	onCheckedRef.current = onChecked;
 
 	React.useEffect(() => {
 		disposedRef.current = false;
 		let controller;
-		async function refresh(returning = false) {
+		async function refresh() {
 			controller?.abort();
 			controller = new AbortController();
 			const { signal } = controller;
@@ -112,8 +116,8 @@ function useAccessStatus({ configuredKey, onAccessChange }) {
 						sessionRef.current = null;
 						setStatus(null);
 						setChecking(false);
-						setError("Access changed. Reconnect to check again.");
-						onAccessChangeRef.current?.("Access changed. Reconnect to check again.", { reset: true });
+						setError(accessChanged);
+						onAccessChangeRef.current?.(accessChanged, { reset: true });
 						return;
 					}
 					throw cause;
@@ -130,7 +134,7 @@ function useAccessStatus({ configuredKey, onAccessChange }) {
 				]);
 				const previous = sessionRef.current;
 				if (previous && previous !== identity) {
-					onAccessChangeRef.current?.("Access changed. Reconnect to check again.", { reset: true });
+					onAccessChangeRef.current?.(accessChanged, { reset: true });
 					sessionRef.current = identity;
 					setStatus(data);
 					setChecking(false);
@@ -141,26 +145,26 @@ function useAccessStatus({ configuredKey, onAccessChange }) {
 				setStatus(data);
 				setChecking(false);
 				setError("");
-				if (returning) onAccessChangeRef.current?.("revalidate");
+				onCheckedRef.current?.(data);
 			} catch {
 				if (signal.aborted || disposedRef.current) return;
-				sessionRef.current = null;
+				// This may only be a dropped connection. Hide the work, and remember whose it is.
 				setStatus(null);
 				setChecking(false);
-				setError("Couldn’t check Site intelligence access. Reopen the tab to retry.");
+				setError(unavailable);
 			}
 		}
 		refreshRef.current = () => {
 			setChecking(true);
 			setError("");
-			void refresh(false);
+			void refresh();
 		};
-		void refresh(false);
+		void refresh();
 		const onFocus = () => {
-			if (!document.hidden) void refresh(true);
+			if (!document.hidden) void refresh();
 		};
 		const onVisibility = () => {
-			if (!document.hidden) void refresh(true);
+			if (!document.hidden) void refresh();
 		};
 		window.addEventListener("focus", onFocus);
 		document.addEventListener("visibilitychange", onVisibility);
@@ -200,17 +204,19 @@ function PartialNotice({ result, onFresh, busy }) {
 
 export function LinkIntelligence() {
 	const exampleRef = React.useRef(null);
-	const [source, setSource] = React.useState(null);
-	const [destinations, setDestinations] = React.useState([]);
-	const [destinationKeyState, setDestinationKeyState] = React.useState("");
-	const [topic, setTopic] = React.useState("");
+	const [source, setSource] = useDraft("links:source", null);
+	const [destinations, setDestinations] = useDraft("links:destinations", []);
+	const [destinationKeyState, setDestinationKeyState] = useDraft("links:destination", "");
+	const [topic, setTopic] = useDraft("links:topic", "");
 	const [loadingDestinations, setLoadingDestinations] = React.useState(false);
 	const [busy, setBusy] = React.useState(null);
-	const [result, setResult] = React.useState(null);
-	const [view, setView] = React.useState("form");
+	const [result, setResult] = useDraft("links:result", null);
+	const [view, setView] = useDraft("links:view", "form");
 	const [error, setError] = React.useState("");
 	const [message, setMessage] = React.useState("");
-	const [stale, setStale] = React.useState(null);
+	const [stale, setStale] = useDraft("links:stale", null);
+	const [loaded, setLoaded] = useDraft("links:loaded", null);
+	const [partial, setPartial] = useDraft("links:partial", false);
 	const busyRef = React.useRef(busy);
 	const resultRef = React.useRef(result);
 	const sourceRef = React.useRef(source);
@@ -219,6 +225,8 @@ export function LinkIntelligence() {
 	const checkControllerRef = React.useRef(null);
 	const revalidatingRef = React.useRef(false);
 	const topicRef = React.useRef(null);
+	const chooserRef = React.useRef(null);
+	const arrivedRef = React.useRef(false);
 	busyRef.current = busy;
 	resultRef.current = result;
 	sourceRef.current = source;
@@ -236,6 +244,7 @@ export function LinkIntelligence() {
 		setStale(null);
 		if (reset) {
 			setSource(null);
+			setLoaded(null);
 			setDestinations([]);
 			setDestinationKeyState("");
 			setTopic("");
@@ -243,10 +252,10 @@ export function LinkIntelligence() {
 		setError(messageText);
 	}
 
-	async function revalidateLive() {
+	// A result kept from earlier in this visit is verified again before anyone relies on it.
+	async function revalidateLive(status) {
 		const current = resultRef.current;
-		const status = statusRef.current;
-		if (!current || current.source !== "live" || busyRef.current || !status?.links?.live) return;
+		if (!current || current.source !== "live" || busyRef.current || !status.links?.live) return;
 		if (revalidatingRef.current) return;
 		revalidatingRef.current = true;
 		const captured = current;
@@ -269,7 +278,7 @@ export function LinkIntelligence() {
 			} catch (cause) {
 				if (resultRef.current !== captured) return;
 				if (code === 401 || code === 403) {
-					clearReview("Access changed. Reconnect to check again.", { reset: true });
+					clearReview(accessChanged, { reset: true });
 					return;
 				}
 				if (code === 503) {
@@ -317,22 +326,13 @@ export function LinkIntelligence() {
 
 	const access = useAccessStatus({
 		configuredKey: "links",
-		onAccessChange: (messageText, options) => {
-			if (messageText === "revalidate") {
-				void revalidateLive();
-				return;
-			}
-			clearReview(messageText, options);
-		},
+		onAccessChange: clearReview,
+		onChecked: revalidateLive,
 	});
 	const { status, checking, error: accessError } = access;
 	statusRef.current = status;
 
-	React.useEffect(() => {
-		if (status && status.links?.configured && status.links.example && !sourceRef.current) {
-			// Keep the source explicitly chosen by the editor; example is offered as a button.
-		}
-	}, [status]);
+	useDefaultSource(source, setSource, status?.links);
 
 	async function ensureExample() {
 		if (exampleRef.current) return exampleRef.current;
@@ -357,6 +357,7 @@ export function LinkIntelligence() {
 		destinationsRef.current = [];
 		setDestinationKeyState("");
 		setTopic("");
+		setPartial(false);
 		try {
 			let list;
 			if (nextSource === "example") {
@@ -381,7 +382,7 @@ export function LinkIntelligence() {
 					data = await parseApiResponse(response);
 				} catch (cause) {
 					if (code === 401 || code === 403) {
-						clearReview("Access changed. Reconnect to check again.", { reset: true });
+						clearReview(accessChanged, { reset: true });
 						return;
 					}
 					throw cause;
@@ -389,18 +390,26 @@ export function LinkIntelligence() {
 				if (!data || !Array.isArray(data.destinations))
 					throw new Error("The destination list is incomplete. Try again.");
 				list = data.destinations;
-				if (data.status === "partial")
-					setMessage("Partial destination list. Some published entries may be missing.");
+				setPartial(data.status === "partial");
 			}
 			list.sort((a, b) => a.label.localeCompare(b.label, "en", { sensitivity: "base" }));
 			destinationsRef.current = list;
 			setDestinations(list);
+			setLoaded(nextSource);
+			arrivedRef.current = true;
 		} catch (cause) {
 			setError(cause instanceof Error ? cause.message : "Couldn’t load destinations. Try again.");
 		} finally {
 			setLoadingDestinations(false);
 		}
 	}
+
+	// The button that loaded the list has become the next step, which needs a destination first.
+	React.useLayoutEffect(() => {
+		if (!arrivedRef.current || loadingDestinations) return;
+		arrivedRef.current = false;
+		if (document.activeElement === document.body) chooserRef.current?.querySelector("[role=combobox]")?.focus();
+	}, [loadingDestinations]);
 
 	function selectSource(next) {
 		if (busyRef.current || next === source) return;
@@ -410,7 +419,11 @@ export function LinkIntelligence() {
 		setMessage("");
 		setResult(null);
 		setView("form");
-		void loadDestinations(next);
+		// The list belongs to the other source. Nothing is read until someone asks for the new one.
+		setDestinations([]);
+		setDestinationKeyState("");
+		setTopic("");
+		setLoaded(null);
 	}
 
 	function chooseDestination(key) {
@@ -506,7 +519,7 @@ export function LinkIntelligence() {
 				} catch (cause) {
 					if (signal.aborted) return;
 					if (code === 401 || code === 403) {
-						clearReview("Access changed. Reconnect to check again.", { reset: true });
+						clearReview(accessChanged, { reset: true });
 						return;
 					}
 					throw cause;
@@ -568,6 +581,7 @@ export function LinkIntelligence() {
 				.sort((a, b) => a.label.localeCompare(b.label, "en", { sensitivity: "base" }));
 			destinationsRef.current = list;
 			setDestinations(list);
+			setLoaded("example");
 			const destination =
 				list.find((item) => item.label === "Hosting") ||
 				list.find((item) => item.slug === "hosting") ||
@@ -603,7 +617,7 @@ export function LinkIntelligence() {
 		);
 	if (!status)
 		return (
-			<section className="ms-si text-sm" aria-label="Internal links">
+			<section className="ms-si text-sm" aria-label="Find places to add links">
 				{accessError && (
 					<div role="alert">
 						<Banner variant="error" title={accessError} />
@@ -616,9 +630,8 @@ export function LinkIntelligence() {
 		);
 	if (!links?.configured)
 		return (
-			<section className="ms-si text-sm" aria-label="Internal links">
-				<h2 className="text-base font-semibold">Internal links</h2>
-				<p>Internal link review isn’t configured for this site. Add link readers to enable it.</p>
+			<section className="ms-si text-sm" aria-label="Find places to add links">
+				<p>This check isn’t set up for this site. A developer adds link readers to enable it.</p>
 			</section>
 		);
 
@@ -660,18 +673,10 @@ export function LinkIntelligence() {
 		: "";
 
 	return (
-		<section className="ms-si text-sm" aria-label="Internal links">
-			<div className="ms-row">
-				<div>
-					<h2 className="text-base font-semibold">Internal links</h2>
-					<p className="text-kumo-subtle">
-						Find published passages that could link to one destination. Existing links stay out.
-					</p>
-				</div>
-				<div className="ms-actions">
-					<Badge variant="secondary">Read only</Badge>
-					{source === "example" && <Badge variant="secondary">Example data</Badge>}
-				</div>
+		<section className="ms-si text-sm" aria-label="Find places to add links">
+			<div className="ms-actions">
+				<Badge variant="secondary">Read only</Badge>
+				{source === "example" && <Badge variant="secondary">Example data</Badge>}
 			</div>
 
 			{(error || accessError) && (
@@ -746,94 +751,35 @@ export function LinkIntelligence() {
 						</div>
 					)}
 
-					<fieldset className="ms-si-sources" disabled={!!busy || loadingDestinations}>
-						<legend className="text-sm font-medium">Source</legend>
-						<div className="ms-si-source-grid">
-							<label className={"ms-si-source rounded-md border p-3" + (source === "example" ? " is-selected" : "")}>
-								<input
-									type="radio"
-									name="ms-si-link-source"
-									value="example"
-									checked={source === "example"}
-									disabled={!links.example || !!busy}
-									onChange={() => selectSource("example")}
-								/>
-								<span className="ms-si-source-body">
-									<span className="font-medium">{status.labels.example}</span>
-									<span className="text-xs text-kumo-subtle">
-										Sample {links.description}. Stays on this device. No edits or AI requests.
-									</span>
-								</span>
-							</label>
-							<label className={"ms-si-source rounded-md border p-3" + (source === "live" ? " is-selected" : "")}>
-								<input
-									type="radio"
-									name="ms-si-link-source"
-									value="live"
-									checked={source === "live"}
-									disabled={!links.live || !!busy}
-									onChange={() => selectSource("live")}
-								/>
-								<span className="ms-si-source-body">
-									<span className="ms-actions">
-										<span className="font-medium">{status.labels.live}</span>
-										{!links.live && <Badge variant="secondary">Not connected</Badge>}
-									</span>
-									<span className="text-xs text-kumo-subtle">
-										Reads published {links.description} on request. {links.excludes}.
-									</span>
-								</span>
-							</label>
-						</div>
-					</fieldset>
-
-					{!source && !busy && <p className="text-kumo-subtle">Choose a source to start.</p>}
-
-					{source === "live" && (
-						<div className="ms-si-access rounded-md border p-3">
-							<p className="font-medium">Before a live check</p>
-							<dl className="ms-si-access-list">
-								<dt>Site</dt>
-								<dd>{status.site || "This site"}</dd>
-								<dt>Account</dt>
-								<dd>{status.account?.email || status.account?.name || "Your account"}</dd>
-								<dt>Reads</dt>
-								<dd>
-									Published {links.description} in{" "}
-									{links.collections.map((item) => item.collection).join(", ")}
-								</dd>
-								<dt>Access</dt>
-								<dd>Read only · only after you start the check</dd>
-							</dl>
-						</div>
+					{loadingDestinations && (
+						<p className="ms-actions text-xs text-kumo-subtle" role="status">
+							<Loader size="sm" /> {source === "live" ? "Loading published destinations…" : "Loading example pages…"}
+						</p>
 					)}
-
-					{source && (
+					{source && loaded === source && !loadingDestinations && (
 						<>
+							{partial && <p role="status">Partial destination list. Some published entries may be missing.</p>}
 							{destinations.length > 0 && (
-								<Select
-									className="w-full"
-									label="Destination"
-									value={destinationKeyState}
-									disabled={!!busy || loadingDestinations}
-									items={destinations.map((item) => ({
-										value: destinationKey(item),
-										label:
-											item.label +
-											" · " +
-											collectionLabel(status.links, item.collection) +
-											" · " +
-											item.path,
-									}))}
-									onValueChange={(value) => value && chooseDestination(value)}
-								/>
+								<div ref={chooserRef}>
+									<Select
+										className="w-full"
+										label="Destination"
+										value={destinationKeyState}
+										disabled={!!busy || loadingDestinations}
+										items={destinations.map((item) => ({
+											value: destinationKey(item),
+											label:
+												item.label +
+												" · " +
+												collectionLabel(status.links, item.collection) +
+												" · " +
+												item.path,
+										}))}
+										onValueChange={(value) => value && chooseDestination(value)}
+									/>
+								</div>
 							)}
-							{loadingDestinations && (
-								<p className="ms-actions text-xs text-kumo-subtle" role="status">
-									<Loader size="sm" /> Loading published destinations…
-								</p>
-							)}
-							{!loadingDestinations && destinations.length === 0 && (
+							{destinations.length === 0 && (
 								<p className="text-kumo-subtle">No published destinations are available.</p>
 							)}
 							<Input
@@ -858,16 +804,46 @@ export function LinkIntelligence() {
 						</>
 					)}
 
+					<CheckSource
+						name="ms-si-link-source"
+						source={source}
+						onSelect={selectSource}
+						disabled={!!busy || loadingDestinations}
+						feature={links}
+						labels={status.labels}
+						live={"Reads published " + links.description + " when you ask. " + links.excludes + "."}
+						example={"Sample " + links.description + ". Stays on this device."}
+						details={[
+							["Reads", (source === "live" ? "Published " : "Sample ") + links.description],
+							["Leaves out", links.excludes],
+							["Site", source === "live" && (status.site || "This site")],
+							["Account", source === "live" && accountName(status)],
+							["Collections", source === "live" && links.collections.map((item) => item.collection).join(", ")],
+							["Access", source === "live" && "Read only. The check reads the pages again, so its result is current"],
+						]}
+					/>
+
 					<div className="ms-actions">
-						<Button
-							type="submit"
-							variant="primary"
-							icon={<MagnifyingGlass aria-hidden="true" />}
-							loading={!!busy && busy.source === source}
-							disabled={!canCheck}
-						>
-							Check link opportunities
-						</Button>
+						{loaded === source ? (
+							<Button
+								type="submit"
+								variant="primary"
+								icon={<MagnifyingGlass aria-hidden="true" />}
+								loading={!!busy && busy.source === source}
+								disabled={!canCheck}
+							>
+								Check link opportunities
+							</Button>
+						) : (
+							<Button
+								type="button"
+								variant="primary"
+								disabled={!source || loadingDestinations || !!busy}
+								onClick={() => void loadDestinations(source)}
+							>
+								{source === "live" ? "Load published destinations" : "Load example pages"}
+							</Button>
+						)}
 						<Button
 							type="button"
 							variant="secondary"
@@ -877,6 +853,13 @@ export function LinkIntelligence() {
 							Try example
 						</Button>
 					</div>
+					{loaded !== source && !loadingDestinations && (
+						<p className="text-kumo-subtle">
+							{source === "live"
+								? "Reads every published page and article on this site to build the list. Nothing leaves your site."
+								: "Loads a list of sample pages to choose from."}
+						</p>
+					)}
 				</form>
 			)}
 
@@ -1044,13 +1027,14 @@ const findingVariants = {
 
 export function ConsistencyIntelligence() {
 	const exampleRef = React.useRef(null);
-	const [source, setSource] = React.useState(null);
+	const [source, setSource] = useDraft("wording:source", null);
 	const [busy, setBusy] = React.useState(null);
-	const [result, setResult] = React.useState(null);
-	const [view, setView] = React.useState("form");
+	const [result, setResult] = useDraft("wording:result", null);
+	const [view, setView] = useDraft("wording:view", "form");
 	const [error, setError] = React.useState("");
 	const [message, setMessage] = React.useState("");
-	const [stale, setStale] = React.useState(null);
+	const [stale, setStale] = useDraft("wording:stale", null);
+	const [changing, setChanging] = React.useState(false);
 	const busyRef = React.useRef(busy);
 	const resultRef = React.useRef(result);
 	const statusRef = React.useRef(null);
@@ -1084,10 +1068,9 @@ export function ConsistencyIntelligence() {
 		setError("");
 	}
 
-	async function revalidateLive() {
+	async function revalidateLive(status) {
 		const current = resultRef.current;
-		const status = statusRef.current;
-		if (!current || current.source !== "live" || busyRef.current || !status?.consistency?.live) return;
+		if (!current || current.source !== "live" || busyRef.current || !status.consistency?.live) return;
 		if (revalidatingRef.current) return;
 		revalidatingRef.current = true;
 		const captured = current;
@@ -1110,7 +1093,7 @@ export function ConsistencyIntelligence() {
 			} catch (cause) {
 				if (resultRef.current !== captured) return;
 				if (code === 401 || code === 403) {
-					clearReview("Access changed. Reconnect to check again.");
+					clearReview(accessChanged);
 					return;
 				}
 				if (code === 503) {
@@ -1139,23 +1122,20 @@ export function ConsistencyIntelligence() {
 
 	const access = useAccessStatus({
 		configuredKey: "consistency",
-		onAccessChange: (messageText, options) => {
-			if (messageText === "revalidate") {
-				void revalidateLive();
-				return;
-			}
-			clearReview(messageText, options);
-		},
+		onAccessChange: clearReview,
+		onChecked: revalidateLive,
 	});
 	const { status, checking, error: accessError } = access;
 	statusRef.current = status;
+
+	useDefaultSource(source, setSource, status?.consistency);
 
 	async function ensureExample() {
 		if (exampleRef.current) return exampleRef.current;
 		const response = await apiFetch(endpoint + "/consistency/example");
 		const data = await parseApiResponse(response);
 		if (!data || data.source !== "example" || !Array.isArray(data.entries) || !data.reference || !data.scope)
-			throw new Error("Couldn’t load the editorial consistency example. Try again.");
+			throw new Error("Couldn’t load the example. Try again.");
 		exampleRef.current = data;
 		return data;
 	}
@@ -1221,7 +1201,7 @@ export function ConsistencyIntelligence() {
 				} catch (cause) {
 					if (signal.aborted) return;
 					if (code === 401 || code === 403) {
-						clearReview("Access changed. Reconnect to check again.");
+						clearReview(accessChanged);
 						return;
 					}
 					throw cause;
@@ -1246,7 +1226,7 @@ export function ConsistencyIntelligence() {
 			setStale(null);
 		} catch (cause) {
 			if (signal.aborted || checkControllerRef.current !== controller) return;
-			setError(cause instanceof Error ? cause.message : "Couldn’t check editorial consistency. Try again.");
+			setError(cause instanceof Error ? cause.message : "Couldn’t compare the wording. Try again.");
 		} finally {
 			if (checkControllerRef.current === controller) {
 				checkControllerRef.current = null;
@@ -1265,7 +1245,7 @@ export function ConsistencyIntelligence() {
 		);
 	if (!status)
 		return (
-			<section className="ms-si text-sm" aria-label="Editorial consistency">
+			<section className="ms-si text-sm" aria-label="Compare with approved wording">
 				{accessError && (
 					<div role="alert">
 						<Banner variant="error" title={accessError} />
@@ -1278,15 +1258,13 @@ export function ConsistencyIntelligence() {
 		);
 	if (!consistency?.configured)
 		return (
-			<section className="ms-si text-sm" aria-label="Editorial consistency">
-				<h2 className="text-base font-semibold">Editorial consistency</h2>
-				<p>The owner-approved reference isn’t configured for this site. Add a reference to enable checks.</p>
+			<section className="ms-si text-sm" aria-label="Compare with approved wording">
+				<p>This check isn’t set up for this site. A developer adds your approved wording to enable it.</p>
 			</section>
 		);
 
-	const canCheck = Boolean(
-		source && !busy && (source !== "live" || consistency.live),
-	);
+	const nouns = (consistency.collections ?? []).map((item) => item.noun).join(" and ");
+	const canCheck = Boolean(source && !busy && (source !== "live" || consistency.live));
 	const headline = result
 		? result.counts.findings > 0
 			? result.counts.findings +
@@ -1316,18 +1294,10 @@ export function ConsistencyIntelligence() {
 		: "";
 
 	return (
-		<section className="ms-si text-sm" aria-label="Editorial consistency">
-			<div className="ms-row">
-				<div>
-					<h2 className="text-base font-semibold">Editorial consistency</h2>
-					<p className="text-kumo-subtle">
-						Compare published passages with the owner-approved reference. Every finding cites its source.
-					</p>
-				</div>
-				<div className="ms-actions">
-					<Badge variant="secondary">Read only</Badge>
-					{source === "example" && <Badge variant="secondary">Example data</Badge>}
-				</div>
+		<section className="ms-si text-sm" aria-label="Compare with approved wording">
+			<div className="ms-actions">
+				<Badge variant="secondary">Read only</Badge>
+				{source === "example" && <Badge variant="secondary">Example data</Badge>}
 			</div>
 
 			{(error || accessError) && (
@@ -1397,74 +1367,34 @@ export function ConsistencyIntelligence() {
 						</div>
 					)}
 
-					<fieldset className="ms-si-sources" disabled={!!busy}>
-						<legend className="text-sm font-medium">Source</legend>
-						<div className="ms-si-source-grid">
-							<label className={"ms-si-source rounded-md border p-3" + (source === "example" ? " is-selected" : "")}>
-								<input
-									type="radio"
-									name="ms-si-consistency-source"
-									value="example"
-									checked={source === "example"}
-									disabled={!consistency.example || !!busy}
-									onChange={() => selectSource("example")}
-								/>
-								<span className="ms-si-source-body">
-									<span className="font-medium">{status.labels.example}</span>
-									<span className="text-xs text-kumo-subtle">
-										Sample {consistency.collections.map((item) => item.noun).join(" and ")}. Stays on this device. No
-										edits or AI requests.
-									</span>
-								</span>
-							</label>
-							<label className={"ms-si-source rounded-md border p-3" + (source === "live" ? " is-selected" : "")}>
-								<input
-									type="radio"
-									name="ms-si-consistency-source"
-									value="live"
-									checked={source === "live"}
-									disabled={!consistency.live || !!busy}
-									onChange={() => selectSource("live")}
-								/>
-								<span className="ms-si-source-body">
-									<span className="ms-actions">
-										<span className="font-medium">{status.labels.live}</span>
-										{!consistency.live && <Badge variant="secondary">Not connected</Badge>}
-									</span>
-									<span className="text-xs text-kumo-subtle">
-										Reads published {consistency.collections.map((item) => item.noun).join(" and ")} on request.
-									</span>
-								</span>
-							</label>
-						</div>
-					</fieldset>
-
-					{!source && !busy && <p className="text-kumo-subtle">Choose a source to start.</p>}
-
-					{source === "live" && (
-						<div className="ms-si-access rounded-md border p-3">
-							<p className="font-medium">Before a live check</p>
-							<dl className="ms-si-access-list">
-								<dt>Site</dt>
-								<dd>{status.site || "This site"}</dd>
-								<dt>Account</dt>
-								<dd>{status.account?.email || status.account?.name || "Your account"}</dd>
-								<dt>Reads</dt>
-								<dd>
-									Published {consistency.collections.map((item) => item.collection).join(", ")} against{" "}
-									{consistency.label}
-								</dd>
-								<dt>Access</dt>
-								<dd>Read only · only after you start the check</dd>
-							</dl>
-						</div>
-					)}
-
 					<div className="ms-si-reference rounded-md border p-3">
 						<p className="text-xs font-medium text-kumo-subtle">Owner-approved reference</p>
 						<p className="font-semibold">{consistency.label}</p>
 						<p className="text-xs text-kumo-subtle">Version {consistency.version || "current"}</p>
 					</div>
+
+					<CheckSource
+						name="ms-si-consistency-source"
+						source={source}
+						onSelect={selectSource}
+						disabled={!!busy}
+						changing={changing}
+						feature={consistency}
+						labels={status.labels}
+						live={"Reads published " + nouns + " when you press Check wording."}
+						example={"Sample " + nouns + ". Stays on this device."}
+						details={[
+							["Reads", (source === "live" ? "Published " : "Sample ") + nouns],
+							["Compares with", consistency.label],
+							["Site", source === "live" && (status.site || "This site")],
+							["Account", source === "live" && accountName(status)],
+							[
+								"Collections",
+								source === "live" && consistency.collections.map((item) => item.collection).join(", "),
+							],
+							["Access", source === "live" && "Read only, and only after you start the check"],
+						]}
+					/>
 
 					<div className="ms-actions">
 						<Button
@@ -1474,7 +1404,7 @@ export function ConsistencyIntelligence() {
 							loading={!!busy && busy.source === source}
 							disabled={!canCheck}
 						>
-							Check consistency
+							Check wording
 						</Button>
 						<Button
 							type="button"
@@ -1505,7 +1435,16 @@ export function ConsistencyIntelligence() {
 							</div>
 						</div>
 						<div className="ms-actions">
-							<Button type="button" size="sm" variant="secondary" disabled={!!busy} onClick={() => setView("form")}>
+							<Button
+								type="button"
+								size="sm"
+								variant="secondary"
+								disabled={!!busy}
+								onClick={() => {
+									setChanging(true);
+									setView("form");
+								}}
+							>
 								Change source
 							</Button>
 							<Button

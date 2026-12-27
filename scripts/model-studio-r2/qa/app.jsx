@@ -9,13 +9,21 @@ const root = document.querySelector("main");
 // Preview-only affordance. The Worker enforces the POST allowlist.
 if (document.body.hasAttribute("data-trial-visitor")) {
 	const locked = new Set([
-		"Test workflow connection",
-		"Disconnect workflows",
-		"Disable durable runs",
-		"Enable durable runs",
+		"Test the connection",
+		"Test again",
+		"Turn on",
+		"Turn off",
+		"Turn on runs that don’t ask",
+		"Turn off runs that don’t ask",
+		"Turn on for this site",
+		"Set up shared AI",
+		"Run my own test",
+		"Choose another model",
+		"Get the test ready",
 		"Disconnect",
 		"Connect and find models",
 		"Find models",
+		"Find models again",
 		"Disable SDK services",
 	]);
 	const observer = new MutationObserver(() => {

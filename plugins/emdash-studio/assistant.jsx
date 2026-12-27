@@ -4,6 +4,8 @@ import { Images, PaperPlaneTilt, Trash, TextAa } from "@phosphor-icons/react";
 import { useLingui } from "@lingui/react";
 import { apiFetch, parseApiResponse } from "emdash/plugin-utils";
 
+import { useKeptSession } from "./check-source.jsx";
+import { blankChat, useFull } from "./full-state.jsx";
 import { LibraryLink, MediaResults } from "./media-results.jsx";
 import { classifySiteQuestion } from "./site-questions.mjs";
 import {
@@ -61,8 +63,8 @@ function SiteAnswer({ result, t }) {
 		result.kind === "phrase"
 			? t("Phrase check")
 			: result.kind === "links"
-				? t("Internal link review")
-				: t("Editorial consistency");
+				? t("Places to add links")
+				: t("Compared with approved wording");
 	return (
 		<div className="space-y-2 ms-site-answer">
 			<div className="ms-actions">
@@ -257,23 +259,31 @@ export function Assistant({ ready }) {
 	const t = assistantTranslator(i18n);
 	const [status, setStatus] = React.useState(null);
 	const [checking, setChecking] = React.useState(true);
-	const [question, setQuestion] = React.useState("");
-	const [turns, setTurns] = React.useState([]);
-	const [pending, setPending] = React.useState("");
-	const [error, setError] = React.useState("");
+	const [refused, setRefused] = React.useState("");
+	// The conversation stays while someone looks at another tab, and so does a question on its way: its
+	// answer may be billed. Turning on AI help doesn't stay. That's a choice about sending text.
+	const { chat, setChat, asking: active } = useFull();
+	const { question, turns, pending, error, topic, siteSource, media, retry } = chat;
+	const [setQuestion, setTurns, setPending, setError, setTopic, setSiteSource, setMedia, setRetry] = React.useMemo(
+		() =>
+			["question", "turns", "pending", "error", "topic", "siteSource", "media", "retry"].map(
+				(key) => (next) =>
+					setChat((old) => ({ ...old, [key]: typeof next === "function" ? next(old[key]) : next })),
+			),
+		[setChat],
+	);
 	const [useAI, setUseAI] = React.useState(false);
-	const [topic, setTopic] = React.useState("fields");
-	const [siteSource, setSiteSource] = React.useState(null);
-	const [media, setMedia] = React.useState(null);
-	const [retry, setRetry] = React.useState(null);
+	const session = useKeptSession("ask:session");
+	const recheck = React.useRef(null);
 	const log = React.useRef(null);
 	const form = React.useRef(null);
-	const active = React.useRef(null);
 	const composedOrder = React.useRef(null);
 	const filters = media && { ...media.filters, terms: media.filters.query.toLowerCase().split(/\s+/).filter(Boolean) };
 	const visible = media ? filterImages(media.items, filters, t) : [];
 	const order = visible.map((item) => item.key).join(",");
 	const library = status?.mediaSource === "example";
+	// Site checks answer without a connection to post fields.
+	const available = !!status?.source || !!status?.site?.configured;
 	const examples = [
 		[t("Which fields does a blog post have?"), t("All fields")],
 		[t("Which ones are required?"), t("Required")],
@@ -285,50 +295,48 @@ export function Assistant({ ready }) {
 		active.current?.controller.abort();
 		active.current = null;
 		composedOrder.current = null;
-		setTurns([]);
-		setPending("");
-		setError("");
-		setQuestion("");
-		setRetry(null);
-		setMedia(null);
-		setTopic("fields");
+		setChat(blankChat);
 		setUseAI(false);
-		setSiteSource(null);
 	}
 
 	React.useEffect(() => {
-		let session, check;
+		let check;
 		async function refresh() {
-			// Hide the conversation and cancel the previous request before
-			// awaiting identity. An old page can arrive before the status GET.
+			// Hide the conversation until the server says whose it is. An answer can arrive meanwhile, and
+			// a different account clears it before anything shows.
 			check?.abort();
 			setChecking(true);
-			if (active.current) {
-				active.current.controller.abort();
-				setQuestion(active.current.text);
-				active.current = null;
-				setPending("");
-			}
 			if (document.hidden) return;
 			check = new AbortController();
 			const { signal } = check;
+			let code;
 			try {
-				const data = await parseApiResponse(await apiFetch(endpoint, { signal }));
+				const response = await apiFetch(endpoint, { signal });
+				code = response.status;
+				const data = await parseApiResponse(response);
 				if (signal.aborted) return;
 				const identity = JSON.stringify([data.accessKey, data.source, data.mediaSource, data.canUseAI, data.site]);
-				if (session !== identity) reset();
-				session = identity;
+				if (session.current !== identity) reset();
+				session.current = identity;
 				setStatus(data);
 			} catch {
 				if (signal.aborted) return;
-				session = null;
-				reset();
+				const lost = code === 401 || code === 403;
+				if (lost) {
+					session.current = null;
+					reset();
+				}
 				setStatus(null);
-				setError(t("Couldn’t check assistant access. Reopen the assistant to retry."));
+				setRefused(
+					lost
+						? t("Access changed. Sign in again or ask an administrator to check access.")
+						: t("Couldn’t check your access. Anything you’ve asked is hidden until it’s checked."),
+				);
 			} finally {
 				if (!signal.aborted) setChecking(false);
 			}
 		}
+		recheck.current = refresh;
 		refresh();
 		window.addEventListener("focus", refresh);
 		document.addEventListener("visibilitychange", refresh);
@@ -336,7 +344,6 @@ export function Assistant({ ready }) {
 			window.removeEventListener("focus", refresh);
 			document.removeEventListener("visibilitychange", refresh);
 			check?.abort();
-			active.current?.controller.abort();
 		};
 	}, []);
 	React.useEffect(() => {
@@ -370,7 +377,7 @@ export function Assistant({ ready }) {
 	async function send(value, forced, selection, source = media) {
 		const text = value.trim();
 		if (!text || active.current) return;
-		const intent = forced ?? classifyTurn(text, topic);
+		const intent = forced ?? classifyTurn(text, topic ?? "fields");
 		const siteTurn = !forced ? classifySiteQuestion(text) : null;
 		const isSite = forced === "site" || Boolean(siteTurn?.site);
 		const schema = !isSite && intent === "fields";
@@ -379,7 +386,7 @@ export function Assistant({ ready }) {
 		setQuestion("");
 		setError("");
 		setRetry(null);
-		setTopic(isSite ? "site" : schema || status.mediaSource !== "example" ? "fields" : "media");
+		setTopic(isSite || !status.source ? "site" : schema || status.mediaSource !== "example" ? "fields" : "media");
 		function record(message, result) {
 			setTurns((items) => [...items.slice(-9), { text, message, result }]);
 		}
@@ -417,6 +424,10 @@ export function Assistant({ ready }) {
 			}
 			return;
 		}
+		if (!status.source)
+			return record(
+				t("This site isn’t connected to post fields or images. Ask about a phrase, places to add links or approved wording."),
+			);
 		if (intent === "clarify")
 			return record(
 				t(
@@ -527,11 +538,26 @@ export function Assistant({ ready }) {
 				<Loader size="sm" /> {t("Checking access…")}
 			</div>
 		);
+	if (!status)
+		return (
+			<div className="ms-actions rounded-md bg-kumo-danger/10 p-3">
+				<p className="text-kumo-danger" role="alert">
+					{refused}
+				</p>
+				<Button size="sm" variant="secondary" onClick={() => recheck.current()}>
+					{t("Try again")}
+				</Button>
+			</div>
+		);
 	return (
-		<section className="ms-chat text-sm" aria-label={t("Assistant")}>
+		<section className="ms-chat text-sm" aria-label={t("Ask about your site")}>
 			<div className="ms-row">
 				<div className="ms-actions">
-					<h2 className="text-base font-semibold">{topic === "media" ? t("Images") : topic === "site" ? t("Site checks") : t("Post fields")}</h2>
+					{topic && (
+						<h3 className="text-base font-semibold">
+							{topic === "media" ? t("Images") : topic === "site" ? t("Site checks") : t("Post fields")}
+						</h3>
+					)}
 					<Badge variant="secondary">{t("Read only")}</Badge>
 					{library && <Badge variant="secondary">{t("Example library")}</Badge>}
 				</div>
@@ -544,13 +570,15 @@ export function Assistant({ ready }) {
 					)}
 				</div>
 			</div>
-			{status && !status.source && (
-				<p>{t("Site MCP access isn’t connected. You can still use Theme and Post draft.")}</p>
+			{!available && (
+				<p>{t("Nothing is connected for this yet. A developer adds site checks or post fields to enable it.")}</p>
 			)}
-			{status?.source && (
+			{available && (
 				<>
 					<p className="text-kumo-subtle">
-						{status.source === "example"
+						{!status.source
+							? t("Answers come from the site checks. Nothing here can change your site.")
+							: status.source === "example"
 							? library
 								? t(
 										"Ask about the example schema or browse fictional images. The mock MCP server has no live site access.",
@@ -583,7 +611,12 @@ export function Assistant({ ready }) {
 							<div className="ms-turn">
 								<p className="ms-question rounded-lg bg-kumo-tint">{pending}</p>
 								<p className="ms-actions" role="status">
-									<Loader size="sm" /> {topic === "media" ? t("Checking images…") : topic === "site" ? t("Checking the site…") : t("Checking post fields…")}
+									<Loader size="sm" />{" "}
+									{topic === "media"
+										? t("Checking images…")
+										: topic === "site"
+											? t("Checking the site…")
+											: t("Checking post fields…")}
 								</p>
 							</div>
 						)}
@@ -609,15 +642,17 @@ export function Assistant({ ready }) {
 								</Button>
 							</div>
 						)}
-						<div className="ms-actions">
-							{examples
-								.filter((_, index) => turns.length || index !== 2)
-								.map(([text, label]) => (
-									<Button key={text} variant="ghost" disabled={!!pending} onClick={() => send(text, "fields")}>
-										{turns.length ? label : text}
-									</Button>
-								))}
-						</div>
+						{status.source && (
+							<div className="ms-actions">
+								{examples
+									.filter((_, index) => turns.length || index !== 2)
+									.map(([text, label]) => (
+										<Button key={text} variant="ghost" disabled={!!pending} onClick={() => send(text, "fields")}>
+											{turns.length ? label : text}
+										</Button>
+									))}
+							</div>
+						)}
 						{status.site?.configured && (
 							<div className="ms-actions ms-site-suggestions">
 								<Select
@@ -644,8 +679,8 @@ export function Assistant({ ready }) {
 									</Button>
 								)}
 								{status.site.consistency && (
-									<Button variant="ghost" disabled={!!pending} onClick={() => send(t("Check editorial consistency"), "site")}>
-										{t("Check editorial consistency")}
+									<Button variant="ghost" disabled={!!pending} onClick={() => send(t("Does our copy match the approved wording?"), "site")}>
+										{t("Does our copy match the approved wording?")}
 									</Button>
 								)}
 							</div>
@@ -661,7 +696,13 @@ export function Assistant({ ready }) {
 					>
 						<Input
 							aria-label={t("Question")}
-							placeholder={library ? t("Ask about images or post fields…") : t("Ask about post fields…")}
+							placeholder={
+								library
+									? t("Ask about images or post fields…")
+									: status.source
+										? t("Ask about post fields…")
+										: t("Where do we mention backups?")
+							}
 							maxLength={500}
 							readOnly={!!pending}
 							value={question}
@@ -680,7 +721,7 @@ export function Assistant({ ready }) {
 							{t("Send")}
 						</Button>
 					</form>
-					{ready && status.canUseAI && (
+					{ready && status.source && status.canUseAI && (
 						<Switch
 							checked={useAI}
 							onCheckedChange={setUseAI}
@@ -694,7 +735,9 @@ export function Assistant({ ready }) {
 								? t(
 										"Field questions go to Cloudflare Workers AI and use inference quota. Leave out sensitive information.",
 									)
-								: t("No AI requests. Ask about all, required, optional or mapped fields.")}
+								: status.source
+									? t("No AI requests. Ask about all, required, optional or mapped fields.")
+									: t("No AI requests.")}
 						</p>
 						{library && (
 							<p>

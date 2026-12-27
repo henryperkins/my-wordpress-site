@@ -1,459 +1,383 @@
 import { test, expect } from "@playwright/test";
-import { z } from "zod";
-import { createRequire } from "node:module";
-import { join } from "node:path";
 import { mock } from "node:test";
-import { fixture, fake, writing, admin, model } from "../../plugins/emdash-studio/tests/sdk-fixture.mjs";
-import { createPlugin } from "emdash-studio";
+import { z } from "zod";
 import { defineWorkflow } from "emdash-studio/workflows";
-import { defaultModel } from "../../plugins/emdash-studio/generate.mjs";
-
 import writingExample, { faq } from "../../plugins/emdash-studio/examples/writing-tools/studio.mjs";
+import { model, writing } from "../../plugins/emdash-studio/tests/sdk-fixture.mjs";
+import { admin, editor, installed, modelFor, mount, providerFor, view } from "./studio-harness.mjs";
 
-// Mount the same native page and handlers in a network-isolated browser. The
-// populated-site suite separately exercises EmDash's real login and routing.
-const { build } = createRequire(import.meta.resolve("wrangler"))("esbuild");
-const location = "http://127.0.0.1:4332/_emdash/admin/plugins/model-studio/studio";
-const root = "/_emdash/api/plugins/model-studio/";
-const faqURL = "http://127.0.0.1:4332/_emdash/admin/plugins/writing-faq/faq";
-async function shell(entry, path, title, embedded) {
-	const { outputFiles, metafile } = await build({
-		stdin: {
-			contents: `import * as React from "react";
-			import {createRoot} from "react-dom/client";
-			${
-				embedded
-					? `import {PlatformAdmin} from "./plugins/emdash-studio/platform-admin.jsx";
-			const Page = () => <PlatformAdmin embedded />;`
-					: `import {pages} from "${entry}";
-			const Page = pages["${path}"];`
-			}
-			createRoot(document.getElementById("app")).render(<React.StrictMode><Page /></React.StrictMode>);`,
-			resolveDir: process.cwd(),
-			loader: "jsx",
-		},
-		bundle: true,
-		metafile: true,
-		platform: "browser",
-		outdir: "out",
-		write: false,
-		define: { "process.env.NODE_ENV": '"development"' },
-	});
-	expect(Object.keys(metafile.inputs).join("\n")).not.toMatch(
-		/(ai-catalog|cloudflare|settings|connections|sdk-runtime)\.mjs/,
-	);
-	const source = (ext) => outputFiles.find((f) => f.path.endsWith(ext)).text;
-	return (
-		`<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
-		<style>body{font-family:system-ui,sans-serif;margin:0;padding:20px;background:Canvas;color:CanvasText;color-scheme:light dark}` +
-		source(".css") +
-		`</style></head>
-		<body><main id="app"></main><script>` +
-		source(".js").replaceAll("</script", "<\\/script") +
-		`</script></body></html>`
-	);
-}
+// What developers and operators could already do in Model Studio, checked in both kinds of install.
+const kinds = ["platform", "full"];
+const tools = [
+	{
+		...writing.abilities[1],
+		label: "Echo text",
+		description: "Check a local result without sending text to a provider.",
+	},
+	{ ...writing.abilities[0], label: "Draft an answer", description: "Create an answer from the supplied text." },
+];
+const chain = defineWorkflow({
+	name: "briefs/echo-then-draft",
+	version: "1.0.0",
+	label: "Echo, then draft",
+	description: "Run both tools in order.",
+	input: z.strictObject({ text: z.string().min(1) }),
+	output: z.strictObject({ text: z.string() }),
+	examples: [{ id: "short", label: "Short text", input: { text: "Hello" } }],
+})
+	.step("echo", tools[0], { map: ({ input }) => ({ text: input.text }) })
+	.step("draft", tools[1], { map: ({ steps }) => ({ text: steps.echo.text }), fixture: "short" })
+	.finish(({ steps }) => ({ text: steps.draft.text }));
 
-const chain = ([echo, draft]) =>
-	defineWorkflow({
-		name: "briefs/echo-then-draft",
-		version: "1.0.0",
-		label: "Echo, then draft",
-		description: "Run both tools in order.",
-		input: z.strictObject({ text: z.string().min(1) }),
-		output: z.strictObject({ text: z.string() }),
-		examples: [{ id: "short", label: "Short text", input: { text: "Hello" } }],
-	})
-		.step("echo", echo, { map: ({ input }) => ({ text: input.text }) })
-		.step("draft", draft, { map: ({ steps }) => ({ text: steps.echo.text }), fixture: "short" })
-		.finish(({ steps }) => ({ text: steps.draft.text }));
-
-async function mount(page, user = admin, start = location, extra = [], settings, embedded) {
-	const consumer = start === faqURL;
-	const title = consumer ? "FAQ drafts" : "Model Studio";
-	const html = await shell(
-		consumer ? "./plugins/emdash-studio/examples/faq-plugin/admin.tsx" : "emdash-studio/platform/admin",
-		consumer ? "/faq" : "/studio",
-		title,
-		embedded,
-	);
-	const issues = [],
-		paths = [],
-		calls = [];
-	page.on("pageerror", (err) => issues.push(err.message));
-	page.on("console", (message) => {
-		if (["error", "warning"].includes(message.type())) issues.push(message.text());
-	});
-	const provider = fake({
-		// Model Studio only accepts Workers AI and the default model from its Settings tab.
-		...(embedded && {
-			id: "workers-ai",
-			listModels: async () => ({ models: [model("other"), model(defaultModel, embedded)], completeness: "partial" }),
+// Every request that reaches the stand-in provider is recorded here, so a test can say none did.
+async function open(page, { kind = "platform", start = "", user, extra = [], provider = {}, workflows, settings, full } = {}) {
+	const calls = [];
+	const services = {
+		provider: providerFor(kind, {
+			async generateObject(request) {
+				calls.push(request.ability);
+				if (request.ability === faq.name) return { value: faq.playground.examples[0].output };
+				return { value: request.ability === "studio/model-test" ? { ok: true } : { text: "Live proposal" } };
+			},
+			...provider,
 		}),
-		async generateObject(request) {
-			calls.push(request.ability);
-			if (request.ability === faq.name) return { value: faq.playground.examples[0].output };
-			return { value: request.ability === "studio/model-test" ? { ok: true } : { text: "Live proposal" } };
-		},
-	});
-	const tools = [
-		{
-			...writing.abilities[1],
-			label: "Echo text",
-			description: "Check a local result without sending text to a provider.",
-		},
-		{
-			...writing.abilities[0],
-			label: "Draft an answer",
-			description: "Create an answer from the supplied text.",
-		},
-	];
-	const f = fixture(
-		{
-			provider,
-			inspectConnection: () => ({ transport: "fake", services: [{ id: provider.id, status: "detected" }] }),
-			extensions: consumer
-				? [writingExample]
-				: [
-						{
-							...writing,
-							abilities: [...extra, ...tools],
-						},
-					],
-			...(embedded && { workflows: { definitions: [chain(tools)], pure: [tools[0]], models: [tools[1]] } }),
-		},
-		settings,
-		embedded ? (options, services) => createPlugin(options, { sdk: services }) : undefined,
-	);
-	const site = { user };
-	if (consumer) await f.activate();
-	await page.route("**/*", async (route) => {
-		const req = route.request();
-		const url = new URL(req.url());
-		if (req.isNavigationRequest() && url.origin + url.pathname === (consumer ? faqURL : location))
-			return route.fulfill({ contentType: "text/html", body: html });
-		if (url.origin !== new URL(location).origin || !url.pathname.startsWith(root)) {
-			issues.push("Unexpected request " + req.url());
-			return route.abort();
-		}
-		const path = url.pathname.slice(root.length);
-		paths.push(path);
-		expect(req.headers()["x-emdash-request"]).toBe("1");
-		const request = new Request(url, { method: req.method(), headers: req.headers() });
-		try {
-			const body = path.startsWith("workflows/") ? req.postData() : req.postDataJSON();
-			const data = await f.call(path, body ?? {}, site.user, request);
-			return route.fulfill({ json: { success: true, data } });
-		} catch (error) {
-			issues.push(path + " " + error.message);
-			return route.fulfill({
-				status: error.status ?? 500,
-				json: { success: false, error: { code: error.code, message: error.message, details: error.details } },
-			});
-		}
-	});
-	await page.goto(start);
-	await expect(page).toHaveTitle(title);
-	if (!embedded) await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
-	return { calls, paths, issues, site };
-}
-async function shot(page, name) {
-	await expect
-		.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth))
-		.toBeLessThanOrEqual(1);
-	await expect(page.locator("vite-error-overlay,astro-error-overlay")).toHaveCount(0);
-	if (process.env.STUDIO_SHOTS && test.info().project.name === "chromium")
-		await page.screenshot({ path: join(process.env.STUDIO_SHOTS, name + ".png"), fullPage: true });
-}
-const button = (page, name) => page.getByRole("button", { name, exact: true });
-
-test("local setup, draft recovery, fixed mock and a separately approved live operation", async ({ page }) => {
-	const { calls, paths, issues } = await mount(page);
-	await shot(page, "setup");
-	await button(page, "Continue locally").press("Enter");
-	await button(page, "Load example").click();
-	const text = page.getByRole("textbox", { name: "Text", exact: true });
-	await expect(text).toHaveValue("Hello from Model Studio");
-	await button(page, "Run locally").click();
-	await expect(page.getByText("Hello from Model Studio", { exact: true }).first()).toBeVisible();
-	await text.fill("Private draft");
-	await expect(page.getByText(/Earlier result/)).toBeVisible();
-	await button(page, "JSON").click();
-	const json = page.getByLabel("Input JSON");
-	await json.fill("{");
-	await button(page, "Form").click();
-	await expect(json).toHaveValue("{");
-	await expect(page.getByRole("alert")).toContainText("JSON");
-	await json.fill('{"text":"The library opens at noon."}');
-	await button(page, "Validate input").click();
-	await expect(page.getByRole("status").filter({ hasText: "Server checks" })).toBeVisible();
-	await button(page, "Form").click();
-	await expect(text).toHaveValue("The library opens at noon.");
-	await button(page, "Run locally").click();
-	await expect(page.getByText("The library opens at noon.", { exact: true }).first()).toBeVisible();
-	await shot(page, "local");
-	await button(page, "Draft an answer").click();
-	await button(page, "Run mock").click();
-	await expect(page.getByText("fixture", { exact: true })).toBeVisible();
-	expect(calls).toEqual([]);
-	expect(paths).not.toContain("connections/discover");
-	await button(page, "Connections").click();
-	await button(page, "Cloudflare").click();
-	await button(page, "Connect and find models").click();
-	await page.getByLabel("Choose model").selectOption("one");
-	await button(page, "Select model").click();
-	await button(page, "Review test").click();
-	expect(calls).toEqual([]);
-	await button(page, "Run test").click();
-	await expect(button(page, "Activate model")).toBeVisible();
-	expect(calls).toEqual(["studio/model-test"]);
-	await shot(page, "test");
-	await button(page, "Activate model").click();
-	await button(page, "Try in Playground").click();
-	await page.getByLabel("Run mode").selectOption("live");
-	await text.fill("Document A");
-	await button(page, "Review live run").click();
-	await expect(button(page, "Run live")).toBeVisible();
-	await text.fill("Document B");
-	await expect(button(page, "Run live")).toHaveCount(0);
-	await text.fill("Document A");
-	await expect(button(page, "Run live")).toHaveCount(0);
-	expect(calls).toEqual(["studio/model-test"]);
-	await button(page, "Review live run").click();
-	await shot(page, "review");
-	await button(page, "Run live").click();
-	await expect(page.getByText("Live proposal", { exact: true })).toBeVisible();
-	expect(calls).toEqual(["studio/model-test", "writing/answer"]);
-	await expect(button(page, "Run live")).toHaveCount(0);
-	expect(page.url()).not.toMatch(/Document|Secret|Private|reviewKey/);
-	await shot(page, "result");
-	await button(page, "Connections").click();
-	await button(page, "Advanced").click();
-	await button(page, "Disable SDK services").click();
-	await button(page, "Confirm disable").click();
-	await expect(page.getByText("Disabled", { exact: true }).first()).toBeVisible();
-	expect(issues).toEqual([]);
-});
-
-test("inside Model Studio, live AI takes one test and one switch", async ({ page }) => {
-	const { calls, issues } = await mount(page, admin, location, [], undefined, { label: "Default" });
-	const title = (name) => page.getByRole("heading", { name, exact: true });
-	const check = page.getByText("Detected", { exact: true });
-	await expect(page.getByText("Nothing here changes your pages or posts.")).toBeVisible();
-	await expect(page.getByText("plugins:read", { exact: true })).toBeHidden();
-	await shot(page, "plain-tool");
-	await button(page, "Live AI").first().click();
-	await expect(title("Live AI is off")).toBeVisible();
-	await expect(check).toBeHidden();
-	await button(page, "Set up live AI").click();
-	await expect(page.getByRole("region", { name: "Send a short test?" })).toContainText("none of your content");
-	expect(calls).toEqual([]);
-	await shot(page, "plain-review");
-	await button(page, "Send test").click();
-	await expect(title("The test passed")).toBeVisible();
-	expect(calls).toEqual(["studio/model-test"]);
-	await button(page, "Turn on live AI").click();
-	await expect(title("Live AI is on")).toBeVisible();
-	await shot(page, "plain-on");
-
-	await button(page, "Try it").click();
-	const text = page.getByRole("textbox", { name: "Text", exact: true });
-	await text.fill("The library opens at noon.");
-	await button(page, "Check before sending").click();
-	await expect(page.getByRole("region", { name: "Ready to send?" })).toContainText("The library opens at noon.");
-	await text.fill("Changed");
-	await expect(button(page, "Send")).toHaveCount(0);
-	await button(page, "Check before sending").click();
-	expect(calls).toEqual(["studio/model-test"]);
-	await button(page, "Send").click();
-	await expect(page.getByText("Live proposal", { exact: true })).toBeVisible();
-
-	await page.getByRole("navigation").getByRole("button", { name: "Live AI" }).click();
-	await button(page, "Turn off").click();
-	await expect(title("Live AI is off")).toBeVisible();
-	await page.getByText("Advanced controls", { exact: true }).click();
-	await expect(check).toBeVisible();
-
-	await page.setViewportSize({ width: 390, height: 844 });
-	const tabs = await page.getByRole("navigation").getByRole("button").all();
-	const tops = await Promise.all(tabs.map(async (tab) => (await tab.boundingBox()).y));
-	expect(new Set(tops).size).toBe(1);
-	expect(issues).toEqual([]);
-});
-
-test("inside Model Studio, another administrator's unfinished setup doesn't block live AI", async ({ page }) => {
-	const colleague = { ...admin, id: "colleague" };
-	const { calls, issues, site } = await mount(page, colleague, location, [], undefined, { label: "Default" });
-	const setUp = async () => {
-		await button(page, "Live AI").first().click();
-		await button(page, "Set up live AI").click();
+		inspectConnection: () => ({
+			transport: "fake",
+			services: [{ id: kind === "full" ? "workers-ai" : "acme", status: "detected" }],
+		}),
+		extensions: [{ ...writing, abilities: [...extra, ...tools] }],
+		...(workflows && { workflows: { definitions: [chain], pure: [tools[0]], models: [tools[1]] } }),
 	};
-	await setUp();
-	await expect(button(page, "Send test")).toBeVisible();
-	site.user = admin;
-	await page.goto(location);
-	await setUp();
-	await button(page, "Send test").click();
-	await expect(page.getByRole("heading", { name: "The test passed" })).toBeVisible();
-	expect(calls).toEqual(["studio/model-test"]);
-	expect(issues).toEqual([]);
-});
+	const site = await mount(page, { kind, services, user, start, settings, full });
+	return { ...site, calls, ui: view(page) };
+}
+const side = (page) => page.getByRole("complementary", { name: "Registered abilities and workflows" });
+const pick = (page, name) => side(page).getByRole("link", { name }).click();
+const controls = (page) => page.getByRole("region", { name: "Advanced connection controls" });
+const unfold = (page, name) => page.locator("summary").getByText(name, { exact: true }).click();
+const fact = (page, name) => controls(page).locator("dt").filter({ hasText: name }).locator("+ dd");
+const connection = "?studioView=settings&studioPage=ai";
 
-test("inside Model Studio, every developer control is folded away and none is missing", async ({ page }) => {
-	const { issues } = await mount(page, admin, location, [], undefined, { label: "Default" });
-	const nav = (name) => page.getByRole("navigation").getByRole("button", { name, exact: true }).click();
-	const unfold = (name) => page.getByText(name, { exact: true }).click();
-	const mode = page.getByLabel("Run mode");
+for (const kind of kinds) {
+	test(`${kind}: local setup, draft recovery, fixed mock and a separately approved live operation`, async ({ page }) => {
+		const { calls, paths, issues, ui } = await open(page, { kind, start: connection });
+		await unfold(page, "Advanced connection controls");
+		await controls(page).getByRole("button", { name: "Local", exact: true }).click();
+		await ui.button("Continue locally").press("Enter");
+		await ui.button("Load example").click();
+		const text = ui.text("Text");
+		const result = ui.region("Result");
+		await expect(text).toHaveValue("Hello from Model Studio");
+		await ui.button("Run locally").click();
+		await expect(result).toContainText("Hello from Model Studio");
+		await text.fill("Private draft");
+		await expect(result).toContainText("Earlier result");
+		await ui.button("JSON").click();
+		const json = page.getByLabel("Input JSON");
+		await json.fill("{");
+		await ui.button("Form").click();
+		await expect(json).toHaveValue("{");
+		await expect(page.getByRole("alert")).toContainText("JSON");
+		await json.fill('{"text":"The library opens at noon."}');
+		await ui.button("Validate input").click();
+		await expect(page.getByRole("status").filter({ hasText: "Server checks" })).toBeVisible();
+		await ui.button("Form").click();
+		await expect(text).toHaveValue("The library opens at noon.");
+		await ui.button("Run locally").click();
+		await expect(result).toContainText("The library opens at noon.");
 
-	// Tools
-	await button(page, "Draft an answer").click();
-	await expect(button(page, "Show sample answer")).toBeVisible();
-	await expect(mode).toBeHidden();
-	await unfold("More options");
-	await expect(mode.locator("option")).toHaveText(["Mock", "Live", "Example"]);
-	await mode.selectOption("live");
-	await button(page, "JSON").click();
-	await page.getByLabel("Input JSON").fill('{"text":"The library opens at noon."}');
-	await button(page, "Validate input").click();
-	await expect(page.getByRole("status").filter({ hasText: "Server checks" })).toBeVisible();
-	await mode.selectOption("example");
-	await button(page, "Show saved example").click();
-	await unfold("Run details");
-	await expect(page.locator("pre").filter({ hasText: '"text": "fixture"' })).toBeVisible();
-	await unfold("For developers");
-	for (const name of ["Inspect schema", "API example", "plugins:manage", "MCP eligible · consent required", "writing/answer"])
-		await expect(page.getByText(name, { exact: true })).toBeVisible();
+		await pick(page, "Draft an answer");
+		await ui.button("Run mock").click();
+		await expect(result).toContainText("fixture");
+		expect(calls).toEqual([]);
+		expect(paths).not.toContain("connections/discover");
 
-	// Workflows
-	await nav("Workflows");
-	await button(page, "Short text").click();
-	await button(page, "Show sample run").click();
-	await expect(page.getByText("Nothing was sent to AI.", { exact: true })).toBeVisible();
-	await unfold("Run details");
-	await expect(button(page, "Copy sanitized diagnostics")).toBeVisible();
-	await expect(button(page, "My runs")).toBeVisible();
-	await unfold("More options");
-	await expect(page.getByText("Workflow schemas", { exact: true })).toBeVisible();
-	await expect(page.getByText("2 steps · Up to 1 model call in Live · briefs", { exact: true })).toBeVisible();
-	await button(page, "JSON").click();
-	await expect(page.getByLabel("Workflow JSON")).toHaveValue(/Hello/);
-	await button(page, "Run in the background").click();
-	await button(page, "Open setup").click();
+		await ui.tab("Settings").click();
+		await ui.row("Connection and models").click();
+		await unfold(page, "Advanced connection controls");
+		const panel = controls(page);
+		const press = (name) => panel.getByRole("button", { name, exact: true }).click();
+		await press("Connect and find models");
+		await panel.getByLabel("Choose model").selectOption(modelFor(kind));
+		await press("Select model");
+		await press("Review test");
+		expect(calls).toEqual([]);
+		await press("Run test");
+		await expect(panel.getByRole("button", { name: "Activate model", exact: true })).toBeVisible();
+		expect(calls).toEqual(["studio/model-test"]);
+		await press("Activate model");
+		await press("Try in Playground");
 
-	// Live AI
-	await expect(button(page, "Recheck")).toBeHidden();
-	await expect(button(page, "Refresh workflow status")).toBeHidden();
-	await unfold("Background workflows");
-	await expect(button(page, "Refresh workflow status")).toBeVisible();
-	await unfold("Advanced controls");
-	for (const name of ["Local", "Cloudflare", "Advanced", "Recheck"]) await expect(button(page, name)).toBeVisible();
-	await button(page, "Connect and find models").click();
-	const models = page.getByLabel("Choose model");
-	await expect(models.locator("option")).toHaveCount(3);
-	await models.selectOption(defaultModel);
-	await button(page, "Select model").click();
-	await button(page, "Review test").click();
-	await button(page, "Run test").click();
-	await expect(button(page, "Review retest")).toBeVisible();
-	await expect(page.getByRole("heading", { name: "The test passed" })).toBeVisible();
-	await button(page, "Disable SDK services").click();
-	await button(page, "Cancel").click();
-	await button(page, "Disconnect").click();
-	await button(page, "Confirm disconnect").click();
-	await expect(page.getByText("Untested", { exact: true })).toBeVisible();
-	await shot(page, "plain-advanced");
-	expect(issues).toEqual([]);
-});
+		await page.getByLabel("Run mode").selectOption("live");
+		await text.fill("Document A");
+		await ui.button("Review live run").click();
+		await expect(ui.button("Run live")).toBeVisible();
+		await text.fill("Document B");
+		await expect(ui.button("Run live")).toHaveCount(0);
+		await text.fill("Document A");
+		await expect(ui.button("Run live")).toHaveCount(0);
+		expect(calls).toEqual(["studio/model-test"]);
+		await ui.button("Review live run").click();
+		await ui.button("Run live").click();
+		await expect(result).toContainText("Live proposal");
+		expect(calls).toEqual(["studio/model-test", "writing/answer"]);
+		await expect(ui.button("Run live")).toHaveCount(0);
+		expect(page.url()).not.toMatch(/Document|Secret|Private|reviewKey/);
 
-test("inside Model Studio, a default model that can't be used says where to change it", async ({ page }) => {
-	const { calls } = await mount(page, admin, location, [], undefined, { structuredOutput: "none" });
-	await button(page, "Live AI").first().click();
-	await button(page, "Set up live AI").click();
-	await expect(page.getByRole("alert")).toContainText("choose a different default model in the Settings tab");
-	await expect(button(page, "Set up live AI")).toBeEnabled();
+		await ui.tab("Settings").click();
+		await ui.row("Connection and models").click();
+		await unfold(page, "Advanced connection controls");
+		await press("Advanced");
+		await press("Disable SDK services");
+		await press("Confirm disable");
+		await expect(fact(page, "Connection").first()).toHaveText("Disabled");
+		expect(issues).toEqual([]);
+	});
+
+	test(`${kind}: a tool takes someone through one test and one switch, and keeps their text`, async ({ page }) => {
+		const { calls, issues, ui } = await open(page, { kind, start: "?studioView=tools&ability=writing/answer" });
+		const text = ui.text("Text");
+		const setup = ui.region("Shared AI");
+		await text.fill("The library opens at noon.");
+		await ui.button("Set up shared AI").click();
+		if (kind === "platform") {
+			// This provider suggests no default model, so someone chooses one.
+			await expect(setup).toContainText("Acme AI");
+			await ui.button("Find models").click();
+			await setup.getByLabel("Model").selectOption("one");
+			await ui.button("Get the test ready").click();
+		}
+		await expect(ui.region("Send a short test?")).toContainText("none of your text");
+		await expect(ui.region("Send a short test?")).toContainText(kind === "full" ? "may bill it. Approve" : "Each request may be billed. Approve");
+		expect(calls).toEqual([]);
+		await ui.button("Send test").click();
+		await expect(setup).toContainText("passed its test");
+		expect(calls).toEqual(["studio/model-test"]);
+		await ui.button("Turn on for this site").click();
+		await expect(setup).toHaveCount(0);
+		await expect(text).toHaveValue("The library opens at noon.");
+
+		await ui.button("Review and send").click();
+		await expect(ui.region("Ready to send?")).toContainText("The library opens at noon.");
+		await text.fill("Changed");
+		await expect(ui.button("Send")).toHaveCount(0);
+		await ui.button("Review and send").click();
+		expect(calls).toEqual(["studio/model-test"]);
+		await ui.button("Send").click();
+		await expect(ui.region("Result")).toContainText("Live proposal");
+		await expect(ui.region("Result")).toContainText("Written by AI, check it before you use it");
+
+		await ui.tab("Settings").click();
+		await expect(ui.row("Connection and models")).toHaveAccessibleDescription(/ On$/);
+		await ui.row("Connection and models").click();
+		await expect(ui.heading("Shared AI is on")).toBeVisible();
+		// Turning it off stops every plugin and costs a new test, so it asks first.
+		await ui.button("Turn off").click();
+		const question = page.getByRole("dialog", { name: "Turn off shared AI?" });
+		await expect(question).toContainText("Turning shared AI on again needs a new test, which may be billed.");
+		await question.getByRole("button", { name: "Cancel" }).click();
+		await expect(ui.heading("Shared AI is on")).toBeVisible();
+		await ui.button("Turn off").click();
+		await question.getByRole("button", { name: "Turn off" }).click();
+		await expect(ui.heading("Shared AI for your plugins")).toBeVisible();
+		expect(issues).toEqual([]);
+	});
+
+	test(`${kind}: another administrator's unfinished setup doesn't block shared AI`, async ({ page }) => {
+		const site = installed(kind, { provider: providerFor(kind) });
+		const colleague = { ...admin, id: "colleague" };
+		await site.call("connections/enable", { revision: (await site.status()).revision }, colleague);
+		await site.call("connections/select", { revision: (await site.status()).revision, model: modelFor(kind) }, colleague);
+		await site.call("connections/review", { revision: (await site.status()).revision }, colleague);
+		const { issues } = await mount(page, { kind, site, start: connection });
+		const ui = view(page);
+		await ui.button("Set up shared AI").click();
+		await ui.button("Send test").click();
+		await expect(ui.region("Shared AI")).toContainText("passed its test");
+		expect(issues).toEqual([]);
+	});
+
+	test(`${kind}: every developer control is still here`, async ({ page }) => {
+		const { issues, ui } = await open(page, { kind, workflows: true, start: "?studioView=playground&ability=writing/answer" });
+		const mode = page.getByLabel("Run mode");
+		await expect(mode.locator("option")).toHaveText(["Mock", "Live", "Example"]);
+		await mode.selectOption("live");
+		await ui.button("JSON").click();
+		await page.getByLabel("Input JSON").fill('{"text":"The library opens at noon."}');
+		await ui.button("Validate input").click();
+		await expect(page.getByRole("status").filter({ hasText: "Server checks" })).toBeVisible();
+		await mode.selectOption("example");
+		await ui.button("Show example").click();
+		await ui.button("Raw JSON").click();
+		await expect(ui.region("Result").locator("pre")).toContainText('"text": "fixture"');
+		await expect(ui.region("Result").getByText("Run details", { exact: true })).toBeVisible();
+		await expect(ui.button("Copy result")).toBeVisible();
+		await unfold(page, "Inspect schema");
+		for (const name of ["plugins:manage", "MCP eligible · consent required", "Uses AI in Live"])
+			await expect(page.getByText(name, { exact: true })).toBeVisible();
+		for (const name of [
+			"POST /_emdash/api/plugins/model-studio/abilities/writing/answer/run",
+			"model-studio__writing__answer",
+		])
+			await expect(ui.region("Contract").getByText(name, { exact: true })).toBeVisible();
+		await expect(ui.button("Copy code")).toBeVisible();
+		await ui.button("HTTP").click();
+		await expect(ui.button("Copy API example")).toBeVisible();
+
+		// Workflows
+		await pick(page, "Echo, then draft");
+		await ui.button("Short text").click();
+		await ui.button("Run mock").click();
+		await expect(ui.button("Copy sanitized diagnostics")).toBeVisible();
+		await expect(page.getByText("Workflow schemas", { exact: true })).toBeVisible();
+		await expect(page.getByText("2 steps · Up to 1 model call in Live · briefs", { exact: true })).toBeVisible();
+		await page.getByRole("group", { name: "Input editor" }).getByRole("button", { name: "JSON", exact: true }).click();
+		await expect(page.getByLabel("Workflow JSON")).toHaveValue(/Hello/);
+		await ui.button("Cloudflare Workflows").click();
+		await page.getByRole("link", { name: "Open background runs" }).click();
+		await expect(ui.heading("Background runs aren’t set up yet")).toBeVisible();
+		await expect(ui.button("Check again")).toBeVisible();
+
+		// Connection
+		await ui.tab("Settings").click();
+		await ui.row("Connection and models").click();
+		await expect(ui.button("Recheck")).toBeHidden();
+		await unfold(page, "Advanced connection controls");
+		const panel = controls(page);
+		const button = (name) => panel.getByRole("button", { name, exact: true });
+		for (const name of ["Local", "Connection", "Advanced", "Recheck"]) await expect(button(name)).toBeVisible();
+		await button("Connect and find models").click();
+		const models = panel.getByLabel("Choose model");
+		await expect(models.locator("option")).toHaveCount(3);
+		await models.selectOption(modelFor(kind));
+		await button("Select model").click();
+		await button("Review test").click();
+		await button("Run test").click();
+		await expect(button("Review retest")).toBeVisible();
+		await expect(ui.region("Shared AI")).toContainText("Step 2 of 2: turn it on for this site");
+		await button("Disable SDK services").click();
+		await button("Cancel").click();
+		await button("Disconnect").click();
+		await button("Confirm disconnect").click();
+		await expect(fact(page, "Last test")).toHaveText("Untested");
+		expect(issues).toEqual([]);
+	});
+
+	test(`${kind}: narrow dark layout and editor access keep the local path`, async ({ page }) => {
+		await page.setViewportSize({ width: 375, height: 812 });
+		await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+		const { calls, paths, issues, ui } = await open(page, { kind, workflows: true, user: editor, start: "?studioView=playground" });
+		await ui.button("Load example").click();
+		await ui.button("Run locally").press("Enter");
+		await expect(ui.region("Result")).toContainText("Hello from Model Studio");
+		await ui.shot("phone-dark-" + kind);
+		await pick(page, "Draft an answer");
+		await expect(page.getByText(/Ask an administrator/)).toBeVisible();
+		await expect(ui.button("Run mock")).toHaveCount(0);
+		for (const name of ["Overview", "Tools", "Workflows", "Runs", "Settings"]) {
+			await ui.tab(name).click();
+			await expect(ui.tab(name)).toHaveAttribute("aria-current", "page");
+			await ui.fits();
+		}
+		await expect(ui.row("Connection and models")).toHaveCount(0);
+		// Asking for something an editor may not read would end the session, so nothing asks.
+		expect(paths.filter((path) => /^(connections|workflows|playground\/writing\/answer)/.test(path))).toEqual([]);
+		expect(calls).toEqual([]);
+		expect(issues).toEqual([]);
+	});
+
+	test(`${kind}: a registered deep link rechecks access and discards drafts on an account change`, async ({ page }) => {
+		const { paths, calls, session, issues, ui } = await open(page, {
+			kind,
+			start: "?studioView=playground&ability=writing%2Fanswer",
+		});
+		await expect(ui.button("Run mock")).toBeVisible();
+		await page.getByLabel("Run mode").selectOption("live");
+		await ui.text("Text").fill("private unpublished text");
+		await expect(ui.button("Review live run")).toBeDisabled();
+		expect(paths.some((path) => path.endsWith("/run") || path.endsWith("/review"))).toBe(false);
+		session.user = { id: "new-user", role: 40 };
+		await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+		await expect(page.getByText(/Ask an administrator/)).toBeVisible();
+		await expect(page.getByText(/private unpublished/)).toHaveCount(0);
+		// The first person signing back in doesn't get the draft back either.
+		session.user = admin;
+		await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+		await page.getByLabel("Run mode").selectOption("live");
+		await expect(ui.text("Text")).toHaveValue("");
+		expect(page.url()).not.toContain("private");
+		expect(calls).toEqual([]);
+		expect(issues).toEqual([]);
+	});
+}
+
+test("full: a default model that can't be used says where to change it", async ({ page }) => {
+	const { calls, ui, issues, expected } = await open(page, {
+		kind: "full",
+		start: connection,
+		provider: {
+			listModels: async () => ({ models: [model(modelFor("full"), { structuredOutput: "none" })], completeness: "complete" }),
+		},
+	});
+	await ui.button("Set up shared AI").click();
+	await expect(ui.region("Shared AI").getByRole("alert")).toContainText("choose a different default model in Settings");
+	await expect(ui.button("Set up shared AI")).toBeEnabled();
 	expect(calls).toEqual([]);
+	expected(/Failed to load resource/);
+	expect(issues).toEqual([]);
 });
 
 test("the FAQ API example uses a valid synthetic body and never copies a private draft", async ({ page }) => {
-	const { calls, issues } = await mount(
-		page,
-		admin,
-		location + "?studioView=playground&ability=writing%2Fgenerate-faq",
-		[faq],
-	);
-	await page.getByText("API example", { exact: true }).click();
-	const pre = page.locator("details").filter({ hasText: "Copy API example" }).locator("pre");
+	const { calls, issues, ui } = await open(page, {
+		start: "?studioView=playground&ability=writing%2Fgenerate-faq",
+		extra: [faq],
+	});
+	await ui.button("HTTP").click();
+	const pre = ui.region("Use it in your plugin").locator("pre");
 	const payload = await pre.textContent();
 	expect(payload).toContain("POST /_emdash/api/plugins/model-studio/abilities/writing/generate-faq/run");
 	expect(payload).not.toMatch(/museum|noon/);
 	expect(faq.input.safeParse(JSON.parse(payload.split("\n\n")[1])).success).toBe(true);
 	await page.getByLabel("Run mode").selectOption("live");
-	await page
-		.getByRole("textbox", { name: "Content", exact: true })
-		.fill("Private content for a reviewed example.");
+	await ui.text("Content").fill("Private content for a reviewed example.");
 	await expect(pre).toHaveText(payload, { useInnerText: false });
+	// This ability can be reviewed first, but not when it's called this way.
+	await expect(ui.region("Use it in your plugin")).toContainText("This skips the review.");
+	await expect(ui.region("Use it in your plugin")).toContainText("under Settings → API tokens");
+	await ui.button("TypeScript").click();
+	await expect(pre).not.toContainText("Private content");
 	expect(calls).toEqual([]);
 	expect(issues).toEqual([]);
 });
 
-test("narrow dark layout and Editor access preserve the local path", async ({ page }) => {
-	await page.setViewportSize({ width: 375, height: 812 });
-	await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
-	const { calls, paths, issues } = await mount(page, { id: "editor", role: 40 });
-	await expect(button(page, "Connections")).toHaveCount(0);
-	await button(page, "Load example").click();
-	await button(page, "Run locally").press("Enter");
-	await expect(page.getByText("Hello from Model Studio", { exact: true }).first()).toBeVisible();
-	await shot(page, "mobile");
-	await button(page, "Draft an answer").click();
-	await expect(page.getByText(/Ask an administrator/)).toBeVisible();
-	await expect(button(page, "Run mock")).toHaveCount(0);
-	expect(paths).not.toContain("connections");
-	expect(paths).not.toContain("playground/writing/answer");
-	expect(calls).toEqual([]);
-	expect(issues).toEqual([]);
-});
-
-test("a registered deep link rechecks access and discards drafts on an account change", async ({ page }) => {
-	const { paths, calls, site, issues } = await mount(
-		page,
-		admin,
-		location + "?studioView=playground&ability=writing%2Fanswer",
-	);
-	await expect(button(page, "Run mock")).toBeVisible();
-	await page.getByLabel("Run mode").selectOption("live");
-	const field = page.getByRole("textbox", { name: "Text", exact: true });
-	await field.fill("private unpublished text");
-	await expect(button(page, "Review live run")).toBeDisabled();
-	expect(paths.some((path) => path.endsWith("/run") || path.endsWith("/review"))).toBe(false);
-	site.user = { id: "new-user", role: 40 };
-	await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-	await expect(page.getByText(/Ask an administrator/)).toBeVisible();
-	await expect(button(page, "Connections")).toHaveCount(0);
-	await expect(page.getByText(/private unpublished/)).toHaveCount(0);
-	expect(page.url()).not.toContain("private");
-	expect(calls).toEqual([]);
-	expect(issues).toEqual([]);
-});
-
-test("the independent FAQ plugin invalidates a pending edit and confirms the current draft once", async ({
-	page,
-}) => {
-	const { calls, paths, issues, site } = await mount(page, admin, faqURL);
-	await button(page, "Load museum example").click();
+test("the independent FAQ plugin invalidates a pending edit and confirms the current draft once", async ({ page }) => {
+	const calls = [];
+	const site = installed("platform", {
+		provider: providerFor("platform", {
+			async generateObject(request) {
+				calls.push(request.ability);
+				return { value: request.ability === faq.name ? faq.playground.examples[0].output : { ok: true } };
+			},
+		}),
+		extensions: [writingExample],
+	});
+	await site.activate();
+	const { paths, issues, session, expected } = await mount(page, { kind: "consumer", site });
+	const ui = view(page);
+	await ui.button("Load museum example").click();
 	const field = page.getByLabel("Source text");
 	const input = await field.inputValue();
-	await button(page, "Review FAQ request").click();
-	await expect(button(page, "Generate FAQs")).toBeVisible();
+	await ui.button("Review FAQ request").click();
+	await expect(ui.button("Generate FAQs")).toBeVisible();
 	await field.fill(input + " Edited.");
 	await field.fill(input);
-	await expect(button(page, "Generate FAQs")).toHaveCount(0);
+	await expect(ui.button("Generate FAQs")).toHaveCount(0);
 	expect(calls).toEqual(["studio/model-test"]);
-	await button(page, "Review FAQ request").click();
-	await expect(button(page, "Generate FAQs")).toBeVisible();
-	await button(page, "Cancel review").click();
-	await button(page, "Review FAQ request").click();
-	await button(page, "Generate FAQs").evaluate((button) => {
+	await ui.button("Review FAQ request").click();
+	await expect(ui.button("Generate FAQs")).toBeVisible();
+	await ui.button("Cancel review").click();
+	await ui.button("Review FAQ request").click();
+	await ui.button("Generate FAQs").evaluate((button) => {
 		button.click();
 		button.click();
 	});
@@ -461,30 +385,26 @@ test("the independent FAQ plugin invalidates a pending edit and confirms the cur
 	await expect(page.getByText("Five dollars.")).toBeVisible();
 	expect(calls).toEqual(["studio/model-test", faq.name]);
 	expect(paths.every((path) => path.startsWith("playground"))).toBe(true);
-	await shot(page, "faq");
-	site.user = { id: "editor", role: 40 };
+	session.user = editor;
 	await page.evaluate(() => window.dispatchEvent(new Event("focus")));
 	await expect(page.getByRole("alert")).toContainText("administrator");
 	await expect(field).toHaveCount(0);
+	expected(/Failed to load resource/);
 	expect(issues).toEqual([]);
 });
 
-test("cancel, run an example and exit without retaining a late result or a private draft", async ({ page }) => {
-	const { calls, paths, issues } = await mount(
-		page,
-		admin,
-		location + "?studioView=playground&ability=writing%2Flocal",
-	);
-	const field = page.getByRole("textbox", { name: "Text", exact: true });
+test("cancel, run an example and leave without keeping a late result or a private draft", async ({ page }) => {
+	const { calls, paths, issues, ui } = await open(page, { start: "?studioView=playground&ability=writing%2Flocal" });
+	const field = ui.text("Text");
 	await field.fill("Draft before cancellation");
-	await button(page, "JSON").press("Enter");
+	await ui.button("JSON").press("Enter");
 	const raw = page.getByLabel("Input JSON");
 	await raw.fill("{");
-	await button(page, "Form").press("Enter");
+	await ui.button("Form").press("Enter");
 	await expect(raw).toBeFocused();
 	const before = paths.length;
 	await raw.fill('{"text":"Draft before cancellation"}');
-	await button(page, "Validate input").press("Enter");
+	await ui.button("Validate input").press("Enter");
 	await expect(page.getByRole("status").filter({ hasText: "Server checks" })).toBeVisible();
 	expect(paths.length).toBe(before);
 	// Simulate a completed transport whose response arrives after the user
@@ -504,30 +424,35 @@ test("cancel, run an example and exit without retaining a late result or a priva
 			return response;
 		};
 	});
-	await button(page, "Run locally").press("Enter");
+	await ui.button("Run locally").press("Enter");
 	await page.waitForFunction(() => !!window.releasePending);
-	await button(page, "Cancel").press("Enter");
+	await ui.button("Cancel").press("Enter");
 	await expect(page.getByText("Canceled.", { exact: true })).toBeVisible();
 	await page.getByLabel("Run mode").selectOption("example");
-	await button(page, "Show example").press("Enter");
-	const result = page.getByRole("region", { name: "Result" });
+	await ui.button("Show example").press("Enter");
+	const result = ui.region("Result");
 	await expect(result).toContainText("Example · Validated");
 	await page.evaluate(() => window.releasePending());
 	await expect(result).toContainText("fixture");
 	await expect(result).not.toContainText("Draft before cancellation");
-	await button(page, "Abilities").press("Enter");
-	await button(page, "Playground").press("Enter");
-	await expect(field).toHaveValue("");
-	await expect(result).toContainText("No run yet");
+
+	// Approved on 27 December 2026: another tab no longer throws away what you typed, and leaving still does.
+	await ui.tab("Overview").press("Enter");
+	await ui.tab("Playground").press("Enter");
+	await pick(page, "Echo text");
+	await page.getByLabel("Run mode").selectOption("local");
+	await expect(raw).toHaveValue('{"text":"Draft before cancellation"}');
+	await expect(result).toContainText("fixture");
 	expect(page.url()).not.toContain("Draft");
-	expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toContain("Draft before");
+	expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage, history.state]))).not.toContain("Draft before");
+	await page.reload();
+	await expect(result).toContainText("No run yet");
+	await expect(field).toHaveValue("");
 	expect(calls).toEqual([]);
 	expect(issues).toEqual([]);
 });
 
-test("a deep-linked nested JSON ability validates offline and keeps server failures authoritative", async ({
-	page,
-}) => {
+test("a deep-linked nested JSON ability validates offline and keeps server failures authoritative", async ({ page }) => {
 	const ability = {
 		...writing.abilities[1],
 		name: "writing/inspect",
@@ -553,17 +478,15 @@ test("a deep-linked nested JSON ability validates offline and keeps server failu
 			};
 		},
 	};
-	const { paths, calls } = await mount(
-		page,
-		admin,
-		location + "?studioView=playground&ability=writing%2Finspect",
-		[ability],
-	);
+	const { paths, calls, ui } = await open(page, {
+		start: "?studioView=playground&ability=writing%2Finspect",
+		extra: [ability],
+	});
 	const field = page.getByLabel("Input JSON");
 	await expect(field).toBeVisible();
 	const before = paths.length;
-	const validate = () => button(page, "Validate input").press("Enter");
-	const run = () => button(page, "Run locally").press("Enter");
+	const validate = () => ui.button("Validate input").press("Enter");
+	const run = () => ui.button("Run locally").press("Enter");
 	const write = (html, items = [{}]) => field.fill(JSON.stringify({ html, items }));
 	await write("<article>Noon", [{}, { rank: "no" }]);
 	await validate();
@@ -590,47 +513,43 @@ test("a deep-linked nested JSON ability validates offline and keeps server failu
 	await expect(trace).toContainText("Outputfailed");
 	await write("<article>Noon");
 	await run();
-	await expect(page.getByRole("region", { name: "Result" })).toContainText("true");
+	await expect(ui.region("Result")).toContainText("Yes");
 	expect(calls).toEqual([]);
 });
 
-test("reopen setup and activate a tested replacement after retirement without any new provider work", async ({
-	page,
-}) => {
+test("reopen setup and activate a tested replacement after retirement without any new provider work", async ({ page }) => {
 	// Prepare a serialized installation from two minutes ago. Restore the
 	// clock before any browser, navigation or activation work starts.
 	const cutoff = Date.now() - 60_000;
 	const clock = mock.method(Date, "now", () => cutoff - 60_000);
-	const original = fixture({
-		provider: fake({
-			async listModels() {
-				return { completeness: "complete", models: [model("one", { retiresAt: cutoff }), model("two")] };
-			},
-		}),
-	});
+	const provider = {
+		listModels: async () => ({ completeness: "complete", models: [model("one", { retiresAt: cutoff }), model("two")] }),
+	};
+	const original = installed("platform", { provider: providerFor("platform", provider), extensions: [writing] });
 	try {
 		await original.activate("one");
-		await original.check("two");
+		await original.action("select", { model: "two" });
+		const { reviewedAt, reviewKey } = await original.action("review");
+		await original.action("test", { reviewedAt, reviewKey, confirmed: true });
 		expect((await original.status()).activeModel).toBe("one");
 	} finally {
 		clock.mock.restore();
 	}
-	const { calls, paths, issues } = await mount(page, admin, location, [], original.settings);
-	await button(page, "Continue locally").click();
-	await expect(button(page, "Run locally")).toBeVisible();
-	await page.goto(location);
-	await expect(button(page, "Run locally")).toBeVisible();
-	await button(page, "Setup guide").click();
-	await button(page, "Cloudflare").click();
-	await expect(button(page, "Activate model")).toBeVisible();
-	await button(page, "Advanced").click();
-	await button(page, "Recheck").click();
-	await expect(button(page, "Recheck")).toBeEnabled();
-	await expect(page.locator("dt").filter({ hasText: "Active model" }).locator("+ dd")).toHaveText("None");
-	await expect(page.locator("dt").filter({ hasText: "Candidate" }).locator("+ dd")).toHaveText("two");
-	await button(page, "Activate model").click();
-	await expect(page.locator("dt").filter({ hasText: "Active model" }).locator("+ dd")).toHaveText("two");
-	await expect(button(page, "Try in Playground")).toBeVisible();
+	const { calls, paths, issues, ui } = await open(page, { settings: original.settings, start: connection });
+	// The everyday steps show where things stand, and so do the detailed controls.
+	await expect(ui.button("Turn on for this site")).toBeVisible();
+	await unfold(page, "Advanced connection controls");
+	const panel = controls(page);
+	const button = (name) => panel.getByRole("button", { name, exact: true });
+	await expect(button("Activate model")).toBeVisible();
+	await button("Advanced").click();
+	await button("Recheck").click();
+	await expect(button("Recheck")).toBeEnabled();
+	await expect(fact(page, "Active model")).toHaveText("None");
+	await expect(fact(page, "Candidate")).toHaveText("two");
+	await button("Activate model").click();
+	await expect(ui.heading("Shared AI is on")).toBeVisible();
+	await expect(ui.region("Shared AI")).toContainText("two");
 	expect(paths.filter((path) => path.startsWith("connections/"))).toEqual(["connections/activate"]);
 	expect(calls).toEqual([]);
 	expect(issues).toEqual([]);

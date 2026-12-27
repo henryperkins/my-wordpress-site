@@ -1220,7 +1220,7 @@ export async function answerSiteQuestion(adapter, { question, source, userId, or
 			examples: [
 				"Where do we mention backups?",
 				"Which articles could link to Hosting?",
-				"Check editorial consistency",
+				"Does our copy match the approved wording?",
 			],
 		};
 	if (parsed.kind === "unsupported") return { kind: "unsupported", message: parsed.message };

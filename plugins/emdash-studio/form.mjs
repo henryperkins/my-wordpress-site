@@ -1,6 +1,8 @@
-import { bytes } from "./json.mjs";
+import { bytes, canonical } from "./json.mjs";
 
 const object = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+const count = (value) => value.toLocaleString("en-US");
+const characters = (n) => count(n) + (n === 1 ? " character" : " characters");
 export function parseDraft(raw) {
 	let parsed;
 	try {
@@ -8,6 +10,8 @@ export function parseDraft(raw) {
 		if (bytes(parsed) > 98304) throw new RangeError();
 	} catch (error) {
 		if (error instanceof RangeError) throw new Error("The JSON draft exceeds 98,304 bytes.");
+		// The browser says where it stopped reading. That's the part worth knowing.
+		if (error instanceof SyntaxError) throw new Error("This isn’t valid JSON yet. " + error.message.replace(/\.?$/, "."));
 		throw new Error("Enter valid JSON with finite numbers and at most 48 levels.");
 	}
 	return parsed;
@@ -33,19 +37,58 @@ export function isFormSafe(schema, value) {
 	);
 }
 
+// A box is an answer, ticked or not. Send what it shows, along with the group it's in.
+export function completeDraft(schema, value) {
+	if (schema.type !== "object" || !object(value)) return value;
+	const result = { ...value };
+	for (const [key, child] of Object.entries(schema.properties ?? {})) {
+		const required = schema.required?.includes(key);
+		if (child.type === "boolean" && result[key] === undefined && (required || Object.hasOwn(child, "default")))
+			result[key] = child.default ?? false;
+		else if (child.type === "object" && (required || result[key] !== undefined))
+			result[key] = completeDraft(child, result[key] ?? {});
+	}
+	return result;
+}
+
+// What a run makes of a draft, with every default filled in.
+function settled(schema, value) {
+	if (schema?.type !== "object" || !object(value)) return value;
+	const result = { ...value };
+	for (const [key, child] of Object.entries(schema.properties ?? {})) {
+		if (result[key] !== undefined) result[key] = settled(child, result[key]);
+		else if (Object.hasOwn(child, "default")) result[key] = child.default;
+	}
+	return result;
+}
+
+// Whether putting this input in a draft's place would lose something a person typed.
+export function wouldReplace(raw, input, schema = {}) {
+	if (raw === undefined) return false;
+	let typed;
+	try {
+		typed = JSON.parse(raw);
+	} catch {
+		return raw.trim() !== "";
+	}
+	const blank = (value) => value === "" || value === false || (object(value) && Object.values(value).every(blank));
+	const same = canonical(settled(schema, completeDraft(schema, typed))) === canonical(settled(schema, input));
+	return !blank(typed) && !same;
+}
+
 const field = (path, key) => (path ? path + "." + key : key);
 // Check structural and scalar constraints locally. Custom formats, patterns,
 // guards and authorization are always checked by the service before dispatch.
-export function validateDraft(schema, value, path = "") {
+export function validateDraft(schema, value, path = "", optional = false) {
 	const problem = (message) => ({ path: path || "input", message });
 	// Zod can represent nullable inputs with a type list or with anyOf.
 	// Keep the specific nested error when the non-null branch fails.
 	if (Array.isArray(schema.type)) {
 		const branches = schema.type.map((type) => ({ ...schema, type }));
-		return validateDraft({ anyOf: branches }, value, path);
+		return validateDraft({ anyOf: branches }, value, path, optional);
 	}
 	if (schema.anyOf) {
-		const issues = schema.anyOf.map((branch) => validateDraft(branch, value, path));
+		const issues = schema.anyOf.map((branch) => validateDraft(branch, value, path, optional));
 		if (issues.every(Boolean))
 			return issues.find((issue) => issue.path !== (path || "input")) ?? problem("Choose a supported value.");
 	}
@@ -55,15 +98,19 @@ export function validateDraft(schema, value, path = "") {
 		case "object": {
 			if (!object(value)) return problem("Expected a JSON object.");
 			const props = schema.properties ?? {};
-			for (const key of schema.required ?? [])
-				if (!Object.hasOwn(value, key)) return { path: field(path, key), message: "This field is required." };
+			const missing = (schema.required ?? []).find((key) => !Object.hasOwn(value, key));
+			// A misspelled field is both unknown and missing. Name the one that was typed.
+			for (const key of Object.keys(value))
+				if (!Object.hasOwn(props, key) && schema.additionalProperties === false)
+					return {
+						path: field(path, key),
+						message: missing ? "There’s no field with this name. Did you mean “" + missing + "”?" : "Remove this unknown field.",
+					};
+			if (missing) return { path: field(path, missing), message: "This field is required." };
 			for (const [key, item] of Object.entries(value)) {
-				const sub = field(path, key);
-				if (!Object.hasOwn(props, key)) {
-					if (schema.additionalProperties === false) return { path: sub, message: "Remove this unknown field." };
-					continue;
-				}
-				const issue = validateDraft(props[key], item, sub);
+				const issue =
+					Object.hasOwn(props, key) &&
+					validateDraft(props[key], item, field(path, key), !schema.required?.includes(key));
 				if (issue) return issue;
 			}
 			break;
@@ -79,8 +126,12 @@ export function validateDraft(schema, value, path = "") {
 			break;
 		case "string":
 			if (typeof value !== "string") return problem("Expected text.");
-			if (value.length < schema.minLength) return problem("Enter at least " + schema.minLength + " characters.");
-			if (value.length > schema.maxLength) return problem("Use at most " + schema.maxLength + " characters.");
+			if (!value && schema.minLength)
+				return problem(
+					optional ? "Enter at least " + characters(schema.minLength) + ", or leave this out." : "This field is required.",
+				);
+			if (value.length < schema.minLength) return problem("Enter at least " + characters(schema.minLength) + ".");
+			if (value.length > schema.maxLength) return problem("Use at most " + characters(schema.maxLength) + ".");
 			break;
 		case "number":
 		case "integer":
@@ -103,7 +154,30 @@ export function validateDraft(schema, value, path = "") {
 	return null;
 }
 
-// Never interpolate a draft, schema default, or example containing user data in code.
+const formats = {
+	email: "name@example.com",
+	uri: "https://example.com",
+	date: "2026-01-31",
+	time: "09:00:00",
+	"date-time": "2026-01-31T09:00:00Z",
+	duration: "P1D",
+	uuid: "123e4567-e89b-42d3-a456-426614174000",
+	ipv4: "192.0.2.1",
+	ipv6: "2001:db8::1",
+	e164: "+15555550123",
+};
+function sampleNumber({ type, minimum, maximum, exclusiveMinimum, exclusiveMaximum, multipleOf: step }) {
+	const low = Math.max(minimum ?? -Infinity, exclusiveMinimum ?? -Infinity);
+	const high = Math.min(maximum ?? Infinity, exclusiveMaximum ?? Infinity);
+	const fits = (n) =>
+		n >= low && n <= high && n !== exclusiveMinimum && n !== exclusiveMaximum && (!step || Number.isInteger(n / step));
+	const tries = [0, 1, Math.ceil(low), Math.floor(low) + 1, Math.floor(high), Math.ceil(high) - 1];
+	if (type === "number") tries.push((low + high) / 2);
+	if (step) tries.push(step, (Math.floor(low / step) + 1) * step, (Math.ceil(high / step) - 1) * step);
+	return tries.find((n) => Number.isFinite(n) && fits(n));
+}
+// Never interpolate a draft, schema default, or example containing user data in code. Make up values
+// that meet the schema's own limits instead.
 export function sample(schema, depth = 0) {
 	if (depth > 8) return null;
 	if (schema.enum) return schema.enum[0];
@@ -113,9 +187,13 @@ export function sample(schema, depth = 0) {
 		return Object.fromEntries(
 			(schema.required ?? []).map((key) => [key, sample(schema.properties[key], depth + 1)]),
 		);
-	if (schema.type === "array") return [sample(schema.items ?? {}, depth + 1)];
+	if (schema.type === "array")
+		return Array.from({ length: Math.min(Math.max(schema.minItems ?? 1, 1), 20) }, () =>
+			sample(schema.items ?? {}, depth + 1),
+		);
 	if (schema.type === "boolean") return false;
-	if (schema.type === "number" || schema.type === "integer") return schema.minimum ?? 0;
+	if (schema.type === "number" || schema.type === "integer") return sampleNumber(schema) ?? 0;
+	if (Object.hasOwn(formats, schema.format)) return formats[schema.format];
 	if (schema.type === "string") {
 		// Bound allocation even when an extension specifies a huge minimum.
 		const length = Math.min(schema.minLength ?? 0, 4096);
@@ -123,4 +201,14 @@ export function sample(schema, depth = 0) {
 		return text.padEnd(length, " with synthetic input.").slice(0, schema.maxLength ?? 4096);
 	}
 	return null;
+}
+// Whether a sample may be refused. Only its developer knows what fits a pattern, and some kinds of text
+// and number can't be made up here.
+export function unsure(schema) {
+	if (!schema || schema.enum || Object.hasOwn(schema, "const")) return false;
+	if (schema.anyOf) return unsure(schema.anyOf[0]);
+	if (schema.type === "object") return (schema.required ?? []).some((key) => unsure(schema.properties[key]));
+	if (schema.type === "array") return unsure(schema.items);
+	if (schema.type === "number" || schema.type === "integer") return sampleNumber(schema) === undefined;
+	return schema.format ? !Object.hasOwn(formats, schema.format) : typeof schema.pattern === "string";
 }

@@ -3,156 +3,51 @@ import {
 	ArrowRight,
 	BracketsCurly,
 	CheckCircle,
-	Play,
 	LockKey,
+	Play,
 	Plugs,
 	TerminalWindow,
+	TreeStructure,
 } from "@phosphor-icons/react";
-import { bindAbility } from "./client.mjs";
-import { studioRequest } from "./studio-request.mjs";
-import { isFormSafe, parseDraft, sample, validateDraft } from "./form.mjs";
-import { Choice, CopyText, Failure, json, Plain, Review, titleCase, Waiting } from "./studio-ui.jsx";
+import { signature, useAbilityDetail, useAbilityRun } from "./ability-run.jsx";
+import { Blocks } from "./answer.jsx";
+import { describeAnswer } from "./answer-text.mjs";
+import { BuildGuide } from "./build-guide.jsx";
+import { CodePanel } from "./code-panel.jsx";
+import {
+	accessNote,
+	filterCatalog,
+	filtersFrom,
+	groupCatalog,
+	originOf,
+	shortenFrom,
+	shortLength,
+	usesAI,
+} from "./catalog-view.mjs";
+import { Fields, focusField } from "./fields.jsx";
+import { isFormSafe, parseDraft, validateDraft } from "./form.mjs";
+import { abilityAddress, abilityCode } from "./plugin-code.mjs";
+import { Review } from "./review.jsx";
+import { RunTrace } from "./run-trace.jsx";
+import { useDraft, useStatus, useStudio } from "./studio-state.jsx";
+import { Choice, CopyText, Failure, json, PageHead, Properties, titleCase, To, Waiting } from "./studio-ui.jsx";
+import { Catalog } from "./tools.jsx";
+import { WorkflowRunner } from "./workflow-playground.jsx";
 
-// The same run modes in plain words.
-const plainMode = { local: "Run", mock: "Sample answer", live: "Live AI" };
-const plainSubmit = {
-	local: "Run",
-	mock: "Show sample answer",
-	example: "Show saved example",
-	live: "Check before sending",
-};
-const plainNote = {
-	local: "This runs on your own site. No AI is used.",
-	mock: "This shows a saved answer, so you can see what the tool gives you. No AI is used.",
-	example: "This shows the saved example without running the tool.",
-	live: "You’ll see exactly what goes to Cloudflare AI before it’s sent.",
-};
-const plainResult = {
-	local: "Done",
-	mock: "Sample answer",
-	example: "Saved example",
-	live: "Answer from live AI",
-};
-
-function Field({ schema, value, path, label, update, issue }) {
-	const props = { "aria-label": label, "data-field": path, "aria-invalid": issue?.path === path };
-	if (schema.type === "object")
-		return (
-			<fieldset className="sp-stack">
-				<legend>{label}</legend>
-				<Fields schema={schema} value={value ?? {}} update={update} issue={issue} prefix={path} />
-			</fieldset>
-		);
-	if (schema.enum)
-		return (
-			<select
-				{...props}
-				value={value === undefined ? "" : schema.enum.indexOf(value)}
-				onChange={(e) => update(e.target.value === "" ? undefined : schema.enum[e.target.value])}
-			>
-				<option value="">Select…</option>
-				{schema.enum.map((item, i) => (
-					<option key={i} value={i}>
-						{String(item)}
-					</option>
-				))}
-			</select>
-		);
-	if (schema.type === "boolean")
-		return (
-			<input {...props} type="checkbox" checked={value === true} onChange={(e) => update(e.target.checked)} />
-		);
-	if (schema.type === "integer" || schema.type === "number")
-		return (
-			<input
-				{...props}
-				type="number"
-				min={schema.minimum}
-				max={schema.maximum}
-				step={schema.type === "integer" ? 1 : "any"}
-				value={value ?? ""}
-				onChange={(e) => update(e.target.value === "" ? undefined : e.target.valueAsNumber)}
-			/>
-		);
-	const edit = { ...props, value: value ?? "", onChange: (e) => update(e.target.value) };
-	return schema.maxLength > 160 || /^(text|content|html|body|description)$/i.test(label) ? (
-		<textarea rows={6} {...edit} />
-	) : (
-		<input type="text" {...edit} />
-	);
-}
-
-export function Fields({ schema, value, update, issue, prefix = "" }) {
-	const plain = React.useContext(Plain);
-	return Object.entries(schema.properties ?? {}).map(([key, type]) => {
-		const path = prefix ? prefix + "." + key : key;
-		const required = schema.required?.includes(key);
-		const present = Object.hasOwn(value, key);
-		const label = type.title || titleCase(key);
-		function set(next) {
-			const fields = { ...value };
-			if (next === undefined) delete fields[key];
-			else fields[key] = next;
-			update(fields);
-		}
-		const hint = Object.hasOwn(type, "default") ? "Default " + JSON.stringify(type.default) : "Optional";
-		const control = (
-			<Field
-				schema={type}
-				path={path}
-				label={label}
-				value={present ? value[key] : undefined}
-				update={set}
-				issue={issue}
-			/>
-		);
-		return (
-			<div key={path} className="sp-field">
-				{type.type === "object" ? (
-					control
-				) : (
-					<label className={type.type === "boolean" ? "sp-check" : ""}>
-						{label} {control}
-					</label>
-				)}
-				{type.description && <small>{type.description}</small>}
-				{(!required || !present) && (
-					<div className="sp-between">
-						<small>{required ? "Required" : hint}</small>
-						{!required && present && (
-							<button type="button" className="sp-link" onClick={() => set(undefined)}>
-								Omit {label}
-							</button>
-						)}
-						{!present &&
-							["boolean", "object", "string"].includes(type.type) &&
-							!type.enum &&
-							!(plain && type.minLength) && (
-								<button
-									type="button"
-									className="sp-link"
-									onClick={() => set(type.type === "boolean" ? false : type.type === "object" ? {} : "")}
-								>
-									{type.type === "boolean"
-										? "Set false"
-										: type.type === "object"
-											? "Include empty group"
-											: "Use empty text"}
-								</button>
-							)}
-					</div>
-				)}
-			</div>
-		);
-	});
-}
+const back = { place: { view: "playground" }, label: "Playground" };
 
 export function Schema({ item }) {
 	return (
 		<details>
 			<summary>Inspect schema</summary>
 			<p>
-				{item.name} · Contract {item.contractVersion} · {item.extensionName} {item.extensionVersion}
+				{item.name}
+				{item.contractVersion && (
+					<>
+						{" "}
+						· Contract {item.contractVersion} · {item.extensionName} {item.extensionVersion}
+					</>
+				)}
 			</p>
 			<h4>Input</h4>
 			<pre tabIndex={0}>{json(item.input_schema)}</pre>
@@ -162,112 +57,82 @@ export function Schema({ item }) {
 	);
 }
 
-function Details({ meta, raw }) {
-	const plain = React.useContext(Plain);
-	if (!meta?.stages) return null;
+// What an AI assistant is told about this ability. Studio marks anything that uses AI as destructive,
+// so an assistant asks before each use.
+const hints = ({ annotations = {} }) =>
+	(Object.keys(annotations)
+		.filter((flag) => annotations[flag])
+		.join(", ") || "None") + (annotations.destructive ? ", so an assistant should ask first" : "");
+
+// What another plugin or an assistant needs to call this ability.
+function Contract({ item, children }) {
 	return (
-		<details open={!plain} className="sp-trace">
-			<summary>Run details</summary>
-			{meta.stages.map(({ stage, status, elapsed }) => (
-				<div className="sp-between" key={stage}>
-					<span>{titleCase(stage)}</span>
-					<span>
-						{status}
-						{elapsed === undefined ? "" : " · " + elapsed + " ms"}
-					</span>
-				</div>
-			))}
-			<p>
-				{meta.transport ?? (meta.mode && meta.mode !== "live" ? "No external request" : "Delivery unknown")}
-				{meta.elapsed !== undefined ? " · " + meta.elapsed + " ms" : ""}
-			</p>
-			{meta.usage && (
-				<p>
-					Tokens · {meta.usage.inputTokens ?? "?"} in / {meta.usage.outputTokens ?? "?"} out
-				</p>
-			)}
-			<code>{meta.runId}</code>
-			{plain && raw !== undefined && <pre tabIndex={0}>{json(raw)}</pre>}
-		</details>
+		<section className="sp-panel sp-stack" aria-label="Contract">
+			<h3>Contract</h3>
+			{children}
+			<Properties
+				rows={[
+					["Address", <code key="address">{item.method + " " + abilityAddress(item)}</code>],
+					["MCP tool", item.tool ? <code key="tool">{"model-studio__" + item.tool}</code> : "None"],
+					["MCP hints", hints(item)],
+				]}
+			/>
+			<Schema item={item} />
+		</section>
 	);
 }
 
-function Preview({ value, depth = 0 }) {
-	if (depth > 5) return <pre tabIndex={0}>{json(value)}</pre>;
-	if (Array.isArray(value))
-		return value.length ? (
-			<ol>
-				{value.map((item, i) => (
-					<li key={i}>
-						<Preview value={item} depth={depth + 1} />
-					</li>
-				))}
-			</ol>
-		) : (
-			<span>[]</span>
-		);
-	if (value && typeof value === "object")
-		return Object.keys(value).length ? (
-			<dl className="sp-preview">
-				{Object.entries(value).map(([key, item]) => (
-					<React.Fragment key={key}>
-						<dt>{titleCase(key)}</dt>
-						<dd>
-							<Preview value={item} depth={depth + 1} />
-						</dd>
-					</React.Fragment>
-				))}
-			</dl>
-		) : (
-			<span>{"{}"}</span>
-		);
-	return <span>{value === "" ? '""' : String(value)}</span>;
-}
-
-function Result({ result, stale, error, mode }) {
-	const plain = React.useContext(Plain);
+function Result({ item, run, stale }) {
 	const [format, setFormat] = React.useState("Preview");
+	const done = run?.state === "succeeded";
+	const failed = run?.state === "failed";
 	return (
 		<section aria-label="Result" className="sp-panel sp-stack">
 			<div className="sp-between">
 				<h3>Result</h3>
-				{result && !plain && (
+				{done && (
 					<Choice options={["Preview", "Raw JSON"]} label="Result view" value={format} onChange={setFormat} />
 				)}
 			</div>
-			{error?.details?.stages && <Details meta={{ ...error.details, mode }} />}
-			{result ? (
+			{failed && (
+				<>
+					<Failure error={run.error}>
+						{" "}
+						<code>{run.error.code}</code>
+					</Failure>
+					<RunTrace meta={{ ...run.error, mode: run.mode }} />
+				</>
+			)}
+			{done ? (
 				<>
 					<div role="status" className="sp-row">
 						{stale ? (
-							<strong>
-								{plain ? "From your last run. Run it again to update." : "Earlier result · Input or mode changed"}
-							</strong>
+							<strong>Earlier result · Input or mode changed</strong>
 						) : (
 							<>
-								<CheckCircle />
-								{plain ? plainResult[result.meta.mode] : titleCase(result.meta.mode) + " · Validated"}
+								<CheckCircle aria-hidden="true" />
+								{titleCase(run.mode) + " · Validated"}
 							</>
 						)}
 					</div>
 					{format === "Preview" ? (
-						<Preview value={result.result} />
+						<div className="sp-answer">
+							<Blocks blocks={describeAnswer(item.output_schema, run.result)} />
+						</div>
 					) : (
-						<pre tabIndex={0}>{json(result.result)}</pre>
+						<pre tabIndex={0}>{json(run.result)}</pre>
 					)}
-					<CopyText value={json(result.result)}>Copy result</CopyText>
-					<Details meta={result.meta} raw={result.result} />
+					<div>
+						<CopyText value={json(run.result)}>Copy result</CopyText>
+					</div>
+					<RunTrace meta={run.meta} />
 				</>
 			) : (
-				!error && (
+				!failed && (
 					<div className="sp-idle">
-						<TerminalWindow size={28} />
-						<h4>{plain ? "Nothing yet" : "No run yet"}</h4>
-						<p>
-							{plain
-								? "Run the tool to see its answer here."
-								: "Run an ability to inspect the result and validation steps."}
-						</p>
+						<TerminalWindow size={28} aria-hidden="true" />
+						<h4>No run yet</h4>
+						<p>Run an ability to inspect the result and validation steps.</p>
 					</div>
 				)
 			)}
@@ -275,177 +140,118 @@ function Result({ result, stale, error, mode }) {
 	);
 }
 
-function apiExample(item) {
-	return [
-		"POST /_emdash/api/plugins/model-studio/" + item.route,
-		"Authorization: Bearer <admin-token>",
-		"Content-Type: application/json",
-		"",
-		json(sample(item.input_schema)),
-	].join("\n");
-}
+const submitText = { local: "Run locally", mock: "Run mock", example: "Show example", live: "Review live run" };
+const modeText = {
+	local: "Runs this ability’s own code on your site, with your input. No AI.",
+	mock: "Checks the saved example’s input and answer against this ability’s rules. No AI, and not your own text.",
+	example: "Shows the saved example’s answer as it is. No AI, and not your own text.",
+	live: "Sends your input to AI once you’ve reviewed it.",
+};
 
-function Runner({ item, detail, connections }) {
+function Runner({ item, detail }) {
+	const { access } = useStudio();
+	const { ai } = useStatus(item.kind === "model" && access.canManage ? "ai" : "");
 	const schema = item.input_schema;
-	const path = "playground/" + item.name;
-	const [client] = React.useState(() => (item.kind === "model" ? bindAbility(item.name, item) : null));
-	const plain = React.useContext(Plain);
-	const simple = detail.modes.filter((key) => key !== "example");
-	const [mode, setMode] = React.useState(plain && detail.live ? "live" : detail.modes[0]);
-	const [example, setExample] = React.useState(detail.examples[0]?.id);
-	const [raw, setRaw] = React.useState("{}");
-	const [view, setView] = React.useState(() => (isFormSafe(schema, {}) ? "Form" : "JSON"));
-	const [review, setReview] = React.useState(null);
-	const [result, setResult] = React.useState(null);
-	const [stale, setStale] = React.useState(false);
-	const [busy, setBusy] = React.useState("");
-	const [error, setError] = React.useState(null);
-	const [notice, setNotice] = React.useState("");
-	const pending = React.useRef();
+	// Its developer may have changed these since they were last chosen.
+	const [chosenMode, setMode] = useDraft("mode:" + item.name, detail.modes[0]);
+	const mode = detail.modes.includes(chosenMode) ? chosenMode : detail.modes[0];
+	const [chosenExample, setExample] = useDraft("example:" + item.name, detail.examples[0]?.id);
+	const example = detail.examples.find((record) => record.id === chosenExample) ?? detail.examples[0];
+	const exampleId = example?.id;
+	const [raw, setRaw] = useDraft("ability:" + item.name, "{}");
+	const [view, setView] = useDraft("view:" + item.name, () => (isFormSafe(schema, {}) ? "Form" : "JSON"));
+	const run = useAbilityRun(item, "Playground");
 	const editor = React.useRef();
-	const selected = detail.examples.find((record) => record.id === example);
 	const fixed = mode === "example" || mode === "mock";
 	const unavailable = mode === "live" && !detail.live;
-	const submitText = plain
-		? plainSubmit
-		: { local: "Run locally", mock: "Run mock", example: "Show example", live: "Review live run" };
-	function switchMode(next) {
-		reset();
-		setStale(true);
-		setMode(next);
+	const busy = run.running || run.preparing;
+	let value = null;
+	try {
+		value = parseDraft(raw);
+	} catch {
+		/* Keep unfinished JSON exactly as typed. */
 	}
-	React.useEffect(
-		() => () => {
-			client?.invalidate();
-			pending.current?.abort();
-		},
-		[client],
-	);
-	function reset() {
-		client?.invalidate();
-		pending.current?.abort();
-		pending.current = null;
-		setReview(null);
-		setBusy("");
-		setNotice("");
-		setError(null);
-	}
+	const form = view === "Form" && value !== null && isFormSafe(schema, value);
+	const against = signature(mode, fixed ? exampleId : (value ?? raw));
+
 	function edit(text) {
-		reset();
-		setStale(true);
+		run.reset();
 		setRaw(text);
 	}
 	function changeView(next) {
-		reset();
+		run.reset();
 		try {
 			if (next === "Form" && !isFormSafe(schema, parseDraft(raw)))
 				throw new Error("Keep editing JSON. This form cannot represent every field.");
 			setView(next);
 		} catch (error) {
-			setError(error);
+			run.setError(error);
 			editor.current?.querySelector("textarea")?.focus();
 		}
 	}
 	function validate(show) {
-		setNotice("");
-		setError(null);
+		run.reset();
 		try {
-			const value = parseDraft(raw);
-			const issue = validateDraft(schema, value);
+			const input = parseDraft(raw);
+			const issue = validateDraft(schema, input);
 			if (issue) throw Object.assign(new Error(issue.path + " · " + issue.message), { path: issue.path });
-			if (show) setNotice("Local checks passed. Server checks, including formats and permissions, are pending.");
-			return value;
+			if (show)
+				run.setNotice("Local checks passed. Server checks, including formats and permissions, are pending.");
+			return input;
 		} catch (error) {
-			setError(error);
-			const fields = Array.from(editor.current?.querySelectorAll("[data-field]") ?? []);
-			(
-				fields.find((node) => node.dataset.field === error.path) ??
-				editor.current?.querySelector("textarea, input, select, button")
-			)?.focus();
+			run.setError(error);
+			focusField(editor.current, error.path);
 			return null;
 		}
 	}
-	async function run(approval) {
-		if (pending.current || unavailable) return;
-		const input = fixed ? selected.input : validate(false);
-		if (!input) return;
-		const request = new AbortController();
-		pending.current = request;
-		setBusy(mode === "live" && !approval ? "Preparing review" : "Running");
-		setReview(null);
-		setNotice("");
-		setError(null);
-		try {
-			if (mode === "live" && !approval) {
-				const value = await client.review(input);
-				if (!request.signal.aborted) setReview(value);
-				return;
-			}
-			const response = approval
-				? await client.runReviewed(approval, input)
-				: await studioRequest(
-						path + "/run",
-						fixed ? { mode, exampleId: example } : { mode, input },
-						request.signal,
-					);
-			if (!request.signal.aborted) {
-				setResult(response);
-				setStale(false);
-			}
-		} catch (error) {
-			if (!request.signal.aborted) {
-				setError(error);
-				setStale(true);
-			}
-		} finally {
-			if (!request.signal.aborted) {
-				setBusy("");
-				pending.current = null;
-			}
+	function submit() {
+		if (busy || unavailable) return;
+		if (fixed) {
+			run.reset();
+			return run.runExample(mode, example);
 		}
+		const input = validate(false);
+		if (!input) return;
+		if (mode === "live") run.prepare(input);
+		else run.runLocal(input);
 	}
-	const runMode = (
-		<label>
-			Run mode
-			<select value={mode} onChange={(e) => switchMode(e.target.value)}>
-				{detail.modes.map((key) => (
-					<option key={key} value={key}>
-						{titleCase(key)}
-					</option>
-				))}
-			</select>
-		</label>
-	);
-	const inputView = !fixed && (
-		<Choice options={["Form", "JSON"]} label="Input view" value={view} onChange={changeView} />
-	);
-	const validateInput = <button onClick={() => validate(true)}>Validate input</button>;
+	const { code, note, http } = abilityCode(item);
 	return (
 		<div className="sp-columns">
 			<section className="sp-panel sp-stack" aria-label="Input">
 				<div className="sp-between">
 					<h3>Input</h3>
-					{!plain && inputView}
+					{!fixed && (
+						<Choice options={["Form", "JSON"]} label="Input view" value={form ? "Form" : "JSON"} onChange={changeView} />
+					)}
 				</div>
-				{plain && simple.length > 1 && (
-					<Choice
-						label="How to run it"
-						options={simple.map((key) => plainMode[key])}
-						value={plainMode[mode]}
-						onChange={(name) => switchMode(simple.find((key) => plainMode[key] === name))}
-					/>
-				)}
 				<div className="sp-row">
-					{!plain && runMode}
-					{selected && (!plain || detail.examples.length > 1) && (
+					<label>
+						Run mode
+						<select
+							value={mode}
+							disabled={run.running}
+							onChange={(event) => {
+								run.reset();
+								setMode(event.target.value);
+							}}
+						>
+							{detail.modes.map((key) => (
+								<option key={key} value={key}>
+									{titleCase(key)}
+								</option>
+							))}
+						</select>
+					</label>
+					{example && (
 						<label>
-							Example
+							Saved example
 							<select
-								value={example}
-								onChange={(e) => {
-									reset();
-									setStale(true);
-									setExample(e.target.value);
+								value={exampleId}
+								disabled={run.running}
+								onChange={(event) => {
+									run.reset();
+									setExample(event.target.value);
 								}}
 							>
 								{detail.examples.map(({ id, label }) => (
@@ -457,23 +263,17 @@ function Runner({ item, detail, connections }) {
 						</label>
 					)}
 				</div>
-				{fixed && plain ? (
-					<Preview value={selected.input} />
-				) : fixed ? (
+				<p>{modeText[mode]}</p>
+				{fixed ? (
 					<>
-						<p>Fixed example · {selected.label}. Your edits stay separate.</p>
-						<pre tabIndex={0}>{json(selected.input)}</pre>
+						<p>What you’ve typed stays separate. This is the saved input:</p>
+						<pre tabIndex={0}>{json(example.input)}</pre>
 					</>
 				) : (
-					<>
+					<fieldset className="sp-plain sp-stack" disabled={run.running}>
 						<div className="sp-stack" ref={editor}>
-							{view === "Form" ? (
-								<Fields
-									schema={schema}
-									value={JSON.parse(raw)}
-									update={(next) => edit(json(next))}
-									issue={error}
-								/>
+							{form ? (
+								<Fields schema={schema} value={value} update={(next) => edit(json(next))} issue={run.error} />
 							) : (
 								<label>
 									Input JSON
@@ -482,252 +282,363 @@ function Runner({ item, detail, connections }) {
 										rows={9}
 										className="sp-code"
 										value={raw}
-										onChange={(e) => edit(e.target.value)}
+										onChange={(event) => edit(event.target.value)}
 									/>
 								</label>
 							)}
 						</div>
 						<div className="sp-row">
-							{selected && (
+							{example && (
 								<button
+									type="button"
 									onClick={() => {
-										edit(json(selected.input));
-										if (!isFormSafe(schema, selected.input)) setView("JSON");
+										edit(json(example.input));
+										if (!isFormSafe(schema, example.input)) setView("JSON");
 									}}
 								>
-									{plain ? "Use sample text" : "Load example"}
+									Load example
 								</button>
 							)}
-							{!plain && validateInput}
+							<button type="button" onClick={() => validate(true)}>
+								Validate input
+							</button>
 						</div>
-					</>
+					</fieldset>
 				)}
-				{notice && <p role="status">{notice}</p>}
+				{!detail.examples.length && (
+					<p>
+						This ability has no saved example, so there’s no {item.kind === "model" ? "Mock or " : ""}Example mode.
+						Its developer can add one.
+					</p>
+				)}
+				{run.notice && <p role="status">{run.notice}</p>}
 				{unavailable ? (
 					<p>
-						{plain ? "Live AI is off." : "Live generation needs an active model."}{" "}
-						<button className="sp-link" onClick={connections}>
-							{plain ? "Set it up" : "Check Connections"}
-						</button>
+						Live needs shared AI. <To place={{ view: "settings", page: "ai" }}>Set it up in Settings</To>
 					</p>
 				) : (
-					<p>
-						{plain
-							? plainNote[mode]
-							: mode === "live"
-								? "Review the data and provider before sending a paid request."
-								: "No data sent to an AI service."}
-					</p>
+					mode === "live" && (
+						<p>
+							Each request may be billed.
+							{ai?.activeModel && (
+								<>
+									{" "}
+									Model · {ai.activeModel}. <To place={{ view: "settings", page: "ai" }}>Change it</To>
+								</>
+							)}
+						</p>
+					)
 				)}
 				{busy ? (
-					<Waiting
-						label={busy}
-						onCancel={() => {
-							reset();
-							setNotice(mode === "live" ? "Canceled. Usage may still be billed." : "Canceled.");
-						}}
+					<Waiting label={run.preparing ? "Preparing review" : "Running"} onCancel={run.cancel} />
+				) : run.review ? (
+					<Review
+						value={run.review}
+						schema={schema}
+						title="Review external processing"
+						label="Run live"
+						cancel="Cancel review"
+						onRun={() => run.send(value)}
+						onCancel={run.reset}
+						onExpire={run.expire}
+						detailed
 					/>
-				) : review ? (
-					<Review value={review} label={plain ? "Send" : "Run live"} onRun={() => run(review)} onCancel={reset} />
 				) : (
 					<div>
-						<button className="sp-primary" disabled={unavailable} onClick={() => run()}>
-							<Play weight="fill" />
+						<button type="button" className="sp-primary" disabled={unavailable} onClick={submit}>
+							<Play weight="fill" aria-hidden="true" />
 							{submitText[mode]}
 						</button>
 					</div>
 				)}
-				<Failure error={error} />
-				{plain && (
-					<details className="sp-folded">
-						<summary>More options</summary>
-						<div className="sp-row">
-							{runMode}
-							{inputView}
-							{!fixed && validateInput}
-						</div>
-					</details>
-				)}
+				<Failure error={run.error} />
 			</section>
 			<div className="sp-stack">
-				<Result result={result} stale={stale} error={error} mode={mode} />
-				<section className="sp-panel sp-stack">
-					{plain ? (
-						<details>
-							<summary>For developers</summary>
-							<div className="sp-stack">
-								<code>{item.name}</code>
-								<Tags item={item} />
-								<Reference item={item} />
-							</div>
-						</details>
-					) : (
-						<Reference item={item} />
-					)}
-				</section>
+				<Result item={item} run={run.latest} stale={run.latest && (run.latest.mode !== mode || run.latest.against !== against)} />
+				<Contract item={item} />
+				<CodePanel typescript={code} note={note} http={http} />
 			</div>
 		</div>
 	);
 }
 
-function Reference({ item }) {
-	return (
-		<>
-			<Schema item={item} />
-			<details>
-				<summary>API example</summary>
-				<p>
-					Synthetic input. A real POST runs immediately{item.kind === "model" ? " and may incur charges" : ""}.
-				</p>
-				<pre tabIndex={0}>{apiExample(item)}</pre>
-				<CopyText value={apiExample(item)}>Copy API example</CopyText>
-			</details>
-		</>
-	);
-}
-
 function Tags({ item }) {
+	const ai = usesAI(item);
+	const tags = [
+		ai === null ? "Doesn’t say if it uses AI" : ai ? (item.kind ? "Uses AI in Live" : "Uses AI") : "Local",
+		item.permission,
+		item.tool ? "MCP eligible · consent required" : "MCP off",
+	];
 	return (
 		<div className="sp-row">
-			<span className="sp-tag">{item.kind === "model" ? "External in Live" : "Local"}</span>
-			<span className="sp-tag">{item.permission}</span>
-			<span className="sp-tag">{item.tool ? "MCP eligible · consent required" : "MCP off"}</span>
+			{tags.map((tag) => (
+				<span key={tag} className="sp-tag">
+					{tag}
+				</span>
+			))}
 		</div>
 	);
 }
 
-function Ability({ item, allowed, connections }) {
-	const plain = React.useContext(Plain);
-	const [detail, setDetail] = React.useState(null);
-	const [error, setError] = React.useState(null);
-	const [retry, setRetry] = React.useState(0);
-	React.useEffect(() => {
-		if (!allowed) return;
-		const controller = new AbortController();
-		const { signal } = controller;
-		setError(null);
-		studioRequest("playground/" + item.name, undefined, signal)
-			.then((next) => {
-				if (signal.aborted) return;
-				if (
-					["name", "protocolVersion", "contractVersion", "extensionVersion"].some(
-						(field) => next[field] !== item[field],
-					)
-				)
-					throw new Error("The extension changed. Reload Studio.");
-				setDetail(next);
-			})
-			.catch((e) => {
-				if (!signal.aborted) setError(e);
-			});
-		return () => controller.abort();
-	}, [item, allowed, retry]);
+// Listed for its contract. Say why it can't run on this page, and where it does.
+function why(item, extras) {
+	if (item.extension) return "Its developer hasn’t turned on the Playground for this ability, so it can’t be tried here.";
+	if (originOf(item).key === "studio")
+		return (extras.uses?.[item.name] ?? "Model Studio uses this itself") + ", so there’s nothing to run here.";
+	return "This site registered it without the SDK, so there’s no example or run mode to try here.";
+}
+
+function ContractOnly({ item }) {
+	const { extras } = useStudio();
+	const { code, note, http } = abilityCode(item);
+	return (
+		<div className="sp-columns">
+			<Contract item={item}>
+				<p>{why(item, extras)}</p>
+			</Contract>
+			<CodePanel typescript={code} note={note} http={http} />
+		</div>
+	);
+}
+
+function Ability({ item }) {
+	const { access, items } = useStudio();
+	const runs = !!item.extension && item.playground;
+	const allowed = access.allowed.includes(item.name);
+	const { detail, error, refresh } = useAbilityDetail(item, runs && allowed);
+	const from = originOf(item, items);
 	return (
 		<article className="sp-stack">
-			<header className="sp-stack">
-				<div className="sp-between">
-					<h2>{item.label}</h2>
-					{!plain && <code>{item.name}</code>}
-				</div>
+			<PageHead title={item.label} action={<code>{item.name}</code>}>
 				<p>{item.description}</p>
-				{!plain && <Tags item={item} />}
-			</header>
-			{!allowed ? (
-				<section className="sp-panel sp-stack">
+				<p>
+					{from.name} · {from.note}
+					{item.contractVersion ? " · Contract " + item.contractVersion : ""} · {accessNote(item.permission)}
+				</p>
+				<Tags item={item} />
+			</PageHead>
+			{!runs ? (
+				<ContractOnly item={item} />
+			) : !allowed ? (
+				<Contract item={item}>
 					<p>Ask an administrator for access. This ability requires {item.permission}.</p>
-					<Schema item={item} />
-				</section>
+				</Contract>
 			) : error ? (
 				<>
 					<Failure error={error} />
-					<button onClick={() => setRetry((n) => n + 1)}>Try again</button>
+					<div>
+						<button type="button" onClick={refresh}>
+							Try again
+						</button>
+					</div>
 				</>
 			) : detail ? (
-				<Runner item={item} detail={detail} connections={connections} />
+				<Runner item={item} detail={detail} />
 			) : (
-				<Waiting label={plain ? "Loading tool" : "Loading ability"} />
+				<Waiting label="Loading ability" />
 			)}
 		</article>
 	);
 }
 
-const starter =
-	'import { createStudio } from "emdash-studio/platform"\nimport writing from "./writing"\n\nexport function createPlugin(options) {\n  return createStudio(options, { extensions: [writing] })\n}';
-
-export function Playground({ items, selected, onSelect, access, connections, reload }) {
-	const plain = React.useContext(Plain);
-	const [query, setQuery] = React.useState("");
-	const groups = new Map();
-	for (const item of items) {
-		if (
-			![item.name, item.label, item.description, item.extensionName]
-				.join(" ")
-				.toLowerCase()
-				.includes(query.toLowerCase().trim())
-		)
-			continue;
-		if (!groups.has(item.extension)) groups.set(item.extension, []);
-		groups.get(item.extension).push(item);
-	}
-	if (!selected)
-		return (
-			<section className="sp-panel sp-stack">
-				<h2>Register your first ability</h2>
-				<p>
-					Define a writing extension with Playground enabled. Import it in your server entrypoint and restart
-					EmDash.
-				</p>
-				<pre tabIndex={0}>{starter}</pre>
-				<div className="sp-row">
-					<CopyText value={starter}>Copy registration</CopyText>
-					<button onClick={reload}>Recheck abilities</button>
-				</div>
-			</section>
-		);
+function Side({ items, workflows, selected }) {
+	const { access } = useStudio();
+	const [query, setQuery] = useDraft("search:playground", "");
+	const [origin, setOrigin] = useDraft("origin:playground", "");
+	const [open, setOpen] = useDraft("open:playground", []);
+	const all = groupCatalog(items);
+	const found = filterCatalog(items, { query, origin });
+	const long = found.length > shortenFrom;
+	const everything = items.length + (workflows.items?.length ?? 0);
+	const flows = (workflows.items ?? []).filter((flow) =>
+		[flow.name, flow.label, flow.description].join(" ").toLowerCase().includes(query.toLowerCase().trim()),
+	);
+	const link = (key, place, Icon, label, note) => (
+		<li key={key}>
+			<To place={place} className="sp-side-link" aria-current={selected === key ? "true" : undefined}>
+				<Icon aria-hidden="true" />
+				<span>
+					{label}
+					{note && <small>{note}</small>}
+				</span>
+			</To>
+		</li>
+	);
 	return (
-		<div className="sp-workspace">
-			<aside className="sp-stack" aria-label={plain ? "Tools" : "Registered abilities"}>
-				{(!plain || items.length > 6) && (
+		<aside className="sp-stack sp-side" aria-label="Registered abilities and workflows">
+			{everything >= filtersFrom && (
+				<>
 					<label>
-						{plain ? "Find a tool" : "Find an ability"}
+						Find an ability
 						<input
 							type="search"
-							placeholder={plain ? "Search tools" : "Search abilities"}
+							placeholder="Name, purpose or extension"
 							value={query}
-							onChange={(e) => setQuery(e.target.value)}
+							onChange={(event) => setQuery(event.target.value)}
 						/>
 					</label>
-				)}
-				{!groups.size && <p>{plain ? "No matching tools." : "No matching abilities."}</p>}
-				{Array.from(groups, ([key, entries]) => (
-					<div key={key} className="sp-group">
-						<h3>{entries[0].extensionName}</h3>
-						{entries.map((item) => (
-							<button
-								key={item.name}
-								aria-current={item.name === selected.name ? "true" : undefined}
-								onClick={() => onSelect(item.name)}
-							>
-								{!access.allowed.includes(item.name) ? (
-									<LockKey />
-								) : item.kind === "model" ? (
-									<Plugs />
-								) : (
-									<BracketsCurly />
-								)}
-								{item.label}
-								{item.name === selected.name && <ArrowRight />}
+					{all.length > 2 && (
+						<label>
+							Provided by
+							<select value={origin} onChange={(event) => setOrigin(event.target.value)}>
+								<option value="">Everyone</option>
+								{all.map((group) => (
+									<option key={group.key} value={group.key}>
+										{group.name}
+									</option>
+								))}
+							</select>
+						</label>
+					)}
+				</>
+			)}
+			{!found.length && !flows.length && <p>No matching abilities.</p>}
+			{groupCatalog(found, items).map((group) => {
+				const short = long && group.items.length > shortLength && !open.includes(group.key);
+				const shown = short
+					? group.items.filter((item, i) => i < shortLength || item.name === selected)
+					: group.items;
+				return (
+					<div key={group.key} className="sp-side-group">
+						<h3>
+							{group.name} <small>{group.note}</small>
+						</h3>
+						<ul>
+							{shown.map((item) =>
+								link(
+									item.name,
+									{ view: "playground", ability: item.name },
+									item.extension && item.playground && !access.allowed.includes(item.name)
+										? LockKey
+										: usesAI(item)
+											? Plugs
+											: BracketsCurly,
+									item.label,
+								),
+							)}
+						</ul>
+						{short && (
+							<button type="button" className="sp-link" onClick={() => setOpen([...open, group.key])}>
+								Show all {group.items.length}
 							</button>
-						))}
+						)}
 					</div>
-				))}
-			</aside>
-			<Ability
-				key={selected.name}
-				item={selected}
-				allowed={access.allowed.includes(selected.name)}
-				connections={connections}
-			/>
+				);
+			})}
+			{!origin && (access.workflows || workflows.items) && (
+				<div className="sp-side-group">
+					<h3>Workflows</h3>
+					{!access.canManage ? (
+						<p>Only administrators can list workflows.</p>
+					) : workflows.error ? (
+						<Failure error={workflows.error} />
+					) : !workflows.items ? (
+						<Waiting label="Loading workflows" />
+					) : (
+						<ul>
+							{flows.map((flow) =>
+								link(
+									flow.name,
+									{ view: "playground", workflow: flow.name },
+									TreeStructure,
+									flow.label,
+									flow.namespace + " · " + flow.version,
+								),
+							)}
+						</ul>
+					)}
+				</div>
+			)}
+		</aside>
+	);
+}
+
+function AbilityList() {
+	const { items } = useStudio();
+	return (
+		<div className="ms-platform sp-page">
+			<PageHead back={back} title="Abilities">
+				<p>Every ability registered on this site, who provides it and who can use it. Open one for its contract.</p>
+			</PageHead>
+			<Catalog
+				noun="ability"
+				entries={items.map((item) => ({
+					item,
+					place: { view: "playground", ability: item.name },
+					tag: [usesAI(item) && "Uses AI", accessNote(item.permission), item.tool && "MCP"].filter(Boolean).join(" · "),
+				}))}
+			>
+				{!items.length && (
+					<div className="sp-notice sp-between">
+						<p>Nothing is registered yet.</p>
+						<To place={{ view: "playground", page: "build" }}>How to build one</To>
+					</div>
+				)}
+			</Catalog>
+		</div>
+	);
+}
+
+export function Playground() {
+	const { place, items, access } = useStudio();
+	const { workflows: flows, errors, refresh } = useStatus(access.canManage && access.workflows ? "workflows" : "");
+	const workflows = { items: flows, error: errors.workflows };
+	const runnable = items.filter((item) => item.extension && item.playground);
+	const first =
+		runnable.find((item) => item.kind === "local" && access.allowed.includes(item.name)) ??
+		runnable.find((item) => access.allowed.includes(item.name)) ??
+		runnable[0];
+	const registered = items.some((item) => item.extension);
+	if (place.page === "abilities") return <AbilityList />;
+	if (place.page === "build" || (!registered && !place.ability && !place.workflow))
+		return <BuildGuide back={place.page ? back : undefined} />;
+	const flow = workflows.items?.find((entry) => entry.name === place.workflow);
+	const item = place.workflow ? null : (items.find((entry) => entry.name === place.ability) ?? (place.ability ? null : (first ?? items[0])));
+	return (
+		<div className="ms-platform sp-page sp-wide">
+			<div className="sp-between">
+				<div className="sp-field">
+					<h2 className="sp-quiet">Playground</h2>
+					<p>For developers. Try an ability, see how it behaves, and copy the code to use it.</p>
+				</div>
+				<div className="sp-row">
+					<To className="sp-button" place={{ view: "playground", page: "abilities" }}>
+						All abilities
+					</To>
+					<To className="sp-button" place={{ view: "playground", page: "build" }}>
+						Build your own <ArrowRight aria-hidden="true" />
+					</To>
+				</div>
+			</div>
+			<div className="sp-workspace">
+				<Side items={items} workflows={workflows} selected={item?.name ?? place.workflow} />
+				{item ? (
+					<Ability key={item.name} item={item} />
+				) : flow ? (
+					<WorkflowRunner key={flow.name} manifest={flow} />
+				) : place.workflow && access.workflows && !access.canManage ? (
+					<PageHead title="Workflows are for administrators">
+						<p>Only administrators can see and run this site’s workflows. Ask one if you need this.</p>
+					</PageHead>
+				) : place.workflow && access.workflows && !workflows.items ? (
+					workflows.error ? (
+						<div className="sp-stack">
+							<Failure error={workflows.error} />
+							<div>
+								<button type="button" onClick={() => refresh("workflows")}>
+									Try again
+								</button>
+							</div>
+						</div>
+					) : (
+						<Waiting label="Loading workflow" />
+					)
+				) : (
+					<PageHead title="This isn’t registered here">
+						<p>It may have been renamed, or its extension isn’t registered on this site any more.</p>
+					</PageHead>
+				)}
+			</div>
 		</div>
 	);
 }

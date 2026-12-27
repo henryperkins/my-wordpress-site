@@ -27,7 +27,7 @@ function phraseFromQuestion(text) {
 	const patterns = [
 		/\bmention(?:s|ed)?\s+(?:the\s+)?(?:word|phrase|term)?\s*(.+)$/i,
 		/\bcontains?\s+(?:the\s+)?(?:word|phrase|term)?\s*(.+)$/i,
-		/\bcheck\s+(?:a\s+)?phrase\s*[:\-]?\s*(.+)$/i,
+		/\b(?:check|find)\s+(?:a\s+)?phrase\s*[:\-]?\s*(.+)$/i,
 		/\b(?:search|look)\s+for\s+(.+)$/i,
 		/\b(?:is|are|was|were)\s+(.+?)\s+(?:mentioned|contained|used|included|said|found)\b/i,
 		/\b(?:does|do|did)\s+(?:the\s+)?(?:site|pages?|articles?|posts?|we|it)\s+(?:mention|contain|use|say|include)\s+(.+)$/i,
@@ -74,15 +74,20 @@ export function classifySiteQuestion(value) {
 		return { site: true, kind: "help" };
 	}
 
+	// "Find places to add links" asks where links could go. It doesn't ask to add any.
+	const finding =
+		/\b(?:places?|where|(?:which|what)\s+(?:pages?|articles?|posts?|entries))\b[^.?!;]*\badd\s+(?:an?\s+|more\s+|new\s+|internal\s+)*links?\b/i.test(text) &&
+		!/\b(?:edit|change|update|rewrite|insert|remove|delete|publish|save|apply|create|fix)\b/i.test(text);
 	const mutation =
+		!finding &&
 		/\b(?:edit|change|update|rewrite|add|insert|remove|delete|publish|save|apply|create|fix)\b/i.test(text) &&
 		/\b(?:site|website|homepage|pages?|articles?|posts?|links?|reference|copy)\b/i.test(text);
-	const consistency = /\b(?:editorial consistency|consisten(?:t|cy)|contradict(?:ion|ions|ory)?|owner[- ]approved reference|approved reference|same offer|check (?:the )?reference|against the reference)\b/i.test(text);
-	const links = /\b(?:internal links?|link(?:s|ing)? to|links? to|could link|could point|point to|link opportunities?)\b/i.test(text);
+	const consistency = /\b(?:editorial consistency|consisten(?:t|cy)|contradict(?:ion|ions|ory)?|owner[- ]approved reference|approved (?:reference|wording|copy|messaging)|same offer|check (?:the )?reference|against the reference)\b/i.test(text);
+	const links = finding || /\b(?:internal links?|link(?:s|ing)? to|links? to|could link|could point|point to|link opportunities?)\b/i.test(text);
 	const phrase =
 		/\b(?:where|which|what)\b[\s\S]*\b(?:mention(?:s|ed)?|contains?|uses?|says?|includes?)\b/i.test(text) ||
 		/\b(?:do|does)\s+(?:we|the site|any (?:pages?|articles?|posts?)|our (?:pages?|articles?|posts?))[\s\S]*\b(?:mention|use|contain|say|include)\b/i.test(text) ||
-		/\bcheck\s+(?:a\s+)?phrase\b/i.test(text);
+		/\b(?:check|find)\s+(?:a\s+)?phrase\b/i.test(text);
 
 	if (mutation && (consistency || links || phrase || /\b(?:site|website|homepage)\b/i.test(text))) {
 		return { site: true, kind: "unsupported", message: "I can’t make changes. " + SITE_QUESTION_LIMITS };

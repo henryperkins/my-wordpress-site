@@ -12,7 +12,7 @@ export function studioPlatform({ entrypoint = "emdash-studio/platform" } = {}) {
 		entrypoint,
 		adminEntry,
 		options: {},
-		description: "Connect AI services and test typed EmDash abilities.",
+		description: "Connect AI once and share it across your plugins.",
 	};
 }
 

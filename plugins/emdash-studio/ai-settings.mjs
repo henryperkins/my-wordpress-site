@@ -121,12 +121,12 @@ function sampleFailure(issue, { task, parameters }, profile) {
 		);
 	if (issue === "wrong_view")
 		return new AbilityError(
-			"The model misunderstood the sample. It didn’t select the required fields. Try a different Assistant model.",
+			"The model misunderstood the sample. It didn’t select the required fields. Try a different model for Post-field questions.",
 			502,
 		);
 	if (task === "assistant")
 		return new AbilityError(
-			"The model returned an invalid field selection format. Try a different Assistant model.",
+			"The model returned an invalid field selection format. Try a different model for Post-field questions.",
 			502,
 		);
 	const expected = { post: "post", theme: "theme" }[task];

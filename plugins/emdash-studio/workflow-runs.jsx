@@ -1,101 +1,399 @@
 import * as React from "react";
-import { bindWorkflow, workflowRequest } from "./workflow-client.mjs";
-import { Timeline, stopped, stateLabel, date, Budget, CodeValue } from "./workflow-timeline.jsx";
+import { ArrowClockwise, HourglassMedium } from "@phosphor-icons/react";
+import { answerSummary } from "./answer-text.mjs";
+import { Answer, Outcome } from "./answer.jsx";
+import { Sending } from "./review.jsx";
+import { RunTrace } from "./run-trace.jsx";
+import { ended, modeWords, stateText } from "./run-words.mjs";
+import { wouldReplace } from "./form.mjs";
+import { backgroundState, canListRuns, readRuns, runsHidden } from "./status-words.mjs";
+import { useOpenRun, useStatus, useStudio, useVisit } from "./studio-state.jsx";
+import {
+	AdminsOnly,
+	Confirm,
+	CopyText,
+	Failure,
+	Fold,
+	json,
+	PageHead,
+	Problem,
+	Row,
+	Rows,
+	To,
+	Waiting,
+} from "./studio-ui.jsx";
+import { ToolFailure } from "./tools.jsx";
+import { bindWorkflow } from "./workflow-client.mjs";
+import { RunAnswer, RunFailure, WhatHappened } from "./workflow-result.jsx";
 import { StepReview } from "./workflow-review.jsx";
-import { Failure, Waiting } from "./studio-ui.jsx";
+import { Budget, CodeValue, date, Timeline } from "./workflow-timeline.jsx";
 
-export function MyRuns({ open }) {
-	const [data, set] = React.useState();
-	const [error, fail] = React.useState();
-	const [cursor, page] = React.useState();
-	const [reload, refresh] = React.useReducer((n) => n + 1, 0);
+const back = { place: { view: "runs" }, label: "Runs" };
+const background = { view: "settings", page: "background" };
+const clock = { hour: "numeric", minute: "2-digit" };
+const when = (ms) => {
+	const then = new Date(ms);
+	const today = then.toDateString() === new Date().toDateString();
+	return then.toLocaleString(undefined, today ? clock : { ...clock, month: "short", day: "numeric" });
+};
+const plan = (workflows, run) => workflows?.find((flow) => flow.name === run.name && flow.version === run.version);
+const position = (flow, id) => (flow?.steps.findIndex((step) => step.id === id) ?? -1) + 1;
+
+function progress(run, flow) {
+	const step = run.stepId && position(flow, run.stepId);
+	const at = step ? " step " + step : "";
+	if (run.state === "waiting_review") return at ? "Ready to send" + at + " to AI" : "Ready to send its next step to AI";
+	if (run.state === "failed" && at) return "Stopped at" + at;
+	return stateText(run.state) + (at && !ended(run.state) ? "," + at : "");
+}
+
+// What to say about stored runs in each state of the runner. Every state still shows this visit.
+const notes = {
+	missing: {
+		text: "Background runs let a workflow use AI and carry on without this page. They aren’t set up on this site yet.",
+		action: "See what’s needed",
+	},
+	unfinished: { text: "Background runs aren’t ready yet. Their setup isn’t finished.", action: "See what’s missing" },
+	untested: { text: "Background runs need a test before new ones can start.", action: "Test them" },
+	off: { text: "Background runs are turned off, so new ones can’t start.", action: "Turn them on" },
+	overdue: {
+		text: "New background runs are paused, because the site’s scheduled maintenance is overdue. You can still see, stop and delete your runs.",
+		action: "See details",
+	},
+	unavailable: {
+		text: "The background runner isn’t available. You can still see, stop and delete your runs. Their text and results will show again when it’s back.",
+		action: "See details",
+	},
+};
+
+function StoredRuns() {
+	const openRun = useOpenRun();
+	const { background: info, workflows, errors, refresh } = useStatus("background", "workflows");
+	const state = backgroundState(info, errors.background);
+	const listable = canListRuns(info);
+	const [data, setData] = React.useState(null);
+	const [error, setError] = React.useState(null);
+	const [loading, setLoading] = React.useState(false);
+	const pending = React.useRef(null);
+	async function load(cursor) {
+		pending.current?.abort();
+		const { signal } = (pending.current = new AbortController());
+		setLoading(true);
+		setError(null);
+		try {
+			const next = await readRuns(signal, cursor);
+			if (signal.aborted) return;
+			setData((old) => ({ items: cursor ? [...old.items, ...next.items] : next.items, cursor: next.cursor }));
+		} catch (e) {
+			if (signal.aborted) return;
+			// Never leave rows on screen that the server has just refused to confirm.
+			setData(null);
+			setError(e);
+		}
+		if (!signal.aborted) setLoading(false);
+	}
 	React.useEffect(() => {
-		const controller = new AbortController(),
-			signal = controller.signal;
-		set(null);
-		fail(null);
-		workflowRequest("list", cursor ? { cursor } : {}, signal)
-			.then((value) => {
-				if (!signal.aborted) set(value);
-			})
-			.catch((error) => {
-				if (!signal.aborted) fail(error);
-			});
-		return () => controller.abort();
-	}, [cursor, reload]);
+		if (listable) load();
+		return () => pending.current?.abort();
+	}, [listable]);
+	const note = notes[state];
+	const unreachable = state === "unreachable" || error;
+	const items = (listable && data?.items) || [];
+	const waiting = items.filter((run) => run.state === "waiting_review");
+	const others = items.filter((run) => run.state !== "waiting_review");
+	const row = (run, tag) => {
+		const flow = plan(workflows, run);
+		return (
+			<Row
+				key={run.runId}
+				icon={run.state === "waiting_review" ? HourglassMedium : undefined}
+				title={flow?.label ?? run.name}
+				text={progress(run, flow) + " · " + (modeWords[run.mode] ?? run.mode)}
+				tag={tag ?? when(run.updated)}
+				onOpen={() => openRun(run)}
+			/>
+		);
+	};
 	return (
-		<section className="sp-stack sp-panel">
-			<div className="sp-between">
-				<h2>My runs</h2>
-				<button onClick={refresh}>Refresh list</button>
-			</div>
-			<p>Stored runs expire after 24 hours. In-request previews stay in the current tab.</p>
-			<Failure error={error} />
-			{!data && !error && <Waiting label="Loading runs" />}
-			{data && !data.items.length && <p>No stored runs on this page.</p>}
-			{data?.items.map((run) => (
-				<article key={run.runId} className="sp-between sp-service">
-					<div className="sp-field">
-						<strong>
-							{run.name} · {run.version}
-						</strong>
-						<span>
-							{stateLabel(run.mode)} · {stateLabel(run.state)}
-							{run.stepId ? " · " + run.stepId : ""}
-						</span>
-						<small>
-							Updated {date(run.updated)} · Expires {date(run.expires)}
-						</small>
+		<>
+			{unreachable && (
+				<div className="sp-notice sp-between">
+					<p>Your background runs couldn’t be loaded. Any that are active may still be going.</p>
+					<button type="button" onClick={() => (listable ? load() : refresh("background"))}>
+						Try again
+					</button>
+				</div>
+			)}
+			{note && !unreachable && (
+				<div className="sp-notice sp-between">
+					<p>{note.text}</p>
+					<To place={background}>{note.action}</To>
+				</div>
+			)}
+			{waiting.length > 0 && (
+				<section className="sp-section">
+					<h3>Waiting for you</h3>
+					<Rows label="Waiting for you">{waiting.map((run) => row(run, "Continue"))}</Rows>
+				</section>
+			)}
+			{(state === "checking" || (listable && !error)) && (
+				<section className="sp-section">
+					<div className="sp-between">
+						<h3>
+							Background runs <small>kept for 24 hours</small>
+						</h3>
+						{data && (
+							<button type="button" disabled={loading} onClick={() => load()}>
+								<ArrowClockwise aria-hidden="true" />
+								Refresh
+							</button>
+						)}
 					</div>
-					<button onClick={() => open(run)}>Open run</button>
-				</article>
-			))}
-			<div className="sp-row">
-				{cursor && <button onClick={() => page(undefined)}>Newest runs</button>}
-				{data?.cursor && <button onClick={() => page(data.cursor)}>Older runs</button>}
+					{others.length > 0 && <Rows label="Background runs">{others.map((run) => row(run))}</Rows>}
+					{data && !data.items.length && <p>None in the last 24 hours. Real workflow runs appear here.</p>}
+					{(loading || state === "checking") && <Waiting label="Loading your runs" />}
+					{data?.cursor && !loading && (
+						<div>
+							<button type="button" onClick={() => load(data.cursor)}>
+								Show older runs
+							</button>
+						</div>
+					)}
+				</section>
+			)}
+		</>
+	);
+}
+
+function visitText(run, items, workflows) {
+	if (run.state !== "succeeded") return stateText(run.state);
+	const schema =
+		run.kind === "ability"
+			? items.find((item) => item.name === run.name)?.output_schema
+			: plan(workflows, run)?.output_schema;
+	const result = run.kind === "ability" ? run.result : run.trace?.result;
+	const summary = schema && result ? answerSummary(schema, result) : "";
+	return "Finished" + (summary ? ", " + summary : "");
+}
+
+function ThisVisit() {
+	const { runs, clear } = useVisit();
+	const { items } = useStudio();
+	const { workflows } = useStatus();
+	const openRun = useOpenRun();
+	return (
+		<section className="sp-section">
+			<div className="sp-between">
+				<h3>
+					This visit <small>gone when you leave Model Studio</small>
+				</h3>
+				{runs.some((run) => run.state !== "running") && (
+					<button type="button" onClick={clear}>
+						Clear finished
+					</button>
+				)}
 			</div>
+			{runs.length ? (
+				<Rows label="This visit">
+					{runs.map((run) => (
+						<Row
+							key={run.id}
+							title={run.label}
+							text={visitText(run, items, workflows) + " · " + modeWords[run.mode] + " · " + run.where}
+							tag={when(run.at)}
+							onOpen={() => openRun({ visit: run.id })}
+						/>
+					))}
+				</Rows>
+			) : (
+				<p>Tools and test runs you use appear here, the last 20 of them. They stay in this browser tab only.</p>
+			)}
 		</section>
 	);
 }
 
-function Recovery({ run, connections }) {
-	if (run.state === "outcome_unknown")
-		return (
-			<div className="sp-review sp-stack">
-				<strong>Usage may have been billed</strong>
-				<p>Check provider records before starting another run. This request cannot be retried.</p>
-				<code>{run.runId}</code>
-			</div>
-		);
-	if (["BUDGET_EXCEEDED", "LIMIT_UNSUPPORTED"].includes(run.code))
-		return <p>Start with an authorized budget. Check the selected limits in Connections.</p>;
-	if (["PLAN_CHANGED", "POLICY_CHANGED", "MODEL_RETIRED", "DURABLE_UNAVAILABLE"].includes(run.code))
-		return (
-			<div className="sp-row">
-				<span>Execution settings changed.</span>
-				<button onClick={connections}>Review configuration</button>
-			</div>
-		);
-	if (run.state === "failed")
-		return <p>Execution stopped. Check the failing step before starting a new run.</p>;
-	return null;
+function Diagnostics({ open, children }) {
+	return (
+		<Fold title="Diagnostics" open={open}>
+			{children}
+		</Fold>
+	);
 }
 
-export function RunView({ initial, manifest, edit, list, connections }) {
+// Put the same text back where it can be edited, then go there.
+function UseAgain({ kind, name, schema, input, where }) {
+	const { drafts } = useVisit();
+	const { go } = useStudio();
+	const [asking, setAsking] = React.useState(false);
+	const key = kind + ":" + name;
+	function use() {
+		drafts.set(key, json(input));
+		go({ view: where === "Playground" ? "playground" : kind === "workflow" ? "workflows" : "tools", [kind]: name });
+	}
+	return (
+		<>
+			<button type="button" onClick={() => (wouldReplace(drafts.get(key), input, schema) ? setAsking(true) : use())}>
+				Use this text again
+			</button>
+			{asking && (
+				<Confirm title="Replace your text?" label="Replace" onCancel={() => setAsking(false)} onConfirm={use}>
+					This takes the place of what you’ve typed there since.
+				</Confirm>
+			)}
+		</>
+	);
+}
+
+function VisitRun({ run }) {
+	const { items, go } = useStudio();
+	const { drop, cancel } = useVisit();
+	const { workflows, errors } = useStatus(run.kind === "workflow" ? "workflows" : "");
+	const source = (run.kind === "workflow" ? workflows : items)?.find((entry) => entry.name === run.name);
+	const flow = run.kind === "workflow" ? plan(workflows, run) : null;
+	const shown = ["example", "mock"].includes(run.mode) && run.kind === "ability";
+	const waiting = run.kind === "workflow" && !workflows && !errors.workflows;
+	return (
+		<div className="ms-platform sp-page">
+			<PageHead back={back} title={run.label} note={modeWords[run.mode] + " · " + run.where + " · " + when(run.at)} />
+			{run.state === "running" ? (
+				<Waiting label="Running" onCancel={() => cancel(run.id)} />
+			) : run.state === "canceled" ? (
+				<Outcome tone="info" title="Stopped by you">
+					{run.mode === "live" && <span>If it had already been sent, it may still be billed.</span>}
+				</Outcome>
+			) : waiting ? (
+				<Waiting label="Loading this run" />
+			) : run.kind === "workflow" ? (
+				<section className="sp-panel sp-stack" aria-label="Result">
+					{run.state === "failed" ? (
+						<RunFailure
+							manifest={flow}
+							trace={run.trace}
+							code={run.error?.code}
+							origin={run.origin}
+							diagnostics="below"
+						/>
+					) : flow ? (
+						<RunAnswer manifest={flow} trace={run.trace} mode={run.mode} />
+					) : (
+						<>
+							<Outcome title="Finished">
+								<span>
+									{errors.workflows
+										? "This workflow’s details couldn’t be loaded, so its steps aren’t shown."
+										: "This workflow has changed since, so its steps can’t be shown."}
+								</span>
+							</Outcome>
+							{run.trace?.result && <Answer schema={{}} value={run.trace.result} />}
+						</>
+					)}
+					{flow && run.trace && <WhatHappened manifest={flow} trace={run.trace} />}
+				</section>
+			) : (
+				<section className="sp-panel sp-stack" aria-label="Result">
+					{run.state === "failed" ? (
+						<ToolFailure error={run.error} origin={run.origin} ai={run.mode === "live"} diagnostics="below" />
+					) : (
+						<>
+							<Outcome title={shown ? "Example answer" : "Finished"} source={run.ai} />
+							<Answer schema={source?.output_schema ?? {}} value={run.result} />
+						</>
+					)}
+				</section>
+			)}
+			{run.input !== undefined && (
+				<section className="sp-section">
+					<h3>{shown ? "The text this example used" : "What you ran it on"}</h3>
+					<Sending input={run.input} schema={source?.input_schema} />
+				</section>
+			)}
+			<div className="sp-row">
+				{run.input !== undefined && source && (
+					<UseAgain
+						kind={run.kind}
+						name={run.name}
+						schema={source?.input_schema}
+						input={run.input}
+						where={run.where}
+					/>
+				)}
+				{run.state !== "running" && (
+					<button
+						type="button"
+						onClick={() => {
+							drop(run.id);
+							go({ view: "runs" });
+						}}
+					>
+						Remove from this visit
+					</button>
+				)}
+			</div>
+			{ended(run.state) && run.state !== "canceled" && (
+				<Diagnostics open={run.where === "Playground"}>
+					{run.trace && flow ? (
+						<Timeline manifest={flow} trace={run.trace} />
+					) : (
+						<>
+							{run.error && <code>{run.error.code}</code>}
+							<RunTrace meta={run.meta ?? { ...run.error, mode: run.mode }} />
+							{run.result && <CodeValue label="Result" value={run.result} />}
+							<div>
+								<CopyText
+									value={json({
+										ability: run.name,
+										version: run.version,
+										mode: run.mode,
+										state: run.state,
+										code: run.error?.code,
+										stage: run.error?.stages?.find((stage) => stage.status === "failed")?.stage,
+										...run.meta,
+										runId: run.meta?.runId ?? run.error?.runId,
+										stages: run.meta?.stages ?? run.error?.stages,
+									})}
+								>
+									Copy sanitized diagnostics
+								</CopyText>
+							</div>
+						</>
+					)}
+				</Diagnostics>
+			)}
+		</div>
+	);
+}
+
+// A rule can refuse one action on a run that's still there. Only reading it says whether it's gone.
+const gone = [401, 404, 410];
+const unreadable = (error) => gone.includes(error.status) || (error.status === 403 && error.code !== "POLICY_DENIED");
+
+// Read a stored run from the server every time. A newer revision, an expiry or a refusal replaces
+// what's on screen, so nothing stays visible that the server wouldn't return now.
+function StoredRun({ initial, flow: manifest }) {
+	const { go, place } = useStudio();
+	const { drafts } = useVisit();
+	const { background: info, refresh } = useStatus("background");
 	const [flow] = React.useState(() =>
 		bindWorkflow(initial.name, { workflowProtocol: 1, version: initial.version }),
 	);
 	const [row, setRow] = React.useState(initial);
-	const [details, setDetails] = React.useState();
-	const [approval, setApproval] = React.useState();
-	const [busy, working] = React.useState(false);
-	const [error, fail] = React.useState();
-	const [lost, deny] = React.useState(false);
-	const [remove, ask] = React.useState(false);
+	const [details, setDetails] = React.useState(null);
+	const [approval, setApproval] = React.useState(null);
+	const [busy, setBusy] = React.useState("");
+	const [error, setError] = React.useState(null);
+	const [stalled, setStalled] = React.useState(false);
+	const [lost, setLost] = React.useState(false);
+	const [asking, setAsking] = React.useState(false);
 	const latest = React.useRef(initial.revision);
 	const loaded = React.useRef();
 	const op = React.useRef(0);
 	const { runId } = initial;
+	const missed = React.useRef(false);
+	const forget = () => drafts.delete("run:" + place.opened);
+	const leave = () => {
+		forget();
+		go({ view: "runs" });
+	};
 	function dismiss() {
 		flow.invalidate();
 		setApproval(null);
@@ -107,43 +405,40 @@ export function RunView({ initial, manifest, edit, list, connections }) {
 			dismiss();
 			loaded.current = undefined;
 			setDetails(null);
-			ask(false);
+			setAsking(false);
 		}
 		setRow(item);
 		return true;
 	}
-	function refused(err) {
-		if ([401, 403, 404, 410].includes(err.status)) {
-			deny(true);
+	function refused(err, missing = gone.includes(err.status)) {
+		if (missing) {
+			setLost(true);
+			missed.current = true;
 			loaded.current = undefined;
 			setDetails(null);
 			dismiss();
 			op.current++;
 		}
-		fail(err);
+		setError(err);
 	}
 	React.useEffect(
 		() => () => {
 			flow.invalidate();
 			op.current++;
+			// Its explanation stays until someone leaves. After that there's nothing to come back to.
+			if (missed.current) forget();
 		},
 		[flow],
 	);
+	const redacted = !!details?.redacted;
+	// The runner may have gone away since this page opened. Ask, before giving another reason.
 	React.useEffect(() => {
-		if (!approval) return;
-		const timer = setTimeout(
-			() => {
-				dismiss();
-				fail(new Error("This review expired. Review the request again."));
-			},
-			Math.max(1, approval.reviewedAt + 300000 - Date.now()),
-		);
-		return () => clearTimeout(timer);
-	}, [approval]);
+		if (redacted) refresh("background");
+	}, [redacted, refresh]);
 	React.useEffect(() => {
 		if (lost) return;
 		const deadline = setTimeout(
-			() => refused({ status: 410, message: "This run has expired." }),
+			() => refused({ status: 410, message: "This run’s 24 hours are up, so its text and result are gone." }),
 			Math.max(1, row.expires - Date.now()),
 		);
 		return () => clearTimeout(deadline);
@@ -162,7 +457,9 @@ export function RunView({ initial, manifest, edit, list, connections }) {
 			const { signal } = controller;
 			try {
 				const current = snapshot ?? (await flow.status(runId, signal));
-				if (!active || signal.aborted || !accept(current)) return;
+				if (!active || signal.aborted) return;
+				setStalled(false);
+				if (!accept(current)) return;
 				if (manifest && current.revision !== loaded.current) {
 					const value = await flow.detail(runId, signal);
 					if (!active || signal.aborted || value.revision < latest.current) return;
@@ -172,14 +469,15 @@ export function RunView({ initial, manifest, edit, list, connections }) {
 						setDetails(value);
 					}
 				}
-				if (!stopped(current.state)) {
+				if (!ended(current.state)) {
 					timer = setTimeout(poll, delay);
 					delay = Math.min(5000, Math.ceil(delay * 1.55));
 				}
 			} catch (e) {
 				if (!active || signal.aborted) return;
-				refused(e);
-				if (![401, 403, 404, 410].includes(e.status)) timer = setTimeout(poll, 5000);
+				if (unreadable(e)) return refused(e, true);
+				setStalled(true);
+				timer = setTimeout(poll, 5000);
 			}
 		}
 		function focus() {
@@ -194,7 +492,7 @@ export function RunView({ initial, manifest, edit, list, connections }) {
 			}
 		}
 		// An action can return the final summary itself. Fetch only the authorized detail then.
-		poll(stopped(row.state) ? row : undefined);
+		poll(ended(row.state) ? row : undefined);
 		document.addEventListener("visibilitychange", focus);
 		window.addEventListener("focus", focus);
 		return () => {
@@ -207,8 +505,8 @@ export function RunView({ initial, manifest, edit, list, connections }) {
 	}, [flow, runId, manifest, row.revision, lost]);
 	async function act(action) {
 		const id = ++op.current;
-		working(true);
-		fail(null);
+		setBusy(action);
+		setError(null);
 		try {
 			if (action === "review") {
 				const review = await flow.review(runId, row.stepId, row.revision);
@@ -217,7 +515,7 @@ export function RunView({ initial, manifest, edit, list, connections }) {
 			}
 			if (action === "delete") {
 				await flow.delete(runId, row.revision);
-				if (id === op.current) list();
+				if (id === op.current) leave();
 				return;
 			}
 			const request =
@@ -232,103 +530,213 @@ export function RunView({ initial, manifest, edit, list, connections }) {
 		} catch (e) {
 			if (id === op.current) refused(e);
 		} finally {
-			if (id === op.current) working(false);
+			if (id === op.current) setBusy("");
 		}
 	}
+	const title = manifest?.label ?? row.name;
 	if (lost)
 		return (
-			<section className="sp-stack">
-				<Failure error={error} />
-				<button onClick={list}>Back to runs</button>
-			</section>
-		);
-	const terminal = stopped(row.state);
-	return (
-		<section className="sp-stack">
-			<div className="sp-between">
-				<div className="sp-field">
-					<h2>{manifest?.label ?? row.name}</h2>
-					<code>{runId}</code>
-				</div>
-				<strong className="sp-tag" role="status">
-					{stateLabel(row.state)}
-					{row.stepId ? " · " + row.stepId : ""}
-				</strong>
+			<div className="ms-platform sp-page">
+				<PageHead back={back} title={title} />
+				<Problem error={error} />
 			</div>
-			<div className="sp-columns">
-				<div className="sp-stack sp-panel">
-					<h3>{stateLabel(row.mode)} · Cloudflare Workflows</h3>
-					<p>
-						Started {date(row.created)}
-						<br />
-						Expires {date(row.expires)}
-					</p>
-					{row.code && <code>{row.code}</code>}
-					<Recovery run={row} connections={connections} />
-					{!terminal && (
-						<p>
-							Closing this page leaves the run active. Sync checks progress without sending another model
-							request.
-						</p>
-					)}
-					{row.state === "waiting_review" && !details?.redacted && manifest && !approval && (
-						<div>
-							<button className="sp-primary" disabled={busy} onClick={() => act("review")}>
-								Review request
-							</button>
-						</div>
-					)}
-					{approval && (
-						<StepReview review={approval} busy={busy} dismiss={dismiss} confirm={() => act("confirm")} />
-					)}
-					{row.mode !== "mock" && row.mode !== "local" && <Budget run={row} />}
-					{details?.input && (
-						<details>
-							<summary>Original input</summary>
-							<CodeValue label="Workflow input" value={details.input} />
-						</details>
-					)}
-					<Failure error={error} />
-					<div className="sp-row">
-						{!terminal && (
-							<>
-								<button disabled={busy} onClick={() => act("sync")}>
-									Sync run
-								</button>
-								<button className="sp-danger" disabled={busy} onClick={() => act("cancel")}>
-									Cancel run
-								</button>
-							</>
-						)}
-						{details?.input && <button onClick={() => edit(details.input)}>Edit as new</button>}
-						{terminal && !remove && (
-							<button className="sp-danger" onClick={() => ask(true)}>
-								Delete result
-							</button>
-						)}
-					</div>
-					{remove && (
-						<div className="sp-review sp-stack">
-							<p>This removes the stored input and result. A receipt reference remains until expiry.</p>
-							<div className="sp-row">
-								<button onClick={() => ask(false)}>Keep result</button>
-								<button className="sp-danger" disabled={busy} onClick={() => act("delete")}>
-									Confirm deletion
-								</button>
-							</div>
-						</div>
-					)}
-				</div>
-				{!manifest || details?.redacted ? (
-					<section className="sp-panel">
-						<p>The current definition or permissions prevent access to the stored content.</p>
-					</section>
-				) : details ? (
-					<Timeline trace={details} manifest={manifest} />
+		);
+	const done = ended(row.state);
+	const hidden = !manifest || redacted;
+	const step = position(manifest, row.stepId);
+	const waiting = row.state === "waiting_review";
+	return (
+		<div className="ms-platform sp-page">
+			<PageHead back={back} title={title} note={(modeWords[row.mode] ?? row.mode) + " · Started " + when(row.created)} />
+			<section className="sp-panel sp-stack" aria-label="Result">
+				{row.state === "succeeded" && details?.result ? (
+					<RunAnswer manifest={manifest} trace={details} mode={row.mode} />
+				) : row.state === "failed" ? (
+					<RunFailure
+						manifest={hidden ? null : manifest}
+						trace={details ?? row}
+						code={row.code}
+						origin={manifest?.namespace}
+						diagnostics="below"
+					/>
+				) : row.state === "outcome_unknown" ? (
+					<RunFailure
+						manifest={hidden ? null : manifest}
+						trace={details ?? row}
+						code="OUTCOME_UNKNOWN"
+						diagnostics="below"
+					>
+						<span>Give your provider this run’s ID, which is under Diagnostics.</span>
+					</RunFailure>
 				) : (
-					<Waiting label="Loading current steps" />
+					<Outcome
+						tone={row.state === "succeeded" ? "good" : "info"}
+						title={waiting && step ? "Step " + step + " of " + manifest.steps.length + " is ready to send" : stateText(row.state)}
+					>
+						{waiting && <span>Nothing goes to AI until you approve exactly what’s sent.</span>}
+						{!done && (
+							<span>
+								You can close this page. The run {waiting ? "waits for you" : "carries on"}, and this page updates by
+								itself.
+							</span>
+						)}
+						{row.state === "canceled" && (
+							<span>A request that had already been sent may still be billed. What finished is below.</span>
+						)}
+					</Outcome>
+				)}
+				{hidden && (
+					<p>
+						{runsHidden(info)
+							? "The background runner isn’t available, so this run’s text and result are hidden until it’s back."
+							: "This workflow or who can use it changed after the run started, so its text and result can’t be shown."}
+					</p>
+				)}
+				{waiting && !hidden && details && !approval && (
+					<div>
+						<button type="button" className="sp-primary" disabled={!!busy} onClick={() => act("review")}>
+							Review and send
+						</button>
+					</div>
+				)}
+				{approval && (
+					<StepReview
+						review={approval}
+						manifest={manifest}
+						busy={!!busy}
+						dismiss={dismiss}
+						confirm={() => act("confirm")}
+						expire={() => {
+							dismiss();
+							setError(new Error("Five minutes passed, so nothing was sent. The run is still waiting. Review it again."));
+						}}
+						detailed={initial.detailed}
+					/>
+				)}
+				<Problem error={error} origin={manifest?.namespace} diagnostics="below" />
+				{stalled && (
+					<p role="status">This page couldn’t check on the run just now. It may still be going. Trying again shortly.</p>
+				)}
+				{!hidden && (details ? <WhatHappened manifest={manifest} trace={details} /> : <Waiting label="Loading its steps" />)}
+			</section>
+			{details?.input && (
+				<section className="sp-section">
+					<h3>What you ran it on</h3>
+					<Sending input={details.input} schema={manifest.input_schema} />
+				</section>
+			)}
+			<div className="sp-row">
+				{!done && (
+					<>
+						<button type="button" disabled={!!busy} onClick={() => act("sync")}>
+							Check progress
+						</button>
+						<button type="button" className="sp-danger" disabled={!!busy} onClick={() => act("cancel")}>
+							Stop
+						</button>
+					</>
+				)}
+				{details?.input && (
+					<UseAgain
+						kind="workflow"
+						name={row.name}
+						schema={manifest?.input_schema}
+						input={details.input}
+						where={initial.detailed ? "Playground" : "Workflows"}
+					/>
+				)}
+				{done && (
+					<button type="button" className="sp-danger" disabled={!!busy} onClick={() => setAsking(true)}>
+						Delete
+					</button>
+				)}
+				<small>
+					{!done && "Stopping can’t take back a request that’s already sent. "}Kept until {date(row.expires)}.
+				</small>
+			</div>
+			<Diagnostics open={initial.detailed}>
+				{!hidden && details && <Timeline trace={details} manifest={manifest} />}
+				{row.mode !== "mock" && row.mode !== "local" && <Budget run={row} />}
+				{details?.input && <CodeValue label="Workflow input" value={details.input} />}
+				<p>
+					Run <code>{runId}</code>
+					{row.code && (
+						<>
+							{" "}
+							· <code>{row.code}</code>
+						</>
+					)}
+				</p>
+			</Diagnostics>
+			{asking && (
+				<Confirm
+					danger
+					title="Delete this run?"
+					label="Delete"
+					onCancel={() => setAsking(false)}
+					onConfirm={() => {
+						setAsking(false);
+						act("delete");
+					}}
+				>
+					This removes its stored text and result now. A reference to its approval stays until the 24 hours are up.
+				</Confirm>
+			)}
+		</div>
+	);
+}
+
+function OpenedRun({ opened }) {
+	const { runs } = useVisit();
+	const { access } = useStudio();
+	const { workflows, errors, refresh } = useStatus(access.canManage && access.workflows ? "workflows" : "");
+	if (opened.visit) {
+		const run = runs.find((entry) => entry.id === opened.visit);
+		return run ? <VisitRun run={run} /> : <RunList />;
+	}
+	if (!workflows)
+		return (
+			<div className="ms-platform sp-page">
+				<PageHead back={back} title="Run" />
+				{errors.workflows ? (
+					<>
+						<Failure error={errors.workflows} />
+						<div>
+							<button type="button" onClick={() => refresh("workflows")}>
+								Try again
+							</button>
+						</div>
+					</>
+				) : (
+					<Waiting label="Loading this run" />
 				)}
 			</div>
-		</section>
+		);
+	return <StoredRun key={opened.runId} initial={opened} flow={plan(workflows, opened)} />;
+}
+
+function RunList() {
+	const { access } = useStudio();
+	return (
+		<div className="ms-platform sp-page">
+			<PageHead title="Runs">
+				<p>What you’ve run, and what’s waiting for you.</p>
+			</PageHead>
+			{access.workflows &&
+				(access.canManage ? (
+					<StoredRuns />
+				) : (
+					<AdminsOnly>Only administrators can start or see background runs.</AdminsOnly>
+				))}
+			<ThisVisit />
+		</div>
 	);
+}
+
+export function Runs() {
+	const { place } = useStudio();
+	const { drafts } = useVisit();
+	// The address says a run is open, never which one. Reloading the page goes back to the list.
+	const opened = place.page === "run" ? drafts.get("run:" + place.opened) : null;
+	return opened ? <OpenedRun key={place.opened} opened={opened} /> : <RunList />;
 }

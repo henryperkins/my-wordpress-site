@@ -1,0 +1,298 @@
+import { test, expect } from "@playwright/test";
+import { defaultModel } from "../../plugins/emdash-studio/generate.mjs";
+import { studio } from "../../plugins/emdash-studio/tests/workflow-fixture.mjs";
+import { editor, installed, mount, view } from "./studio-harness.mjs";
+import { publishedSite } from "./studio-site.mjs";
+
+// What only the full install has: its built-in tools, on a site whose published pages are connected,
+// and its AI settings. Mostly what survives a change of screen or a dropped connection, and what doesn't.
+async function open(page, { start = "", ...options } = {}) {
+	const pages = publishedSite(options);
+	const site = installed("full", studio, { full: { siteIntelligence: pages.adapter } });
+	const mounted = await mount(page, { kind: "full", site, start });
+	const ui = view(page);
+	return {
+		...mounted,
+		...pages,
+		ui,
+		tool: async (name) => {
+			await ui.tab("Tools").click();
+			await ui.row(name).click();
+			await expect(ui.heading(name)).toBeVisible();
+		},
+	};
+}
+const status = "**/model-studio/site-intelligence";
+const assistant = "**/model-studio/assistant";
+const refocus = (page) => page.evaluate(() => window.dispatchEvent(new Event("focus")));
+
+async function findLinks({ page, ui, tool }) {
+	await tool("Find places to add links");
+	await ui.button("Load published destinations").click();
+	await page.getByRole("combobox", { name: "Destination" }).click();
+	await page.getByRole("option", { name: /^Hosting/ }).click();
+	await ui.button("Check link opportunities").click();
+	await expect(page.getByRole("heading", { name: "2 entries could link to “Hosting”" })).toBeVisible();
+}
+
+test("a result kept from before is checked again when you come back to it", async ({ page }) => {
+	const s = await open(page);
+	const { ui, tool, edit, paths, issues } = s;
+	await findLinks(s);
+	await tool("Compare with approved wording");
+	await ui.button("Check wording").click();
+	await expect(page.getByText("Ask our team", { exact: false }).or(page.getByText("our team")).first()).toBeVisible();
+
+	// Nothing changed, so both are still there, and both were verified.
+	await tool("Find places to add links");
+	await expect(page.getByRole("heading", { name: "2 entries could link to “Hosting”" })).toBeVisible();
+	await expect.poll(() => paths.filter((path) => path === "site-intelligence/links/revalidate").length).toBe(1);
+	await tool("Compare with approved wording");
+	await expect.poll(() => paths.filter((path) => path === "site-intelligence/consistency/revalidate").length).toBe(1);
+	await expect(ui.button("Check again")).toBeVisible();
+
+	// Someone fixes the page in EmDash. The old answers must not pass for current ones.
+	edit("pages", "about", { passages: ["The first free consultation is by email."], links: ["/hosting"] });
+	await tool("Find places to add links");
+	await expect(page.getByText("This content changed since the check.")).toBeVisible();
+	await expect(page.getByRole("heading", { name: /could link to/ })).toHaveCount(0);
+	await tool("Compare with approved wording");
+	await expect(page.getByText("This content changed since the check.")).toBeVisible();
+	await ui.button("Check again").click();
+	await expect(page.getByText("our team")).toHaveCount(0);
+	expect(issues).toEqual([]);
+});
+
+test("a dropped connection hides the work in every check and then gives it back", async ({ page }) => {
+	const s = await open(page);
+	const { ui, tool, expected, issues } = s;
+	const drop = async (pattern, hidden) => {
+		await page.route(pattern, (route) => route.abort());
+		await refocus(page);
+		await expect(ui.button("Try again")).toBeVisible();
+		await expect(hidden).toHaveCount(0);
+		await page.unroute(pattern);
+		await ui.button("Try again").click();
+		await expect(hidden.first()).toBeVisible();
+	};
+	await tool("Find a phrase");
+	await page.getByLabel("Word, phrase or year").fill("hosting");
+	await ui.button("Check pages").click();
+	const found = page.getByRole("heading", { name: /2 pages mention “hosting”/ });
+	await expect(found).toBeVisible();
+	await drop(status, found);
+
+	await findLinks(s);
+	await drop(status, page.getByRole("heading", { name: "2 entries could link to “Hosting”" }));
+
+	await tool("Ask about your site");
+	await ui.button("Where do we mention backups?").click();
+	const log = page.getByRole("log", { name: "Conversation" });
+	await expect(log).toContainText("Where do we mention backups?");
+	await expect(page.getByText("Checking the site…")).toHaveCount(0);
+	await page.getByRole("textbox", { name: "Question" }).fill("Where do we mention our team?");
+	await drop(assistant, log);
+	await expect(log).toContainText("Where do we mention backups?");
+	await expect(page.getByRole("textbox", { name: "Question" })).toHaveValue("Where do we mention our team?");
+	expected(/ERR_FAILED/);
+	expect(issues).toEqual([]);
+});
+
+test("a question on its way is answered even if you look at another screen", async ({ page }) => {
+	const { ui, tool, control, session, paths, issues } = await open(page);
+	const waiting = Promise.withResolvers();
+	control.held = waiting.promise;
+	await tool("Ask about your site");
+	await page.getByRole("textbox", { name: "Question" }).fill("Where do we mention hosting?");
+	await ui.button("Send").click();
+	await expect(page.getByText("Checking the site…")).toBeVisible();
+	await ui.tab("Overview").click();
+	await tool("Ask about your site");
+	await expect(page.getByText("Checking the site…")).toBeVisible();
+	await ui.tab("Overview").click();
+	waiting.resolve();
+	await tool("Ask about your site");
+	const log = page.getByRole("log", { name: "Conversation" });
+	await expect(log).toContainText("Where do we mention hosting?");
+	await expect(log).toContainText("About");
+	expect(paths.filter((path) => path === "assistant/site")).toHaveLength(1);
+
+	// A different account starts with none of it, even if an answer was still coming.
+	const late = Promise.withResolvers();
+	control.held = late.promise;
+	await page.getByRole("textbox", { name: "Question" }).fill("Where do we mention backups?");
+	await ui.button("Send").click();
+	await expect(page.getByText("Checking the site…")).toBeVisible();
+	session.user = { ...editor, id: "someone-else" };
+	await refocus(page);
+	late.resolve();
+	await tool("Ask about your site");
+	await expect(page.getByRole("textbox", { name: "Question" })).toHaveValue("");
+	await expect(log).toHaveCount(0);
+	expect(issues).toEqual([]);
+});
+
+test("every suggestion works when someone types it instead", async ({ page }) => {
+	const { ui, tool, issues } = await open(page);
+	await tool("Ask about your site");
+	const log = page.getByRole("log", { name: "Conversation" });
+	const box = page.getByRole("textbox", { name: "Question" });
+	const suggestions = ["Where do we mention backups?", "Which articles could link to Hosting?", "Does our copy match the approved wording?"];
+	for (const [i, text] of suggestions.entries()) {
+		await expect(ui.button(text)).toBeVisible();
+		await box.fill(text);
+		await box.press("Enter");
+		await expect(log.locator(".ms-turn")).toHaveCount(i + 1);
+		await expect(page.getByText("Checking the site…")).toHaveCount(0);
+		await expect(log.locator(".ms-turn").last()).not.toContainText(/isn’t connected|can’t make changes|Ask about a phrase/);
+	}
+	await box.fill("Find places to add links to Hosting");
+	await box.press("Enter");
+	await expect(log.locator(".ms-turn")).toHaveCount(4);
+	await expect(log.locator(".ms-turn").last()).not.toContainText("can’t make changes");
+	expect(issues).toEqual([]);
+});
+
+test("a short destination list keeps its warning", async ({ page }) => {
+	const { ui, tool, control, issues } = await open(page);
+	control.missing = 3;
+	await tool("Find places to add links");
+	await ui.button("Load published destinations").press("Enter");
+	const warning = page.getByText("Partial destination list. Some published entries may be missing.");
+	await expect(warning).toBeVisible();
+	// The button that loaded the list is gone, so the keyboard moves on to what's next.
+	await expect(page.getByRole("combobox", { name: "Destination" })).toBeFocused();
+	await ui.tab("Overview").click();
+	await tool("Find places to add links");
+	await expect(warning).toBeVisible();
+	expect(issues).toEqual([]);
+});
+
+test("a shared theme link still opens if you look at another screen first", async ({ page }) => {
+	const held = Promise.withResolvers();
+	await page.route("**/abilities/studio/get-theme/run", async (route) => {
+		await held.promise;
+		await route.fallback();
+	});
+	const { ui, tool, issues } = await open(page, { start: "?studioPreview=not-a-theme" });
+	await expect(ui.heading("Customize theme")).toBeVisible();
+	await ui.tab("Overview").click();
+	held.resolve();
+	await tool("Customize theme");
+	await expect(page.getByText("Invalid preview link. Showing the current theme.")).toBeVisible();
+	expect(issues.filter((issue) => !/sandboxed/.test(issue))).toEqual([]);
+});
+
+// A Workers AI account that answers from memory.
+const account = (run = async () => ({ response: { ok: true } })) => ({
+	run,
+	models: async () => [{ name: defaultModel, task: { name: "Text Generation" }, tags: [], properties: [], source: 1 }],
+});
+const settings = "?studioView=settings&studioPage=ai";
+
+test("turning AI off and on says what happens to shared AI, before it's saved", async ({ page }) => {
+	const site = installed("full", studio, { full: { getAI: async () => account() } });
+	await site.activate();
+	const { issues } = await mount(page, { kind: "full", site, start: settings });
+	const ui = view(page);
+	const toggle = page.getByRole("switch", { name: "Enable Workers AI" });
+	await expect(ui.heading("Shared AI is on")).toBeVisible();
+	await toggle.click();
+	await expect(page.getByText("Saving this also stops shared AI for every plugin, until you turn AI back on.")).toBeVisible();
+	await ui.button("Save settings").click();
+	await expect(page.getByText(/Settings saved/)).toBeVisible();
+	expect((await site.status()).activeModel).toBe(null);
+	await toggle.click();
+	await expect(page.getByText("If shared AI was on before, saving this turns it back on too.", { exact: false })).toBeVisible();
+	await ui.button("Save settings").click();
+	await expect(ui.heading("Shared AI is on")).toBeVisible();
+	expect((await site.status()).activeModel).toBe(defaultModel);
+	expect(issues).toEqual([]);
+});
+
+test("without the SDK, turning AI back on says nothing about sharing it", async ({ page }) => {
+	const site = installed("full", undefined, { full: { getAI: async () => account() } });
+	await mount(page, { kind: "full", site, start: settings });
+	const ui = view(page);
+	const toggle = page.getByRole("switch", { name: "Enable Workers AI" });
+	await toggle.click();
+	await ui.button("Save settings").click();
+	await expect(page.getByText(/Settings saved/)).toBeVisible();
+	await toggle.click();
+	await expect(ui.button("Save settings")).toBeEnabled();
+	await expect(page.getByText(/shared AI was on before/)).toHaveCount(0);
+});
+
+test("settings hold you back only for a save or a paid test, and say why", async ({ page }) => {
+	const models = Promise.withResolvers();
+	const tested = Promise.withResolvers();
+	const site = installed("full", studio, {
+		full: {
+			getAI: async () =>
+				account(async () => {
+					await tested.promise;
+					return { response: {} };
+				}),
+		},
+	});
+	await page.route("**/settings/ai/models", async (route) => {
+		await models.promise;
+		await route.fallback();
+	});
+	await mount(page, { kind: "full", site, start: settings });
+	const ui = view(page);
+	// Reading the model list is no reason to stay.
+	await expect(page.getByRole("switch", { name: "Enable Workers AI" })).toBeVisible();
+	await ui.tab("Overview").click();
+	await expect(ui.heading("Connect AI once. Build capabilities anywhere in EmDash.")).toBeVisible();
+	models.resolve();
+	await ui.tab("Settings").click();
+	await ui.row("Connection and models").click();
+	await page.getByRole("region", { name: "Writing", exact: true }).getByRole("button", { name: "Test model" }).click();
+	// Without EmDash's own styles, this dialog's backdrop sits on top of its buttons.
+	await ui.button("Run test").press("Enter");
+	await ui.tab("Overview").click();
+	const question = page.getByRole("dialog", { name: "Leave while a model is being tested?" });
+	await expect(question).toContainText("The test still finishes and may be billed.");
+	await question.getByRole("button", { name: "Stay" }).click();
+	await expect(page.getByRole("switch", { name: "Enable Workers AI" })).toBeVisible();
+	await ui.tab("Overview").click();
+	await question.getByRole("button", { name: "Leave" }).click();
+	await expect(ui.heading("Connect AI once. Build capabilities anywhere in EmDash.")).toBeVisible();
+	tested.resolve();
+});
+
+test("one failed AI check doesn't turn generating off for the visit", async ({ page }) => {
+	const site = installed("full", studio, { full: { getAI: async () => account() } });
+	let down = true;
+	const { expected, issues } = await mount(page, {
+		kind: "full",
+		site,
+		start: "?studioView=tools&studioPage=write",
+		answer: ({ url }) =>
+			down && url.pathname.endsWith("ai/status")
+				? { status: 503, json: { success: false, error: { code: "STUDIO_FAILED", message: "Studio could not complete this request." } } }
+				: null,
+	});
+	const ui = view(page);
+	await page.getByLabel("Article brief").fill("Our new opening hours");
+	await expect(page.getByText("The AI connection couldn’t be checked.", { exact: false })).toBeVisible();
+	await expect(ui.button("Generate post")).toBeDisabled();
+	// Trying again and failing again is worth saying.
+	await ui.button("Check again").click();
+	await expect(page.getByText("The AI connection still couldn’t be checked.", { exact: false })).toBeVisible();
+	down = false;
+	await ui.button("Check again").click();
+	await expect(ui.button("Generate post")).toBeEnabled();
+	await expect(page.getByLabel("Article brief")).toHaveValue("Our new opening hours");
+	expected(/Failed to load resource/);
+	expect(issues).toEqual([]);
+});
+
+test("the Playground shows how an ability is declared, as the old Abilities tab did", async ({ page }) => {
+	await mount(page, { kind: "full", services: studio, start: "?studioView=playground&ability=studio/apply-theme" });
+	const contract = page.getByRole("region", { name: "Contract" });
+	await expect(contract).toContainText("destructive, so an assistant should ask first");
+	await page.goto(page.url().replace("apply-theme", "get-theme"));
+	await expect(contract).toContainText("readonly, idempotent");
+});

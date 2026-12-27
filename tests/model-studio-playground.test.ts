@@ -20,7 +20,7 @@ test("the Playground's AI connection starts off and sends nothing until an admin
 	assert.match(connection.processingNotice, /may be billed/);
 	await assert.rejects(
 		call("abilities/lakefront/draft-faqs/run", { page_text: "The first consultation is free and lasts 30 minutes." }),
-		/Enable the SDK connection first/,
+		/Shared AI is off for this site\. An administrator can turn it on in Model Studio, under Settings\./,
 	);
 	assert.deepEqual(sent, []);
 });

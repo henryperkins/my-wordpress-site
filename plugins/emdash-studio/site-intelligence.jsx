@@ -12,8 +12,9 @@ import {
 	WarningCircle,
 } from "@phosphor-icons/react";
 import { apiFetch, parseApiResponse } from "emdash/plugin-utils";
+import { accessChanged, accessError, accountName, CheckSource, useDefaultSource, useKeptSession } from "./check-source.jsx";
+import { useDraft } from "./studio-state.jsx";
 import { buildCheck, findMatches, normalizeLines, parsePhrase } from "./site-intelligence-core.mjs";
-import { ConsistencyIntelligence, LinkIntelligence } from "./site-intelligence-reviews.jsx";
 
 const endpoint = "/_emdash/api/plugins/model-studio/site-intelligence";
 const stateLabels = { present: "Present", absent: "Absent", unknown: "Unknown" };
@@ -145,20 +146,20 @@ function StatusBadge({ state }) {
 	return <Badge variant={variant}>{stateLabels[state] ?? "Unknown"}</Badge>;
 }
 
-function PhraseIntelligence() {
+export function PhraseIntelligence() {
 	const [status, setStatus] = React.useState(null);
 	const [checkingAccess, setCheckingAccess] = React.useState(true);
-	const [source, setSource] = React.useState(null);
-	const [phrase, setPhrase] = React.useState("");
+	const [source, setSource] = useDraft("phrase:source", null);
+	const [phrase, setPhrase] = useDraft("phrase:text", "");
 	const [busy, setBusy] = React.useState(null);
-	const [result, setResult] = React.useState(null);
-	const [view, setView] = React.useState("check");
-	const [selectedId, setSelectedId] = React.useState(null);
+	const [result, setResult] = useDraft("phrase:result", null);
+	const [view, setView] = useDraft("phrase:view", "check");
+	const [selectedId, setSelectedId] = useDraft("phrase:selected", null);
 	const [occurrence, setOccurrence] = React.useState(0);
-	const [reviewedIds, setReviewedIds] = React.useState([]);
+	const [reviewedIds, setReviewedIds] = useDraft("phrase:reviewed", []);
 	const [message, setMessage] = React.useState("");
 	const [error, setError] = React.useState("");
-	const [stale, setStale] = React.useState(null);
+	const [stale, setStale] = useDraft("phrase:stale", null);
 	const [exampleData, setExampleData] = React.useState(null);
 
 	const phraseInputRef = React.useRef(null);
@@ -168,7 +169,7 @@ function PhraseIntelligence() {
 	const returnFocusRef = React.useRef(null);
 	const focusPhraseRef = React.useRef(false);
 	const checkControllerRef = React.useRef(null);
-	const sessionRef = React.useRef(null);
+	const sessionRef = useKeptSession("phrase:session");
 	const revalidatingRef = React.useRef(false);
 	const statusRefreshRef = React.useRef(null);
 	const resultRef = React.useRef(result);
@@ -250,7 +251,7 @@ function PhraseIntelligence() {
 				} catch (cause) {
 					if (controller.signal.aborted || disposed || resultRef.current !== captured) return;
 					if (statusCode === 401 || statusCode === 403) {
-						clearReview("Access changed. Reconnect to check again.");
+						clearReview(accessChanged);
 						return;
 					}
 					if (statusCode === 503) {
@@ -277,7 +278,7 @@ function PhraseIntelligence() {
 			}
 		}
 
-		async function refreshStatus(returning) {
+		async function refreshStatus() {
 			statusController?.abort();
 			statusController = new AbortController();
 			const { signal } = statusController;
@@ -293,7 +294,7 @@ function PhraseIntelligence() {
 						checkControllerRef.current?.abort();
 						revalidateController?.abort();
 						sessionRef.current = null;
-						clearReview("Access changed. Reconnect to check again.", { resetForm: true });
+						clearReview(accessChanged, { resetForm: true });
 						setStatus(null);
 						setCheckingAccess(false);
 						return;
@@ -313,47 +314,45 @@ function PhraseIntelligence() {
 				if (previous && previous !== identity) {
 					checkControllerRef.current?.abort();
 					revalidateController?.abort();
-					clearReview("Access changed. Reconnect to check again.", { resetForm: true });
+					clearReview(accessChanged, { resetForm: true });
 					sessionRef.current = identity;
 					setStatus(data);
 					setCheckingAccess(false);
-					setError("");
 					return;
 				}
 				sessionRef.current = identity;
 				setStatus(data);
 				setCheckingAccess(false);
 				setError((current) =>
-					current === "Couldn’t check Site intelligence access. Reopen the tab to retry." ||
-					current === "Access changed. Reconnect to check again."
+					current === accessError ||
+					current === accessChanged
 						? ""
 						: current,
 				);
-				if (returning && previous === identity) void revalidate(data);
+				// A result kept from earlier in this visit is verified again before anyone relies on it.
+				if (previous === identity) void revalidate(data);
 			} catch {
 				if (disposed || signal.aborted) return;
-				checkControllerRef.current?.abort();
-				revalidateController?.abort();
-				sessionRef.current = null;
-				clearReview("Couldn’t check Site intelligence access. Reopen the tab to retry.", { resetForm: true });
+				// This may only be a dropped connection. Hide the work, and remember whose it is.
 				setStatus(null);
 				setCheckingAccess(false);
+				setError(accessError);
 			}
 		}
 
 		function onFocus() {
 			if (document.hidden) return;
-			void refreshStatus(true);
+			void refreshStatus();
 		}
 		function onVisibility() {
-			if (!document.hidden) void refreshStatus(true);
+			if (!document.hidden) void refreshStatus();
 		}
 		statusRefreshRef.current = () => {
 			setError("");
 			setCheckingAccess(true);
-			void refreshStatus(false);
+			void refreshStatus();
 		};
-		void refreshStatus(false);
+		void refreshStatus();
 		window.addEventListener("focus", onFocus);
 		document.addEventListener("visibilitychange", onVisibility);
 		return () => {
@@ -385,6 +384,8 @@ function PhraseIntelligence() {
 			phraseInputRef.current?.focus();
 		}
 	}, [view]);
+
+	useDefaultSource(source, setSource, status);
 
 	function selectSource(next) {
 		if (busyRef.current || next === source) return;
@@ -447,7 +448,7 @@ function PhraseIntelligence() {
 						!loaded.scope ||
 						!Array.isArray(loaded.scope.fields)
 					)
-						throw new Error("Couldn’t load the Site intelligence example. Try again.");
+						throw new Error("Couldn’t load the example pages. Try again.");
 					data = loaded;
 					exampleDataRef.current = data;
 					setExampleData(data);
@@ -480,7 +481,7 @@ function PhraseIntelligence() {
 				} catch (cause) {
 					if (signal.aborted) return;
 					if (statusCode === 401 || statusCode === 403) {
-						clearReview("Access changed. Reconnect to check again.");
+						clearReview(accessChanged);
 						return;
 					}
 					throw cause;
@@ -632,7 +633,7 @@ function PhraseIntelligence() {
 
 	if (!status)
 		return (
-			<section className="ms-si text-sm" aria-label="Site intelligence">
+			<section className="ms-si text-sm" aria-label="Find a phrase">
 				{error && (
 					<div role="alert">
 						<Banner variant="error" title={error} />
@@ -646,9 +647,8 @@ function PhraseIntelligence() {
 
 	if (!status.configured)
 		return (
-			<section className="ms-si text-sm" aria-label="Site intelligence">
-				<h2 className="text-base font-semibold">Check a phrase</h2>
-				<p>Site intelligence isn’t configured for this site. Add a site reader to enable phrase checks.</p>
+			<section className="ms-si text-sm" aria-label="Find a phrase">
+				<p>This check isn’t set up for this site. A developer adds a site reader to enable it.</p>
 			</section>
 		);
 
@@ -676,16 +676,10 @@ function PhraseIntelligence() {
 			: noMatchHeadline;
 
 	return (
-		<section className="ms-si text-sm" aria-label="Site intelligence">
-			<div className="ms-row">
-				<div>
-					<h2 className="text-base font-semibold">Check a phrase</h2>
-					<p className="text-kumo-subtle">Compare page copy with the fields used for site search.</p>
-				</div>
-				<div className="ms-actions">
-					<Badge variant="secondary">Read only</Badge>
-					{source === "example" && <Badge variant="secondary">Example data</Badge>}
-				</div>
+		<section className="ms-si text-sm" aria-label="Find a phrase">
+			<div className="ms-actions">
+				<Badge variant="secondary">Read only</Badge>
+				{source === "example" && <Badge variant="secondary">Example data</Badge>}
 			</div>
 
 			{error && (
@@ -758,81 +752,6 @@ function PhraseIntelligence() {
 						</div>
 					)}
 
-					<fieldset className="ms-si-sources" disabled={!!busy}>
-						<legend className="text-sm font-medium">Source</legend>
-						<div className="ms-si-source-grid">
-							<label className={"ms-si-source rounded-md border p-3" + (source === "example" ? " is-selected" : "")}>
-								<input
-									type="radio"
-									name="ms-si-source"
-									value="example"
-									checked={source === "example"}
-									disabled={!status.example || !!busy}
-									onChange={() => selectSource("example")}
-								/>
-								<span className="ms-si-source-body">
-									<span className="font-medium">{status.labels.example}</span>
-									<span className="text-xs text-kumo-subtle">
-										{status.scope.exampleCount !== null
-											? status.scope.exampleCount + " " + status.scope.description
-											: status.scope.description}
-										{status.scope.excludes ? " · " + status.scope.excludes : ""}
-									</span>
-									<span className="text-xs text-kumo-subtle">
-										The example stays on this device. No edits or AI requests.
-									</span>
-								</span>
-							</label>
-							<label className={"ms-si-source rounded-md border p-3" + (source === "live" ? " is-selected" : "")}>
-								<input
-									type="radio"
-									name="ms-si-source"
-									value="live"
-									checked={source === "live"}
-									disabled={!status.live || !!busy}
-									onChange={() => selectSource("live")}
-								/>
-								<span className="ms-si-source-body">
-									<span className="ms-actions">
-										<span className="font-medium">{status.labels.live}</span>
-										{!status.live && <Badge variant="secondary">Not connected</Badge>}
-									</span>
-									<span className="text-xs text-kumo-subtle">
-										Reads this site’s published {status.scope.description} on request.
-									</span>
-								</span>
-							</label>
-						</div>
-					</fieldset>
-
-					{!source && !busy && <p className="text-kumo-subtle">Choose a source to start.</p>}
-
-					{source === "live" && (
-						<div className="ms-si-access rounded-md border p-3">
-							<p className="font-medium">Before a live check</p>
-							<dl className="ms-si-access-list">
-								<dt>Site</dt>
-								<dd>{status.site || "This site"}</dd>
-								<dt>Account</dt>
-								<dd>{status.account?.email || status.account?.name || "Your account"}</dd>
-								<dt>Reads</dt>
-								<dd>
-									Published {status.scope.description} in <code>{status.collection}</code>
-								</dd>
-								<dt>Fields</dt>
-								<dd>{status.scope.compareWith}</dd>
-								<dt>Access</dt>
-								<dd>Read only · only after you start the check</dd>
-							</dl>
-							{!status.live && (
-								<p className="text-xs text-kumo-subtle">
-									Published content isn’t connected. The site owner must enable access and you must grant read-only
-									content access before Studio can check published pages.
-								</p>
-							)}
-						</div>
-					)}
-
 					<Input
 						ref={phraseInputRef}
 						label="Word, phrase or year"
@@ -848,19 +767,30 @@ function PhraseIntelligence() {
 						}}
 					/>
 
-					<div className="ms-si-scope text-xs text-kumo-subtle">
-						<p>
-							<strong>Scope</strong> {exampleScopeText}
-						</p>
-						<p>
-							<strong>Compare with</strong> {status.scope.compareWith}
-						</p>
-						<p>
-							{source === "example"
-								? "The example stays on this device. No edits or AI requests."
-								: "Published content only. Draft changes stay out of results."}
-						</p>
-					</div>
+					<CheckSource
+						name="ms-si-source"
+						source={source}
+						onSelect={selectSource}
+						disabled={!!busy}
+						feature={status}
+						labels={status.labels}
+						live={"Reads this site’s published " + status.scope.description + " when you press Check pages."}
+						example={
+							(status.scope.exampleCount !== null ? status.scope.exampleCount + " " : "") +
+							status.scope.description +
+							(status.scope.excludes ? " · " + status.scope.excludes : "") +
+							". The example stays on this device."
+						}
+						details={[
+							["Reads", source === "live" ? "Published " + status.scope.description : exampleScopeText],
+							["Leaves out", status.scope.excludes?.replace(/^excludes (.)/i, (_, letter) => letter.toUpperCase())],
+							["Compares with", status.scope.compareWith],
+							["Site", source === "live" && (status.site || "This site")],
+							["Account", source === "live" && accountName(status)],
+							["Collection", source === "live" && status.collection],
+							["Access", source === "live" && "Read only, and only after you start the check"],
+						]}
+					/>
 
 					<div className="ms-actions">
 						<Button
@@ -1357,40 +1287,5 @@ function PhraseIntelligence() {
 				</div>
 			)}
 		</section>
-	);
-}
-
-const reviewModes = [
-	["phrase", "Check a phrase"],
-	["links", "Internal links"],
-	["consistency", "Editorial consistency"],
-];
-
-export function SiteIntelligence() {
-	const [mode, setMode] = React.useState("phrase");
-	return (
-		<div className="ms-si-shell">
-			<div className="ms-si-tabs" role="tablist" aria-label="Site intelligence review">
-				{reviewModes.map(([value, label]) => (
-					<button
-						key={value}
-						type="button"
-						role="tab"
-						aria-selected={mode === value}
-						className={"ms-si-tab" + (mode === value ? " is-selected" : "")}
-						onClick={() => setMode(value)}
-					>
-						{label}
-					</button>
-				))}
-			</div>
-			{mode === "phrase" ? (
-				<PhraseIntelligence />
-			) : mode === "links" ? (
-				<LinkIntelligence />
-			) : (
-				<ConsistencyIntelligence />
-			)}
-		</div>
 	);
 }

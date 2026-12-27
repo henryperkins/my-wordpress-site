@@ -196,6 +196,21 @@ test("site question classification supports bounded checks and rejects edits", (
 	assert.equal(edit.kind, "unsupported");
 	assert.match(edit.message, /can’t make changes/);
 	assert.equal(classifySiteQuestion("Rewrite the homepage").kind, "unsupported");
+	// Every name and example on screen works when someone types it.
+	for (const question of ["Does our copy match the approved wording?", "Compare with approved wording", "approved wording"])
+		assert.equal(classifySiteQuestion(question).kind, "consistency", question);
+	for (const question of ["Find places to add links to Hosting", "Where could we add links to Hosting?"])
+		assert.deepEqual(classifySiteQuestion(question), { site: true, kind: "links", destination: "Hosting" }, question);
+	assert.match(classifySiteQuestion("Find places to add links").message, /Name a destination/);
+	assert.match(classifySiteQuestion("Find a phrase").message, /Include a word/);
+	assert.equal(classifySiteQuestion("Find a phrase: backups").phrase, "backups");
+	// A request to change something is still refused, whichever words it uses.
+	for (const question of [
+		"On the services page, add links to Hosting",
+		"Create a page about hosting and add links to it",
+		"Change our copy to the approved wording",
+	])
+		assert.match(classifySiteQuestion(question).message, /can’t make changes/, question);
 	assert.equal(classifySiteQuestion("Where do we mention ???").kind, "unsupported");
 });
 

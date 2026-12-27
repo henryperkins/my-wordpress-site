@@ -7,6 +7,8 @@ import { setTimeout as pause } from "node:timers/promises";
 import { inspectCompleted } from "./qualification.mjs";
 
 const button = (page, name) => page.getByRole("button", { name, exact: true });
+// The Playground has every execution control. The Workflows tab is the everyday version of the same run.
+const bench = (name) => "/?studioView=playground&workflow=" + name;
 export async function browserTrial(env, shots, { operator = false, mobile = false, js = true } = {}) {
 	const origin = env.QA_ORIGIN;
 	assert.match(origin, /^https:\/\/model-studio-r2-qa-[0-9a-f]{8}\.[a-z0-9-]+\.workers\.dev$/);
@@ -58,7 +60,7 @@ export async function unattendedBrowser(env, shots, attempt, { pair = false } = 
 	let runId, closedAt;
 	try {
 		const before = await api.op("summary");
-		if (pair) await page.getByRole("button", { name: /^FAQ follow-up/ }).click();
+		await page.goto(origin + bench(pair ? "checks/faq-rewrite" : plan.name));
 		await button(page, "Museum hours").click();
 		await button(page, "Cloudflare Workflows").click();
 		await page.getByLabel("Execution mode").selectOption("unattended");
@@ -80,7 +82,7 @@ export async function unattendedBrowser(env, shots, attempt, { pair = false } = 
 					]
 				: [["draft", 768]],
 		);
-		await expect(button(page, "Authorize and run")).toBeVisible();
+		await expect(button(page, "Approve and start")).toBeVisible();
 		await verify(pair ? "paired" : "preflight");
 		assert.deepEqual((await api.op("summary")).calls, before.calls);
 		if (attempt === undefined) return { checked: true };
@@ -92,7 +94,7 @@ export async function unattendedBrowser(env, shots, attempt, { pair = false } = 
 			: await api.op("permit", { attempt, purpose: "faq" });
 		assert.ok(permit.armed);
 		const confirmed = page.waitForResponse(origin + prefix + "workflows/start");
-		await button(page, "Authorize and run").click();
+		await button(page, "Approve and start").click();
 		const admission = await (await confirmed).json();
 		assert.ok(admission.success, "Admission failed");
 		runId = admission.data.runId;
@@ -119,6 +121,7 @@ export async function visitorChecks(env, shots, { mobile = false, js = true } = 
 			await verify("no-js");
 			return { js: false };
 		}
+		await page.goto(origin + bench(plan.name));
 		await click("Museum hours");
 		await click("Run mock");
 		await expect(page.getByText("9 source words · 2 FAQs · 4 answer words")).toBeVisible();
@@ -128,7 +131,7 @@ export async function visitorChecks(env, shots, { mobile = false, js = true } = 
 		await click("Cloudflare Workflows");
 		await click("Review run");
 		const created = page.waitForResponse(origin + prefix + "workflows/start");
-		await click("Authorize and run");
+		await click("Start run");
 		const { runId } = (await (await created).json()).data;
 		await expect(page.getByText("10 source words · 2 FAQs · 4 answer words")).toBeVisible({ timeout: 30000 });
 		await verify("completed-" + device);
@@ -145,13 +148,14 @@ export async function visitorChecks(env, shots, { mobile = false, js = true } = 
 			);
 			assert.equal(JSON.parse(diagnostics).runId, runId);
 		}
-		await click("My runs");
-		await button(page, "Open run").first().click();
+		await page.getByRole("navigation", { name: "Model Studio" }).getByRole("link", { name: "Runs" }).click();
+		await button(page, "FAQ brief").first().click();
+		await page.locator("summary").filter({ hasText: "Diagnostics" }).click();
 		await expect(page.getByText(runId, { exact: true })).toBeVisible();
 		await expect(page.getByText("10 source words · 2 FAQs · 4 answer words")).toBeVisible();
-		await click("Delete result");
-		await click("Confirm deletion");
-		await expect(page.getByRole("heading", { name: "My runs" })).toBeVisible();
+		await click("Delete");
+		await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+		await expect(page.getByRole("heading", { name: "Runs", exact: true })).toBeVisible();
 		await page.goto(origin + "/briefs");
 		await click("Review stored mock");
 		const starting = page.waitForResponse(origin + prefix + "workflows/start");
@@ -178,17 +182,15 @@ export async function visitorChecks(env, shots, { mobile = false, js = true } = 
 		await recent.click();
 		await expect(page.getByText("9 source words · 4 answer words")).toBeVisible();
 		await verify("independent-" + device);
-		await page.goto(origin + "/?studioView=connections");
-		await expect(button(page, "Disable durable runs")).toBeDisabled();
+		await page.goto(origin + "/?studioView=settings&studioPage=background");
+		await expect(button(page, "Turn off")).toBeDisabled();
 		await verify("connections-" + device);
-		await click("Playground");
+		await page.goto(origin + "/?studioView=playground&ability=writing/count-words");
 		await click("Load example");
 		const local = page.waitForResponse(origin + prefix + "playground/writing/count-words/run");
 		await click("Run locally");
 		assert.equal((await (await local).json()).data.result.words, 4);
-		await expect(
-			page.getByRole("region", { name: "Result" }).getByText("4", { exact: true }).first(),
-		).toBeVisible();
+		await expect(page.getByRole("region", { name: "Result" })).toContainText("Words: 4");
 		await verify("local-" + device);
 		await click("Sign out");
 		await expect(page.getByLabel("Test access code")).toBeVisible();

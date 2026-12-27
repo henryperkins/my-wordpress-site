@@ -91,3 +91,26 @@ test("synthetic API payloads satisfy the writing extension and bounded scalar le
 	}
 	assert.doesNotMatch(JSON.stringify(sample(z.toJSONSchema(faq.input))), /museum|noon|dollars/i);
 });
+
+test("an untouched tick box counts as no, without inventing any other answer", async () => {
+	const { completeDraft } = await import("../form.mjs");
+	const schema = {
+		type: "object",
+		required: ["live", "group", "text"],
+		properties: {
+			live: { type: "boolean" },
+			later: { type: "boolean" },
+			text: { type: "string" },
+			group: { type: "object", required: ["on"], properties: { on: { type: "boolean" }, n: { type: "number" } } },
+			extra: { type: "object", required: ["on"], properties: { on: { type: "boolean" } } },
+		},
+	};
+	assert.deepEqual(completeDraft(schema, {}), { live: false, group: { on: false } });
+	assert.deepEqual(completeDraft(schema, { live: true, extra: {}, text: "" }), {
+		live: true,
+		text: "",
+		group: { on: false },
+		extra: { on: false },
+	});
+	assert.deepEqual(completeDraft(schema, null), null);
+});

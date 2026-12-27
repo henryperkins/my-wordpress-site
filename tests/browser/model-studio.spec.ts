@@ -44,26 +44,32 @@ test("only authenticated, CSRF-protected requests can inspect and run Studio abi
 async function openStudio(page: Page, query = "") {
 	await page.request.get("/_emdash/api/auth/dev-bypass", { maxRetries: 1 });
 	await page.goto("/_emdash/admin/plugins/model-studio/studio" + query, { timeout: 60_000 });
-	const studio = page.locator(".ms-studio");
+	const studio = page.locator(".sp-shell");
+	const nav = studio.getByRole("navigation", { name: "Model Studio" });
+	const tab = (name: string) => nav.getByRole("link", { name, exact: true });
+	const row = (name: string) => studio.getByRole("listitem").getByRole("link", { name, exact: true });
+	const fold = (name: string) => studio.locator("summary").filter({ hasText: name });
 	const button = (name: string) =>
-		studio.getByRole(
-			["Post draft", "Theme", "Mobile", "Assistant", "Site intelligence", "Abilities", "Settings"].includes(name)
-				? "tab"
-				: "button",
-			{
-				name,
-				exact: true,
-			},
-		);
+		studio.getByRole(["Desktop", "Mobile"].includes(name) ? "tab" : "button", { name, exact: true });
 	const welcome = page.getByRole("button", { name: "Get Started" });
-	await expect(welcome.or(button("Try example")).first()).toBeVisible({ timeout: 100_000 });
+	await expect(welcome.or(nav).first()).toBeVisible({ timeout: 100_000 });
 	if (await welcome.isVisible()) await welcome.click();
-	await expect(button("Try example")).toBeVisible({ timeout: 30_000 });
-	return { studio, button };
+	await expect(nav).toBeVisible({ timeout: 30_000 });
+	async function tool(name: string) {
+		await tab("Tools").click();
+		await row(name).click();
+		await expect(studio.getByRole("heading", { name, exact: true, level: 2 })).toBeVisible();
+	}
+	async function settings() {
+		await tab("Settings").click();
+		await row("Connection and models").click();
+	}
+	return { studio, button, tab, row, fold, tool, settings };
 }
 
 test("previewing and inspecting abilities leave the public theme alone", async ({ page }) => {
-	const { studio, button } = await openStudio(page, "?studioPreview=fff9ee-34251f-884016-editorial-compact");
+	const { studio, button, tab, tool } = await openStudio(page, "?studioPreview=fff9ee-34251f-884016-editorial-compact");
+	await expect(studio.getByRole("heading", { name: "Customize theme", exact: true })).toBeVisible();
 	await expect(studio.getByText("Shared preview loaded.", { exact: false })).toBeVisible();
 	await expect(studio.getByText("#FFF9EE", { exact: true })).toBeVisible();
 	await button("Try example").click();
@@ -79,12 +85,17 @@ test("previewing and inspecting abilities leave the public theme alone", async (
 	await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
 	await button("Discard").click();
 	await expect(button("Apply theme")).toBeDisabled();
-	await button("Abilities").click();
-	await expect(studio.locator("details")).toHaveCount(11);
-	await expect(studio.locator("summary").getByText("MCP", { exact: true })).toHaveCount(6);
-	await studio.locator("summary").filter({ hasText: "Preview theme" }).click();
-	await expect(studio.locator("pre:visible")).toContainText("canvas");
-	await button("Theme").click();
+	await tab("Playground").click();
+	await studio.getByRole("link", { name: "All abilities" }).click();
+	await expect(studio.locator(".sp-rows > li")).toHaveCount(11);
+	await expect(studio.locator(".sp-item-tag").filter({ hasText: "MCP" })).toHaveCount(6);
+	await studio.getByRole("link", { name: "Preview theme", exact: true }).click();
+	const contract = studio.getByRole("region", { name: "Contract" });
+	await expect(contract).toContainText("POST /_emdash/api/plugins/model-studio/abilities/studio/preview-theme/run");
+	await expect(contract).toContainText("model-studio__studio__preview-theme");
+	await contract.getByText("Inspect schema").click();
+	await expect(contract.locator("pre").first()).toContainText("canvas");
+	await tool("Customize theme");
 	await page.setViewportSize({ width: 390, height: 844 });
 	await expect.poll(() => studio.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
 });
@@ -104,8 +115,8 @@ test("only an explicit save sends reviewed text to EmDash's draft endpoint", asy
 					});
 		},
 	);
-	const { studio, button } = await openStudio(page);
-	await button("Post draft").click();
+	const { studio, button, tool } = await openStudio(page);
+	await tool("Write a post");
 	await button("Try example").click();
 	const title = studio.getByLabel("Title");
 	const save = button("Save as draft");
@@ -151,7 +162,7 @@ test("the assistant accepts questions only from a signed-in caller with CSRF pro
 });
 
 test("ask about post fields and follow up on the mock schema without writing", async ({ page }) => {
-	const { studio, button } = await openStudio(page);
+	const { studio, button, tool } = await openStudio(page);
 	const requests: Request[] = [];
 	await page.route("**/_emdash/api/**", (route) => {
 		const request = route.request();
@@ -162,7 +173,7 @@ test("ask about post fields and follow up on the mock schema without writing", a
 		}
 		return route.continue();
 	});
-	await button("Assistant").click();
+	await tool("Ask about your site");
 	await expect(studio.getByText(/mock MCP server/)).toBeVisible();
 	const question = studio.getByRole("textbox", { name: "Question" });
 	const log = studio.getByRole("log");
@@ -197,11 +208,11 @@ test("ask about post fields and follow up on the mock schema without writing", a
 });
 
 test("mobile assistant keeps denied questions editable and the existing examples available", async ({ page }) => {
-	const { studio, button } = await openStudio(page);
+	const { studio, button, tab, tool } = await openStudio(page);
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" });
-	await button("Assistant").click();
-	await expect(button("Abilities")).toBeInViewport();
+	await tool("Ask about your site");
+	await expect(tab("Settings")).toBeInViewport();
 	await page.route(
 		"**/model-studio/assistant/ask",
 		(route) => route.fulfill({ status: 403, json: { success: false, error: { message: "Schema access denied" } } }),
@@ -215,7 +226,7 @@ test("mobile assistant keeps denied questions editable and the existing examples
 	await expect(studio.getByText("Blog post fields (6)")).toBeVisible({ timeout: 30000 });
 	await expect(studio.getByRole("alert")).toHaveCount(0);
 	expect(await studio.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-	await button("Post draft").click();
+	await tool("Write a post");
 	await button("Try example").click();
 	await expect(studio.getByLabel("Title")).not.toHaveValue("");
 });
@@ -262,8 +273,8 @@ test("production Assistant keeps field copy and topic when image browsing is una
 		}
 		return route.continue();
 	});
-	const { studio, button } = await openStudio(page);
-	await button("Assistant").click();
+	const { studio, tool } = await openStudio(page);
+	await tool("Ask about your site");
 	await expect(studio.getByText("Example library", { exact: true })).toHaveCount(0);
 	const question = studio.getByRole("textbox", { name: "Question" });
 	const log = studio.getByRole("log");
@@ -287,10 +298,10 @@ test("production Assistant keeps field copy and topic when image browsing is una
 
 test("AI interpretation is opt-in and a disconnected assistant never offers site reads", async ({ page }) => {
 	// Simulate availability and intercept inference before the page loads. No quota is used.
-	await page.route("**/model-studio/abilities/studio/get-theme/run", async (route) => {
+	await page.route("**/model-studio/ai/status", async (route) => {
 		const response = await route.fetch();
 		const json = await response.json();
-		json.data.result.ready = true;
+		json.data.ready = true;
 		await route.fulfill({ response, json });
 	});
 	const ai: Request[] = [];
@@ -298,8 +309,8 @@ test("AI interpretation is opt-in and a disconnected assistant never offers site
 		ai.push(route.request());
 		return route.fulfill({ json: { success: true, data: { view: "unsupported" } } });
 	});
-	const { studio, button } = await openStudio(page);
-	await button("Assistant").click();
+	const { studio, button, tool } = await openStudio(page);
+	await tool("Ask about your site");
 	const toggle = studio.getByRole("switch", { name: /Use Workers AI/ });
 	await expect(toggle).not.toBeChecked();
 	await toggle.click();
@@ -310,12 +321,16 @@ test("AI interpretation is opt-in and a disconnected assistant never offers site
 	await expect(studio.getByText(/I can’t make changes/)).toBeVisible();
 	expect(ai).toHaveLength(1);
 	expect(ai[0].postDataJSON()).toEqual({ question: "Change the theme" });
-	await button("Post draft").click();
+	await tool("Write a post");
+	// Allowing AI to read a question is a choice for one sitting. It's off again on the way back.
+	await tool("Ask about your site");
+	await expect(toggle).not.toBeChecked();
+	await tool("Write a post");
 	await page.route("**/model-studio/assistant", (route) =>
 		route.fulfill({ json: { success: true, data: { source: null, canUseAI: false } } }),
 	);
-	await button("Assistant").click();
-	await expect(studio.getByText(/Site MCP access isn’t connected/)).toBeVisible();
+	await tool("Ask about your site");
+	await expect(studio.getByText(/Nothing is connected for this yet/)).toBeVisible();
 	await expect(button("Send")).toHaveCount(0);
 });
 
@@ -405,6 +420,14 @@ async function mockDashboard(
 			},
 		}),
 	);
+	// The account's role comes from here, and each built-in tool's AI access from the status above.
+	if (!admin)
+		await page.route("**/model-studio/playground", async (route) => {
+			const response = await route.fetch();
+			const json = await response.json();
+			json.data.canManage = false;
+			await route.fulfill({ response, json });
+		});
 	// Intercept every settings request. No account, configuration or inference is touched.
 	await page.route("**/model-studio/settings/ai**", async (route) => {
 		const request = route.request();
@@ -486,9 +509,9 @@ async function mockDashboard(
 test("an unseen model exposes only detected controls and sends the selected reasoning level for review", async ({
 	page,
 }) => {
-	const { studio, button, writes } = await mockDashboard(page, { discovery: true });
-	await button("Settings").click();
-	const slot = studio.getByRole("region", { name: "Assistant" });
+	const { studio, button, writes, settings } = await mockDashboard(page, { discovery: true });
+	await settings();
+	const slot = studio.getByRole("region", { name: "Post-field questions" });
 	await slot.getByRole("button", { name: "Change" }).click();
 	const dialog = page.getByRole("dialog");
 	await dialog.getByRole("button", { name: "Choose " + candidate, exact: true }).click();
@@ -520,11 +543,11 @@ test("an unseen model exposes only detected controls and sends the selected reas
 });
 
 test("discover models, test a post override with approval and save reviewed settings", async ({ page }) => {
-	const { studio, button, requests, writes } = await mockDashboard(page);
-	await button("Settings").click();
+	const { studio, button, requests, writes, settings, tool } = await mockDashboard(page);
+	await settings();
 	const save = button("Save settings");
-	const post = studio.getByRole("region", { name: "Post suggestions" });
-	const theme = studio.getByRole("region", { name: "Theme suggestions" });
+	const post = studio.getByRole("region", { name: "Writing", exact: true });
+	const theme = studio.getByRole("region", { name: "Design", exact: true });
 	const dialog = page.getByRole("dialog");
 	await expect(save).toBeDisabled();
 	await button("Refresh catalog").click();
@@ -565,12 +588,12 @@ test("discover models, test a post override with approval and save reviewed sett
 		},
 	});
 	for (const request of requests) expect(request.headers()["x-emdash-request"]).toBe("1");
-	await button("Post draft").click();
-	await expect(studio.getByText(/Workers AI · new-chat/)).toBeVisible();
-	await button("Settings").click();
+	await tool("Write a post");
+	await expect(studio.getByText(/Cloudflare Workers AI, using new-chat\./)).toBeVisible();
+	await settings();
 	await expect(post.getByText(candidate)).toBeVisible();
 	await expect(post.getByText(/Sample passed/)).toBeVisible();
-	await post.getByRole("button", { name: "Use default" }).click();
+	await post.getByRole("button", { name: "Use the default model" }).click();
 	await expect(post.getByText(selectedModel)).toBeVisible();
 	await button("Discard").click();
 	await expect(post.getByText(candidate)).toBeVisible();
@@ -583,17 +606,23 @@ test("discover models, test a post override with approval and save reviewed sett
 });
 
 test("mobile settings preserve unsaved work through cancel and a revision conflict", async ({ page }) => {
-	const { studio, button, writes } = await mockDashboard(page, { conflict: true });
+	const { studio, button, writes, settings, tab } = await mockDashboard(page, { conflict: true });
 	await page.setViewportSize({ width: 390, height: 844 });
-	await button("Settings").click();
+	await settings();
 	await button("Browse models").click();
 	const dialog = page.getByRole("dialog");
 	await expect(dialog.getByText(/Browse all Workers AI models/)).toBeVisible();
 	await expect.poll(() => dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
 	await dialog.getByRole("button", { name: "Choose " + selectedModel }).click();
-	await button("Post draft").click();
+	await tab("Tools").click();
 	await expect(dialog.getByText("Discard unsaved settings?")).toBeVisible();
 	await dialog.getByRole("button", { name: "Cancel" }).click();
+	await expect(tab("Settings")).toHaveAttribute("aria-current", "page");
+	// The browser's own Back button asks too.
+	await page.goBack();
+	await expect(dialog.getByText("Discard unsaved settings?")).toBeVisible();
+	await dialog.getByRole("button", { name: "Cancel" }).click();
+	await expect(studio.getByRole("region", { name: "Default model" })).toContainText(selectedModel);
 	expect(writes()).toHaveLength(0);
 	await button("Save settings").click();
 	await expect(studio.getByRole("alert")).toContainText("A different admin saved first.");
@@ -606,12 +635,12 @@ test("mobile settings preserve unsaved work through cancel and a revision confli
 });
 
 test("offline settings allow disabling AI without losing manual edits or examples", async ({ page }) => {
-	const { studio, button, writes } = await mockDashboard(page, { connected: false });
-	await button("Post draft").click();
+	const { studio, button, writes, settings, tool } = await mockDashboard(page, { connected: false });
+	await tool("Write a post");
 	await button("Try example").click();
 	await studio.getByLabel("Title").fill("Keep this");
-	await button("Settings").click();
-	await expect(studio.getByText("Not connected")).toBeVisible();
+	await settings();
+	await expect(studio.getByText("Not connected", { exact: true })).toBeVisible();
 	await expect(button("Browse models")).toBeDisabled();
 	await expect(button("Test model").first()).toBeDisabled();
 	await studio.getByRole("switch", { name: "Enable Workers AI" }).click();
@@ -619,7 +648,7 @@ test("offline settings allow disabling AI without losing manual edits or example
 	await expect(studio.getByText(/Settings saved/)).toBeVisible();
 	expect(writes()).toHaveLength(1);
 	expect(writes()[0].postDataJSON().value).toEqual({ ...initial, enabled: false });
-	await button("Post draft").click();
+	await tool("Write a post");
 	await expect(studio.getByLabel("Title")).toHaveValue("Keep this");
 	await studio.getByLabel("Article brief").fill("Check");
 	await expect(button("Generate post")).toBeDisabled();
@@ -627,25 +656,27 @@ test("offline settings allow disabling AI without losing manual edits or example
 });
 
 test("the dashboard is hidden without the native manage permission", async ({ page }) => {
-	const { studio, button, requests } = await mockDashboard(page, { admin: false });
-	await button("Abilities").click();
-	await expect(studio.locator("details")).toHaveCount(11);
-	await expect(button("Settings")).toHaveCount(0);
-	await button("Theme").click();
+	const { studio, button, requests, tool } = await mockDashboard(page, { admin: false });
+	await tool("Customize theme");
+	// Change something, so that only the role can be what keeps Apply off.
+	await button("Try example").click();
+	await expect(studio.getByText(/Example loaded/)).toBeVisible();
 	await expect(button("Apply theme")).toBeDisabled();
+	await expect(button("Discard")).toBeEnabled();
+	await expect(studio.getByText(/Only administrators can apply a theme/)).toBeVisible();
 	if (await button("Restore original theme").count())
 		await expect(button("Restore original theme")).toBeDisabled();
-	await button("Post draft").click();
+	await tool("Write a post");
 	await studio.getByLabel("Article brief").fill("An example");
 	await expect(button("Generate post")).toBeDisabled();
-	await expect(studio.getByText(/Generation requires plugin management access/)).toBeVisible();
+	await expect(studio.getByText(/Only administrators can generate with AI/)).toBeVisible();
 	expect(requests).toHaveLength(0);
 });
 
 test("numeric controls preserve decimal and negative keystrokes", async ({ page }) => {
-	const { studio, button, writes } = await mockDashboard(page);
-	await button("Settings").click();
-	const theme = studio.getByRole("region", { name: "Theme suggestions" });
+	const { studio, button, writes, settings } = await mockDashboard(page);
+	await settings();
+	const theme = studio.getByRole("region", { name: "Design", exact: true });
 	await theme.getByText("Advanced controls").click();
 	const temperature = theme.getByLabel("Temperature");
 	await temperature.click();
@@ -675,8 +706,8 @@ test("numeric controls preserve decimal and negative keystrokes", async ({ page 
 });
 
 test("invalid stored settings keep Save available without no-op reset buttons", async ({ page }) => {
-	const { studio, button, writes } = await mockDashboard(page, { invalid: true });
-	await button("Settings").click();
+	const { studio, button, writes, settings } = await mockDashboard(page, { invalid: true });
+	await settings();
 	await expect(studio.getByRole("alert")).toContainText(/invalid/i);
 	await expect(button("Save settings")).toBeEnabled();
 	await expect(button("Discard")).toBeDisabled();
@@ -687,17 +718,18 @@ test("invalid stored settings keep Save available without no-op reset buttons", 
 });
 
 test("Restore defaults inspects the site model when it was not selected", async ({ page }) => {
-	const { studio, button, requests } = await mockDashboard(page, {
+	const { studio, button, requests, settings } = await mockDashboard(page, {
 		discovery: true,
 		initialValue: { ...initial, model: selectedModel },
 	});
-	await button("Settings").click();
+	await settings();
 	const siteModelCalls = () =>
 		requests.filter(
 			(request) =>
 				new URL(request.url()).pathname.endsWith("/settings/ai/model") &&
 				new URL(request.url()).searchParams.get("name") === siteModel,
 		);
+	await expect(button("Restore defaults")).toBeEnabled();
 	expect(siteModelCalls()).toHaveLength(0);
 	await button("Restore defaults").click();
 	await expect.poll(() => siteModelCalls().length).toBe(1);
@@ -705,12 +737,12 @@ test("Restore defaults inspects the site model when it was not selected", async 
 });
 
 test("catalog-only inspection is shown once without refetching on reselection", async ({ page }) => {
-	const { studio, button, requests } = await mockDashboard(page, {
+	const { studio, requests, settings } = await mockDashboard(page, {
 		discovery: true,
 		catalogOnly: true,
 	});
-	await button("Settings").click();
-	const assistant = studio.getByRole("region", { name: "Assistant" });
+	await settings();
+	const assistant = studio.getByRole("region", { name: "Post-field questions" });
 	const candidateCalls = () =>
 		requests.filter(
 			(request) =>
@@ -734,12 +766,12 @@ test("catalog-only inspection is shown once without refetching on reselection", 
 test("network inspection failures do not look like catalog-only and retry after a passing test", async ({
 	page,
 }) => {
-	const { studio, button, requests } = await mockDashboard(page, {
+	const { studio, requests, settings } = await mockDashboard(page, {
 		discovery: true,
 		failInspectionTimes: 1,
 	});
-	await button("Settings").click();
-	const slot = studio.getByRole("region", { name: "Assistant" });
+	await settings();
+	const slot = studio.getByRole("region", { name: "Post-field questions" });
 	await slot.getByRole("button", { name: "Change" }).click();
 	await page.getByRole("dialog").getByRole("button", { name: "Choose " + candidate }).click();
 	await expect(slot).not.toContainText("Catalog information only");
@@ -758,10 +790,12 @@ test("network inspection failures do not look like catalog-only and retry after 
 });
 
 test("a failed retest or a stale catalog cannot approve a changed assignment", async ({ page }) => {
-	const { studio, button, writes } = await mockDashboard(page, { failSecondTest: true, staleRefresh: true });
-	await button("Settings").focus();
+	const { studio, button, writes, tab, row } = await mockDashboard(page, { failSecondTest: true, staleRefresh: true });
+	await tab("Settings").focus();
 	await page.keyboard.press("Enter");
-	const assistant = studio.getByRole("region", { name: "Assistant", exact: true });
+	await row("Connection and models").focus();
+	await page.keyboard.press("Enter");
+	const assistant = studio.getByRole("region", { name: "Post-field questions", exact: true });
 	await assistant.getByRole("button", { name: "Change" }).click();
 	const dialog = page.getByRole("dialog");
 	await dialog.getByRole("combobox", { name: /Author/i }).click();
@@ -797,13 +831,13 @@ const mediaPath = root + "assistant/media";
 
 async function mediaSession(page: Page, ai = false) {
 	if (ai)
-		await page.route("**/model-studio/abilities/studio/get-theme/run", async (route) => {
+		await page.route("**/model-studio/ai/status", async (route) => {
 			const response = await route.fetch();
 			const json = await response.json();
-			json.data.result.ready = true;
+			json.data.ready = true;
 			await route.fulfill({ response, json });
 		});
-	const { studio, button } = await openStudio(page);
+	const { studio, button, tool } = await openStudio(page);
 	const mediaPosts: Request[] = [],
 		inferenceRequests: Request[] = [],
 		mutations: Request[] = [];
@@ -824,7 +858,7 @@ async function mediaSession(page: Page, ai = false) {
 		else return route.fallback();
 		return route.abort();
 	});
-	await button("Assistant").click();
+	await tool("Ask about your site");
 	await expect(studio.getByText("Example library", { exact: true }).first()).toBeVisible();
 	if (ai) await studio.getByRole("switch", { name: /Use Workers AI/ }).click();
 	const box = studio.getByRole("textbox", { name: "Question", exact: true });
@@ -848,6 +882,7 @@ async function mediaSession(page: Page, ai = false) {
 	return {
 		studio,
 		button,
+		tool,
 		box,
 		ask,
 		check,
@@ -942,9 +977,41 @@ test("media assistant stays local with AI enabled", async ({ page }, info) => {
 	check(["recent", "details", "details", "more"]);
 });
 
-test("media assistant ignores a late page after clear or exit", async ({ page }) => {
+test("media assistant finishes a page on its way while you look at another tool", async ({ page }) => {
+	const { studio, button, details, tool } = await mediaSession(page);
+	const asked: string[] = [];
+	page.on("request", (request) => {
+		if (new URL(request.url()).pathname === mediaPath) asked.push(request.postDataJSON().action);
+	});
+	const started = Promise.withResolvers<void>();
+	const answer = Promise.withResolvers<void>();
+	await page.route(
+		"**/assistant/media",
+		async (route) => {
+			const response = await route.fetch();
+			started.resolve();
+			await answer.promise;
+			await route.fulfill({ response });
+		},
+		{ times: 1 },
+	);
+	await button("Recent images").click();
+	await started.promise;
+	await tool("Write a post");
+	await tool("Ask about your site");
+	await expect(studio.getByText("Checking images…")).toBeVisible();
+	await tool("Write a post");
+	answer.resolve();
+	await tool("Ask about your site");
+	await expect(studio.getByText("shore.jpg", { exact: true })).toBeVisible();
+	await expect(details).not.toHaveCount(0);
+	// Coming back shows the answer to the one request. It doesn't ask again.
+	expect(asked).toEqual(["recent"]);
+});
+
+test("media assistant ignores a late page after clearing it, or for another account or library", async ({ page }) => {
 	const { studio, button, details } = await mediaSession(page);
-	for (const action of ["clear", "exit", "identity", "source"]) {
+	for (const action of ["clear", "identity", "source"]) {
 		let release!: () => void;
 		const gate = new Promise<void>((resolve) => {
 			release = resolve;
@@ -969,11 +1036,7 @@ test("media assistant ignores a late page after clear or exit", async ({ page })
 		await waiting;
 		await expect(studio.getByText("Checking images…")).toBeVisible();
 		if (action === "clear") await button("Clear chat").click();
-		else if (action === "exit") {
-			await button("Post draft").click();
-			await button("Assistant").click();
-			await expect(button("Recent images")).toBeVisible();
-		} else {
+		else {
 			const accessStarted = Promise.withResolvers<void>();
 			const accessResponse = Promise.withResolvers<void>();
 			await page.route(
@@ -2093,7 +2156,9 @@ test("page search loads in the native saved-page sidebar without using inference
 test("expanded theme controls update preview tokens, harmonize surfaces, check WCAG contrast and enforce brand guardrails", async ({
 	page,
 }) => {
-	const { studio, button } = await openStudio(page);
+	const { studio, button, tool, fold } = await openStudio(page);
+	await tool("Customize theme");
+	for (const name of ["More colors", "Fonts", "Shape and spacing"]) await fold(name).click();
 	const home = page.frameLocator('iframe[title="Homepage preview"]');
 	const cssVar = (name: string) =>
 		home.locator("html").evaluate((el, prop) => getComputedStyle(el).getPropertyValue(prop).trim(), name);
@@ -2170,7 +2235,9 @@ test("opt-in theme policy unlocks primary action and night-section controls in t
 		return route.fulfill({ response, json: body });
 	});
 
-	const { studio, button } = await openStudio(page);
+	const { studio, button, tool, fold } = await openStudio(page);
+	await tool("Customize theme");
+	await fold("More colors").click();
 	const home = page.frameLocator('iframe[title="Homepage preview"]');
 	const cssVar = (name: string) =>
 		home.locator("html").evaluate((el, prop) => getComputedStyle(el).getPropertyValue(prop).trim(), name);
@@ -2202,7 +2269,8 @@ test("opt-in theme policy unlocks primary action and night-section controls in t
 test("multi-page preview switches between discovered pages and generates a working copyable review link", async ({
 	page,
 }) => {
-	const { studio, button } = await openStudio(page);
+	const { studio, button, tool } = await openStudio(page);
+	await tool("Customize theme");
 	const home = page.frameLocator('iframe[title="Homepage preview"]');
 
 	// Wait for the homepage iframe to load and populate discovered pages.
@@ -2454,11 +2522,11 @@ const partialLiveCheck = liveCheckResult({
 });
 
 test("Site intelligence example compares starter pages, inspects evidence and supports review", async ({ page }) => {
-	const { studio, button } = await openStudio(page);
-	await button("Site intelligence").click();
-	await expect(studio.getByRole("heading", { name: "Check a phrase" })).toBeVisible();
-	await expect(studio.getByText("Choose a source to start.")).toBeVisible();
-	await expect(studio.getByRole("radio", { name: /Lakefront Digital sample content/ })).toBeEnabled();
+	const { studio, button, tool, fold } = await openStudio(page);
+	await tool("Find a phrase");
+	await expect(studio.getByText("Checks example pages, because this site’s published pages aren’t connected.")).toBeVisible();
+	await fold("What gets checked").click();
+	await expect(studio.getByRole("radio", { name: /Lakefront Digital sample content/ })).toBeChecked();
 	await expect(studio.getByRole("radio", { name: /Published content/ })).toBeDisabled();
 	await expect(studio.getByText("Not connected", { exact: true })).toBeVisible();
 	await expect(button("Check pages")).toBeDisabled();
@@ -2616,8 +2684,8 @@ test("Site intelligence example compares starter pages, inspects evidence and su
 });
 
 test("Site intelligence keeps structured field lines readable and aligned with EmDash", async ({ page }) => {
-	const { studio, button } = await openStudio(page);
-	await button("Site intelligence").click();
+	const { studio, button, tool } = await openStudio(page);
+	await tool("Find a phrase");
 	await button("Try example").click();
 	await expect(studio.getByRole("heading", { name: /3 pages mention “backups”/ })).toBeVisible({
 		timeout: 20_000,
@@ -2645,12 +2713,12 @@ test("Site intelligence keeps structured field lines readable and aligned with E
 });
 
 test("Site intelligence example stacks rows on mobile in dark mode and returns focus", async ({ page }) => {
-	const { studio, button } = await openStudio(page);
+	const { studio, button, tab, tool } = await openStudio(page);
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" });
-	await button("Site intelligence").click();
-	await expect(button("Site intelligence")).toBeInViewport();
-	await expect(button("Abilities")).toBeInViewport();
+	await tool("Find a phrase");
+	await expect(tab("Tools")).toBeInViewport();
+	await expect(tab("Settings")).toBeInViewport();
 	await button("Try example").click();
 	await expect(studio.getByRole("heading", { name: /3 pages mention “backups”/ })).toBeVisible({
 		timeout: 20_000,
@@ -2879,16 +2947,21 @@ test("Site intelligence live check shows partial results, incomplete entries and
 		if (!path.endsWith("/site-intelligence") && request.method() !== "GET") liveScopeChecks.push(request);
 		return route.fallback();
 	});
-	const { studio, button } = await openStudio(page);
-	await button("Site intelligence").click();
-	await expect(studio.getByRole("radio", { name: /Published content/ })).toBeEnabled();
-	await studio.getByRole("radio", { name: /Published content/ }).check();
-	const access = studio.locator(".ms-si-access");
+	const { studio, button, tool, fold } = await openStudio(page);
+	await tool("Find a phrase");
+	// Published pages are the default once they're connected, and nothing is read until someone asks.
+	await expect(studio.getByText("Checks your published pages. Drafts stay out of the results.")).toBeVisible();
+	await fold("What gets checked").click();
+	await expect(studio.getByRole("radio", { name: /Published content/ })).toBeChecked();
+	const access = studio.locator(".ms-si-access-list");
 	await expect(access).toContainText("https://lakefront.example");
 	await expect(access).toContainText("editor@example.org");
-	await expect(access).toContainText("Published block pages in English in pages");
+	await expect(access).toContainText("Published block pages in English");
+	await expect(access).toContainText("Legal pages and posts");
 	await expect(access).toContainText("Title, summary and search keywords");
-	await expect(access).toContainText("Read only · only after you start the check");
+	await expect(access.getByText("pages", { exact: true })).toBeVisible();
+	await expect(access).toContainText("Read only, and only after you start the check");
+	expect(checkCalls).toBe(0);
 
 	const phrase = studio.getByLabel("Word, phrase or year");
 	await phrase.fill("backups");
@@ -3005,9 +3078,9 @@ test("Site intelligence live checks stop on request, fail closed on access loss 
 		}
 		return route.fallback();
 	});
-	const { studio, button } = await openStudio(page);
-	await button("Site intelligence").click();
-	await studio.getByRole("radio", { name: /Published content/ }).check();
+	const { studio, button, tool, fold } = await openStudio(page);
+	await tool("Find a phrase");
+	await fold("What gets checked").click();
 	const phrase = studio.getByLabel("Word, phrase or year");
 	await phrase.fill("backups");
 	await button("Check pages").click();
@@ -3187,9 +3260,8 @@ test("Site intelligence revalidates published versions and clears changed review
 		}
 		return route.fallback();
 	});
-	const { studio, button } = await openStudio(page);
-	await button("Site intelligence").click();
-	await studio.getByRole("radio", { name: /Published content/ }).check();
+	const { studio, button, tool } = await openStudio(page);
+	await tool("Find a phrase");
 	await studio.getByLabel("Word, phrase or year").fill("backups");
 	await button("Check pages").click();
 	await expect(studio.getByRole("heading", { name: /2 pages mention “backups”/ })).toBeVisible({ timeout: 20_000 });
@@ -3220,7 +3292,7 @@ test("Site intelligence revalidates published versions and clears changed review
 	await expect(studio.locator(".ms-si-table")).toHaveCount(0);
 	await expect(studio.getByText(/Review “backups”/)).toHaveCount(0);
 	await expect(studio.getByRole("button", { name: /^Inspect / })).toHaveCount(0);
-	await expect(studio.getByRole("radio", { name: /Published content/ })).toBeChecked();
+	await expect(studio.getByText("Checks your published pages. Drafts stay out of the results.")).toBeVisible();
 	await expect(studio.getByLabel("Word, phrase or year")).toHaveValue("backups");
 	await expect(studio.locator(".ms-si-stale").getByRole("button", { name: "Check again" })).toBeVisible();
 
@@ -3241,11 +3313,16 @@ test("Site intelligence revalidates published versions and clears changed review
 });
 
 test("Site intelligence internal links example shows destination, suppression and candidate passages", async ({ page }) => {
-	const { studio, button } = await openStudio(page);
-	await button("Site intelligence").click();
-	await studio.getByRole("tab", { name: "Internal links", exact: true }).click();
-	await expect(studio.getByRole("heading", { name: "Internal links", exact: true })).toBeVisible();
-	await expect(studio.getByText("Choose a source to start.")).toBeVisible();
+	const reads: string[] = [];
+	page.on("request", (request) => {
+		if (/site-intelligence\/links\//.test(request.url())) reads.push(request.url());
+	});
+	const { studio, button, tool } = await openStudio(page);
+	await tool("Find places to add links");
+	// Opening it lists nothing. A button that says what it reads does.
+	await expect(button("Load example pages")).toBeVisible();
+	await expect(studio.getByRole("combobox", { name: "Destination" })).toHaveCount(0);
+	expect(reads).toEqual([]);
 	await button("Try example").click();
 	await expect(studio.getByRole("heading", { name: /No link suggestions for “Hosting”/ })).toBeVisible({
 		timeout: 20_000,
@@ -3279,10 +3356,9 @@ test("Site intelligence internal links example shows destination, suppression an
 });
 
 test("Site intelligence editorial consistency example compares copy with the approved reference", async ({ page }) => {
-	const { studio, button } = await openStudio(page);
-	await button("Site intelligence").click();
-	await studio.getByRole("tab", { name: "Editorial consistency", exact: true }).click();
-	await expect(studio.getByRole("heading", { name: "Editorial consistency", exact: true })).toBeVisible();
+	const { studio, button, tool } = await openStudio(page);
+	await tool("Compare with approved wording");
+	await expect(studio.getByText(/It can’t tell you whether a fact is true/)).toBeVisible();
 	await expect(studio.locator(".ms-si-reference")).toContainText("Lakefront Digital owner-approved reference");
 	await expect(studio.locator(".ms-si-reference")).toContainText("2026-12-26");
 	await button("Try example").click();
@@ -3389,11 +3465,10 @@ test("Site intelligence editorial consistency renders cited findings from a live
 			return route.fulfill({ json: { success: true, data: result } });
 		return route.fallback();
 	});
-	const { studio, button } = await openStudio(page);
-	await button("Site intelligence").click();
-	await studio.getByRole("tab", { name: "Editorial consistency", exact: true }).click();
-	await studio.getByRole("radio", { name: /Published content/ }).check();
-	await button("Check consistency").click();
+	const { studio, button, tool } = await openStudio(page);
+	await tool("Compare with approved wording");
+	await expect(studio.getByText("Checks your published pages. Drafts stay out of the results.")).toBeVisible();
+	await button("Check wording").click();
 	await expect(studio.getByRole("heading", { name: /1 finding in 1 entry/ })).toBeVisible();
 	const finding = studio.locator(".ms-si-finding");
 	await expect(finding).toHaveCount(1);
@@ -3434,8 +3509,8 @@ test("Assistant answers bounded site questions from the chosen source", async ({
 			});
 		return route.fallback();
 	});
-	const { studio, button } = await openStudio(page);
-	await button("Assistant").click();
+	const { studio, tool } = await openStudio(page);
+	await tool("Ask about your site");
 	const log = studio.getByRole("log");
 	await expect(studio.getByRole("combobox", { name: "Site source" })).toBeVisible();
 	await studio.getByRole("button", { name: "Where do we mention backups?" }).click();
@@ -3447,9 +3522,9 @@ test("Assistant answers bounded site questions from the chosen source", async ({
 	await expect(log).toContainText("Read only · no AI requests · no content changes.");
 
 	const question = studio.getByRole("textbox", { name: "Question" });
-	await question.fill("Check editorial consistency");
+	await question.fill("Does our copy match the approved wording?");
 	await question.press("Enter");
-	await expect(log.getByText("Editorial consistency", { exact: true })).toBeVisible();
+	await expect(log.getByText("Compared with approved wording", { exact: true })).toBeVisible();
 	await expect(log).toContainText("Lakefront Digital owner-approved reference");
 	await question.fill("Add a link to Hosting");
 	await question.press("Enter");
@@ -3457,58 +3532,51 @@ test("Assistant answers bounded site questions from the chosen source", async ({
 	await expect(studio.getByRole("button", { name: "Which articles could link to Hosting?" })).toBeVisible();
 });
 
-test("the Playground says what it does and runs its tools without calling a model", async ({ page }) => {
-	const { studio } = await openStudio(page);
-	const button = (name: string) => studio.getByRole("button", { name, exact: true });
+test("this site's own tools, workflow and contracts work without calling a model", async ({ page }) => {
+	const { studio, button, tab, row, tool } = await openStudio(page);
 	const result = studio.getByRole("region", { name: "Result", exact: true });
-	await studio.getByRole("tab", { name: "Playground", exact: true }).click();
-	await expect(studio.getByText("Nothing here changes your pages or posts.")).toBeVisible({ timeout: 60_000 });
-
-	await button("Show sample answer").click({ timeout: 30_000 });
+	await tool("Draft FAQs");
+	await button("See an example answer").click();
 	await expect(result).toContainText("It lasts 30 minutes.");
+	await expect(result).toContainText("Saved example, not from your text");
 
-	await button("Count words").click();
-	await button("Use sample text").click();
+	await tool("Count words");
+	await button("Use example text").click();
 	await button("Run").click();
-	await expect(result.getByRole("definition").first()).toHaveText("14");
+	await expect(result).toContainText("14 words");
+	await expect(result).toContainText("Worked out on your site");
 
-	await expect(button("Validate input")).toBeHidden();
-	await expect(studio.getByText("plugins:read", { exact: true })).toBeHidden();
-
-	await button("Workflows").click();
+	await tab("Workflows").click();
+	await row("Draft FAQs from a page").click();
+	await expect(studio.getByText("You want FAQs, and the page’s length checked first.", { exact: false })).toBeVisible();
 	await button("First consultation").click();
-	await button("Show sample run").click();
-	await expect(studio.getByText("14 words on the page · 2 FAQs · 12 words in the answers")).toBeVisible();
+	await button("Start test run").click();
+	await expect(result).toContainText("14 words on the page");
+	await expect(result).toContainText("12 words in the answers");
+	await button("Too short").click();
+	await button("Start test run").click();
+	await expect(result).toContainText("No AI was used. The page has fewer than eight words.");
 
-	await button("Live AI").click();
-	await expect(studio.getByRole("heading", { name: "Live AI is off", exact: true })).toBeVisible();
-	await expect(studio.getByRole("heading", { name: "Cloudflare Workflows", exact: true })).toBeHidden();
-
-	// The full technical list of tools is in Model Studio's own Abilities tab.
-	await studio.getByRole("tab", { name: "Abilities", exact: true }).click();
-	const tool = studio.locator("details").filter({ hasText: "lakefront/draft-faqs" });
-	await tool.locator("summary").click();
-	await expect(tool.getByText("Writing tools 1.0.0 · Contract 1", { exact: true })).toBeVisible();
+	await tab("Runs").click();
+	await expect(studio.getByRole("list", { name: "This visit" }).getByRole("listitem")).toHaveCount(4);
+	await tab("Playground").click();
+	await studio.getByRole("link", { name: "Draft FAQs", exact: true }).click();
+	await expect(studio.getByText(/Writing tools · version 1\.0\.0 · Contract 1/)).toBeVisible();
+	await expect(studio.getByRole("region", { name: "Contract" })).toContainText("abilities/lakefront/draft-faqs/run");
 });
 
 test("every Model Studio tab is in reach on a phone and underlined when selected", async ({ page }) => {
-	const { studio } = await openStudio(page);
+	const { studio, tab } = await openStudio(page);
 	await page.setViewportSize({ width: 390, height: 844 });
-	const row = studio.locator(".ms-tabs");
-	const tabs = row.getByRole("tab");
-	await expect(tabs).toHaveCount(7);
+	const tabs = studio.getByRole("navigation", { name: "Model Studio" }).getByRole("link");
+	await expect(tabs).toHaveText(["Overview", "Tools", "Workflows", "Playground", "Runs", "Settings"]);
 	// Check before clicking: Playwright scrolls to a clipped tab, which a visitor cannot do.
-	for (const tab of await tabs.all()) await expect(tab).toBeInViewport({ ratio: 0.5 });
-
-	const underline = row.locator('> [role="presentation"]');
-	for (const name of ["Settings", "Theme"]) {
-		const tab = row.getByRole("tab", { name, exact: true });
-		await tab.click();
-		await expect
-			.poll(async () => {
-				const [a, b] = [(await tab.boundingBox())!, (await underline.boundingBox())!];
-				return Math.hypot(a.x - b.x, a.y + a.height - b.y);
-			})
-			.toBeLessThan(1);
+	for (const item of await tabs.all()) await expect(item).toBeInViewport({ ratio: 0.9 });
+	const line = (name: string) => tab(name).evaluate((el) => getComputedStyle(el).borderBottomColor);
+	for (const name of ["Settings", "Tools"]) {
+		await tab(name).click();
+		await expect(tab(name)).toHaveAttribute("aria-current", "page");
+		expect(await line(name)).not.toBe(await line("Overview"));
 	}
+	await expect.poll(() => studio.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
 });

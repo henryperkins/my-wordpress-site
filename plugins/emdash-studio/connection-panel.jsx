@@ -1,7 +1,10 @@
 import * as React from "react";
 import { ArrowRight, ArrowsClockwise, Cloud, Desktop, SlidersHorizontal } from "@phosphor-icons/react";
 import { studioRequest } from "./studio-request.mjs";
-import { Choice, Failure, Review, Waiting, titleCase } from "./studio-ui.jsx";
+import { ProviderSetup } from "./build-guide.jsx";
+import { Review } from "./review.jsx";
+import { useStatus, useStudio } from "./studio-state.jsx";
+import { Choice, Failure, Waiting, titleCase } from "./studio-ui.jsx";
 
 const services = {
 	"workers-ai": "Workers AI",
@@ -37,7 +40,10 @@ const pendingLabels = {
 };
 
 function Detection({ status }) {
+	const { extras } = useStudio();
 	const binding = !status || !status.provider || status.inspection.transport === "binding";
+	// Another provider brings its own setup. Cloudflare's steps would only send its owner the wrong way.
+	const cloudflare = !status?.provider || status.inspection.services.some((row) => row.id === "workers-ai");
 	return (
 		<div className="sp-stack">
 			{status?.inspection.services.map((row) => (
@@ -57,40 +63,44 @@ function Detection({ status }) {
 			))}
 			{status?.full && (
 				<p>
-					Model Studio’s Settings tab also applies. Workers AI must be on there, and its default model is the one
-					used here.
+					The settings above also apply. Workers AI must be on there, and its default model is the one used here.
 				</p>
 			)}
-			{!status?.ready && !status?.switchedOff && (
+			{status && !status.ready && !status.switchedOff && (
 				<div className="sp-stack">
 					<h3>Set up the server connection</h3>
-					{binding && (
-						<>
-							<p>
-								Register the Workers AI adapter in the host, add this property to the Worker configuration and
-								deploy it.
-							</p>
-							<pre tabIndex={0}>{'"ai": { "binding": "AI" }'}</pre>
-							<a
-								href="https://developers.cloudflare.com/workers-ai/configuration/bindings/"
-								rel="noreferrer"
-								target="_blank"
-							>
-								Worker binding guide
-							</a>
-						</>
-					)}
-					{(!status?.provider || !binding) && (
+					{!cloudflare && (
 						<p>
-							For REST, configure the account ID and API token in the server adapter.{" "}
-							<a
-								href="https://developers.cloudflare.com/workers-ai/get-started/rest-api/"
-								rel="noreferrer"
-								target="_blank"
-							>
-								REST setup guide
-							</a>
+							The site’s code supplies {status.provider}. Check its configuration there, then recheck here.
 						</p>
+					)}
+					{cloudflare && (
+						<>
+							<ProviderSetup
+								kind={extras.kind}
+								only={status?.provider ? (binding ? "binding" : "rest") : undefined}
+							/>
+							<p className="sp-row">
+								{binding && (
+									<a
+										href="https://developers.cloudflare.com/workers-ai/configuration/bindings/"
+										rel="noreferrer"
+										target="_blank"
+									>
+										Worker binding guide
+									</a>
+								)}
+								{(!status?.provider || !binding) && (
+									<a
+										href="https://developers.cloudflare.com/workers-ai/get-started/rest-api/"
+										rel="noreferrer"
+										target="_blank"
+									>
+										REST setup guide
+									</a>
+								)}
+							</p>
+						</>
 					)}
 					<p>Keep credentials on the server. Recheck after the host changes.</p>
 				</div>
@@ -135,21 +145,25 @@ function Overview({ status, advanced }) {
 	);
 }
 
-export function ConnectionPanel({
-	first,
-	status,
-	setStatus,
-	onOpen,
-	hasModel,
-	initialMode = "Cloudflare",
-	initialError,
-}) {
-	const [mode, setMode] = React.useState(first ? "Local" : initialMode);
+// Every connection control the SDK has, for whoever set the site up. The steps above this panel cover
+// the usual path, and both use the same requests.
+export function ConnectionPanel() {
+	const { ai: status, errors, put } = useStatus();
+	const { items, access, go } = useStudio();
+	const [mode, setMode] = React.useState("Connection");
+	const setStatus = (next) => put("ai", next);
+	const external = items.find(
+		(item) => item.playground && item.kind === "model" && access.allowed.includes(item.name),
+	);
+	const local = items.find(
+		(item) => item.playground && item.kind === "local" && access.allowed.includes(item.name),
+	);
+	const open = (item) => go({ view: "playground", ability: item?.name });
 	const [review, setReview] = React.useState(null);
 	const [catalog, setCatalog] = React.useState(null);
 	const [model, setModel] = React.useState("");
 	const [confirm, setConfirm] = React.useState("");
-	const [error, setError] = React.useState(initialError);
+	const [error, setError] = React.useState(null);
 	const [busy, setBusy] = React.useState("");
 	const pending = React.useRef();
 	const advanced = mode === "Advanced";
@@ -220,12 +234,11 @@ export function ConnectionPanel({
 		}
 	}
 	return (
-		<section className="sp-setup sp-stack">
-			<div className="sp-between">
-				<h2>{first ? "Get started" : "Connections"}</h2>
+		<section className="sp-stack" aria-label="Advanced connection controls">
+			<div>
 				<Choice
 					label="Setup mode"
-					options={["Local", "Cloudflare", "Advanced"]}
+					options={["Local", "Connection", "Advanced"]}
 					value={mode}
 					onChange={(next) => {
 						cancel();
@@ -242,14 +255,14 @@ export function ConnectionPanel({
 						<p>No data sent to an AI service.</p>
 						{status?.activeModel && <strong>Live services remain active for this site.</strong>}
 						<div>
-							<button className="sp-primary" onClick={() => onOpen("local")}>
+							<button className="sp-primary" onClick={() => open(local)}>
 								Continue locally <ArrowRight />
 							</button>
 						</div>
 					</section>
 					<section className="sp-panel sp-stack">
 						<Cloud size={25} />
-						<h3>{status?.provider ?? "Workers AI"}</h3>
+						<h3>{status?.provider ?? "AI provider"}</h3>
 						<p>
 							{status?.provider
 								? titleCase(status.state) + " · " + status.inspection.transport
@@ -257,7 +270,7 @@ export function ConnectionPanel({
 						</p>
 						<p>Connect a shared model for all registered plugins. You can return here at any time.</p>
 						<div>
-							<button onClick={() => setMode("Cloudflare")}>Check setup</button>
+							<button onClick={() => setMode("Connection")}>Check setup</button>
 						</div>
 					</section>
 				</div>
@@ -265,7 +278,7 @@ export function ConnectionPanel({
 				<div className="sp-setup-columns">
 					<section className="sp-panel sp-stack">
 						<div className="sp-between">
-							<h3>{status?.provider ?? "Cloudflare services"}</h3>
+							<h3>{status?.provider ?? "AI provider"}</h3>
 							<button disabled={!!busy} onClick={() => action("recheck")}>
 								<ArrowsClockwise /> Recheck
 							</button>
@@ -290,7 +303,7 @@ export function ConnectionPanel({
 								)}
 							</>
 						)}
-						<button onClick={() => onOpen("return")}>Back to Playground</button>
+						<button onClick={() => go({ view: "playground" })}>Open the Playground</button>
 					</section>
 					<section className="sp-panel sp-stack">
 						<h3>{status?.activeModel ? "Shared model" : "Connect a model"}</h3>
@@ -301,9 +314,9 @@ export function ConnectionPanel({
 						{status?.ready && (
 							<>
 								<p>Finding models requests metadata. Tests and live generation may consume paid quota.</p>
-								{status.activeModel && hasModel && (
+								{status.activeModel && external && (
 									<div>
-										<button className="sp-primary" disabled={!!busy} onClick={() => onOpen("model")}>
+										<button className="sp-primary" disabled={!!busy} onClick={() => open(external)}>
 											Try in Playground <ArrowRight />
 										</button>
 									</div>
@@ -376,8 +389,14 @@ export function ConnectionPanel({
 								{review && (
 									<Review
 										value={review}
+										title="Send a short test?"
 										label="Run test"
+										detailed
 										onCancel={cancel}
+										onExpire={() => {
+											cancel();
+											setError(new Error("Five minutes passed, so nothing was sent. Review the test again."));
+										}}
 										onRun={() =>
 											action("test", {
 												reviewKey: review.reviewKey,
@@ -443,7 +462,7 @@ export function ConnectionPanel({
 					</section>
 				</div>
 			)}
-			<Failure error={error} />
+			<Failure error={error ?? (status ? null : errors.ai)} />
 		</section>
 	);
 }

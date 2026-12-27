@@ -1,5 +1,6 @@
-/* The standalone Playground inherits the host's Kumo theme. Keep these
-   selectors local so full installations retain their existing controls. */
+/* Model Studio's shared screens inherit the host's Kumo theme and follow EmDash's own Settings
+   and list pages. Keep these selectors local: they style bare elements, so they must never wrap
+   Kumo components. */
 .ms-platform {
 	--sp-base: var(--color-kumo-base, light-dark(#fff, #191b1f));
 	--sp-tint: var(--color-kumo-tint, light-dark(#f5f7fa, #24272d));
@@ -8,10 +9,12 @@
 	--sp-line: var(--color-kumo-line, light-dark(#dce1e8, #3d414b));
 	--sp-link: var(--text-color-kumo-link, light-dark(#1456ac, #95c4ff));
 	--sp-error: var(--text-color-kumo-danger, light-dark(#ab202d, #ff9a9d));
+	--sp-good: var(--text-color-kumo-success, light-dark(#17663a, #7fd6a2));
+	--sp-brand: var(--color-kumo-brand, light-dark(oklch(57.72% 0.2324 260), oklch(51.948% 0.2324 260)));
 	container-type: inline-size;
 	color: var(--sp-ink);
-	font-size: 0.9rem;
-	line-height: 1.52;
+	font-size: 0.875rem;
+	line-height: 1.5;
 	overflow-wrap: anywhere;
 	text-align: start;
 	width: 100%;
@@ -23,27 +26,36 @@
 	box-sizing: border-box;
 	min-width: 0;
 }
-.ms-platform :is(h1, h2, h3, h4, p, dl, dd, pre, ol) {
+.ms-platform :is(h1, h2, h3, h4, h5, p, dl, dd, pre, ol, ul) {
 	margin: 0;
 }
-.ms-platform :is(h1, h2, h3, h4) {
+.ms-platform :is(h1, h2, h3, h4, h5) {
 	color: var(--sp-ink);
-	font-weight: 620;
+	font-weight: 600;
 	line-height: 1.3;
+	text-wrap: balance;
 }
 .ms-platform h1 {
-	font-size: 1.55rem;
-	letter-spacing: -0.025em;
+	font-size: 1.5rem;
 }
 .ms-platform h2 {
-	font-size: 1.28rem;
-	letter-spacing: -0.018em;
+	font-size: 1.25rem;
 }
 .ms-platform h3 {
 	font-size: 1rem;
 }
-.ms-platform h4 {
-	font-size: 0.93rem;
+.ms-platform :is(h4, h5) {
+	font-size: 0.875rem;
+}
+.ms-platform :is(h2, h3)[tabindex="-1"]:focus {
+	outline: none;
+}
+.ms-platform :is(h2, h3)[tabindex="-1"]:focus-visible {
+	outline: 2px solid var(--sp-link);
+}
+.ms-platform h3 > small {
+	font-weight: 400;
+	margin-inline-start: 4px;
 }
 .ms-platform p,
 .ms-platform small,
@@ -65,23 +77,52 @@
 	min-height: 36px;
 	padding: 6px 10px;
 }
-.ms-platform button {
+.ms-platform :is(button, .sp-button) {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
 	gap: 7px;
 	cursor: pointer;
-	font-weight: 530;
-	font-size: 0.85rem;
+	font-weight: 500;
+	font-size: 0.875rem;
 	line-height: 1.35;
+	border-radius: 8px;
+	text-align: center;
+}
+.ms-platform a.sp-button {
+	color: var(--sp-ink);
+	background: var(--sp-base);
+	border: 1px solid var(--sp-line);
+	min-height: 36px;
+	padding: 6px 12px;
+	text-decoration: none;
+}
+.ms-platform :is(h1, h2, h3, h4, h5, a) {
+	/* The site's own theme can also be loaded in the admin. */
+	font-family: inherit;
+}
+.ms-platform a svg {
+	display: inline-block;
+	width: 1em;
+	height: 1em;
+	vertical-align: -0.125em;
+}
+/* An arrow after a link's words stays on the same line as the last one. */
+.ms-platform a:has(> svg:last-child):not(.sp-back, .sp-button, .sp-side-link) {
+	white-space: nowrap;
+}
+.ms-platform :is(a, .sp-link):not(.sp-back, .sp-button, .sp-side-link) > svg:last-child {
+	margin-inline-start: 0.3em;
 }
 .ms-platform button svg,
+.ms-platform .sp-notice > svg,
+.ms-platform .sp-outcome > svg,
 .ms-platform .sp-error svg {
 	width: 17px;
 	height: 17px;
 	flex: none;
 }
-.ms-platform button:hover:not(:disabled) {
+.ms-platform :is(button:not(:disabled), a.sp-button):hover {
 	background: var(--sp-tint);
 	border-color: var(--sp-subtle);
 }
@@ -89,25 +130,31 @@
 	cursor: not-allowed;
 	opacity: 0.6;
 }
-.ms-platform button.sp-primary {
-	background: var(--sp-ink);
-	color: var(--sp-base);
+.ms-platform :is(button, a).sp-primary {
+	background: var(--sp-brand);
+	color: #fff;
 	border-color: transparent;
 }
-.ms-platform button.sp-primary:hover:not(:disabled) {
-	background: color-mix(in srgb, var(--sp-ink) 88%, var(--sp-base));
+.ms-platform :is(button:not(:disabled), a).sp-primary:hover {
+	background: color-mix(in oklab, var(--sp-brand) 88%, #000);
+	border-color: transparent;
 }
 .ms-platform button.sp-danger {
 	color: var(--sp-error);
 	border-color: currentColor;
 }
-.ms-platform .sp-link {
+.ms-platform button.sp-link {
 	background: transparent;
 	color: var(--sp-link);
 	padding: 2px 4px;
+	margin-inline-start: -4px;
 	min-height: 28px;
 	border-color: transparent;
-	font-size: 0.82rem;
+}
+.ms-platform button.sp-link:hover:not(:disabled) {
+	background: transparent;
+	border-color: transparent;
+	text-decoration: underline;
 }
 .ms-platform :is(input, select, textarea) {
 	width: 100%;
@@ -123,15 +170,44 @@
 	display: grid;
 	gap: 5px;
 	font-size: 0.875rem;
-	font-weight: 560;
+	font-weight: 500;
+}
+.ms-platform label > small {
+	font-weight: 400;
+}
+.ms-platform .sp-limits {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+	gap: 14px;
+	max-width: 480px;
+}
+.ms-platform .sp-fixed {
+	display: grid;
+	gap: 5px;
+	align-self: start;
+	font-size: 0.875rem;
+}
+.ms-platform .sp-fixed strong {
+	font-weight: 500;
+}
+.ms-platform .sp-tick {
+	display: flex;
+	align-items: baseline;
+	gap: 9px;
+	font-weight: 400;
+}
+.ms-platform .sp-tick input {
+	translate: 0 3px;
 }
 .ms-platform .sp-check {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
+	gap: 9px;
 }
-.ms-platform input[type="checkbox"] {
+.ms-platform input:is([type="checkbox"], [type="radio"]) {
+	flex: none;
 	min-height: 0;
+	margin: 0;
 	width: 18px;
 	height: 18px;
 	accent-color: var(--sp-link);
@@ -140,7 +216,16 @@
 	margin: 0;
 	padding: 10px;
 	border: 1px solid var(--sp-line);
-	border-radius: 6px;
+	border-radius: 8px;
+}
+.ms-platform fieldset:is(.sp-plain, .sp-options) {
+	border: 0;
+	padding: 0;
+	min-inline-size: 0;
+}
+.ms-platform legend {
+	font-weight: 500;
+	padding: 0;
 }
 .ms-platform [aria-invalid="true"] {
 	border-color: var(--sp-error);
@@ -178,26 +263,24 @@
 }
 .ms-platform nav {
 	display: flex;
-	gap: 18px;
-	align-items: center;
+	gap: 4px 22px;
 	flex-wrap: wrap;
 	border-bottom: 1px solid var(--sp-line);
 }
-.ms-platform nav button,
-.ms-platform .sp-group button {
-	border: none;
-	justify-content: start;
+.ms-platform nav a {
 	color: var(--sp-subtle);
-	background: transparent;
-}
-.ms-platform nav button {
-	border-radius: 0;
+	font-weight: 500;
+	text-decoration: none;
+	padding: 8px 0 10px;
 	border-bottom: 2px solid transparent;
 	margin-bottom: -1px;
-	padding: 8px 4px 12px;
+	overflow-wrap: normal;
 }
-.ms-platform nav button[aria-current="page"] {
-	border-color: var(--sp-ink);
+.ms-platform nav a:hover {
+	color: var(--sp-ink);
+}
+.ms-platform nav a[aria-current="page"] {
+	border-color: var(--sp-brand);
 	color: var(--sp-ink);
 }
 .ms-platform .sp-choice {
@@ -232,47 +315,24 @@
 .ms-platform .sp-workspace {
 	gap: 24px;
 }
-.ms-platform .sp-setup {
-	max-width: 940px;
-}
-.ms-platform .sp-lead {
-	max-width: 68ch;
-}
-.ms-platform .sp-folded > summary + * {
-	margin-top: 12px;
-}
 .ms-platform .sp-panel,
-.ms-platform .sp-review {
-	padding: 18px;
+.ms-platform .sp-setup {
+	padding: 16px;
 	border: 1px solid var(--sp-line);
-	border-radius: 10px;
+	border-radius: 12px;
 	background: var(--sp-base);
 }
-.ms-platform .sp-review {
+.ms-platform .sp-review,
+.ms-platform .sp-panel .sp-setup,
+.ms-platform .sp-notice {
 	background: var(--sp-tint);
-	padding: 13px;
+	border: 0;
+	border-radius: 8px;
+	padding: 14px 16px;
 }
-.ms-platform .sp-group {
-	display: grid;
-	gap: 3px;
-}
-.ms-platform .sp-group h3 {
-	font-size: 0.8125rem;
-	color: var(--sp-subtle);
-	margin-block: 5px;
-}
-.ms-platform .sp-group button {
-	width: 100%;
-	text-align: start;
-	min-height: 40px;
-}
-.ms-platform .sp-group button[aria-current] {
-	background: var(--sp-tint);
-	color: var(--sp-ink);
-}
-.ms-platform .sp-group button svg + svg,
-.ms-platform .sp-group button svg:last-child:not(:first-child) {
-	margin-inline-start: auto;
+/* Already on a tinted box, so it needs no box of its own. */
+.ms-platform .sp-panel .sp-setup .sp-review {
+	padding: 0;
 }
 .ms-platform .sp-tag {
 	display: inline-flex;
@@ -293,15 +353,6 @@
 	border-bottom: 1px solid var(--sp-line);
 	padding-bottom: 10px;
 }
-.ms-platform .sp-preview dd {
-	white-space: pre-wrap;
-	font-size: 1rem;
-}
-.ms-platform .sp-preview dt {
-	font-size: 0.84rem;
-	margin-top: 6px;
-	font-weight: 530;
-}
 .ms-platform .sp-idle {
 	display: grid;
 	gap: 8px;
@@ -320,9 +371,12 @@
 	color: var(--sp-subtle);
 	font-size: 0.82rem;
 }
+.ms-platform .sp-field-error {
+	color: var(--sp-error);
+}
 .ms-platform summary {
 	cursor: pointer;
-	font-weight: 560;
+	font-weight: 500;
 	color: var(--sp-ink);
 }
 .ms-platform details > * + * {
@@ -344,7 +398,422 @@
 .ms-platform code {
 	color: var(--sp-subtle);
 }
-@container (min-width:645px) {
+
+/* The page: one reading width, with a wider one for the developer's bench. */
+.sp-shell {
+	container-type: inline-size;
+	width: 100%;
+	min-width: 0;
+}
+.ms-platform.sp-top {
+	display: grid;
+	gap: 14px;
+	margin-block-end: 24px;
+}
+.sp-page {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	align-content: start;
+	gap: 32px;
+	max-width: 896px;
+}
+.sp-page.sp-wide {
+	max-width: none;
+}
+.ms-platform .sp-page-head {
+	display: grid;
+	gap: 6px;
+}
+.ms-platform .sp-page-head :is(small, code) {
+	overflow-wrap: anywhere;
+}
+.ms-platform .sp-intro {
+	display: grid;
+	gap: 6px;
+	max-width: 68ch;
+}
+.ms-platform .sp-back {
+	justify-self: start;
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	color: var(--sp-subtle);
+	text-decoration: none;
+	padding-block: 4px;
+}
+.ms-platform .sp-back:hover {
+	color: var(--sp-ink);
+}
+.ms-platform .sp-section {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 12px;
+}
+.ms-platform .sp-panel > .sp-section {
+	margin-block-start: 10px;
+}
+.ms-platform p {
+	max-width: 75ch;
+	text-wrap: pretty;
+}
+.ms-platform .sp-quiet {
+	font-size: 1.25rem;
+}
+
+/* Rows match EmDash's own settings list. */
+.ms-platform .sp-rows {
+	list-style: none;
+	padding: 0;
+	border: 1px solid var(--sp-line);
+	border-radius: 12px;
+	background: var(--sp-base);
+	overflow: hidden;
+}
+.ms-platform .sp-rows > li + li {
+	border-top: 1px solid var(--sp-line);
+}
+.ms-platform .sp-item {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-height: 64px;
+	padding: 12px 16px;
+}
+.ms-platform .sp-item:has(.sp-item-title:is(a, button)):hover {
+	background: var(--sp-tint);
+}
+.ms-platform .sp-item > svg.sp-item-icon {
+	width: 20px;
+	height: 20px;
+	flex: none;
+	color: var(--sp-subtle);
+}
+.ms-platform .sp-item > svg.sp-item-open {
+	width: 16px;
+	height: 16px;
+	flex: none;
+	color: var(--sp-subtle);
+}
+.ms-platform .sp-item-text {
+	flex: 1;
+	display: grid;
+	gap: 2px;
+}
+.ms-platform .sp-item-title {
+	justify-self: start;
+	min-height: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--sp-ink);
+	font-weight: 500;
+	text-align: start;
+	text-decoration: none;
+}
+.ms-platform .sp-item-title:is(a, button)::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+}
+.ms-platform .sp-item-title:focus-visible {
+	outline: 0;
+}
+.ms-platform .sp-item-title:focus-visible::after {
+	border-radius: 11px;
+	outline: 2px solid var(--sp-link);
+	outline-offset: -3px;
+}
+.ms-platform .sp-item-note {
+	color: var(--sp-subtle);
+	font-size: 0.8125rem;
+	line-height: 1.54;
+}
+.ms-platform .sp-item-tag {
+	flex: none;
+	max-width: 42%;
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	color: var(--sp-subtle);
+	font-size: 0.8125rem;
+	text-align: end;
+}
+.ms-platform .sp-notice {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	color: var(--sp-ink);
+}
+.ms-platform .sp-notice.sp-between {
+	gap: 10px 18px;
+}
+.ms-platform .sp-notice p {
+	color: inherit;
+}
+.ms-platform .sp-notice .sp-field {
+	flex: 1 1 18rem;
+}
+.ms-platform .sp-filters {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px;
+}
+/* Kept weak, so the wide layout below can undo it. */
+.ms-platform .sp-filters > :where(label:first-child, label:nth-child(2):last-child) {
+	grid-column: 1 / -1;
+}
+.ms-platform .sp-end {
+	justify-content: flex-end;
+}
+.ms-platform .sp-fold {
+	border-top: 1px solid var(--sp-line);
+	padding-top: 12px;
+}
+.ms-platform .sp-dialog {
+	margin: auto;
+	width: min(28rem, calc(100vw - 32px));
+	max-height: calc(100dvh - 32px);
+	overflow: auto;
+	padding: 24px;
+	border: 1px solid var(--sp-line);
+	border-radius: 12px;
+	color: var(--sp-ink);
+	background: var(--sp-base);
+}
+.ms-platform .sp-dialog:not([open]) {
+	display: none;
+}
+.ms-platform .sp-dialog::backdrop {
+	background: rgb(0 0 0 / 45%);
+}
+
+/* Results read as text. */
+.ms-platform .sp-outcome {
+	display: flex;
+	align-items: flex-start;
+	gap: 9px;
+}
+.ms-platform .sp-outcome > svg {
+	translate: 0 2px;
+	color: var(--sp-subtle);
+}
+.ms-platform .sp-outcome[data-tone="good"] > svg {
+	color: var(--sp-good);
+}
+.ms-platform .sp-outcome[data-tone="bad"] > :is(svg, .sp-field > strong) {
+	color: var(--sp-error);
+}
+.ms-platform .sp-answer,
+.ms-platform .sp-answer-part,
+.ms-platform .sp-sending {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 14px;
+}
+.ms-platform .sp-answer-part {
+	gap: 5px;
+}
+.ms-platform :is(.sp-answer, .sp-sending) p {
+	color: var(--sp-ink);
+	white-space: pre-line;
+}
+.ms-platform .sp-sending {
+	max-height: 18rem;
+	overflow: auto;
+	background: var(--sp-base);
+	border: 1px solid var(--sp-line);
+	border-radius: 8px;
+	padding: 12px;
+	gap: 9px;
+}
+.ms-platform .sp-bullets {
+	list-style: disc;
+}
+.ms-platform .sp-numbers {
+	list-style: decimal;
+}
+.ms-platform .sp-bullets,
+.ms-platform .sp-numbers {
+	padding-inline-start: 1.25rem;
+	display: grid;
+	gap: 5px;
+}
+.ms-platform .sp-entries {
+	list-style: none;
+	padding: 0;
+}
+.ms-platform .sp-entries > li {
+	flex-wrap: nowrap;
+	align-items: flex-start;
+	gap: 16px;
+	padding-block: 12px;
+	border-top: 1px solid var(--sp-line);
+}
+.ms-platform .sp-entries > li > button {
+	flex: none;
+}
+.ms-platform :is(.sp-happened, .sp-flow, .sp-steps) {
+	list-style: none;
+	padding: 0;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+}
+.ms-platform .sp-happened > li {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	padding-block: 8px;
+}
+.ms-platform .sp-happened > li > svg {
+	flex: none;
+	width: 17px;
+	height: 17px;
+	translate: 0 2px;
+	color: var(--sp-subtle);
+}
+.ms-platform .sp-happened > li:is([data-state="failed"], [data-state="outcome_unknown"]) > svg {
+	color: var(--sp-error);
+}
+.ms-platform .sp-happened > li > .sp-field {
+	flex: 1;
+	gap: 1px;
+}
+.ms-platform .sp-happened > li > span {
+	flex: none;
+	max-width: 40%;
+	text-align: end;
+	font-variant-numeric: tabular-nums;
+}
+.ms-platform :is(.sp-flow, .sp-steps) {
+	counter-reset: step;
+}
+.ms-platform :is(.sp-flow, .sp-steps) > li {
+	counter-increment: step;
+	position: relative;
+	padding-inline-start: 38px;
+}
+.ms-platform .sp-flow > li {
+	padding-block: 8px;
+}
+.ms-platform .sp-steps {
+	gap: 28px;
+}
+.ms-platform .sp-steps .sp-fold {
+	border: 0;
+	padding: 0;
+}
+.ms-platform .sp-steps > li {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 8px;
+}
+.ms-platform :is(.sp-flow, .sp-steps) > li::before {
+	content: counter(step);
+	position: absolute;
+	inset-inline-start: 0;
+	inset-block-start: -1px;
+	display: grid;
+	place-items: center;
+	width: 25px;
+	height: 25px;
+	border-radius: 50%;
+	background: var(--sp-tint);
+	color: var(--sp-ink);
+	font-size: 0.8125rem;
+	font-variant-numeric: tabular-nums;
+}
+.ms-platform .sp-flow > li::before {
+	inset-block-start: 6px;
+}
+.ms-platform .sp-options {
+	display: grid;
+	gap: 14px;
+}
+.ms-platform .sp-options > legend {
+	margin-block-end: 10px;
+}
+.ms-platform .sp-option {
+	display: grid;
+	gap: 2px;
+}
+.ms-platform .sp-option > label {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+}
+.ms-platform .sp-option > div {
+	color: var(--sp-subtle);
+	padding-inline-start: 27px;
+	max-width: 72ch;
+}
+.ms-platform .sp-option strong {
+	font-weight: 500;
+	color: var(--sp-ink);
+}
+.ms-platform .sp-code-block {
+	display: grid;
+	gap: 6px;
+}
+.ms-platform .sp-code-block pre,
+.ms-platform [aria-label="Use it in your plugin"] pre {
+	white-space: pre;
+	overflow-wrap: normal;
+	tab-size: 2;
+}
+
+/* The developer's list of everything registered. */
+.ms-platform .sp-side ul {
+	list-style: none;
+	padding: 0;
+	display: grid;
+	gap: 2px;
+}
+.ms-platform .sp-side-group {
+	display: grid;
+	gap: 5px;
+}
+.ms-platform .sp-side-group h3 {
+	font-size: 0.8125rem;
+}
+.ms-platform .sp-side-link {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	padding: 8px;
+	border-radius: 6px;
+	color: var(--sp-ink);
+	text-decoration: none;
+	line-height: 1.35;
+}
+.ms-platform .sp-side-link small {
+	display: block;
+}
+.ms-platform .sp-side-link:is(:hover, [aria-current]) {
+	background: var(--sp-tint);
+}
+.ms-platform .sp-side-link[aria-current] {
+	font-weight: 500;
+}
+.ms-platform .sp-side-link svg {
+	flex: none;
+	width: 16px;
+	height: 16px;
+	margin-block-start: 1px;
+	color: var(--sp-subtle);
+}
+@container (min-width: 560px) {
+	.ms-platform .sp-filters {
+		grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+	}
+	.ms-platform .sp-filters > label:is(:first-child, :last-child) {
+		grid-column: auto;
+	}
+	.ms-platform .sp-filters > label:first-child:nth-last-child(2) {
+		grid-column: span 2;
+	}
+}
+@container (min-width: 645px) {
 	.ms-platform .sp-setup-columns {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
@@ -352,7 +821,7 @@
 		grid-template-columns: 200px minmax(0, 1fr);
 	}
 }
-@container (min-width:920px) {
+@container (min-width: 920px) {
 	.ms-platform .sp-columns {
 		grid-template-columns: 1.07fr 1fr;
 	}
@@ -360,48 +829,66 @@
 		grid-template-columns: 220px minmax(0, 1fr);
 	}
 }
-@container (max-width:475px) {
+@container (max-width: 475px) {
 	.ms-platform nav {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: 4px 10px;
+		gap: 2px;
+		justify-content: space-between;
 	}
-	/* Three tabs or fewer fit on one row. */
-	.ms-platform nav:not(:has(> :nth-child(4))) {
-		display: flex;
+	.ms-platform nav a {
+		font-size: 0.8125rem;
 	}
-	.ms-platform .sp-panel {
+	.ms-platform :is(.sp-panel, .sp-setup) {
 		padding: 13px;
 	}
 	.ms-platform .sp-workspace aside {
+		--edge: color-mix(in srgb, var(--sp-ink) 18%, transparent);
 		max-height: 17rem;
 		overflow: auto;
-		padding: 5px;
+		padding: 12px;
+		border: 1px solid var(--sp-line);
+		border-radius: 12px;
+		/* A shadow at either end while there's more to scroll to. */
+		background:
+			linear-gradient(var(--sp-base) 40%, transparent) top / 100% 32px no-repeat local,
+			linear-gradient(transparent, var(--sp-base) 60%) bottom / 100% 32px no-repeat local,
+			linear-gradient(var(--edge), transparent) top / 100% 10px no-repeat scroll,
+			linear-gradient(transparent, var(--edge)) bottom / 100% 10px no-repeat scroll,
+			var(--sp-base);
+	}
+	.ms-platform .sp-item {
+		flex-wrap: wrap;
+		row-gap: 2px;
+		padding-inline-end: 40px;
+	}
+	.ms-platform .sp-item-text {
+		flex: 1 1 70%;
+	}
+	.ms-platform .sp-item-tag {
+		max-width: none;
+		flex-basis: 100%;
+		text-align: start;
+	}
+	.ms-platform .sp-item > svg.sp-item-icon ~ .sp-item-tag {
+		padding-inline-start: 32px;
+	}
+	.ms-platform .sp-item > svg.sp-item-open {
+		position: absolute;
+		inset-inline-end: 14px;
+		inset-block-start: calc(50% - 8px);
+	}
+	.ms-platform .sp-properties {
+		grid-template-columns: 1fr;
+		gap: 3px;
+	}
+	.ms-platform .sp-properties dd {
+		margin-block-end: 9px;
+	}
+	.ms-platform .sp-entries > li {
+		flex-wrap: wrap;
 	}
 }
 
 /* Ordered workflow steps stay readable in the embedded and standalone shells. */
-.ms-platform .wf-editor {
-	padding: 0;
-	border: 0;
-	min-inline-size: 0;
-}
-.ms-platform .wf-divider {
-	border-top: 1px solid var(--sp-line);
-}
-.ms-platform .wf-page aside {
-	padding-block-start: 4px;
-}
-.ms-platform .wf-page .sp-group button {
-	align-items: flex-start;
-	padding: 11px;
-}
-.ms-platform .wf-page .sp-group button span {
-	gap: 2px;
-}
-.ms-platform .wf-page .sp-group button svg {
-	margin-block-start: 2px;
-}
 .ms-platform .wf-timeline ol {
 	list-style: none;
 	padding: 0;
@@ -516,24 +1003,11 @@
 .ms-platform .wf-usage th:first-child {
 	text-align: start;
 }
-.ms-platform .wf-page dd {
-	margin: 0;
-}
-@container (max-width:475px) {
-	.ms-platform .wf-page .sp-properties {
-		grid-template-columns: 1fr;
-		gap: 3px;
-	}
-	.ms-platform .wf-page .sp-properties dd {
-		margin-block-end: 8px;
-	}
+@container (max-width: 475px) {
 	.ms-platform .wf-timeline li > details > summary {
 		gap: 7px;
 	}
 	.ms-platform .wf-step-body {
 		margin-inline-start: 24px;
-	}
-	.ms-platform .wf-page .sp-choice button {
-		padding-inline: 6px;
 	}
 }

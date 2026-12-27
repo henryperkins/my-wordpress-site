@@ -23,6 +23,12 @@ export type Review<A extends Model> = Readonly<
 		reviewKey: string;
 	}
 >;
+// What review() and runReviewed() throw. For refused input, details.path names the field.
+export interface StudioClientError extends Error {
+	code: string;
+	status?: number;
+	details?: { path?: readonly string[]; stages?: readonly { stage: string; status: string }[]; runId?: string };
+}
 export interface ReviewedAbility<A extends Model> {
 	invalidate(): void;
 	review(input: z.input<A["input"]>): Promise<Review<A>>;
