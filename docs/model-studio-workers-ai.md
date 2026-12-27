@@ -1,15 +1,25 @@
 # Workers AI settings in Model Studio
 
-Sign in to EmDash as an administrator and open **Model Studio → Settings**. The dashboard controls Studio’s use of Cloudflare Workers AI for this site. On an installation with a working AI binding, you can switch models without editing code or redeploying.
+Sign in to EmDash as an administrator and open **Model Studio → Settings → Connection and models**. The page controls Studio’s use of Cloudflare Workers AI for this site. On an installation with a working AI binding, you can switch models without editing code or redeploying.
 
 ## Choose a model
 
-1. Check **Connection**. A Worker binding or local REST adapter means Studio has a way to contact Cloudflare. A successful sample confirms that a particular model handled the selected task at that time.
+1. Check the connection at the top of **AI for this site**. A Worker binding or local REST adapter means Studio has a way to contact Cloudflare. A successful sample confirms that a particular model handled the selected task at that time.
 2. Click **Browse models**. Search by name, provider or tag and filter by task, author and compatibility. Studio shows the model’s full inference name, provider, task, description, tags, retirement date and price when available. The pricing link opens Cloudflare’s catalog.
-3. Choose a **Default model**. Each task marked **Inherited** follows the default. Click **Change** to choose another model for one task. **Use default** removes that override. **Use site default** returns the dashboard default to the one in the site code.
+3. Choose a **Default model**. Your plugins can share this one, and the built-in tools use it unless you choose another. Under **Models for Model Studio’s own tools**, click **Change** beside **Writing**, **Design** or **Post-field questions** to give one of them its own model. **Use the default model** removes that choice. **Use the site’s own default** returns the default to the one in the site code.
 4. Expand **Advanced controls** on a task if available. Empty values use the model schema’s defaults or Cloudflare’s sampling defaults. Changing a task’s effective model clears its tuning.
 5. Choose **Test model** to check one task. After reviewing the quota warning, click **Run test**. A successful check shows the validation result, time and elapsed milliseconds. No site text, credentials or live MCP connection are used in the sample.
 6. Review **Unsaved changes** and click **Save settings**. The next request reads the saved value from EmDash. **Discard** returns to the last loaded settings. **Restore defaults** stages the enabled site default with no overrides or tuning. It takes effect only after saving.
+
+### Share the model with your plugins
+
+**Shared AI for your plugins**, on the same page, lets registered abilities, workflows and other plugins use the default model. Save any changes first.
+
+1. Choose **Set up shared AI**. Studio shows the fixed test it will send, the model that gets it and that it may be billed. It contains none of your text.
+2. **Send test** makes one attempt. If it passes, you have 24 hours to turn the model on. The pass belongs to the administrator who ran it.
+3. **Turn on for this site** is a separate step and sends nothing.
+
+Saving a different default model stops shared AI until the new one is tested and turned on. Turning AI off pauses shared AI, and turning it back on resumes it without a new test. Studio says so before you save. The built-in tools aren't affected by a change to shared AI.
 
 ### Task examples and limits
 
@@ -17,11 +27,11 @@ Reasoning and the final answer share the completion limit. Studio does not set p
 
 | Task | What the sample checks |
 | --- | --- |
-| Assistant | Selects required fields from synthetic tool metadata |
-| Post suggestions | Returns a title, excerpt and body for a fictional library opening |
-| Theme suggestions | Returns colors, type and spacing with sufficient contrast |
+| Post-field questions | Selects required fields from synthetic tool metadata |
+| Writing | Returns a title, excerpt and body for a fictional library opening |
+| Design | Returns colors, type and spacing with sufficient contrast |
 
-The **Post suggestions** setting also applies to the saved-post editor and [page summaries and keywords](../plugins/emdash-studio/README.md#check-a-saved-page). **Check page** and **Try example** run locally. **Generate suggestions** sends the approved title and page text, optional instructions and site writing guidance to Workers AI.
+The **Writing** model also applies to the saved-post editor and [page summaries and keywords](../plugins/emdash-studio/README.md#check-a-saved-page). **Check page** and **Try example** run locally. **Generate suggestions** sends the approved title and page text, optional instructions and site writing guidance to Workers AI.
 
 The confirmation dialog shows the token limit the sample will send, or notes when the model default applies. Each confirmed test makes one inference attempt and may use paid quota even if validation fails. Studio waits up to 45 seconds and does not retry automatically. Leave three seconds between tests.
 
@@ -44,7 +54,7 @@ Studio checks the [selected model’s input schema](../plugins/emdash-studio/ai-
 
 ## Review example images
 
-In local development, open **Model Studio → Assistant**. The **Example library** uses fictional metadata. It works with Workers AI offline. Turning on field interpretation does not send media questions, previous exchanges, metadata or image files to the model.
+In local development, open **Model Studio → Tools → Ask about your site**. The **Example library** uses fictional metadata. It works with Workers AI offline. Turning on field interpretation does not send media questions, previous exchanges, metadata or image files to the model.
 
 1. **Recent images** checks 12 images. **More images** is optional and adds three unique images.
 2. Ask “Which have blank alt text?” Three values are blank and one is unknown. Neither tells you the intended use.
@@ -83,7 +93,8 @@ EmDash handles session authentication, CSRF checks, route permissions and versio
 
 | Symptom | What to do |
 | --- | --- |
-| Settings is missing | Check the signed-in user’s `plugins:manage` permission and plugin status. |
+| **Connection and models** is missing from Settings | Check the signed-in user’s `plugins:manage` permission. Settings says when a page is for administrators only. |
+| Shared AI turned itself off | The default model, its connection settings or the AI switch changed. Test the current default model and turn it on again. |
 | Catalog access denied | Check metadata read permissions. An already configured model may still work for inference. |
 | Missing controls | The binding profile or input schema has not confirmed support. Try the model with its defaults. |
 | Unavailable or cached model | Refresh the catalog. A failed refresh keeps cached choices visible when available. Stale rows cannot authorize a new assignment. Choose a replacement if the model is no longer offered. |

@@ -1,23 +1,57 @@
 # Model Studio for EmDash
 
-**Release 1 development preview.** Connect an AI provider once and use it from multiple native EmDash plugins. Start with [the platform and SDK guide](./PLATFORM.md) for the local quick start, Playground, Cloudflare setup, approval rules and independent FAQ plugin. The new entrypoints are under review. The package has not been published or qualified for live inference.
+> **Connect AI once. Build capabilities anywhere in EmDash.**
 
-## Existing full installation
+Model Studio exists to make AI a shared, extensible capability of EmDash, empowering developers to build, test, and deploy intelligent features while giving site owners control over their data, models, and usage.
 
-The full installation is a native EmDash plugin for preparing blog drafts, reviewing page search text and site links, checking editorial consistency and trying changes to an existing theme. It follows the [WordPress Abilities API](https://developer.wordpress.org/apis/abilities-api/) pattern. Trusted code registers named operations, and the admin UI, authenticated HTTP clients and approved MCP tools use the same definitions.
+| Objective | What Model Studio does about it |
+| --- | --- |
+| **Connect once** | One provider and one approved model, set up in Settings, serve every registered plugin. |
+| **Build anything** | A TypeScript SDK for abilities and workflows that other plugins can reuse. |
+| **Experiment freely** | A Playground with saved examples, mock runs, validation and run details. It works before AI is connected. |
+| **Execute responsibly** | EmDash permissions, separate approvals, usage limits and run history in one place. |
+| **Scale naturally** | Background runs on Cloudflare Workflows, with a core that doesn't depend on Cloudflare. |
+
+**Development preview.** Start with [the platform and SDK guide](./PLATFORM.md) for the local quick start, Cloudflare setup, approval rules and an independent FAQ plugin, then [the workflow guide](./WORKFLOWS.md). The package has not been published or qualified for live inference.
+
+## Two installations, one interface
+
+| | Platform | Full |
+| --- | --- | --- |
+| Entry points | `emdash-studio/platform` and `/platform/admin` | `emdash-studio` and `/admin` |
+| Provider | Any provider that implements the contract | Cloudflare Workers AI |
+| Tools | What your extensions register | The same, plus writing, design and site checks |
+| Settings | Shared AI, background runs, data and access | The same, plus an AI switch and models for the built-in tools |
+
+Both have the same six tabs: **Overview**, **Tools**, **Workflows**, **Playground**, **Runs** and **Settings**. A full installation needs the SDK for registered abilities, workflows and shared AI. Pass `sdk` to its server services, or follow **Playground → Build your own**, which shows the code for the installation you have.
+
+| Word | Meaning |
+| --- | --- |
+| **Ability** | One typed operation that a plugin registers |
+| **Tool** | An ability, or a built-in feature, presented for someone to use |
+| **Workflow** | Several abilities run in order |
+| **Playground** | Where developers try abilities and workflows, and copy code that calls them |
+| **Run** | One use of a tool or workflow, with its result and details |
+
+The rest of this guide covers the full installation. It is a native EmDash plugin for preparing blog drafts, reviewing page search text and site links, comparing copy with approved wording and trying changes to an existing theme. It follows the [WordPress Abilities API](https://developer.wordpress.org/apis/abilities-api/) pattern. Trusted code registers named operations, and the admin UI, authenticated HTTP clients and approved MCP tools use the same definitions.
 
 EmDash owns the content lifecycle. Use its [native tools](https://docs.emdashcms.com/reference/mcp-server/) for content, media, taxonomies, revisions, menus and publishing. Studio adds Workers AI suggestions and reviewable styling for your theme. Before registering a custom ability, check the built-in tools for an existing operation.
 
 ## Try it in Lakefront
 
-Start the site with `pnpm dev`. Sign in to EmDash and open **Model Studio** at `/_emdash/admin/plugins/model-studio/studio`.
+Start the site with `pnpm dev`. Sign in to EmDash and open **Model Studio** at `/_emdash/admin/plugins/model-studio/studio`. Refresh, Back and shared links keep your place. What you've typed stays while you move between tabs and is cleared when you leave Model Studio or your access changes.
 
-- **Post draft** — Try the example, type your own copy or generate a suggestion. Review the facts and edit the title, excerpt and body. Put each paragraph on its own line. Start a line with `## ` for a heading, `### ` for a subheading, `- ` for a bullet or `1. ` for a numbered item. **Save as draft** sends the reviewed fields to EmDash as a new, unpublished post. Follow **Open saved draft** to continue in the native editor. Publish separately there.
-- **Theme** — Try the example or describe a look, such as “Use warm ivory, soft parchment panels, forest green links, editorial serif headings, subtle corners and generous spacing.” Adjust core colors, surfaces and borders, typography (font pairing, type scale and heading weight), corner radii and section spacing. Use **Match surfaces** to derive harmonious card, panel, border and muted text colors from your core palette, and expand **Contrast check** to inspect live WCAG AA/AAA ratios before confirming. Switch pages in the preview toolbar to check desktop and mobile layouts across your site, and copy the **Review link** to share a non-destructive preview URL with another admin. Confirming a change applies it across the site. Restoring the original theme removes the overrides.
-- **Assistant** — Ask “Which fields does a blog post have?” Check the field names, types and required flags. Follow up with “Which ones are required?” or “And the others?” Choose **Draft fields** to see the configured title, excerpt and body mappings. When Site intelligence is configured, the Assistant can also run bounded site questions such as “Where do we mention backups?”, “Which articles could link to Hosting?” and “Check editorial consistency”. Lakefront development uses an example schema, which may differ from the running site.
-- **Site intelligence** — Three read-only reviews share one tab: **Check a phrase** compares published page copy with search fields, **Internal links** finds published passages that could link to a chosen destination while suppressing existing links, self-links and unpublished targets, and **Editorial consistency** compares page and article copy with the owner-approved reference. **Try example** checks starter content with no live connection, edits or AI requests. Evidence stays in memory and every finding cites its source. **Open in EmDash** leaves every field untouched. Lakefront’s live connection stays disconnected until the owner enables it and the user grants read-only content access.
-- **Abilities** — Inspect each operation’s input, output, required permission and MCP availability.
-- **Settings** — Choose and test Workers AI models for each task, then save the reviewed preferences. Only users with `plugins:manage` see this tab.
+**In Tools**
+
+- **Write a post** — Try the example, type your own copy or generate a suggestion. Review the facts and edit the title, excerpt and body. Put each paragraph on its own line. Start a line with `## ` for a heading, `### ` for a subheading, `- ` for a bullet or `1. ` for a numbered item. **Save as draft** sends the reviewed fields to EmDash as a new, unpublished post. Follow **Open saved draft** to continue in the native editor. Publish separately there.
+- **Customize theme** — Try the example or describe a look, such as “Use warm ivory, soft parchment panels, forest green links, editorial serif headings, subtle corners and generous spacing.” Adjust core colors, then open **More colors**, **Fonts** or **Shape and spacing** for the rest. Use **Match surfaces** to derive harmonious card, panel, border and muted text colors from your core palette, and expand **Contrast check** to inspect live WCAG AA/AAA ratios before confirming. Switch pages in the preview toolbar to check desktop and mobile layouts across your site, and copy the **Review link** to share a non-destructive preview URL with another admin. Confirming a change applies it across the site. Restoring the original theme removes the overrides.
+- **Find a phrase**, **Find places to add links** and **Compare with approved wording** — [Read-only site checks](#site-checks) that use no AI. Evidence stays in memory and every finding cites its source.
+- **Ask about your site** — Ask “Which fields does a blog post have?” Check the field names, types and required flags. Follow up with “Which ones are required?” or “And the others?” Choose **Draft fields** to see the configured title, excerpt and body mappings. With site checks configured, it also answers questions such as “Where do we mention backups?”, “Which articles could link to Hosting?” and “Does our copy match the approved wording?”. Lakefront development uses an example schema, which may differ from the running site.
+- **Tools from other extensions** — An SDK ability with its Playground turned on gets a page here, under its extension's name. Search and filters appear once there are enough tools to need them.
+
+**In the Playground** — Every ability, including the built-in ones, with its input, output, required permission and MCP availability.
+
+**In Settings** — Choose and test Workers AI models, turn on shared AI and background runs, and see where text goes, what's kept and who can do what. Only users with `plugins:manage` can change these. Everyone else sees why.
 
 ### Review a saved post
 
@@ -40,31 +74,31 @@ Open a saved page as an administrator and expand **Model Studio** in the editor 
 
 1. Choose **Check page** to check the current draft in your browser. The checklist flags missing titles, heading issues, empty or oversized summaries and missing or repeated keywords. Use **Check again** after edits. These checks use no inference, make no edits and never block publication.
 2. Expand **Page text to send** to inspect the title and copy. The Lakefront reader selects text from known block fields and repeaters, or the Portable Text body on the legal layout. It skips unknown blocks, images, link destinations and form configuration. The blog introduction is part of the source. Visible copy can still contain sensitive information. Studio previews up to 300 characters of title and 16,000 of page text and indicates any shortening.
-3. Use **Try example** offline, or add optional instructions, approve sending the preview to Cloudflare Workers AI and choose **Generate suggestions**. This uses the **Post suggestions** model, tuning and site writing guidance. Editing the draft before sending requires a new check and approval.
+3. Use **Try example** offline, or add optional instructions, approve sending the preview to Cloudflare Workers AI and choose **Generate suggestions**. This uses the **Writing** model, tuning and site writing guidance. Editing the draft before sending requires a new check and approval.
 4. Compare and edit the suggestions. Check **Summary**, **Search keywords** or both and choose **Apply selected**. Studio allows 240 characters for a summary and 500 for comma-separated keywords, or the field's smaller limit. If the draft changes, Studio refreshes the current values, keeps your suggestions and clears the selections. **Discard** leaves the draft unchanged.
 
 EmDash autosaves selected collection fields together. Studio leaves blocks, legal body, title, slug and native SEO settings alone. Publishing remains a separate action. The summary can also appear as public copy on the blog index, legal pages and pages without blocks.
 
-### Site intelligence
+### Site checks
 
-**Site intelligence → Check a phrase** compares supported page copy with the configured search fields. Choose a source before checking. The example reads the starter seed through a private route and matches phrases in the browser; it stays separate from the running site’s content. Live checks run only on request. Results stay in memory for the active review and clear when you leave the tab, change identity or lose access. Studio stores no page text, calls no model and makes no content edits. **Keep as is** marks an entry reviewed for that check only; **Undo** clears the marker. **Open in EmDash** links to the native editor in a separate tab without copying or applying text.
+**Find a phrase** compares supported page copy with the configured search fields. Published pages are the default source once they're connected, and the example pages otherwise. The page always says which, and **What gets checked** has the choice and the details. The example reads the starter seed through a private route and matches phrases in the browser; it stays separate from the running site’s content. Live checks run only on request. Results stay in memory for the active review and clear when you leave Model Studio, change identity or lose access. Published results are verified again when you come back to them. Studio stores no page text, calls no model and makes no content edits. **Keep as is** marks an entry reviewed for that check only; **Undo** clears the marker. **Open in EmDash** links to the native editor in a separate tab without copying or applying text.
 
 A check binds its requester, site, locale, collection, phrase and read time. It normalizes case and whitespace, matches whole words in order within one passage or field, and keeps word forms distinct. Copy counts use the same active-layout rules as **Check a saved page** and preserve block, repeater and field locations. The blog summary counts only in its own field. Legal bodies and posts stay out of the 0.2 scope. Empty fields are **Absent**; unavailable or unreadable fields are **Unknown** and mark the entry **Incomplete**.
 
 | Situation | What the editor sees |
 | --- | --- |
-| No source chosen | “Choose a source to start.” Examples stay clearly labeled; a failed live read never switches to example data |
+| Published pages not connected | “Checks example pages, because this site’s published pages aren’t connected.” Results stay labeled as example data, and a failed live read never switches to it |
 | Permission lost | “Access changed. Reconnect to check again.” Results, links and pending responses are cleared |
 | Interrupted or truncated check | “Partial check. N pages checked.” Confirmed observations keep their scope; site-wide absence claims are suppressed and a fresh check is offered |
 | Unsupported block or field | “Some text was skipped.” The entry is marked incomplete and unreadable evidence shows **Unknown** |
 | Complete, no match | “No matches in the N pages checked.” Shows the phrase and exclusions |
 | Published version changed | “This page changed since the check.” Invalidates the comparison and offers **Check again** |
 
-**Internal links** chooses one published destination and a topic phrase (defaulting to the destination title), then matches whole-word passages across the configured link collections. The host supplies `links.collections` with a reader and public `paths` function per collection, plus an optional `links.example()`. Readers return `links: [{ href, location, field? }]` alongside passages. Existing links to the destination path, its aliases, anchors, query strings and self-links are suppressed and counted separately. External URLs, mailto/tel links and ambiguous or unpublished entries stay out. Source and destination links open in EmDash without copying or applying text. Revalidation compares published fingerprints, including links, across collections.
+**Find places to add links** lists nothing until you press **Load published destinations** or **Load example pages**. It then uses one published destination and a topic phrase (defaulting to the destination title) to match whole-word passages across the configured link collections. The host supplies `links.collections` with a reader and public `paths` function per collection, plus an optional `links.example()`. Readers return `links: [{ href, location, field? }]` alongside passages. Existing links to the destination path, its aliases, anchors, query strings and self-links are suppressed and counted separately. External URLs, mailto/tel links and ambiguous or unpublished entries stay out. Source and destination links open in EmDash without copying or applying text. Revalidation compares published fingerprints, including links, across collections.
 
-**Editorial consistency** compares passages with the host-supplied `reference`, which should be owner-approved and versioned. `reference.approvedText` records the approved wording. `reference.rules` list literal `detect` phrases, optional `requires` qualifiers and `contradictions`; `reference.prohibited` lists prohibited phrases. Studio matches literally with no inference and reports **Contradicts reference**, **Needs qualifier** or **Not in reference** separately, including the entry, location, field and highlighted excerpt for every finding. Claim-like amounts, percentages, dates, durations and qualifiers outside the approved wording are reported as absent support rather than contradictions. Optional AI review is not part of this release; the editor sees exact excerpts first.
+**Compare with approved wording** compares passages with the host-supplied `reference`, which should be owner-approved and versioned. `reference.approvedText` records the approved wording. `reference.rules` list literal `detect` phrases, optional `requires` qualifiers and `contradictions`; `reference.prohibited` lists prohibited phrases. Studio matches literally with no inference and reports **Contradicts reference**, **Needs qualifier** or **Not in reference** separately, including the entry, location, field and highlighted excerpt for every finding. Claim-like amounts, percentages, dates, durations and qualifiers outside the approved wording are reported as absent support rather than contradictions. It can't tell whether a fact is true. Optional AI review is not part of this release; the editor sees exact excerpts first.
 
-**Assistant site questions** are parsed locally into the same three bounded checks. The answer shows the interpreted phrase, destination or reference, the source scope and source entries, and clear limits for unsupported questions. Site answers make no AI requests, expose no MCP tools and never edit content. Live answers use the same `content:read` grant as Site intelligence.
+**Site questions**, asked in **Ask about your site**, are parsed locally into the same three bounded checks. The answer shows the interpreted phrase, destination or reference, the source scope and source entries, and clear limits for unsupported questions. Site answers make no AI requests, expose no MCP tools and never edit content. Live answers use the same `content:read` grant as the site checks.
 
 The optional runtime `siteIntelligence` service describes the host without adding MCP tools. Its `scope` sets the collection, locale, labels and field mappings; `example()` returns raw starter entries; `readEntry(fields, meta)` returns `{ passages: [{ location, field, text }], links?, skipped?, skippedDetails? }` or `{ excluded: true }`. Omitting `connect(userId, context)` leaves published checks disconnected. Lakefront supplies the scope, six-page example, page and article readers, link paths and owner-approved reference; **Published content** stays **Not connected** until `STUDIO_SITE_TOKEN` is configured.
 
@@ -90,12 +124,12 @@ Private routes use EmDash session authentication and CSRF protection, add no MCP
 
 ## Configure Workers AI
 
-Open **Model Studio → Settings** with a plugin administrator account. On an existing site with the `AI` binding, changing models needs no code or deployment. The connection badge identifies the configured adapter. A passed sample verifies that a particular task worked at the displayed time.
+Open **Model Studio → Settings → Connection and models** with a plugin administrator account. On an existing site with the `AI` binding, changing models needs no code or deployment. The connection badge identifies the configured adapter. A passed sample verifies that a particular task worked at the displayed time.
 
 1. Use **Browse models** to set the default. Search by model name or tag, or filter by task, author and compatibility. Studio lists the Workers AI catalog returned to this account. Image, speech, embedding and other unrelated models remain visible for reference.
-2. Use **Change** beside Assistant, Post suggestions or Theme suggestions to override one task. **Use default** removes that override. Post suggestions also drive the editor sidebar. Changing an effective model clears that task’s tuning. Expand **Advanced controls** to review the available reasoning and sampling settings.
+2. Use **Change** beside **Writing**, **Design** or **Post-field questions** to override one of the built-in tools. **Use the default model** removes that override. Writing also drives the editor sidebar. Changing an effective model clears that task’s tuning. Expand **Advanced controls** to review the available reasoning and sampling settings.
 3. Choose **Test model** for a task. **Run test** sends one synthetic sample to Cloudflare and uses inference quota. It sends no site content, writing guidance, admin credentials or MCP results. Nothing is saved to content, theme or preferences. Studio checks the response against the task schema and shows the outcome and elapsed time. Models marked **Needs test** require a pass for every affected task and its current tuning. A failed retest supersedes the previous pass.
-4. Review the affected tasks and choose **Save settings**. Another administrator’s change causes a conflict. Use **Reload settings** to get their version before reapplying your changes. **Discard** reverts local edits. **Restore defaults** stages the enabled, untuned site default and clears all overrides. It requires a save.
+4. Review the affected tasks and choose **Save settings**. Another administrator’s change causes a conflict. Use **Reload settings** to get their version before reapplying your changes. **Discard** reverts local edits. **Restore defaults** stages the enabled, untuned site default and clears all overrides. It requires a save. Saving a different default model stops shared AI until the new model is tested and turned on. Turning AI off pauses shared AI, and turning it back on resumes it without a new test. The page says so before you save.
 
 Turn **Enable Workers AI** off and save to block tests, AI interpretation and generation, including any already authorized generation tool. Local field questions still require a configured assistant source. Examples, manual review and theme previews remain available. Model assignments and advanced controls can be edited after Workers AI is enabled and saved. Saving the switch does not grant MCP access or change the public site.
 
@@ -106,7 +140,7 @@ Studio reads the Workers AI catalog and inspects the input schema of each select
 - The catalog shows the context window, vision support, tool calling and paid access when Cloudflare reports them. These indicators describe the model. Studio keeps its existing permissions and tool restrictions.
 - **Automatic** keeps the model’s supported reasoning default, such as High for Inkling 2 Small. If that default is off or unavailable, Studio selects the lowest supported active effort or uses the model’s on switch. Only an explicit **Off** selection requests disabled reasoning, and only when the model permits it. Models without a verified effort setting manage their own reasoning.
 - Depending on the schema, **Advanced controls** can include temperature, top-p, top-k, seed, repetition, frequency and presence penalties, maximum tokens and reasoning effort. Studio intersects its supported control ranges with the model schema’s range. Only supported settings reach the model.
-- Studio distinguishes named and direct JSON schemas, JSON object mode and prompted JSON. It validates every answer locally. The Assistant sample must select required fields. An answer that selects all fields fails even if the JSON is valid.
+- Studio distinguishes named and direct JSON schemas, JSON object mode and prompted JSON. It validates every answer locally. The post-field sample must select required fields. An answer that selects all fields fails even if the JSON is valid.
 - Reasoning and the final answer share the completion limit. Studio does not set per-task token budgets. When **Maximum tokens** is blank, Studio sends the model schema’s default if it declares one and otherwise omits the token field so Cloudflare applies the provider default. A configured value must fit the model schema’s range and is sent as the combined reasoning and answer limit. The confirmation dialog shows the limit the sample will send, or that the model default applies. Studio never retries automatically.
 - The native adapter checks for schema support on the AI binding, then tries the public Cloudflare model page’s synchronous input schema for official catalog entries. A custom adapter can implement `schema(name)` using `GET /accounts/{account_id}/ai/models/schema?model=…`. If lookup fails, Studio hides unverified tuning and rejects stale settings. Legacy adapters without a schema method retain previously documented binding controls. An unverified text model needs a successful sample for each affected task.
 
@@ -149,7 +183,7 @@ The private routes under `/_emdash/api/plugins/model-studio` use the normal EmDa
 | `POST /assistant/ask-ai` | `plugins:manage` | Use Workers AI to interpret questions when the administrator opts in |
 | `POST /assistant/site` | `plugins:read` (and `content:read` for live) | Run a bounded phrase, internal-link or consistency question with `{ question, source }` |
 
-Both field-question routes accept a question up to 500 characters and an optional previous view (`all`, `required`, `optional` or `mapped`). The UI keeps the last ten exchanges in memory until you clear the chat or leave the tab. Only the current question and previous view go to the plugin. With AI enabled, Cloudflare also receives the allowed tool’s description and input schema. This consumes inference quota. Never enter credentials or sensitive information. AI selects a view or declines the question. Studio renders field facts directly from the validated result. No post text, field results or authentication context goes to the model.
+Both field-question routes accept a question up to 500 characters and an optional previous view (`all`, `required`, `optional` or `mapped`). The UI keeps the last ten exchanges in memory until you clear the chat or leave Model Studio, and a question on its way is still answered while you look at another page. AI interpretation is off again each time you open the page. Only the current question and previous view go to the plugin. With AI enabled, Cloudflare also receives the allowed tool’s description and input schema. This consumes inference quota. Never enter credentials or sensitive information. AI selects a view or declines the question. Studio renders field facts directly from the validated result. No post text, field results or authentication context goes to the model.
 
 Following [EmDash Build’s discovery pattern](https://github.com/emdash-cms/emdash-build/blob/835bf00b8a05e159eb5d739363109543fe27bd17/src/worker/agent.ts#L5510-L5565), the plugin checks `tools/list` for one compatible `schema_get_collection` with a read-only annotation and EmDash 1.6’s string `slug` input. It uses the configured collection, regardless of the question. Field questions can only call that tool. The assistant exposes no MCP tools and needs no plugin tool consent. It cannot edit fields, save, publish or apply themes.
 
@@ -157,7 +191,7 @@ Following [EmDash Build’s discovery pattern](https://github.com/emdash-cms/emd
 
 Use **Recent images** for a fresh search or **Review blank alt text** for a local filter. Each page checks at most 12 ready images. **More images** requests one more page, up to five pages total. The example has 12 images on the first page and three on the second. Filename, caption and alt filters work on checked metadata in the browser. A new filter replaces the previous one unless you explicitly ask to narrow it. A blank value means null, empty or whitespace. Missing or unreadable alt text is unknown. Review the purpose of each placement before deciding whether alt text is necessary.
 
-**Details** refreshes the item at its current position. **Preview** loads a bundled illustration for either lake example. The assistant never follows asset URLs from tool output. Media follow-ups and mixed requests stay local even with AI interpretation enabled. The current search is kept in memory. Clear chat, leave Assistant or start a fresh search to remove results. The session is rechecked when the tab regains focus.
+**Details** refreshes the item at its current position. **Preview** loads a bundled illustration for either lake example. The assistant never follows asset URLs from tool output. Media follow-ups and mixed requests stay local even with AI interpretation enabled. The current search is kept in memory while you move around Model Studio. Clear the chat, start a fresh search or leave Model Studio to remove it. The session is rechecked when the tab regains focus.
 
 The optional development adapter has `source: "example"`, `connect(userId)` and an async `media()` lookup provider. The host supplies only a verified caller. Every media request requires EmDash session authorization and the CSRF header. A separate MCP grant must allow `media:read`. Discovery checks at most eight pages for a unique compatible read-only `media_list` or `media_get`. A missing detail tool leaves browsing available. Errors never trigger a REST fallback. No new plugin abilities or tool consent are involved.
 
@@ -216,7 +250,7 @@ const studio = modelStudio({
 
 1. Add `"ai": { "binding": "AI" }` to the site’s Wrangler configuration. Set the optional descriptor `model` to choose the initial [JSON mode](https://developers.cloudflare.com/workers-ai/features/json-mode/) default. Administrators can change it later in Settings. The Lakefront-only local REST adapter is separate from the package.
 2. Match the collection's string title, text excerpt and Portable Text body fields. Set `excerptField: null` to omit it from the saved entry. Any other required fields must be satisfied by the site.
-3. Render `<EmDashHead page={page} />` in the public layout using [EmDash's page context](https://docs.emdashcms.com/plugins/creating-native-plugins/page-fragments/). Map the `tokens` option to your CSS variable names and set `baseTheme` to match your original colors, typography, corners and spacing. See [theme.mjs](theme.mjs) for the complete mappings. Without matching variables the overrides have no visible effect. To unlock primary action button colors or dark/night section overrides on a site, opt in via `themePolicy: { allowActions: true, allowNight: true, nightSelector: '[data-theme="night"]' }` (both flags must be strict booleans and stay protected by default). You can also supply `previewPages: [{ path: "/", label: "Homepage" }, ...]` to pin specific public paths in the Theme preview switcher alongside discovered site links.
+3. Render `<EmDashHead page={page} />` in the public layout using [EmDash's page context](https://docs.emdashcms.com/plugins/creating-native-plugins/page-fragments/). Map the `tokens` option to your CSS variable names and set `baseTheme` to match your original colors, typography, corners and spacing. See [theme.mjs](theme.mjs) for the complete mappings. Without matching variables the overrides have no visible effect. To unlock primary action button colors or dark/night section overrides on a site, opt in via `themePolicy: { allowActions: true, allowNight: true, nightSelector: '[data-theme="night"]' }` (both flags must be strict booleans and stay protected by default). You can also supply `previewPages: [{ path: "/", label: "Homepage" }, ...]` to pin specific public paths in the theme preview's page switcher alongside discovered site links.
 4. Restart development or rebuild the host for the native entrypoints to load. If the site caches HTML, provide a runtime `purge` callback to invalidate affected pages after theme changes. Lakefront uses the `model-studio-theme` tag.
 
 The default sidebar targets saved `posts` with `title`, `excerpt` and `content`. For another collection, use an admin entry module like the one below. Pass its module path as `modelStudio({ adminEntry })` to set both the descriptor and the runtime entry, and match its field mapping to the server options.
@@ -234,7 +268,7 @@ To add the page sidebar, pass `page: { readContent }` to `createEditorPanels` in
 
 The optional page mapping defaults to `collection: "pages"`, `titleField: "title"`, `summaryField: "summary"` and `keywordsField: "keywords"`. Set a search field to `null` to omit it. Only distinct text or string fields are eligible. No extra plugin capabilities, settings migration or search indexing changes are needed.
 
-For Site intelligence, pass an optional runtime `siteIntelligence` service to the host’s `createPlugin` wrapper, alongside `registerAbilities`, `getAI` and `purge`. See [StudioSiteIntelligence](index.d.mts). Supply `scope`, `example`, `exampleLabel`, `readEntry` and optionally `connect`, `liveAvailable`, `liveLabel`, `links` (link collections, readers, paths and example) and `reference` (owner-approved rules and prohibited wording). Keep the service out of serialized descriptor options and never include tokens in returned entries. See the [Lakefront adapter](../../src/lib/model-studio-site-intelligence.ts) for the example readers, public paths, approved reference and env-gated live connection.
+For the site checks, pass an optional runtime `siteIntelligence` service to the host’s `createPlugin` wrapper, alongside `registerAbilities`, `getAI` and `purge`. See [StudioSiteIntelligence](index.d.mts). Supply `scope`, `example`, `exampleLabel`, `readEntry` and optionally `connect`, `liveAvailable`, `liveLabel`, `links` (link collections, readers, paths and example) and `reference` (owner-approved rules and prohibited wording). Keep the service out of serialized descriptor options and never include tokens in returned entries. See the [Lakefront adapter](../../src/lib/model-studio-site-intelligence.ts) for the example readers, public paths, approved reference and env-gated live connection.
 
 ## Discover and run abilities
 
@@ -314,7 +348,7 @@ export function createPlugin(options) {
         name: "site/count-words",
         category: "content",
         label: "Count words",
-        description: "Count whitespace-separated words in a supplied draft.",
+        description: "Counts the words in a draft.",
         permission: "plugins:read",
         annotations: { readonly: true, idempotent: true },
         mcp: false,
@@ -328,5 +362,7 @@ export function createPlugin(options) {
   });
 }
 ```
+
+This older registration has no Playground run modes, versioned contract or shared model. For new work, use `defineAbility` from `emdash-studio/sdk` and follow [the platform guide](./PLATFORM.md). An ability registered here is listed in the Playground with its contract. It doesn't get a page in Tools.
 
 Use `registerCategory({ slug, label, description })` before adding abilities to a new category. Each ability needs a unique `namespace/slug` and a valid EmDash permission. Use `canExecute(ctx, input)` for an additional check. Setting `mcp: true` makes a tool eligible for administrator consent. Lakefront already supplies `getAI` and `purge` in its adapter, so add the registration callback alongside them.

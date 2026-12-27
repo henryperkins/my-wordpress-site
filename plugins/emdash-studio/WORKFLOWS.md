@@ -2,7 +2,7 @@
 
 **Release 2 developer preview** · Workflow protocol 1 · EmDash 1.8.0 · Node 24
 
-Connect a set of registered abilities to a typed input and a final result. Try the same workflow in the admin Playground or another native plugin. Choose Cloudflare Workflows when a run needs to survive the browser closing. The SDK remains provisional. These packages are local archives.
+Connect a set of registered abilities to a typed input and a final result. Run the same workflow from its page in Workflows, try it in the Playground or use it in another native plugin. Test runs, and workflows without AI, run on any host. Real runs that use AI need background runs, which use Cloudflare Workflows. Those runs also survive the browser closing. The SDK remains provisional. These packages are local archives.
 
 ## First workflow
 
@@ -52,18 +52,20 @@ const plugins = [studioPlatform({ entrypoint }), briefsPlugin()]
 
 Use your existing **Node** adapter with SQLite, or **Workers** with local D1 and `cloudflare({ remoteBindings: false })`. Start `pnpm dev`. Sign in as an administrator and open **Model Studio → Workflows**. The interface requires JavaScript. These two exercises work with outbound access disabled.
 
-1. Choose **FAQ brief → Museum hours → Run mock**. Expect 9 source words, two fixture FAQs and 4 answer words. Expand the steps to compare the mapped text, schemas, fixture and timings.
-2. Choose **Short passage** and run again. Expect 4 source words, a skipped draft, `faqs: null` and 0 answer words. The separate **FAQ briefs** admin page consumes the same result.
+1. Open **FAQ brief**, choose **Museum hours**, then **Start test run**. Expect 9 source words, two saved FAQs and 4 answer words. **What happened** lists each step with a short result.
+2. Choose **Short passage** and run it again. Expect 4 source words, a skipped draft with its reason and 0 answer words. The separate **FAQ briefs** admin page consumes the same result.
+3. Choose **Open in the Playground** for the developer's view, with schemas, fixtures, run modes and code to copy. Its timeline has the text each step received and gave back, and how long it took.
 
-| Choice | Execution | Data and costs |
-| --- | --- | --- |
-| In this request · Local | Local abilities only | No retained run |
-| In this request · Mock | Mapped inputs and validated fixtures | No retained run or model call |
-| Cloudflare Workflows · Local or Mock | Durable steps under your account | Temporary D1 storage and infrastructure usage |
-| Cloudflare Workflows · Reviewed | Each model step waits for its owner to review the exact mapped input | Provider and infrastructure usage |
-| Cloudflare Workflows · Unattended | A host grant plus explicit approval for one run | Reserved calls and requested output tokens, provider and infrastructure usage |
+The Workflows page uses everyday words. The Playground and the SDK use these.
 
-Mock always uses a fixed server fixture for the selected step. Editing the source changes mapped inputs and conditions. It does not generate new answers. Local Workers development can still reach a remote [Workers AI binding](https://developers.cloudflare.com/workers-ai/configuration/bindings/). Keep live bindings off your offline host.
+| In Workflows | In the Playground | Execution | Data and costs |
+| --- | --- | --- | --- |
+| **Test run** | In this request · Mock, or Local when no step uses a model | Mapped inputs and validated fixtures | Processed on the site. Listed in Runs for this visit only. No model call |
+| **Test run** and **Keep it for 24 hours** | Cloudflare Workflows · Mock or Local | Durable steps under your account | Temporary D1 storage and infrastructure usage |
+| **Real run, ask me each time** | Cloudflare Workflows · Review each step | Each model step waits for its owner to review the exact mapped input | Provider and infrastructure usage |
+| **Real run, within limits I set** | Cloudflare Workflows · Run unattended | A host grant plus explicit approval for one run | Reserved calls and requested output tokens, provider and infrastructure usage |
+
+A test run always uses a fixed server fixture for each model step, and its result says that AI steps show a saved example. Editing the source changes mapped inputs and conditions. It does not generate new answers. Local Workers development can still reach a remote [Workers AI binding](https://developers.cloudflare.com/workers-ai/configuration/bindings/). Keep live bindings off your offline host.
 
 ## Write your own definition
 
@@ -77,12 +79,19 @@ import { countWords, faq } from "@example/writing-tools/studio"
 export const summary = defineWorkflow({
   name: "notes/summary", version: "1.0.0", label: "Source summary",
   description: "Draft FAQs for a longer source.",
+  whenToUse: "You have a long source and want FAQs from it.",
+  outcome: "A word count, and two questions with answers.",
   input: z.strictObject({ text: z.string().min(20).max(16000) }),
   output: z.strictObject({ words: z.number().int(), faqs: faq.output.nullable() }),
   examples: [{ id: "hours", label: "Hours", input: { text: "Open by appointment only." } }]
 })
-  .step("count", countWords, { map: ({ input }) => ({ text: input.text }) })
+  .step("count", countWords, {
+    summary: "Count the words in the source.",
+    map: ({ input }) => ({ text: input.text })
+  })
   .when("draft", faq, {
+    summary: "Draft two FAQs, if the source has at least eight words.",
+    skipReason: "The source has fewer than eight words.",
     if: ({ steps }) => steps.count.words >= 8,
     map: ({ input }) => ({ content: input.text }),
     fixture: "museum"
@@ -93,10 +102,12 @@ export const summary = defineWorkflow({
   }))
 ```
 
+- `whenToUse`, `outcome`, `summary` and `skipReason` are optional and up to 300 characters each. They're what people read before a run and beside each step, and Studio can't work them out from your code. Without them, a step shows its ability's description and a skipped step says it wasn't needed. They are part of the plan's identity. Adding or changing one stops runs that are already in progress with `PLAN_CHANGED`, so let those finish first. Workflows without them keep the identity they had.
+- Give output fields a title with `.meta({ title: "source words" })`. The result, **You'll get** and Runs all use it.
 - Names are `namespace/slug`. Use lowercase letters, digits and hyphens, starting with a letter. Step IDs are unique within a workflow. Set a semantic version and bump it for changes to schemas, conditions, mapping, guards, step order or final projection. Bump the ability's contract version when its behavior or contract changes. Deploy changes under a fresh deployment identity. The compiler detects additions and removals of `canExecute`. It cannot fingerprint changes inside a JavaScript closure.
 - Use strict, JSON-compatible object schemas. Parsed values are validated, copied and exposed as deeply read-only input to synchronous predicates, mappers and projections. A mapper sees only the initial input and earlier step values. Handle both `done` and `skipped` on conditional steps. It is safe to return an earlier read-only array directly.
 - Native extensions are trusted server code. Use deterministic local abilities with no writes, network, credentials, clock dependence or random data. Steps and guards may be evaluated again. The host decides which local and model abilities to allow. Cycles, parallel branches, arbitrary side effects and agent tools are outside this API.
-- Each plan allows 1–12 ordered steps and at most 3 possible model calls. A missing fixture disables Mock for that plan. An invalid input, guard, output or projection stops the run.
+- Each plan allows 1–12 ordered steps and at most 3 possible model calls. A model step without a fixture disables test runs for that plan, and the page names the step. A fixture that names an example the ability doesn't have stops the site from starting, and the terminal says which examples it does have. An invalid input, guard, output or projection stops the run.
 - Limits use UTF-8 JSON bytes. Workflow and mapped input each allow 81,920 bytes. The wrapper allows 16,384 bytes and the entire envelope 98,304. Each step output and final projection allow 65,536 bytes. A retained run allows 524,288 bytes including the validated input, intermediate values, output and metadata. Leave space for each later result.
 
 Import `compileWorkflows` and `runWorkflow` from `emdash-studio/workflows` for an offline harness. Pass `compileWorkflows(catalog).get(name)` to `runWorkflow` with the input and `{ mode: "mock", actor: { id, role } }`. Use real access checks at trust boundaries. Direct evaluation is a trusted library call. `emdash-studio/workflows/testing` exports `checkDeterminism`, `createClock`, `runRunnerConformance` and `runStoreConformance`. Use disposable stores only. The conformance cases advance time and sweep expired rows.
@@ -140,7 +151,7 @@ Keep each environment's Worker, Workflow, run database, CMS database and identif
 4. Export `StudioWorkflow` from the Worker's actual entrypoint. Point `studioPlatform({ entrypoint })` at the Worker-only runtime file below. Keep its imports out of Astro configuration, browser code and Node. The runtime resolves Cloudflare bindings for the current invocation. For a different auth backend, implement `resolveOwner(id)` with fresh user, plugin-activation and settings reads.
 5. Run `provision(env)` once using a trusted setup task with the new run binding. Check its return value. `false` indicates a pre-existing control scope. Inspect it before proceeding. Do not expose provisioning as a public endpoint. A visit, upload or installation never creates or updates the control record.
 6. Call `maintain(env, controller.scheduledTime)` using `ctx.waitUntil` every 15 minutes. If you already handle every minute, call at UTC minutes 00, 15, 30 and 45 in a separate branch alongside `super.scheduled(controller)` and the existing hourly jobs. Do not replace your existing cron schedule. Confirm a successful sweep and a fresh heartbeat.
-7. As an administrator, open **Connections → Cloudflare Workflows**. Detection is passive. **Test workflow connection** writes a temporary probe, suspends it, wakes it and clears the probe reference. This uses infrastructure and makes zero model calls. Then choose **Enable durable runs** and run the stored mock before enabling live modes.
+7. As an administrator, open **Settings → Background runs**. Detection is passive. **Test the connection** writes a temporary probe, suspends it, wakes it and clears the probe reference. This uses infrastructure and makes zero model calls. Then choose **Turn on**, and start a test run with **Keep it for 24 hours** checked before you approve a model.
 
 ```json
 {
@@ -236,9 +247,9 @@ export function provision(env: AppEnv) {
 
 ### Approve live execution
 
-**Using the full editing plugin.** The example above uses the standalone platform. For a host that calls `createPlugin({ model }, { sdk: catalog })` from the root export, set `fullPluginModel: model` on the shared `WorkflowHost` in both the HTTP and Workflow entrypoints. Pass the same explicit default model ID to both. Leave this property out on standalone installations. A missing or mismatched setting on the full plugin blocks live workflows. The full plugin rechecks its Workers AI master switch, current default and active SDK approval before dispatch, including after quota checks.
+**Using the full editing plugin.** The example above uses the standalone platform. For a host that calls `createPlugin({ model }, { sdk: catalog })` from the root export, set `fullPluginModel: model` on the shared `WorkflowHost` in both the HTTP and Workflow entrypoints. Pass the same explicit default model ID to both. Leave this property out on standalone installations. A missing or mismatched setting on the full plugin blocks live workflows, and Studio says that background runs can't use the shared model yet. The full plugin rechecks its Workers AI master switch, current default and active SDK approval before dispatch, including after quota checks.
 
-[Connect and approve a model](PLATFORM.md#connect-cloudflare) for this installation. Testing a model can incur provider charges. With a healthy workflow connection, choose **Cloudflare Workflows** and the reviewed option. Each model step pauses before sending. Close the tab, return through **My runs**, review the exact input and confirm it. Changing a candidate leaves the active authorization intact. A different approval, service configuration or scheduled retirement blocks further sends.
+[Connect and approve a model](PLATFORM.md#connect-cloudflare) for this installation. Testing a model can incur provider charges. With a healthy workflow connection, choose **Real run, ask me each time**. Each model step pauses before sending. Close the tab, return through **Runs**, choose **Review and send**, check the exact input and confirm it with **Send**. Changing a candidate leaves the active authorization intact. A different approval, service configuration or scheduled retirement blocks further sends.
 
 To allow unattended generation, add the following fields to the **trusted host** object only after verifying direct binding routing, support for the exact cap, and one upstream attempt with no automatic retries or fallback. This is a narrow example for the supplied FAQ definition. Include every potential model step in order, even conditional ones. Use the current approved model ID.
 
@@ -259,7 +270,7 @@ const grant = {
 } satisfies Pick<WorkflowHost, "noRetries" | "unattended">
 ```
 
-Spread `...grant` into `host` after declaring `grant` above it. Deploy with a new generation. Re-test the connection, check the plan, model, policy and processing terms in Connections, then explicitly enable unattended execution. No inference occurs during preflight. Each run still needs an owner to select unattended mode and authorize its exact input and maximum usage.
+Spread `...grant` into `host` after declaring `grant` above it. Deploy with a new generation. Re-test the connection, check the plan, model, policy and processing terms in **Settings → Background runs**, then choose **Turn on runs that don’t ask**. No inference occurs during preflight. Each run still needs an owner to select unattended mode and authorize its exact input and maximum usage.
 
 - The host policy sets ceilings. Requested limits must cover all potential steps. The first qualified route is a **direct Workers AI binding**. REST and AI Gateway are excluded from unattended execution. Reviewed use of other routes still needs separate qualification.
 - A claim reserves one call and its full requested output limit once. The adapter checks the actual outbound `max_tokens` or `max_completion_tokens` field against the approved profile. Conditional skips reserve nothing. Do not assume unused reservations are refunded. Reported input and output usage can be missing or partial. **Charges can exceed a simple output-token estimate.** Input tokens, execution, storage and other charges depend on the provider and plan.
@@ -269,9 +280,9 @@ Spread `...grant` into `host` after declaring `grant` above it. Deploy with a ne
 
 | Observation | Action |
 | --- | --- |
-| Waiting for review | Open the run and review the mapped input. An expired review can be replaced while the run remains eligible. |
-| Lost start response or wake signal | Recover the original request or choose **Sync run**. Reconciliation uses the stored result and never repeats a model send. |
-| Wrong draft, invalid output or budget rejected | Correct the input, plan or configuration. Use **Edit as new** for a fresh review. |
+| Ready to send, or waiting for you | Open the run in **Runs**, choose **Review and send** and check the mapped input. An expired review can be replaced while the run remains eligible. |
+| Lost start response or wake signal | Choose **Finish starting** on the workflow, or **Check progress** on the run. Reconciliation uses the stored result and never repeats a model send. |
+| Wrong draft, invalid output or budget rejected | Correct the input, plan or configuration. Choose **Use this text again** for a fresh review. |
 | Policy or model changed | Check the owner's permissions, Studio plugin status, active grant and host configuration. A new grant cannot resume an old authorization. |
 | Unknown outcome | Check provider records using the run and invocation IDs. A charge is possible. Never retry the same dispatch. |
 | Maintenance overdue | Check schedule, binding and deployment identity. Reconcile any stalled instances, finish cleanup and confirm the heartbeat before admitting work. |
@@ -281,7 +292,7 @@ Never store content in Workflow parameters, wake events, logs, copied diagnostic
 
 A sweep handles up to 64 expirations and 64 stale claims and inspects up to 32 stalled runs. Expiry or stale-claim backlogs hold back the heartbeat. If there are more stalled runs, a saved cursor lets the next sweep continue past healthy waits. This pending inspection page also appears as a backlog. Investigate a persistent backlog. A gap over 30 minutes blocks new durable work and paid dispatch. Leave maintenance active while draining a disabled host. An uncertain in-flight claim ages out after 90 seconds. Underlying calls already accepted by a provider may finish independently.
 
-If execution infrastructure fails, the owner can still list, cancel and delete through a working, trusted store with current permissions. An administrator can disable or disconnect in Connections. Content is redacted while inspection is degraded. Restore the missing service before resuming execution.
+If execution infrastructure fails, the owner can still list, cancel and delete through a working, trusted store with current permissions. An administrator can turn background runs off or disconnect in **Settings → Background runs**. Content is redacted while inspection is degraded. Restore the missing service before resuming execution.
 
 A model retirement response records the exact grant in `ms_blocked` in the same D1 transaction as the failed step. Removing a result does not remove the block. If EmDash cannot revoke it during dispatch, the `pending` marker remains. An optional `host.reconcileGrant(grantKey)` can complete cleanup during maintenance. Return `true` only after checking the current deployment and resolving that exact grant. Never revoke a replacement approval by model ID alone.
 

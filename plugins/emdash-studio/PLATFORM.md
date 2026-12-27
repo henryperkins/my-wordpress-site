@@ -2,7 +2,9 @@
 
 **Release 1 development preview** · Native EmDash plugins · Node 24
 
-Use one installation to register typed abilities, try local examples and connect an approved model to other plugins. Start locally. You can complete the first exercise without a Cloudflare account. Treat native extensions as trusted server code.
+> **Connect AI once. Build capabilities anywhere in EmDash.**
+
+Use one installation to register typed abilities, try local examples and connect an approved model to other plugins. Start locally. You can complete the first exercise without a Cloudflare account. Treat native extensions as trusted server code. The goal is that a developer who is new to Model Studio can integrate it in under 30 minutes.
 
 For ordered steps, conditional results and durable runs, see [the Release 2 workflow guide](WORKFLOWS.md). A platform installation without workflow registrations continues to work independently.
 
@@ -66,13 +68,13 @@ const studio = studioPlatform({
 // plugins: [studio, faqPlugin()]
 ```
 
-Restart the site's development server with `pnpm dev`. Sign in to EmDash. Open **Model Studio** at `/_emdash/admin/plugins/model-studio/studio`. If the host has no extensions, the registration example and **Recheck abilities** help diagnose the setup.
+Restart the site's development server with `pnpm dev`. Sign in to EmDash. Open **Model Studio** at `/_emdash/admin/plugins/model-studio/studio`. If the host has no extensions, **Playground → Build your own** has a first one to copy, and **Check again** there says how many are registered. A mistake in a registration stops the whole admin from opening, and EmDash may say it isn't configured. Look in the site's terminal, where the message starting with “Studio” or “Invalid workflow” names what to change.
 
 ### Local
 
-1. Choose **Continue locally**, **Count words** and **Load example**. Run locally. “Hello from Model Studio” produces `{"words":4}`. Whitespace produces zero.
+1. Open **Playground → Count words**, then choose **Load example** and **Run locally**. “Hello from Model Studio” produces `{"words":4}`. Whitespace produces zero. No AI connection is needed.
 2. Switch between Form and JSON, edit the text and choose **Validate input**. Local checks cover structure, required fields, types, enums and basic bounds. The server enforces all schemas, formats, guards and roles.
-3. As an administrator, select **Generate FAQs** and **Run mock**. The museum answers come from a fixed fixture. A mock cannot test a model. **Example** shows the bundled result without invoking a handler. **Live** requires an active connection.
+3. As an administrator, open **Generate FAQs** and choose **Run mock**. The museum answers come from a fixed fixture. A mock cannot test a model. **Example** shows the bundled result without invoking a handler. **Live** requires an active connection.
 
 Only the ability name and view belong in a test link, for example `?studioView=playground&ability=writing%2Fcount-words`. Drafts and reviews are discarded on exit. An existing live service stays enabled when someone opens Local.
 
@@ -126,13 +128,16 @@ In Release 1 the REST adapter targets the Cloudflare account API directly. The [
 
 ### Find, test and activate
 
-1. An administrator opens **Connections** and selects **Cloudflare**. Inspection runs on the server without remote traffic. **Detected** means the expected capability is present. An incomplete configuration needs host attention. Use **Recheck** after deployment.
-2. Read the processing notice. **Connect and find models** enables setup and requests metadata. Workers may use public Cloudflare input schemas when the binding lacks a schema method. Only the model slug is used in that public URL. A lookup does not send a draft. REST discovery uses the account API.
-3. Choose an eligible model and **Select model**. A proposed change keeps the current active model until a successful activation, unless refreshed metadata invalidates it. **Review test** shows the fixed request. **Run test** makes a potentially billable attempt. Only the testing administrator can activate that candidate within 24 hours.
-4. **Activate model** applies the selection site-wide. **Try in Playground**, select **Live**, load the fictional museum example, review the exact normalized request and confirm **Run live**. This is a second potentially billable attempt. Check the two answers against the source.
-5. Open **FAQ drafts** at `/_emdash/admin/plugins/writing-faq/faq`. It uses the same approval and requires its own review. It never writes the result to a post. A model change affects its next reviewed request without a rebuild.
+1. An administrator opens **Settings → Connection and models**. It names your provider and shows its processing notice. Opening the page sends none of your text. A full install also asks Cloudflare for its model list.
+2. Choose the model. With a `defaultModel`, press **Set up shared AI**, or **Choose another model**. Without one, press **Find models** and pick from the list. This requests metadata only. Workers may use public Cloudflare input schemas when the binding lacks a schema method. Only the model slug is used in that public URL. REST discovery uses the account API.
+3. Studio shows the fixed test request and its model. **Send test** makes a potentially billable attempt. Only the administrator who ran the test can turn that model on, within 24 hours.
+4. **Turn on for this site** is a separate decision and sends nothing. The model is then available to every registered ability, workflow and plugin. A proposed change keeps the current model until the new one is turned on, unless refreshed metadata invalidates it.
+5. In **Playground**, open **Generate FAQs**, choose **Live**, load the fictional museum example, review the exact normalized request and confirm **Run live**. This is a second potentially billable attempt. Check the two answers against the source.
+6. Open **FAQ drafts** at `/_emdash/admin/plugins/writing-faq/faq`. It uses the same approval and requires its own review. It never writes the result to a post. A model change affects its next reviewed request without a rebuild.
 
 ### Advanced controls
+
+**Advanced connection controls**, on the same page, has the step-by-step version with every detail: detected services, transport and Gateway, **Recheck**, model metadata, and separate buttons to connect, select, test, activate, disable and disconnect. It opens by itself when something is missing. **Detected** means the expected capability is present. An incomplete configuration needs host attention.
 
 - The host can set `defaultModel` and `allowedModels` on `createStudio`. Set `preferredModels` on the Cloudflare adapter to prioritize up to eight specific IDs for inspection. Only supported first-party models with JSON Schema output are eligible. Discovery verifies up to 12 candidate schemas in batches of four. Studio prioritizes the current choice, pending replacement and host preferences. Partial results never prove a missing model is retired.
 - Set `tuning` in `createWorkersAI` for explicit numeric parameters or `reasoning_effort`. Use `max_tokens` as the normalized input. The selected model determines its wire name, ranges, defaults, schema wrapper and reasoning controls. Changes require a fresh test. Without a known default or explicit token limit, Studio sends no invented cap.
@@ -151,7 +156,7 @@ import { defineExtension, defineModelAbility } from "emdash-studio/sdk"
 export const extract = defineModelAbility({
   name: "events/extract-title",
   label: "Extract event title",
-  description: "Suggest one title from event notes. Uses inference quota.",
+  description: "Suggests one title from your event notes. Uses AI, which may be billed.",
   contractVersion: 1,
   permission: "plugins:manage",
   model: "default",
@@ -206,7 +211,7 @@ await test.run(faq.name, { content: "" }).catch(error => {
 })
 ```
 
-The fixture harness never resolves a live service. The separate `runProviderConformance(makeCase)` export tests an independently authored provider. Each case supplies `{provider,calls}` with an empty array recording one item per invocation. The companion `examples/independent-provider.mjs` in the source tree and preview bundle uses no private imports.
+The fixture harness never resolves a live service. The separate `runProviderConformance(makeCase)` export tests an independently authored provider. Each case supplies `{provider,calls}` with an empty array recording one item per invocation. `examples/independent-provider.mjs`, in the package, is a small provider with no private imports. Copy it to start your own.
 
 | Scenario | Provider behavior |
 | --- | --- |
@@ -220,9 +225,29 @@ A provider lists eligible models with serializable `executionProfile` data and o
 
 The portable `StudioConverter` type and companion `examples/independent-converter.mjs` fixture support offline contract testing. The fixture always returns the same text. Setting `converter` in this preview registers no production action. Whole-document review and a separate grant are required before any future conversion integration.
 
+## How your work appears
+
+Registering an ability or workflow is enough to put it in front of people. Studio builds every screen from the registration, so write it for the person who will use it.
+
+| What you register | Where it shows |
+| --- | --- |
+| `label` and `description` | The name and one-line purpose in Tools, Workflows and the Playground |
+| Extension `name` and `version` | Who provides it, on every page and in the **Provided by** filter. If two extensions share a name, their `id` shows too |
+| `permission` | **Administrators**, or **Editors and administrators**. People without it see why, not an error |
+| `kind` | **Uses shared AI** on anything that calls a model |
+| `input` | A form for text, numbers, choices, yes or no, and groups of those. Anything else, such as a list, uses JSON in the Playground |
+| `.meta({ title })` on a field | That field's label in the form and in the answer. Without it, Studio uses the field's name |
+| `output` | A readable, copyable answer. JSON stays in the Playground, and under **Diagnostics** in Runs |
+| `playground.enabled` | A page in Tools, run modes in the Playground, and `bindAbility` for reviewed calls. Without it the ability runs only through its address, other plugins can't use the reviewed client, and the Playground says so |
+| `playground.examples` | **Use example text**, **See an example answer** and Mock. Mock always uses these fixed values, never the person's own text |
+
+**Use it in your plugin**, beside every ability and workflow in the Playground, has code that matches what that item supports. Abilities with the Playground turned on and a shared model get the reviewed client. Everything else gets a direct call to its address. **Playground → Build your own** has a complete, tested path from a first ability to a workflow.
+
+Tools and Workflows never need a schema, an address or a run mode. The Playground always shows them. Run history for this visit lives in the browser tab's memory: 20 entries at most, cleared when the person leaves Model Studio, changes account or loses access. Background runs appear by reference, and Studio reads their content from the server each time.
+
 ## Access, privacy and troubleshooting
 
-Editors with `plugins:read` can inspect schemas and use permitted local operations. Model abilities, their examples and Connections require `plugins:manage`. On EmDash 1.8 this normally means an administrator. Private routes live under `/_emdash/api/plugins/model-studio/`. Use `apiFetch` from `emdash/plugin-utils` in a same-origin session or an authorized user-bound token with `admin` scope.
+Editors with `plugins:read` can inspect schemas and use permitted local operations. Model abilities, their examples, workflows and shared AI settings require `plugins:manage`. The tabs are the same for everyone, and pages that need an administrator say so. On EmDash 1.8 this normally means an administrator. Private routes live under `/_emdash/api/plugins/model-studio/`. Use `apiFetch` from `emdash/plugin-utils` in a same-origin session or an authorized user-bound token with `admin` scope.
 
 | Route | Purpose |
 | --- | --- |
@@ -248,7 +273,9 @@ The default limits are 98,304 bytes per request, 65,536 bytes per result and 45 
 
 ### Existing sites and rollback
 
-The root export and `/admin` retain the full editing plugin. Pass `sdk` among the full plugin's server services to opt in. Inside the full plugin the Playground is written for the person running the site: it has **Tools**, **Workflows** and **Live AI** tabs and uses the Settings tab's default model. Every developer control is still there, folded under **More options**, **For developers**, **Run details**, **Advanced controls** and **Background workflows**. The standalone version keeps them open. The legacy Workers AI master switch and selected default still apply. Existing editorial requests have their own routing. A Gateway set on the SDK does not cover them.
+The root export and `/admin` retain the full editing plugin. Pass `sdk` among the full plugin's server services to opt in. Both installations use the same screens. The full one adds writing, design and site-check tools, shortcuts to them on the Overview, and an AI switch and models for those tools in Settings. Shared AI there always uses the saved default model, so changing it stops shared AI until the new model is tested and turned on. Turning AI off there pauses shared AI, and turning it back on resumes it without a new test. Existing editorial requests have their own routing. A Gateway set on the SDK does not cover them.
+
+Addresses from earlier versions still open. `?studioView=connections` leads to Settings, and `?studioView=playground&ability=…` or `&workflow=…` to the same item.
 
 Keep the old artifact and a configuration backup. Disable and disconnect the SDK connection before removing optional registrations or rolling back. Rebuild with the previous descriptor and package. Check prior settings, the nine built-in operations, six default tools, permissions and editor panels. The platform uses the separate `sdk-model-v1` plugin settings key. No site content migration is required.
 

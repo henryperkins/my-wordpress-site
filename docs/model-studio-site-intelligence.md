@@ -2,6 +2,8 @@
 
 **Product proposal · 18 December 2026** · [Open the click-through design review](model-studio-site-intelligence.pdf)
 
+> **Where these checks are now (27 December 2026).** They moved out of the **Site intelligence** tab and into **Tools** as **Find a phrase**, **Find places to add links** and **Compare with approved wording**. Assistant is now **Ask about your site**. Published pages are the default source once they're connected, and nothing is read until someone starts a check. The [plugin README](../plugins/emdash-studio/README.md#site-checks) describes the current screens. The proposal below keeps its original names.
+
 An editor preparing to change a service should be able to answer three questions in one place. Where do we mention it? What will a reader find? Which entries, if any, need my attention?
 
 Start with **Check a phrase** in a new **Site intelligence** tab alongside Assistant. Give the editor a comparison across published entries, a passage they can verify and a direct route back to EmDash. Keep a decision to leave the copy alone as easy as opening the editor. Build the conversational experience on the same evidence once the checks are reliable.
