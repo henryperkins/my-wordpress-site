@@ -3,6 +3,7 @@ import { defaultModel } from "../../plugins/emdash-studio/generate.mjs";
 import { studio } from "../../plugins/emdash-studio/tests/workflow-fixture.mjs";
 import { editor, installed, mount, view } from "./studio-harness.mjs";
 import { publishedSite } from "./studio-site.mjs";
+import { overlap } from "./studio-fixtures.mjs";
 
 // What only the full install has: its built-in tools, on a site whose published pages are connected,
 // and its AI settings. Mostly what survives a change of screen or a dropped connection, and what doesn't.
@@ -378,6 +379,27 @@ test("a model test waits for an access check that's still going", async ({ page 
 		} else await expect.poll(() => sent.length).toBe(1);
 	}
 });
+
+for (const late of [true, false])
+	test(`an answer to an old check, ${late ? "after" : "before"} getting back in, never sends a model test`, async ({ page }) => {
+		const calls = [];
+		const site = installed("full", studio, {
+			full: { getAI: async () => account(async () => (calls.push("test"), { response: { ok: true } })) },
+		});
+		const { paths } = await mount(page, { kind: "full", site, start: settings });
+		const ui = view(page);
+		const sent = () => paths.filter((path) => path === "settings/ai/test").length;
+		const open = () => ui.region("Writing").getByRole("button", { name: "Test model" }).click();
+		await open();
+		await overlap(page, () => ui.button("Run test").press("Enter"), late);
+		await expect(page.getByText("Your access couldn’t be checked, so nothing was sent.", { exact: false })).toBeVisible();
+		await expect(page.getByRole("dialog")).toHaveCount(0);
+		expect([sent(), calls.length]).toEqual([0, 0]);
+		await open();
+		await ui.button("Run test").press("Enter");
+		await expect.poll(() => calls.length).toBe(1);
+		expect(sent()).toBe(1);
+	});
 
 test("a model test can't be sent once access couldn't be checked", async ({ page }) => {
 	const sent = [];

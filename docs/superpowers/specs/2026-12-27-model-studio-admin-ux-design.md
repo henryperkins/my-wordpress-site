@@ -487,7 +487,7 @@ Turning it on sends nothing.
 - **You keep your text** through both steps.
 - **A decision covers only what's on screen.** If someone changes shared AI while you're reading, your click does nothing and the page shows the new state. That includes getting a test ready, because it would remove a test a colleague has passed since.
 - **Hiding the page closes whatever you were deciding on.** If access can't be checked, an open test or approval has to be made ready again. Your text stays.
-- **Nothing goes out while access is being checked.** Pressing **Send** in that moment waits for the answer. If the check fails, nothing is sent.
+- **Nothing that uses AI, starts a run or changes something goes out while access is being checked.** Pressing **Send** in that moment waits for the newest check. If that check fails, or finds a different account, everything decided before it is canceled for good. Getting back in never sends it, whichever answer arrives last, so it has to be approved again. Requests that have already left aren't touched.
 - **Settings never guesses about shared AI.** Until it has been checked again after a save, the page says what saving would do in each case.
 - **Getting a test ready says what it costs you.** If going back to an earlier model would no longer work without a new test, the page says so above the button, and setup doesn't start by itself.
 - **Changing the default model turns shared AI off** until the new one is tested and turned on. In a full install, turning AI off pauses shared AI, and turning it back on resumes it without a new test. Going back to the default model that was approved before resumes it too. Settings says which will happen before you save, and names the model.

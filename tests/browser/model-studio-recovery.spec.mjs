@@ -2,8 +2,8 @@ import { z } from "zod";
 import { defineAbility, defineExtension, defineModelAbility } from "emdash-studio/sdk";
 import { defineWorkflow } from "emdash-studio/workflows";
 import { faq, studio } from "../../plugins/emdash-studio/tests/workflow-fixture.mjs";
-import { brief, choice, draft, expect, focus, kept, own, test, words } from "./studio-fixtures.mjs";
-import { admin, editor, home, installed, mount, providerFor, view } from "./studio-harness.mjs";
+import { brief, choice, draft, expect, focus, kept, overlap, own, test, words } from "./studio-fixtures.mjs";
+import { admin, editor, home, installed, modelFor, mount, providerFor, view } from "./studio-harness.mjs";
 
 // What happens when a person makes a mistake, a colleague gets there first, or something fails halfway.
 // Nothing typed or paid for may be lost, and every message has to be true.
@@ -776,6 +776,92 @@ test.describe("approvals", () => {
 			await expect(ui.text("Content")).toHaveValue(own);
 			expect(paid).toEqual(["studio/model-test"]);
 		});
+
+	const unsent = "Your access couldn’t be checked, so nothing was sent.";
+	for (const late of [true, false]) {
+		const order = late ? "after" : "before";
+		for (const kind of ["platform", "full"])
+			test(`${kind}: an answer to an old check, ${order} getting back in, never sends a tool's text`, async ({ page }) => {
+				const { site, paid, pass, act } = paying({ defaultModel: "one" }, kind);
+				await pass(modelFor(kind));
+				await act("activate");
+				const { paths } = await mount(page, { kind, site, start: draft });
+				const ui = view(page);
+				const sent = () => paths.filter((path) => path === "playground/writing/generate-faq/run").length;
+				await ui.text("Content").fill(own);
+				await ui.button("Review and send").click();
+				await overlap(page, () => ui.button("Send").click(), late);
+				await expect(page.getByText(unsent).first()).toBeVisible();
+				await expect(ui.text("Content")).toHaveValue(own);
+				expect([sent(), paid]).toEqual([0, ["studio/model-test"]]);
+				// Approving it again sends it once.
+				await ui.button("Review and send").click();
+				await ui.button("Send").click();
+				await expect(ui.region("Result")).toContainText("Written by AI");
+				expect([sent(), paid]).toEqual([1, ["studio/model-test", faq.name]]);
+			});
+
+		test(`an answer to an old check, ${order} getting back in, never sends a setup test`, async ({ page }) => {
+			const { site, paid } = paying({ defaultModel: "one" });
+			const { paths } = await mount(page, { site, start: settings });
+			const ui = view(page);
+			const sent = () => paths.filter((path) => path === "connections/test").length;
+			await ui.button("Set up shared AI").click();
+			await expect(ui.button("Send test")).toBeVisible();
+			await overlap(page, () => ui.button("Send test").click(), late);
+			await expect(alert(page)).toContainText(unsent);
+			await expect(alert(page)).not.toContainText("billed");
+			await expect(ui.button("Send test")).toHaveCount(0);
+			expect([sent(), paid]).toEqual([0, []]);
+			await ui.button("Set up shared AI").click();
+			await ui.button("Send test").click();
+			await expect(ui.button("Turn on for this site")).toBeVisible();
+			expect([sent(), paid]).toEqual([1, ["studio/model-test"]]);
+		});
+
+		test(`an answer to an old check, ${order} getting back in, never starts a run`, async ({ page, runs }) => {
+			const { site, calls } = await runs({});
+			const { paths } = await mount(page, { site, start: brief });
+			const ui = view(page);
+			const sent = () => paths.filter((path) => path === "workflows/start").length;
+			await ui.text("Text").fill(own);
+			await choice(page, "Real run, within limits I set").check();
+			await ui.button("Review and start").click();
+			await expect(ui.button("Approve and start")).toBeVisible();
+			await overlap(page, () => ui.button("Approve and start").click(), late);
+			await expect(alert(page)).toContainText(unsent);
+			await expect(page.locator(".sp-review")).toHaveCount(0);
+			await expect(ui.text("Text")).toHaveValue(own);
+			expect([sent(), calls.length]).toEqual([0, 0]);
+			await ui.button("Review and start").click();
+			await ui.button("Approve and start").click();
+			await expect(ui.region("Result")).toContainText("Finished", { timeout: 9000 });
+			expect([sent(), calls.length]).toEqual([1, 1]);
+		});
+	}
+
+	test("getting a test ready stops for good if access can't be checked partway", async ({ page }) => {
+		const { site, status } = paying({ defaultModel: "one" });
+		const { paths } = await mount(page, { site, start: settings });
+		const ui = view(page);
+		await expect(ui.button("Set up shared AI")).toBeVisible();
+		// It reads what's stored first. That answer is slow, and the check fails before it arrives.
+		const slow = Promise.withResolvers();
+		await page.route("**/model-studio/connections", async (route) => {
+			await slow.promise;
+			await route.fallback().catch(() => {});
+		});
+		const before = paths.length;
+		await ui.button("Set up shared AI").click();
+		await checkFails(page, ui);
+		slow.resolve();
+		await expect(alert(page)).toContainText(unsent);
+		expect(paths.slice(before).filter((path) => path.startsWith("connections/"))).toEqual([]);
+		expect((await status()).candidate).toBe(null);
+		await page.unroute("**/model-studio/connections");
+		await ui.button("Set up shared AI").click();
+		await expect(ui.button("Send test")).toBeVisible();
+	});
 
 	test("a wrong clock on this device doesn't end one early", async ({ page, runs }) => {
 		const { site } = await runs({});

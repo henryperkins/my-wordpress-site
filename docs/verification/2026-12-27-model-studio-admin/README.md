@@ -102,6 +102,14 @@ The review also made two notes, and both are covered:
 
 The server now also says which saved settings the state of shared AI follows from. No route, permission or error code changed on the server.
 
+### Found by the third review
+
+A review at `38912d1` confirmed the eight fixes and found one more problem, which failed here in both browsers too. If two access checks overlapped, an action waiting on the older one could still go out after the newer one had failed and the administrator had got back in. It needed no new approval, and could be billed.
+
+Now a failed check cancels everything decided before it, at once and for good. The same goes for a different account, lost access or leaving the page. This is tested for a model test, setting up shared AI, a tool that uses AI and a run within limits, with the older answer arriving before and after getting back in. Approving again sends once.
+
+Looking for the same gap elsewhere found one more place. Getting a test ready takes several requests, and the later ones could go out after a failure in between. They no longer do.
+
 ### Older than the redesign
 
 One problem was older than the redesign: in the theme preview, following a link to a section of another page renamed that page in the preview list.
@@ -127,9 +135,9 @@ AI and Cloudflare Workflows were simulated in every check.
 
 | Check | Result |
 | --- | --- |
-| Unit tests | 574 pass: 336 for the plugin, 179 more for the site and 59 for the qualification scripts |
-| Every screen on simulated services, for both installs | 151 of 151 in Chromium, and 151 of 151 in WebKit |
-| Model Studio inside the real EmDash admin, on a local copy of this site, in Chromium | 62 of 62, and both reviews' settings and draft cases walked through again |
+| Unit tests | 579 pass: 341 for the plugin, 179 more for the site and 59 for the qualification scripts |
+| Every screen on simulated services, for both installs | 162 of 162 in Chromium, and 162 of 162 in WebKit |
+| Model Studio inside the real EmDash admin, on a local copy of this site, in Chromium | 62 of 62, and the reviews' settings, draft and overlapping-check cases walked through again |
 | Installing the packaged files in four empty sites: Node and Worker, with and without the example extensions | 4 of 4 |
 | Packaged qualification checks, on each install | 9 of 9 on each |
 | Accessibility rules (axe) on 23 screens, light and dark, at desktop and phone width | No findings |

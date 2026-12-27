@@ -1,5 +1,5 @@
 import * as React from "react";
-import { clientError, studioRequest } from "./studio-request.mjs";
+import { clientError, hold, studioRequest } from "./studio-request.mjs";
 import { Review } from "./review.jsx";
 import { explainFailure } from "./run-words.mjs";
 import { aiState } from "./status-words.mjs";
@@ -38,8 +38,11 @@ export function SharedAI({ onReady, onClose, home = false, waiting = false }) {
 	async function run(label, work, { seen, settled, sends } = {}) {
 		if (pending.current) return;
 		const { signal } = (pending.current = new AbortController());
+		// A step can take several requests. If access can't be checked in between, the rest don't go out.
+		const since = hold.mark();
 		const read = () => studioRequest("connections", undefined, signal);
-		const post = (op, { revision }, args) => studioRequest("connections/" + op, { revision, ...args }, signal);
+		const post = (op, { revision }, args) =>
+			studioRequest("connections/" + op, { revision, ...args }, signal, since);
 		setBusy(label);
 		setError(null);
 		setReview(null);

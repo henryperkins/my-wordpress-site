@@ -1,6 +1,6 @@
 import * as React from "react";
 import { apiFetch, parseApiResponse } from "emdash/plugin-utils";
-import { accessChecked, studioRequest } from "./studio-request.mjs";
+import { hold, studioRequest } from "./studio-request.mjs";
 import { useStudio } from "./studio-state.jsx";
 import { To } from "./studio-ui.jsx";
 
@@ -23,7 +23,8 @@ export const blankChat = {
 // These abilities report a provider's own refusal as a 403. That's not a lost session, so they don't
 // go through the shared request, which would end the visit.
 export async function runAbility(name, input = {}) {
-	await accessChecked();
+	// Reading the current theme sends and changes nothing.
+	if (name !== "get-theme") await hold.passed();
 	const response = await apiFetch("/_emdash/api/plugins/model-studio/abilities/studio/" + name + "/run", {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },

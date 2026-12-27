@@ -1,6 +1,6 @@
 import * as React from "react";
 import { ArrowRight, ArrowsClockwise, Cloud, Desktop, SlidersHorizontal } from "@phosphor-icons/react";
-import { studioRequest } from "./studio-request.mjs";
+import { hold, studioRequest } from "./studio-request.mjs";
 import { ProviderSetup } from "./build-guide.jsx";
 import { Review } from "./review.jsx";
 import { useStatus, useStudio } from "./studio-state.jsx";
@@ -191,7 +191,9 @@ export function ConnectionPanel() {
 		setError(null);
 		setReview(null);
 		setConfirm("");
-		const post = (op, revision, args = {}) => studioRequest("connections/" + op, { revision, ...args }, signal);
+		const since = hold.mark();
+		const post = (op, revision, args = {}) =>
+			studioRequest("connections/" + op, { revision, ...args }, signal, since);
 		const current = () => studioRequest("connections", undefined, signal);
 		try {
 			if (operation === "discover") {

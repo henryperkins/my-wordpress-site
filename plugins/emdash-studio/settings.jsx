@@ -24,7 +24,7 @@ import {
 	tokenLimit,
 	tuningProblem,
 } from "./ai-options.mjs";
-import { accessChecked } from "./studio-request.mjs";
+import { hold } from "./studio-request.mjs";
 import { Hidden } from "./studio-ui.jsx";
 
 const endpoint = "/_emdash/api/plugins/model-studio/settings/ai";
@@ -77,7 +77,7 @@ function ModelDetails({ model, t, params }) {
 }
 
 async function request(path, body) {
-	if (body) await accessChecked();
+	if (body) await hold.passed();
 	const response = await apiFetch(
 		endpoint + path,
 		body

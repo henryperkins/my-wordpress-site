@@ -3,7 +3,7 @@ import { Badge, Button, Input, Loader, Select, Switch } from "@cloudflare/kumo";
 import { Images, PaperPlaneTilt, Trash, TextAa } from "@phosphor-icons/react";
 import { useLingui } from "@lingui/react";
 import { apiFetch, parseApiResponse } from "emdash/plugin-utils";
-import { accessChecked } from "./studio-request.mjs";
+import { hold } from "./studio-request.mjs";
 
 import { useKeptSession } from "./check-source.jsx";
 import { blankChat, useFull } from "./full-state.jsx";
@@ -479,7 +479,7 @@ export function Assistant({ ready }) {
 		setPending(text);
 		let code;
 		try {
-			await accessChecked();
+			await hold.passed();
 			const response = await apiFetch(endpoint + (schema ? (useAI ? "/ask-ai" : "/ask") : "/media"), {
 				method: "POST",
 				signal,

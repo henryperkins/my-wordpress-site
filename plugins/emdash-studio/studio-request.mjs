@@ -1,31 +1,19 @@
 import { apiFetch } from "emdash/plugin-utils";
+import { accessHold } from "./access-hold.mjs";
 
 const base = "/_emdash/api/plugins/model-studio/";
 export function clientError(code, message, details) {
 	return Object.assign(new Error(message), { code, details });
 }
 
-// While Model Studio checks who's signed in, anything that would send or change something waits for the
-// answer. `check` resolves to true only for the account that was here before. After any other answer, nothing
-// goes out until a later check succeeds, or Model Studio starts again and calls this with null.
-let checking = null;
-export function holdFor(check) {
-	checking = check;
-	check?.then((same) => {
-		if (same && checking === check) checking = null;
-	});
-}
-export async function accessChecked() {
-	while (checking)
-		if (!(await checking))
-			throw clientError("ACCESS_UNCHECKED", "Your access couldn’t be checked, so nothing was sent. Try again.");
-}
+// One for the page. Everything here that would send or change something asks it first.
+export const hold = accessHold();
 
 // These only read, and the server decides on every one of them who may.
 const reads = ["list", "status", "detail", "describe"].map((action) => "workflows/" + action);
 
-export async function studioRequest(path, body, signal) {
-	if (body !== undefined && !reads.includes(path)) await accessChecked();
+export async function studioRequest(path, body, signal, since) {
+	if (body !== undefined && !reads.includes(path)) await hold.passed(since);
 	let response, payload;
 	try {
 		response = await apiFetch(base + path, {
