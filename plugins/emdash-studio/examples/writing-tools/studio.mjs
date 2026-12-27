@@ -5,7 +5,7 @@ export const countWords = defineAbility({
 	name: "writing/count-words",
 	contractVersion: 1,
 	label: "Count words",
-	description: "Count whitespace-separated words in supplied text.",
+	description: "Counts the words in some text.",
 	permission: "plugins:read",
 	input: z.strictObject({ text: z.string().max(20000) }),
 	output: z.strictObject({ words: z.number().int().nonnegative() }),
@@ -27,7 +27,7 @@ export const faq = defineModelAbility({
 	name: "writing/generate-faq",
 	contractVersion: 1,
 	label: "Generate FAQs",
-	description: "Draft two FAQs from supplied text. Uses inference quota.",
+	description: "Drafts two questions and answers from your text. Uses AI, which may be billed.",
 	permission: "plugins:manage",
 	input: z.strictObject({ content: z.string().min(20).max(16000) }),
 	output: z.strictObject({

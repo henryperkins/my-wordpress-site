@@ -6,28 +6,42 @@ type Awaitable<T> = T | Promise<T>;
 type Guard<I extends z.ZodObject> = { input: z.output<I>; actor: Actor };
 
 interface BaseDefinition<I extends z.ZodObject, O extends z.ZodObject> {
+	/** Your extension's id, a slash, then its own name, such as "events/shorten-title". */
 	name: string;
+	/** A whole number, starting at 1. Raise it when the input or output changes. */
 	contractVersion: number;
+	/** The name people see. */
 	label: string;
+	/** One line that says what it does for them. */
 	description: string;
+	/** "plugins:read" is for editors and administrators, "plugins:manage" for administrators only. */
 	permission: Permission;
+	/** A strict object. Each field becomes a box in the form, labeled with its `.meta({ title })`. */
 	input: I;
+	/** A strict object. People get it as text they can read and copy. */
 	output: O;
+	/** Offers it to AI assistants over MCP. Off by default. */
 	mcp?: boolean;
 	playground?: {
+		/** Gives it a page in Tools and the Playground, and lets other plugins review a call before it's sent. */
 		enabled: boolean;
+		/** Saved answers people can see without running anything. Mock and test runs use them too. */
 		examples?: readonly { id: string; label: string; input: z.input<I>; output: z.input<O> }[];
 	};
+	/** Return false to refuse this person, or this input. */
 	canExecute?(args: Guard<I>): Awaitable<boolean>;
 }
 type Local<I extends z.ZodObject, O extends z.ZodObject> = BaseDefinition<I, O> & {
+	/** Your code. It runs on the site's server. */
 	execute(args: Guard<I> & { signal: AbortSignal }): Awaitable<z.input<O>>;
 	model?: never;
 	instructions?: never;
 };
 type Model<I extends z.ZodObject, O extends z.ZodObject> = BaseDefinition<I, O> & {
+	/** The one model an administrator approved for the whole site. */
 	model: "default";
 	permission: "plugins:manage";
+	/** What the AI is told to do with the input. */
 	instructions: string;
 	execute?: never;
 };
@@ -35,8 +49,11 @@ export type AbilityDefinition<I extends z.ZodObject = z.ZodObject, O extends z.Z
 	(Local<I, O> & { kind: "local" }) | (Model<I, O> & { kind: "model" });
 
 export interface Extension {
+	/** Lowercase letters, digits and hyphens. Every ability's name starts with it. */
 	id: string;
+	/** The name people see above its tools. */
 	name: string;
+	/** Such as "1.0.0". */
 	version: string;
 	abilities: readonly AbilityDefinition[];
 }

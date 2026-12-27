@@ -8,6 +8,10 @@ type Header<I extends Fields, O extends Fields> = {
 	version: string;
 	label: string;
 	description: string;
+	/** Shown before a run, up to 300 characters. When someone would choose this workflow. */
+	whenToUse?: string;
+	/** Shown before a run, up to 300 characters. What the person gets back. */
+	outcome?: string;
 	input: I;
 	output: O;
 	examples?: readonly { id: string; label: string; input: z.input<I> }[];
@@ -23,6 +27,8 @@ type Maybe<T> = { status: "done"; value: T } | { status: "skipped" };
 type Mapper<I, S, A extends AbilityDefinition> = {
 	map: (ctx: Context<I, S>) => DeepReadonly<z.input<A["input"]>>;
 	fixture?: A["kind"] extends "model" ? string : never;
+	/** What this step does, in the reader's words. Studio shows the ability's description without it. */
+	summary?: string;
 };
 type NewKey<K, S> = string extends K ? never : K extends keyof S ? never : K;
 interface Builder<I extends Fields, O extends Fields, S> {
@@ -34,7 +40,11 @@ interface Builder<I extends Fields, O extends Fields, S> {
 	when<const K extends string, A extends AbilityDefinition>(
 		id: NewKey<K, S>,
 		ability: A,
-		options: Mapper<z.output<I>, S, A> & { if: (ctx: Context<z.output<I>, S>) => boolean },
+		options: Mapper<z.output<I>, S, A> & {
+			if: (ctx: Context<z.output<I>, S>) => boolean;
+			/** Shown when the condition is false. Why this step wasn't needed. */
+			skipReason?: string;
+		},
 	): Builder<I, O, S & Record<K, Maybe<z.output<A["output"]>>>>;
 	finish(fn: (ctx: Context<z.output<I>, S>) => DeepReadonly<z.input<O>>): WorkflowDefinition<I, O>;
 }
@@ -59,11 +69,15 @@ export type ManifestStep = {
 	fixture: { id: string; label: string } | null;
 	input_schema: Record<string, unknown>;
 	output_schema: Record<string, unknown>;
+	summary?: string;
+	skipReason?: string;
 };
 export type WorkflowManifest = {
 	name: string;
 	label: string;
 	description: string;
+	whenToUse?: string;
+	outcome?: string;
 	version: string;
 	namespace: string;
 	workflowProtocol: 1;

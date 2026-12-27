@@ -7,6 +7,9 @@ export const brief = defineWorkflow({
 	version: "1.0.0",
 	label: "FAQ brief",
 	description: "Count the text and draft two FAQs if useful.",
+	// These four texts are what people read before a run and next to its steps. All of them are optional.
+	whenToUse: "You have a passage and want FAQs from it. A very short one never uses AI.",
+	outcome: "Two questions with answers, and word counts for the passage and the answers.",
 	input: z.strictObject({
 		text: z.string().min(20).max(16000),
 	}),
@@ -25,14 +28,18 @@ export const brief = defineWorkflow({
 	}),
 })
 	.step("count", countWords, {
+		summary: "Count the words in your passage.",
 		map: ({ input }) => ({ text: input.text }),
 	})
 	.when("draft", faq, {
+		summary: "Draft two FAQs, if the passage has at least eight words.",
+		skipReason: "The passage has fewer than eight words.",
 		if: ({ steps }) => steps.count.words >= 8,
 		map: ({ input }) => ({ content: input.text }),
 		fixture: "museum",
 	})
 	.step("answers", countWords, {
+		summary: "Count the words in the answers.",
 		map: ({ steps }) => ({
 			text:
 				steps.draft.status === "skipped" ? "" : steps.draft.value.items.map((item) => item.answer).join(" "),

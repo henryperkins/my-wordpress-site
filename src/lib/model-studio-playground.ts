@@ -49,7 +49,7 @@ const countWords = defineAbility({
 	description: "Give it some text and it tells you how many words there are.",
 	permission: "plugins:read",
 	input: z.strictObject({ text: z.string().min(1).max(20000) }),
-	output: z.strictObject({ words: z.number().int().nonnegative() }),
+	output: z.strictObject({ words: z.number().int().nonnegative().meta({ title: "words" }) }),
 	playground: {
 		enabled: true,
 		examples: [
@@ -61,9 +61,11 @@ const countWords = defineAbility({
 
 const pageFaqs = defineWorkflow({
 	name: "lakefront/page-faqs",
-	version: "1.0.0",
-	label: "Check a page, then draft FAQs",
-	description: "Counts the words on a page. If there are enough, it drafts two FAQs and counts the words in the answers.",
+	version: "1.0.1",
+	label: "Draft FAQs from a page",
+	description: "Checks that your page has enough text, drafts two FAQs and counts the words in the answers.",
+	whenToUse: "You want FAQs, and the page’s length checked first. A page that’s too short never uses AI.",
+	outcome: "Two questions with answers, and word counts for the page and the answers.",
 	input: z.strictObject({ page_text: z.string().min(20).max(16000) }),
 	examples: [
 		{ id: "consultation", label: "First consultation", input: { page_text: consultation } },
@@ -75,13 +77,20 @@ const pageFaqs = defineWorkflow({
 		answer_words: z.number().int().nonnegative().meta({ title: "words in the answers" }),
 	}),
 })
-	.step("page", countWords, { map: ({ input }) => ({ text: input.page_text }) })
+	.step("page", countWords, {
+		summary: "Count the words on your page.",
+		map: ({ input }) => ({ text: input.page_text }),
+	})
 	.when("draft", draftFaqs, {
+		summary: "Draft two FAQs, if the page has at least eight words.",
+		skipReason: "The page has fewer than eight words.",
 		if: ({ steps }) => steps.page.words >= 8,
 		map: ({ input }) => ({ page_text: input.page_text }),
 		fixture: "consultation",
 	})
 	.when("answers", countWords, {
+		summary: "Count the words in the suggested answers.",
+		skipReason: "There are no answers to count.",
 		if: ({ steps }) => steps.draft.status !== "skipped",
 		map: ({ steps }) => ({
 			text: steps.draft.status === "skipped" ? "" : steps.draft.value.suggestions.map((s) => s.answer).join(" "),
@@ -93,8 +102,9 @@ const pageFaqs = defineWorkflow({
 		answer_words: steps.answers.status === "skipped" ? 0 : steps.answers.value.words,
 	}));
 
-// What Model Studio's Playground tab offers. To add a tool, define it like the two above and list it
-// here. Live AI also needs an administrator to test and turn on the default model.
+// What this site adds to Model Studio's Tools, Workflows and Playground. To add a tool, define it like
+// the two above and list it here. Real AI runs also need an administrator to test the default model and
+// turn on shared AI.
 export function playground(connection?: AIConnection): StudioServices {
 	return {
 		extensions: [

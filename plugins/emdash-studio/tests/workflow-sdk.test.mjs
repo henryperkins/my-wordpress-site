@@ -250,3 +250,56 @@ test("actual Workflow SDK type-checks section 04 and rejects mutation, forward r
 		[],
 	);
 });
+
+test("optional workflow words reach the manifest, and leave every other workflow's identity alone", async () => {
+	const { brief, studio } = await import("./workflow-fixture.mjs");
+	const { fingerprint } = await import("../model-policy.mjs");
+	const [count] = studio.workflows.pure;
+	const header = {
+		name: "notes/words",
+		version: "1.0.0",
+		label: "Words",
+		description: "Counts.",
+		input: count.input,
+		output: count.output,
+	};
+	const make = (extra, one, two) =>
+		defineWorkflow({ ...header, ...extra })
+			.step("one", count, { map: ({ input }) => input, ...one })
+			.when("two", count, { if: () => false, map: ({ input }) => input, ...two })
+			.finish(({ steps }) => steps.one);
+	const plan = (definition) =>
+		compileWorkflows({
+			extensions: studio.extensions,
+			workflows: { definitions: [definition], pure: [count] },
+		}).get("notes/words");
+
+	// Stored runs are tied to this value, which comes from the SDK before these words existed.
+	const plain = plan(make());
+	assert.equal(await fingerprint(plain.identity), "4eb5138617065267b811c7d3859074849a5d729fb23a8535fd7ff175eb9d154e");
+	assert.ok(!["whenToUse", "outcome"].some((key) => key in plain.manifest));
+	assert.ok(!plain.manifest.steps.some((step) => "summary" in step || "skipReason" in step));
+
+	const words = { whenToUse: "You have a page.", outcome: "A word count." };
+	const { manifest } = plan(make(words, { summary: "Count them." }, { skipReason: "Once was enough." }));
+	assert.deepEqual([manifest.whenToUse, manifest.outcome], [words.whenToUse, words.outcome]);
+	assert.deepEqual(
+		manifest.steps.map(({ summary, skipReason }) => [summary, skipReason]),
+		[["Count them.", undefined], [undefined, "Once was enough."]],
+	);
+	for (const [extra, one, two] of [
+		[{ whenToUse: " " }],
+		[{ outcome: 4 }],
+		[{ outcome: "x".repeat(301) }],
+		[{}, { summary: "" }],
+		[{}, {}, { skipReason: {} }],
+		// Only a conditional step can be skipped.
+		[{}, { skipReason: "Never skipped." }],
+	])
+		assert.throws(() => make(extra, one, two), /Invalid workflow/);
+
+	// The installable example shows developers all four.
+	const example = compileWorkflows(studio).get(brief.name).manifest;
+	assert.ok(example.whenToUse && example.outcome && example.steps.every((step) => step.summary));
+	assert.ok(example.steps.every((step) => step.conditional === !!step.skipReason));
+});
