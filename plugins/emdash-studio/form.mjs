@@ -3,8 +3,9 @@ import { bytes, canonical } from "./json.mjs";
 const object = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const count = (value) => value.toLocaleString("en-US");
 const characters = (n) => count(n) + (n === 1 ? " character" : " characters");
-// What the server takes in one request, less room for what goes with the input.
-export const requestLimit = 98304 - 1024;
+// What the server takes in one request, and how much of that is left for the input beside everything else.
+export const requestLimit = 98304;
+export const roomFor = (rest) => requestLimit - bytes({ ...rest, input: 0 }) + 1;
 export function parseDraft(raw) {
 	let parsed;
 	try {
@@ -68,7 +69,7 @@ export function wouldReplace(raw, input, schema = {}) {
 	if (raw === undefined) return false;
 	let typed;
 	try {
-		typed = JSON.parse(raw);
+		typed = parseDraft(raw);
 	} catch {
 		return raw.trim() !== "";
 	}

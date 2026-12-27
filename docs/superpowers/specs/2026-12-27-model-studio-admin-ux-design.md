@@ -374,6 +374,8 @@ A background run also has **Review and send** while it waits, **Check progress**
 | Ready | Your runs |
 | Turned off | Your runs, and a note that new ones can't start until it's turned on in Settings |
 | Runner unavailable | Your runs, with **Stop** and **Delete** still working. "The background runner isn't available. You can still see, stop and delete your runs. Their text and results will show again when it's back." The server hides them until then, and I'd keep that rule. An open run's text and any approval go too, as soon as the page notices, and come back only once the server returns them again |
+| A check on an open run fails for any other reason | "This page couldn't check on the run just now, so its text is hidden." Its text and any approval go, because nobody confirmed they may still be read. **Stop** keeps working, and the page keeps trying |
+| An open run's workflow is removed or replaced | Its text and any approval go. **Stop** and **Delete** stay. If the server still allows the text, it's read again |
 | No workflows registered any more | Your earlier runs, with **Stop** and **Delete** still working. "No workflows are registered now, so new runs can't start. You can still see, stop and delete earlier ones." |
 | Can't reach stored runs | "Your runs couldn't be loaded. Any that are active may still be going." with **Try again** |
 
@@ -441,7 +443,7 @@ A failure names the step, the reason, whether anything was sent, and that your t
 | A limit was reached | Which limit, and how much was used | Start again with a higher limit, or approve each step |
 | You don't have access | Who can use it | Ask an administrator |
 | Setup changed | The model, limits or workflow changed after this run started | Open Settings |
-| The approval expired | Five minutes passed. Nothing was sent, and the run is still waiting | Review it again |
+| The approval expired | Five minutes passed, or access had to be checked again. Nothing was sent, and the run is still waiting | Review it again |
 | The run expired | 24 hours passed, so its text and result are gone | Start a new run |
 | We can't tell if it finished | The request may have been billed. Check your Cloudflare account before running it again. It's never retried for you | Open the run |
 | Something in this ability failed | It needs its developer, who's named. AI and charges aren't mentioned unless an AI step ran | Open the run and copy its diagnostics |
@@ -484,7 +486,10 @@ Turning it on sends nothing.
 
 - **You keep your text** through both steps.
 - **A decision covers only what's on screen.** If someone changes shared AI while you're reading, your click does nothing and the page shows the new state. That includes getting a test ready, because it would remove a test a colleague has passed since.
-- **Hiding the page closes any test you were deciding on.** If access can't be checked, a model test that was open has to be started again.
+- **Hiding the page closes whatever you were deciding on.** If access can't be checked, an open test or approval has to be made ready again. Your text stays.
+- **Nothing goes out while access is being checked.** Pressing **Send** in that moment waits for the answer. If the check fails, nothing is sent.
+- **Settings never guesses about shared AI.** Until it has been checked again after a save, the page says what saving would do in each case.
+- **Getting a test ready says what it costs you.** If going back to an earlier model would no longer work without a new test, the page says so above the button, and setup doesn't start by itself.
 - **Changing the default model turns shared AI off** until the new one is tested and turned on. In a full install, turning AI off pauses shared AI, and turning it back on resumes it without a new test. Going back to the default model that was approved before resumes it too. Settings says which will happen before you save, and names the model.
 - **Turning shared AI off asks first,** because turning it on again needs a new test. In a full install, the question also says that Model Studio's own tools keep using AI.
 - **A passed test isn't wasted.** If turning on fails, or you close the page, you come back to step 2 for up to 24 hours. A new test is needed after that, for a different administrator, or if the model or connection changes. The page says which one applies.

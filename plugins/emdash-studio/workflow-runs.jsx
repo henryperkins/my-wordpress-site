@@ -6,6 +6,7 @@ import { Sending } from "./review.jsx";
 import { RunTrace } from "./run-trace.jsx";
 import { ended, modeWords, stateText } from "./run-words.mjs";
 import { wouldReplace } from "./form.mjs";
+import { canonical } from "./json.mjs";
 import { backgroundState, canListRuns, hasRuns, readRuns, runsHidden } from "./status-words.mjs";
 import { useOpenRun, useStatus, useStudio, useVisit } from "./studio-state.jsx";
 import {
@@ -381,8 +382,13 @@ function StoredRun({ initial, flow: manifest }) {
 		bindWorkflow(initial.name, { workflowProtocol: 1, version: initial.version }),
 	);
 	const [row, setRow] = React.useState(initial);
-	const [details, setDetails] = React.useState(null);
-	const [approval, setApproval] = React.useState(null);
+	// What was read belongs to the definition it was read with. A new catalog can replace or remove that one
+	// while this page is open, and then none of it is shown, starting with the same render.
+	const defined = React.useMemo(() => (manifest ? canonical(manifest) : null), [manifest]);
+	const [shown, setShown] = React.useState({ defined });
+	const { details = null, approval = null } = shown.defined === defined ? shown : {};
+	const setDetails = (details) => setShown({ defined, details });
+	const setApproval = (approval) => setShown((old) => (old.defined === defined ? { ...old, approval } : old));
 	const [busy, setBusy] = React.useState("");
 	const [error, setError] = React.useState(null);
 	const [stalled, setStalled] = React.useState(false);
@@ -441,8 +447,14 @@ function StoredRun({ initial, flow: manifest }) {
 	const redacted = !!details?.redacted;
 	// The runner may have gone away since this page opened. Ask, before giving another reason.
 	React.useEffect(() => {
-		if (redacted) refresh("background");
-	}, [redacted, refresh]);
+		if (redacted || !defined) refresh("background");
+	}, [redacted, defined, refresh]);
+	const known = React.useRef(defined);
+	React.useEffect(() => {
+		if (known.current === defined) return;
+		known.current = defined;
+		reread();
+	}, [defined]);
 	React.useEffect(() => {
 		if (lost) return;
 		const deadline = setTimeout(
@@ -470,7 +482,7 @@ function StoredRun({ initial, flow: manifest }) {
 				if (!accept(current)) return;
 				let outage = !!current.redacted;
 				if (outage) reread(current);
-				else if (manifest && current.revision !== loaded.current) {
+				else if (defined && current.revision !== loaded.current) {
 					const value = await flow.detail(runId, signal);
 					if (!active || signal.aborted || value.revision < latest.current) return;
 					if (value.revision === current.revision) {
@@ -492,6 +504,8 @@ function StoredRun({ initial, flow: manifest }) {
 			} catch (e) {
 				if (!active || signal.aborted) return;
 				if (unreadable(e)) return refused(e, true);
+				// Nobody confirmed that this may still be read. Show it again once a check succeeds.
+				reread();
 				setStalled(true);
 				timer = setTimeout(poll, 5000);
 			}
@@ -517,7 +531,7 @@ function StoredRun({ initial, flow: manifest }) {
 			document.removeEventListener("visibilitychange", focus);
 			window.removeEventListener("focus", focus);
 		};
-	}, [flow, runId, manifest, row.revision, lost, reading]);
+	}, [flow, runId, defined, row.revision, lost, reading]);
 	async function act(action) {
 		const id = ++op.current;
 		setBusy(action);
@@ -634,18 +648,22 @@ function StoredRun({ initial, flow: manifest }) {
 						busy={!!busy}
 						dismiss={dismiss}
 						confirm={() => act("confirm")}
-						expire={() => {
+						expire={(why) => {
 							dismiss();
-							setError(new Error("Five minutes passed, so nothing was sent. The run is still waiting. Review it again."));
+							setError(new Error(why + ", so nothing was sent. The run is still waiting. Review it again."));
 						}}
 						detailed={initial.detailed}
 					/>
 				)}
 				<Problem error={error} origin={manifest?.namespace} diagnostics="below" />
 				{stalled && (
-					<p role="status">This page couldn’t check on the run just now. It may still be going. Trying again shortly.</p>
+					<p role="status">
+						This page couldn’t check on the run just now, so its text is hidden. {!done && "It may still be going. "}
+						Trying again shortly.
+					</p>
 				)}
-				{!hidden && (details ? <WhatHappened manifest={manifest} trace={details} /> : <Waiting label="Loading its steps" />)}
+				{!hidden && details && <WhatHappened manifest={manifest} trace={details} />}
+				{!hidden && !details && !stalled && <Waiting label="Loading its steps" />}
 			</section>
 			{details?.input && (
 				<section className="sp-section">

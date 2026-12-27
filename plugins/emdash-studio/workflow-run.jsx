@@ -75,9 +75,9 @@ export function useWorkflowRun(header, where) {
 		latest,
 		running: latest?.state === "running",
 		reset,
-		expire() {
+		expire(why) {
 			reset();
-			setError(new Error("Five minutes passed, so this approval expired and nothing was started. Review it again."));
+			setError(new Error(why + ", so this approval expired and nothing was started. Review it again."));
 		},
 		edit(text) {
 			reset();

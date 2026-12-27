@@ -2,6 +2,7 @@ import * as React from "react";
 import { Banner, Button, Input, InputArea, Loader } from "@cloudflare/kumo";
 import { FloppyDisk, MagicWand } from "@phosphor-icons/react";
 import { apiFetch, parseApiResponse } from "emdash/plugin-utils";
+import { accessChecked } from "./studio-request.mjs";
 import { draftRequest, limits } from "./content.mjs";
 import { examples } from "./examples.mjs";
 import { blankPost, BriefNote, runAbility, useFull } from "./full-state.jsx";
@@ -26,6 +27,7 @@ export function WriteTool({ back }) {
 	const save = () =>
 		perform("post", "Saving…", async () => {
 			const { collection } = target;
+			await accessChecked();
 			const response = await apiFetch("/_emdash/api/content/" + encodeURIComponent(collection), {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },

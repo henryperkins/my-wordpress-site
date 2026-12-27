@@ -1,5 +1,5 @@
 import * as React from "react";
-import { studioRequest } from "./studio-request.mjs";
+import { holdFor, studioRequest } from "./studio-request.mjs";
 import { placeSearch, readPlace, views } from "./studio-location.mjs";
 import { StatusProvider, StudioProvider, VisitProvider } from "./studio-state.jsx";
 import { Confirm, Failure, Hidden, To, titleCase, useKeptFocus, Waiting } from "./studio-ui.jsx";
@@ -166,7 +166,9 @@ export function StudioApp({ extras = platform }) {
 		const controller = new AbortController();
 		const { signal } = controller;
 		let ready = false,
-			check = 0;
+			check = 0,
+			identity;
+		holdFor(null);
 		setData(null);
 		setError(null);
 		setPaused(null);
@@ -175,6 +177,7 @@ export function StudioApp({ extras = platform }) {
 			.then((next) => {
 				if (signal.aborted) return;
 				ready = true;
+				identity = next.access.identity;
 				setData(next);
 			})
 			.catch((e) => {
@@ -183,28 +186,36 @@ export function StudioApp({ extras = platform }) {
 		verify.current = () => {
 			if (signal.aborted || !ready) return;
 			const id = ++check;
-			extras
-				.check(signal)
-				.then((access) => {
-					if (signal.aborted || id !== check) return;
-					setPaused(null);
-					setData((old) => {
-						if (!old || old.access.identity === access.identity) return old;
+			holdFor(
+				extras.check(signal).then(
+					(access) => {
+						if (signal.aborted) return false;
+						// A newer check has taken over, and holds everything until it's done.
+						if (id !== check) return true;
+						setPaused(null);
+						if (access.identity === identity) return true;
 						// Replacing the keyed subtree destroys every review, draft and run in this visit.
+						setData(null);
 						restart();
-						return null;
-					});
-				})
-				.catch((e) => {
-					// Hide the work without discarding it. This may only be a dropped connection.
-					if (!signal.aborted && id === check) setPaused(e);
-				});
+						return false;
+					},
+					(e) => {
+						if (signal.aborted) return false;
+						if (id !== check) return true;
+						// Hide the work without discarding it. This may only be a dropped connection.
+						setPaused(e);
+						return false;
+					},
+				),
+			);
 		};
 		// Read what's registered again and leave everything else as it is. The same account keeps its key,
 		// so nothing typed is lost.
 		update.current = async () => {
 			const next = await extras.load(signal);
-			if (!signal.aborted) setData(next);
+			if (signal.aborted) return;
+			identity = next.access.identity;
+			setData(next);
 		};
 		const onFocus = () => verify.current();
 		function onAccessLost({ detail }) {
@@ -236,6 +247,7 @@ export function StudioApp({ extras = platform }) {
 		window.addEventListener("focus", onFocus);
 		return () => {
 			controller.abort();
+			holdFor(null);
 			window.removeEventListener("pagehide", onPageHide);
 			window.removeEventListener("pageshow", onPageShow);
 			window.removeEventListener("model-studio:access-lost", onAccessLost);

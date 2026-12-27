@@ -126,9 +126,10 @@ export function SharedAI({ onReady, onClose, home = false, waiting = false }) {
 	React.useEffect(() => {
 		if (waiting) setReview(null);
 	}, [waiting]);
-	// Someone who pressed "Set up shared AI" on a tool has already asked for this step.
+	// Someone who pressed "Set up shared AI" on a tool has already asked for this step. If it would cost
+	// them an earlier approval, they haven't been told that yet.
 	React.useEffect(() => {
-		if (home || begun.current || state !== "untested") return;
+		if (home || begun.current || state !== "untested" || ai.pausedModel) return;
 		begun.current = true;
 		prepare();
 	}, [home, state]);
@@ -304,6 +305,12 @@ export function SharedAI({ onReady, onClose, home = false, waiting = false }) {
 									{ai.full && "It’s this site’s default model."}
 								</p>
 							)}
+							{ai.pausedModel && (
+								<p>
+									<strong>{ai.pausedModel}</strong> was tested and turned on before. Getting this test ready removes
+									that approval, so going back to it would need a new test, which may be billed.
+								</p>
+							)}
 							<div className="sp-row">
 								<button type="button" className={state === "theirs" ? undefined : "sp-primary"} onClick={() => prepare()}>
 									{state === "theirs" ? "Run my own test" : "Set up shared AI"}
@@ -326,9 +333,9 @@ export function SharedAI({ onReady, onClose, home = false, waiting = false }) {
 					title="Send a short test?"
 					label="Send test"
 					cancel="Not now"
-					onExpire={() => {
+					onExpire={(why) => {
 						setReview(null);
-						setError({ cause: new Error("Five minutes passed, so nothing was sent. Get the test ready again.") });
+						setError({ cause: new Error(why + ", so nothing was sent. Get the test ready again.") });
 					}}
 					onRun={test}
 					onCancel={() => {

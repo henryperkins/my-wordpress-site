@@ -57,7 +57,7 @@ function AI({ shared }) {
 	const { guard, access } = useStudio();
 	const { ai: basics, setAI, checkAI, setDesign } = useFull();
 	const [state, setState] = React.useState({ dirty: false, busy: "" });
-	const { ai, refresh } = useStatus();
+	const { ai, refresh, put } = useStatus();
 	const { dirty } = state;
 	const [fields, setFields] = React.useState(true);
 	// Saving can turn shared AI off or back on. Look again before this page says which.
@@ -78,6 +78,7 @@ function AI({ shared }) {
 			guard.current = null;
 		};
 	}, [guard, state]);
+	const recheck = React.useCallback(() => refresh("ai"), [refresh]);
 	const onDirty = React.useCallback((dirty) => setState((old) => ({ ...old, dirty })), []);
 	const onBusy = React.useCallback((busy) => setState((old) => ({ ...old, busy })), []);
 	return (
@@ -85,7 +86,8 @@ function AI({ shared }) {
 			<AISettings
 				shared={shared}
 				sharing={access.sdk}
-				sharingNow={ai && { model: ai.activeModel, paused: ai.pausedModel }}
+				status={ai}
+				recheck={recheck}
 				notes={fields ? {} : { assistant: "Not in use, because this site isn’t connected to post fields." }}
 				onBusy={onBusy}
 				onDirty={onDirty}
@@ -93,8 +95,9 @@ function AI({ shared }) {
 					if (basics) setAI((old) => ({ ...old, ...result }));
 					else checkAI();
 					setDesign((old) => (old.site ? { ...old, site: { ...old.site, ready: result.ready } } : old));
-					// The shared model follows the default one, so a new default needs a new test.
-					refresh("ai");
+					// The shared model follows the default one, so what was true before this save may not be now.
+					put("ai", undefined);
+					recheck();
 				}}
 			/>
 		</div>

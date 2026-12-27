@@ -24,6 +24,7 @@ import {
 	tokenLimit,
 	tuningProblem,
 } from "./ai-options.mjs";
+import { accessChecked } from "./studio-request.mjs";
 import { Hidden } from "./studio-ui.jsx";
 
 const endpoint = "/_emdash/api/plugins/model-studio/settings/ai";
@@ -76,6 +77,7 @@ function ModelDetails({ model, t, params }) {
 }
 
 async function request(path, body) {
+	if (body) await accessChecked();
 	const response = await apiFetch(
 		endpoint + path,
 		body
@@ -352,7 +354,7 @@ function Parameters({ task, model, value, onChange, t }) {
 
 // One form with one Save. The shared model sits between the two groups because it follows the default,
 // but testing it and turning it on are separate decisions with their own buttons.
-export function AISettings({ onSaved, onDirty, onBusy, sharing, sharingNow, shared, notes = {} }) {
+export function AISettings({ onSaved, onDirty, onBusy, sharing, status, recheck, shared, notes = {} }) {
 	const { i18n } = useLingui();
 	const t = (message) => i18n._(message);
 	const [saved, setSaved] = React.useState(null);
@@ -369,9 +371,16 @@ export function AISettings({ onSaved, onDirty, onBusy, sharing, sharingNow, shar
 	// that decision has to be made again once access has been checked.
 	React.useEffect(() => {
 		if (!hidden) return;
+		if (test) setNotice(t("Your access had to be checked again, so the test wasn’t sent."));
 		setTest(null);
 		setPicker(null);
 	}, [hidden]);
+	// Shared AI follows these settings, so a status worked out from other ones says nothing about them. Ask
+	// once more when that happens. If someone else has saved since, saving here is refused anyway.
+	const basis = status?.settingsRevision;
+	React.useEffect(() => {
+		if (saved && status && basis !== saved.revision) recheck();
+	}, [saved?.revision, basis]);
 	const dirty = !!saved && !!draft && (saved.invalid === true || !sameSettings(saved.value, draft));
 	React.useEffect(() => {
 		onDirty(dirty);
@@ -420,11 +429,13 @@ export function AISettings({ onSaved, onDirty, onBusy, sharing, sharingNow, shar
 	const replaced = defaultName !== (saved.value.model ?? saved.siteModel);
 	// What saving does to shared AI. Its approval belongs to one model, so it's paused while another model is
 	// the default or AI is off, and comes back as soon as neither is true.
-	const approved = sharingNow?.model ?? sharingNow?.paused;
-	const stopsSharing = !!sharingNow?.model && (replaced || !draft.enabled);
-	const resumesSharing = !sharingNow?.model && !!approved && dirty && draft.enabled && defaultName === approved;
-	const mayResume = sharing && !sharingNow && draft.enabled && (replaced || !saved.value.enabled);
+	const now = status && basis === saved.revision ? status : null;
+	const approved = now?.activeModel ?? now?.pausedModel;
 	const waits = dirty && (replaced || draft.enabled !== saved.value.enabled);
+	const stopsSharing = !!now?.activeModel && (replaced || !draft.enabled);
+	const resumesSharing = !now?.activeModel && !!approved && dirty && draft.enabled && defaultName === approved;
+	// Until that's known, say what each possibility would mean.
+	const unknown = sharing && !now && waits;
 	const canPick = !!listing?.models.length;
 	const changed = changedTasks(saved.siteModel, saved.value, draft);
 	const find = (name) => listing?.models.find((m) => m.name === name);
@@ -710,7 +721,7 @@ export function AISettings({ onSaved, onDirty, onBusy, sharing, sharingNow, shar
 				{assignment("default")}
 			</fieldset>
 			{shared?.({
-				waiting: resumesSharing ? "resumes" : waits && (draft.enabled ? "test" : "off"),
+				waiting: resumesSharing ? "resumes" : waits && (draft.enabled && now ? "test" : "off"),
 			})}
 			<fieldset
 				disabled={locked}
@@ -732,19 +743,25 @@ export function AISettings({ onSaved, onDirty, onBusy, sharing, sharingNow, shar
 					)}
 				</p>
 			)}
-			{(resumesSharing || mayResume) && (
+			{resumesSharing && (
 				<p role="status" className="ms-si-stale rounded-md border p-3">
-					{resumesSharing ? (
+					{t("Saving this turns shared AI back on with")} {approved}.{" "}
+					{t(
+						"It was tested and turned on before, so your plugins can use it without a new test, and each use may be billed.",
+					)}
+				</p>
+			)}
+			{unknown && (
+				<p role="status" className="ms-si-stale rounded-md border p-3">
+					{t("Shared AI hasn’t been checked since these settings were saved.")}{" "}
+					{draft.enabled ? (
 						<>
-							{t("Saving this turns shared AI back on with")} {approved}.{" "}
-							{t(
-								"It was tested and turned on before, so your plugins can use it without a new test, and each use may be billed.",
-							)}
+							{t("If it was on before with")} {defaultName},{" "}
+							{t("saving this turns shared AI back on without a new test, and each use may be billed.")}
+							{replaced && " " + t("If it’s on with another model now, saving this stops it.")}
 						</>
 					) : (
-						t(
-							"If shared AI was on with this model before, saving this turns it back on. Your plugins can then use it without a new test, and each use may be billed.",
-						)
+						t("If it’s on, saving this stops it for every plugin, until you turn AI back on.")
 					)}
 				</p>
 			)}

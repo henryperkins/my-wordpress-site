@@ -273,7 +273,113 @@ test("going back to an earlier default says that it turns shared AI back on", as
 	expect(issues).toEqual([]);
 });
 
-test("a model test can't be sent while access is being checked", async ({ page }) => {
+// The page can be ahead of the server: a save went through, and what it did to shared AI isn't known yet.
+for (const answer of ["is slow", "fails"])
+	test(`when checking shared AI ${answer}, saving never says the opposite of what it does`, async ({ page }) => {
+		const site = installed("full", studio, { full: { getAI: async () => account() } });
+		await site.activate();
+		await mount(page, { kind: "full", site, start: settings });
+		const ui = view(page);
+		const model = ui.region("Default model");
+		const toggle = page.getByRole("switch", { name: "Enable Workers AI" });
+		const wrong = page.getByText(/Saving this (also )?(turns off|stops) shared AI|Then you can test/);
+		const maybe = page.getByText("Shared AI hasn’t been checked since these settings were saved.", { exact: false });
+		const active = async () => (await site.status()).activeModel;
+		async function save() {
+			await ui.button("Save settings").click();
+			await expect(page.getByText(/Settings saved/)).toBeVisible();
+		}
+		await expect(ui.heading("Shared AI is on")).toBeVisible();
+		const gate = Promise.withResolvers();
+		await page.route("**/model-studio/connections", async (route) => {
+			if (answer === "fails") return route.abort();
+			await gate.promise;
+			await route.fallback().catch(() => {});
+		});
+		// Another default, and straight back.
+		await model.getByRole("button", { name: "Browse models" }).click();
+		await ui.button("Choose " + other).press("Enter");
+		await save();
+		expect(await active()).toBe(null);
+		await ui.button("Restore defaults").click();
+		await expect(maybe).toContainText(`If it was on before with ${defaultModel}, saving this turns shared AI back on without a new test`);
+		await expect(wrong).toHaveCount(0);
+		await save();
+		expect(await active()).toBe(defaultModel);
+		// Off, and straight back on.
+		await toggle.click();
+		await expect(maybe).toContainText("If it’s on, saving this stops it for every plugin");
+		await save();
+		expect(await active()).toBe(null);
+		await toggle.click();
+		await expect(maybe).toContainText("saving this turns shared AI back on without a new test");
+		await expect(wrong).toHaveCount(0);
+		await save();
+		expect(await active()).toBe(defaultModel);
+		await expect(ui.heading("Shared AI is on")).toHaveCount(0);
+		await page.unroute("**/model-studio/connections");
+		gate.resolve();
+		if (answer === "fails") await ui.region("Shared AI").getByRole("button", { name: "Try again" }).click();
+		await expect(ui.heading("Shared AI is on")).toBeVisible();
+		await expect(maybe).toHaveCount(0);
+	});
+
+test("getting a new test ready says that it removes the earlier approval", async ({ page }) => {
+	const site = installed("full", studio, { full: { getAI: async () => account() } });
+	await site.activate();
+	const { paths } = await mount(page, { kind: "full", site, start: settings });
+	const ui = view(page);
+	const shared = ui.region("Shared AI");
+	const removes = "Getting this test ready removes that approval, so going back to it would need a new test";
+	await ui.region("Default model").getByRole("button", { name: "Browse models" }).click();
+	await ui.button("Choose " + other).press("Enter");
+	await ui.button("Save settings").click();
+	await expect(shared).toContainText(`${defaultModel} was tested and turned on before. ${removes}`);
+	expect((await site.status()).pausedModel).toBe(defaultModel);
+	// The advanced controls can remove it too, so they say the same.
+	await page.getByText("Advanced connection controls").click();
+	await expect(page.getByText("Connecting again removes that approval", { exact: false })).toBeVisible();
+	// Coming from a tool, setup starts by itself. Not when that would cost something nobody has mentioned.
+	await ui.tab("Tools").click();
+	await ui.row("Generate FAQs").click();
+	await ui.button("Set up shared AI").first().click();
+	await expect(page.getByText(removes, { exact: false })).toBeVisible();
+	expect(paths.filter((path) => /connections\/(enable|select|review)/.test(path))).toEqual([]);
+	expect((await site.status()).pausedModel).toBe(defaultModel);
+});
+
+test("a model test waits for an access check that's still going", async ({ page }) => {
+	const sent = [];
+	const site = installed("full", studio, {
+		full: { getAI: async () => account(async () => (sent.push("test"), { response: {} })) },
+	});
+	await mount(page, { kind: "full", site, start: settings });
+	const ui = view(page);
+	const writing = ui.region("Writing");
+	for (const passes of [false, true]) {
+		await writing.getByRole("button", { name: "Test model" }).click();
+		const gate = Promise.withResolvers();
+		await page.route("**/model-studio/playground", async (route) => {
+			await gate.promise;
+			await (passes ? route.fallback() : route.abort());
+		});
+		await refocus(page);
+		await ui.button("Run test").press("Enter");
+		await expect(page.getByRole("dialog")).toHaveCount(0);
+		await page.waitForTimeout(300);
+		expect(sent).toEqual([]);
+		gate.resolve();
+		if (!passes) {
+			await expect(ui.button("Try again")).toBeVisible();
+			await page.unroute("**/model-studio/playground");
+			await ui.button("Try again").click();
+			await expect(page.getByText("Your access couldn’t be checked, so nothing was sent.", { exact: false })).toBeVisible();
+			expect(sent).toEqual([]);
+		} else await expect.poll(() => sent.length).toBe(1);
+	}
+});
+
+test("a model test can't be sent once access couldn't be checked", async ({ page }) => {
 	const sent = [];
 	const site = installed("full", studio, {
 		full: { getAI: async () => account(async () => (sent.push("test"), { response: {} })) },

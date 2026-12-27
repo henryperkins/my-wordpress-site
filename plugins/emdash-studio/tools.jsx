@@ -1,7 +1,7 @@
 import * as React from "react";
 import { ArrowRight } from "@phosphor-icons/react";
 import { Answer, Outcome } from "./answer.jsx";
-import { signature, useAbilityDetail, useAbilityRun } from "./ability-run.jsx";
+import { inputRoom, signature, useAbilityDetail, useAbilityRun } from "./ability-run.jsx";
 import {
 	accessNote,
 	filterCatalog,
@@ -9,6 +9,7 @@ import {
 	groupCatalog,
 	originOf,
 	owned,
+	ownOrigin,
 	shortenFrom,
 	shortLength,
 	usesAI,
@@ -32,6 +33,7 @@ export function useToolEntries() {
 			icon: tool.icon,
 			tag: tool.ai,
 			item: {
+				origin: ownOrigin,
 				name: "studio/" + tool.id,
 				label: tool.title,
 				description: tool.text,
@@ -241,6 +243,7 @@ function ToolForm({ item, detail, refresh }) {
 	}
 	const simple = draft !== null && isFormSafe(schema, draft);
 	const live = item.kind === "model";
+	const room = inputRoom(item, live ? "live" : "local");
 	const ready = !live || detail.live;
 	const busy = run.running || run.preparing;
 
@@ -250,7 +253,7 @@ function ToolForm({ item, detail, refresh }) {
 	}
 	function check() {
 		const input = completeDraft(schema, draft);
-		const issue = draftProblem(schema, input);
+		const issue = draftProblem(schema, input, room);
 		if (!issue) return input;
 		run.reset();
 		run.setError(Object.assign(new Error(issue.message), { path: issue.path }));
@@ -267,7 +270,7 @@ function ToolForm({ item, detail, refresh }) {
 	const refused = run.error?.details ?? (run.latest?.state === "failed" ? run.latest.error : null);
 	const issue = run.error?.path
 		? run.error
-		: ((simple && tooLong(schema, completeDraft(schema, draft))) ||
+		: ((simple && tooLong(schema, completeDraft(schema, draft), room)) ||
 			(refused?.path?.length ? { path: refused.path.join("."), message: "Check this and run it again." } : null));
 	const facts = !live
 		? "Runs " + owned(item.extensionName) + " code on your site. No AI."

@@ -9,7 +9,7 @@ import {
 	TerminalWindow,
 	TreeStructure,
 } from "@phosphor-icons/react";
-import { signature, useAbilityDetail, useAbilityRun } from "./ability-run.jsx";
+import { inputRoom, signature, useAbilityDetail, useAbilityRun } from "./ability-run.jsx";
 import { Blocks } from "./answer.jsx";
 import { describeAnswer } from "./answer-text.mjs";
 import { BuildGuide } from "./build-guide.jsx";
@@ -194,7 +194,7 @@ function Runner({ item, detail }) {
 		run.reset();
 		try {
 			const input = parseDraft(raw);
-			const issue = draftProblem(schema, input);
+			const issue = draftProblem(schema, input, inputRoom(item, mode));
 			if (issue) throw Object.assign(new Error(issue.path + " · " + issue.message), { path: issue.path });
 			if (show)
 				run.setNotice("Local checks passed. Server checks, including formats and permissions, are pending.");
@@ -620,7 +620,7 @@ export function Playground() {
 				{item ? (
 					<Ability key={item.name} item={item} />
 				) : flow ? (
-					<WorkflowRunner key={flow.name} manifest={flow} />
+					<WorkflowRunner key={flow.name + flow.version} manifest={flow} />
 				) : place.workflow && access.workflows && !access.canManage ? (
 					<PageHead title="Workflows are for administrators">
 						<p>Only administrators can see and run this site’s workflows. Ask one if you need this.</p>

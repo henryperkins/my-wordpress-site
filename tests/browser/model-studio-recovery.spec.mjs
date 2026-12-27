@@ -495,11 +495,11 @@ test.describe("what's sent", () => {
 		await ui.text("Title").fill("Hello");
 		await ui.text("Text").fill("b".repeat(100_000));
 		// It says so before anyone presses a button, beside the field that has to change.
-		await expect(alert(page)).toContainText(/This is too long for one run\. Shorten it by about 2,7\d\d characters\./);
+		await expect(alert(page)).toContainText(/This is too long for one run\. Shorten it by about 1,7\d\d characters\./);
 		await ui.button("Run").click();
 		await expect(ui.text("Text")).toBeFocused();
 		expect(paths.filter((path) => path.endsWith("/run"))).toEqual([]);
-		await ui.text("Text").fill("b".repeat(97_000));
+		await ui.text("Text").fill("b".repeat(98_200));
 		await expect(alert(page)).toHaveCount(0);
 		await ui.button("Run").click();
 		await expect(ui.region("Result")).toContainText("Hello");
@@ -689,6 +689,94 @@ test.describe("approvals", () => {
 			expect(paid).toEqual(["studio/model-test"]);
 		});
 
+	// The page hides itself, but the decision was made before that, so it has to be made again.
+	const again = "Your access had to be checked again, so";
+	async function checkFails(page, ui) {
+		await page.route("**/model-studio/playground", (route) => route.abort());
+		await focus(page);
+		await expect(page.getByText("Your work is hidden until your access is checked.", { exact: false })).toBeVisible();
+		await page.unroute("**/model-studio/playground");
+		await ui.button("Try again").click();
+		await expect(ui.tab("Overview")).toBeVisible();
+	}
+
+	test("a setup test has to be made ready again after access couldn't be checked", async ({ page }) => {
+		const { site, paid } = paying({ defaultModel: "one" });
+		await mount(page, { site, start: settings });
+		const ui = view(page);
+		await ui.button("Set up shared AI").click();
+		await expect(ui.button("Send test")).toBeVisible();
+		await checkFails(page, ui);
+		await expect(ui.button("Send test")).toHaveCount(0);
+		await expect(alert(page)).toContainText(again + " nothing was sent. Get the test ready again.");
+		expect(paid).toEqual([]);
+	});
+
+	test("every other approval has to be made again too, and keeps what you typed", async ({ page, runs }) => {
+		const { site, calls } = await runs({});
+		await mount(page, { site, start: draft });
+		const ui = view(page);
+		const review = page.locator(".sp-review");
+		await ui.text("Content").fill(own);
+		await ui.button("Review and send").click();
+		await expect(review).toBeVisible();
+		await checkFails(page, ui);
+		await expect(review).toHaveCount(0);
+		await expect(alert(page)).toContainText(again + " this approval expired and nothing was sent.");
+		await expect(ui.text("Content")).toHaveValue(own);
+		await ui.tab("Workflows").click();
+		await ui.row("FAQ brief").click();
+		await ui.text("Text").fill(own);
+		await choice(page, "Real run, ask me each time").check();
+		await ui.button("Review and start").click();
+		await expect(review).toBeVisible();
+		await checkFails(page, ui);
+		await expect(review).toHaveCount(0);
+		await expect(alert(page)).toContainText(again + " this approval expired and nothing was started.");
+		await expect(ui.text("Text")).toHaveValue(own);
+		await ui.button("Review and start").click();
+		await ui.button("Start run").click();
+		await ui.button("Review and send").click();
+		await expect(ui.heading("Send step 2 to AI?")).toBeVisible();
+		await checkFails(page, ui);
+		await expect(review).toHaveCount(0);
+		await expect(ui.button("Review and send")).toBeVisible();
+		expect(calls).toEqual([]);
+	});
+
+	for (const passes of [false, true])
+		test(`Send waits for an access check that's still going, which ${passes ? "passes" : "fails"}`, async ({ page }) => {
+			const { site, paid, pass, act } = paying({ defaultModel: "one" });
+			await pass("one");
+			await act("activate");
+			await mount(page, { site, start: draft });
+			const ui = view(page);
+			await ui.text("Content").fill(own);
+			await ui.button("Review and send").click();
+			await expect(ui.button("Send")).toBeVisible();
+			const gate = Promise.withResolvers();
+			await page.route("**/model-studio/playground", async (route) => {
+				await gate.promise;
+				await (passes ? route.fallback() : route.abort());
+			});
+			await focus(page);
+			await ui.button("Send").click();
+			await page.waitForTimeout(300);
+			expect(paid).toEqual(["studio/model-test"]);
+			gate.resolve();
+			if (passes) {
+				await expect(ui.region("Result")).toContainText("Written by AI");
+				expect(paid).toEqual(["studio/model-test", faq.name]);
+				return;
+			}
+			await expect(ui.button("Try again")).toBeVisible();
+			await page.unroute("**/model-studio/playground");
+			await ui.button("Try again").click();
+			await expect(page.getByText("Your access couldn’t be checked, so nothing was sent.").first()).toBeVisible();
+			await expect(ui.text("Content")).toHaveValue(own);
+			expect(paid).toEqual(["studio/model-test"]);
+		});
+
 	test("a wrong clock on this device doesn't end one early", async ({ page, runs }) => {
 		const { site } = await runs({});
 		await page.addInitScript(() => {
@@ -832,10 +920,13 @@ test.describe("background runs", () => {
 		await start(page, ui, own);
 		await page.route("**/workflows/status", (route) => route.abort());
 		await focus(page);
-		await expect(page.getByText("This page couldn’t check on the run just now.", { exact: false })).toBeVisible();
+		const stalled = page.getByText("This page couldn’t check on the run just now, so its text is hidden.", { exact: false });
+		await expect(stalled).toBeVisible();
+		await expect(page.getByText(own)).toHaveCount(0);
 		await page.unroute("**/workflows/status");
 		await focus(page);
-		await expect(page.getByText("This page couldn’t check on the run just now.", { exact: false })).toHaveCount(0);
+		await expect(stalled).toHaveCount(0);
+		await expect(page.getByText(own, { exact: true })).toBeVisible();
 		outage();
 		await focus(page);
 		await expect(page.getByText("The background runner isn’t available, so this run’s text and result are hidden until it’s back.")).toBeVisible();
@@ -869,6 +960,90 @@ test.describe("background runs", () => {
 			await expect(page.getByText(outaged)).toHaveCount(0);
 			await expect(alert(page)).toHaveCount(0);
 			expect(calls).toEqual([]);
+		});
+
+	// The runner is fine, but nobody can say who may read the run. The page can't either.
+	const unchecked = "This page couldn’t check on the run just now, so its text is hidden.";
+	for (const failure of ["the owner can't be looked up", "the server fails", "the connection drops"])
+		test(`an open run hides its text and approval when ${failure}`, async ({ page, runs }) => {
+			const { site, host, calls } = await runs({});
+			await mount(page, { site, start: brief });
+			const ui = view(page);
+			await start(page, ui, own);
+			await ui.button("Review and send").click();
+			await expect(ui.heading("Send step 2 to AI?")).toBeVisible();
+			const { resolveOwner } = host;
+			if (failure === "the owner can't be looked up") host.resolveOwner = undefined;
+			else
+				await page.route("**/workflows/status", (route) =>
+					failure === "the server fails" ? route.fulfill(refusal(500, "STUDIO_FAILED")) : route.abort(),
+				);
+			await expect(page.getByText(unchecked, { exact: false })).toBeVisible({ timeout: 9000 });
+			await expect(page.getByText(own)).toHaveCount(0);
+			await expect(page.locator(".sp-review")).toHaveCount(0);
+			for (const name of ["Review and send", "Use this text again"]) await expect(ui.button(name)).toHaveCount(0);
+			await expect(ui.button("Stop")).toBeEnabled();
+			host.resolveOwner = resolveOwner;
+			await page.unroute("**/workflows/status");
+			// The run hasn't changed, so its revision is the same.
+			await expect(page.getByText(own, { exact: true })).toBeVisible({ timeout: 9000 });
+			await expect(ui.button("Review and send")).toBeVisible();
+			await expect(page.getByText(unchecked, { exact: false })).toHaveCount(0);
+			await expect(alert(page)).toHaveCount(0);
+			expect(calls).toEqual([]);
+		});
+
+	test("only an administrator is told that runs are stored", async ({ runs }) => {
+		const { site } = await runs({});
+		const told = async (user) => (await site.call("playground", {}, user)).runs;
+		expect([await told(admin), await told(editor)]).toEqual([true, false]);
+	});
+
+	for (const change of ["is removed", "gets a new version", "changes under the same version"])
+		test(`an open run stays manageable when its workflow ${change}`, async ({ page, runs }) => {
+			const { site } = await runs({});
+			const { issues, paths } = await mount(page, { site, start: brief });
+			const ui = view(page);
+			await start(page, ui, own);
+			await ui.tab("Runs").click();
+			await expect(ui.button("FAQ brief")).toBeVisible();
+			// The run opens with the workflows this page already knows, and then newer ones arrive.
+			const gate = Promise.withResolvers();
+			const data = await site.call("workflows/catalog");
+			const items = data.items.flatMap((flow) =>
+				flow.name !== "briefs/faq-brief"
+					? flow
+					: change === "is removed"
+						? []
+						: change === "gets a new version"
+							? { ...flow, version: "2.0.0", input_schema: { type: "object", properties: {} } }
+							: { ...flow, label: "Renamed brief" },
+			);
+			await page.route("**/workflows/catalog", async (route) => {
+				await gate.promise;
+				await route.fulfill({ json: { success: true, data: { ...data, items } } }).catch(() => {});
+			});
+			await ui.button("FAQ brief").click();
+			await expect(page.getByText(own, { exact: true })).toBeVisible();
+			await ui.button("Review and send").click();
+			await expect(ui.heading("Send step 2 to AI?")).toBeVisible();
+			const reads = () => paths.filter((path) => path === "workflows/detail").length;
+			const before = reads();
+			gate.resolve();
+			await expect(page.locator(".sp-review")).toHaveCount(0);
+			if (change === "changes under the same version") {
+				// The server still allows this one, so it's read again with the new definition.
+				await expect(ui.heading("Renamed brief")).toBeVisible();
+				await expect(page.getByText(own, { exact: true })).toBeVisible();
+				expect(reads()).toBeGreaterThan(before);
+			} else {
+				await expect(page.getByText("its text and result can’t be shown", { exact: false })).toBeVisible();
+				await expect(page.getByText(own)).toHaveCount(0);
+			}
+			await ui.button("Stop").click();
+			await expect(ui.region("Result")).toContainText("Stopped by you");
+			await expect(ui.button("Delete")).toBeEnabled();
+			expect(issues).toEqual([]);
 		});
 
 	test("a finished run that's hidden by an outage comes back by itself", async ({ page, runs }) => {
@@ -1221,6 +1396,12 @@ test.describe("nothing is lost by accident", () => {
 			await ui.button(example).click();
 			await question.getByRole("button", { name: "Cancel" }).click();
 			await expect(code).toHaveValue('{"text": "Half a');
+			// So is JSON that no request could carry.
+			await code.fill('{"text":1e999}');
+			await ui.button(example).click();
+			await question.getByRole("button", { name: "Cancel" }).click();
+			await expect(code).toHaveValue('{"text":1e999}');
+			await code.fill('{"text": "Half a');
 			await ui.button(example).click();
 			await question.getByRole("button", { name: "Replace" }).click();
 			await expect(code).not.toHaveValue(/Half a/);

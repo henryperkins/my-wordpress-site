@@ -202,12 +202,13 @@ export function installSDK(registry, services, legacy) {
 		permission: "plugins:read",
 		handler: privateHandler(async (ctx) => {
 			const actor = requireActor(ctx.user, "plugins:read");
+			const canManage = hasPermission(ctx.user, "plugins:manage");
 			return {
 				identity: await fingerprint(actor),
-				canManage: hasPermission(ctx.user, "plugins:manage"),
+				canManage,
 				workflows: !!services.workflows?.definitions?.length,
 				// Stored runs can outlive the last workflow, and their owner can still stop and delete them.
-				runs: !!services.workflows?.durable,
+				runs: canManage && !!services.workflows?.durable,
 				allowed: [...abilities.values()]
 					.filter((a) => a.info.playground && hasPermission(ctx.user, a.permission))
 					.map((a) => a.name),

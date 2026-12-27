@@ -89,12 +89,14 @@ function tested(item) {
 export function connectionManager(services, legacy) {
 	async function load(ctx) {
 		let inherited,
+			settingsRevision = null,
 			switchedOff = false,
 			veto = false;
 		const foreign = !!legacy && services.provider?.id !== "workers-ai";
 		if (legacy) {
 			const stored = await readPreferences(ctx);
 			inherited = stored.value.model ?? legacy.model;
+			settingsRevision = stored.revision ?? null;
 			switchedOff = !stored.invalid && !stored.value.enabled;
 			veto = stored.invalid || switchedOff || foreign;
 		}
@@ -102,7 +104,7 @@ export function connectionManager(services, legacy) {
 		const ready = connection.ready && !veto;
 		const enabled = ready && entry.value.enabled === true && connection.source === entry.value.source;
 		const usable = connection.ready && !foreign;
-		return { ...entry, ...connection, ready, enabled, inherited, switchedOff, usable };
+		return { ...entry, ...connection, ready, enabled, inherited, settingsRevision, switchedOff, usable };
 	}
 
 	// In a full install, an approval is only paused while AI is off or another model is the default. Saving
@@ -166,6 +168,8 @@ export function connectionManager(services, legacy) {
 			defaultModel: inherited ?? services.defaultModel ?? null,
 			activeModel: active?.id ?? null,
 			pausedModel: await paused(loaded),
+			// Which saved AI settings all of this follows from. Anything newer may have changed it.
+			settingsRevision: loaded.settingsRevision,
 			candidate: candidate?.id ?? null,
 			canActivate: !!mine && tested(value.candidate),
 			lastTest: value.lastTest ?? null,

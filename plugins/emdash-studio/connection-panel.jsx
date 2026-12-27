@@ -321,6 +321,12 @@ export function ConnectionPanel() {
 										</button>
 									</div>
 								)}
+								{status.pausedModel && (
+									<p>
+										{status.pausedModel} was tested and turned on before. Connecting again removes that approval, so
+										going back to it would need a new test.
+									</p>
+								)}
 								<button disabled={!!busy} onClick={() => action("discover")}>
 									{status.enabled ? "Find models" : "Connect and find models"}
 								</button>
@@ -393,9 +399,9 @@ export function ConnectionPanel() {
 										label="Run test"
 										detailed
 										onCancel={cancel}
-										onExpire={() => {
+										onExpire={(why) => {
 											cancel();
-											setError(new Error("Five minutes passed, so nothing was sent. Review the test again."));
+											setError(new Error(why + ", so nothing was sent. Review the test again."));
 										}}
 										onRun={() =>
 											action("test", {

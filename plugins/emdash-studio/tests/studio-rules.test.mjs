@@ -3,8 +3,9 @@ import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { z } from "zod";
 import { answerHTML, answerSummary, answerText, describeAnswer } from "../answer-text.mjs";
-import { accessNote, filterCatalog, groupCatalog, originOf, usesAI } from "../catalog-view.mjs";
-import { completeDraft, draftProblem, parseDraft, tooLong, validateDraft, wouldReplace } from "../form.mjs";
+import { accessNote, filterCatalog, groupCatalog, originOf, ownAbilities, usesAI } from "../catalog-view.mjs";
+import { completeDraft, draftProblem, parseDraft, requestLimit, roomFor, tooLong, validateDraft, wouldReplace } from "../form.mjs";
+import { createPlugin } from "../index.mjs";
 import { aiUse, explainFailure, inputNeeds, skipText, stateText, stepText } from "../run-words.mjs";
 import { placeSearch, readPlace } from "../studio-location.mjs";
 import { aiState } from "../status-words.mjs";
@@ -239,6 +240,41 @@ test("text that's too long names the field to shorten, and by how much", () => {
 	assert.equal(tooLong(short, { text: pasted }).path, "text");
 	// A draft keeps text it can't send yet, so nothing typed disappears.
 	assert.deepEqual(parseDraft(JSON.stringify({ text: pasted })), { text: pasted });
+});
+
+test("an input may fill the whole request, down to the last byte", () => {
+	const schema = json(z.strictObject({ text: z.string() }), "input");
+	const live = { mode: "live", confirmed: true, reviewedAt: Date.now(), reviewKey: "0".repeat(64), protocolVersion: 1, contractVersion: 1 };
+	for (const rest of [{ mode: "local" }, live]) {
+		const size = (input) => Buffer.byteLength(JSON.stringify({ ...rest, input }));
+		const most = "a".repeat(requestLimit - size({ text: "" }));
+		assert.equal(size({ text: most }), requestLimit);
+		assert.equal(draftProblem(schema, { text: most }, roomFor(rest)), null);
+		assert.match(draftProblem(schema, { text: most + "a" }, roomFor(rest)).message, /Shorten it by about 1 character\.$/);
+	}
+});
+
+test("a draft that can't be sent is still somebody's draft", () => {
+	const schema = json(z.strictObject({ text: z.string() }), "input");
+	const deep = "[".repeat(60) + "]".repeat(60);
+	for (const raw of ['{"text":1e999}', '{"text":' + deep + "}", '{"text": "Half a'])
+		assert.equal(wouldReplace(raw, { text: "Example" }, schema), true, raw);
+	assert.equal(wouldReplace("  ", { text: "Example" }, schema), false);
+});
+
+test("Model Studio's own abilities are known by name, and no others are taken for them", () => {
+	const found = [];
+	createPlugin({}, { registerAbilities: (registry) => found.push(...registry.list()) });
+	assert.deepEqual(found.map(({ name }) => name).sort(), [...ownAbilities.keys()].sort());
+	for (const item of found) {
+		assert.equal(originOf(item).note, "built in");
+		// Only the ones that write something call a model.
+		assert.equal(usesAI(item), /^studio\/(generate|suggest)-/.test(item.name), item.name);
+	}
+	for (const name of ["studio/summarize", "studio/generate-poem", "studio/get-weather"]) {
+		assert.equal(usesAI({ name }), null, name);
+		assert.equal(originOf({ name }).name, "This site", name);
+	}
 });
 
 test("a form sends what it shows, and names the field that's wrong", () => {

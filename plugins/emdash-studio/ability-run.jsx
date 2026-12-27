@@ -1,5 +1,6 @@
 import * as React from "react";
 import { bindAbility } from "./client.mjs";
+import { roomFor } from "./form.mjs";
 import { canonical } from "./json.mjs";
 import { studioRequest } from "./studio-request.mjs";
 import { useVisit } from "./studio-state.jsx";
@@ -32,6 +33,21 @@ export function useAbilityDetail(item, allowed = true) {
 }
 
 export const signature = (mode, value) => (["mock", "example"].includes(mode) ? "example:" + value : canonical(value));
+
+// How large an input each kind of run can take. A live one also carries its approval.
+export const inputRoom = (item, mode) =>
+	roomFor(
+		mode === "live"
+			? {
+					mode,
+					confirmed: true,
+					reviewedAt: Date.now(),
+					reviewKey: "0".repeat(64),
+					protocolVersion: item.protocolVersion,
+					contractVersion: item.contractVersion,
+				}
+			: { mode },
+	);
 
 // One set of rules for running an ability, whichever screen it's on. Reviews stay in this component.
 // Runs belong to the visit, so moving to another tab doesn't cancel one that may be billed.
@@ -89,9 +105,9 @@ export function useAbilityRun(item, where) {
 	const post = (body) => (signal) => studioRequest("playground/" + item.name + "/run", body, signal);
 	return {
 		review,
-		expire() {
+		expire(why) {
 			reset();
-			setError(new Error("Five minutes passed, so this approval expired and nothing was sent. Review it again."));
+			setError(new Error(why + ", so this approval expired and nothing was sent. Review it again."));
 		},
 		error,
 		setError,

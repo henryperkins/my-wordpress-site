@@ -1,31 +1,40 @@
 import * as React from "react";
 import { describeAnswer } from "./answer-text.mjs";
 import { Blocks } from "./answer.jsx";
-import { Fold, json, Properties } from "./studio-ui.jsx";
+import { Fold, Hidden, json, Properties } from "./studio-ui.jsx";
 
 // An approval lasts five minutes. Count them from when it arrived, because this device's clock may be wrong.
 // Showing the same one again gives it no more time.
 export const approvalLasts = 5 * 60 * 1000;
+// It also ends when access has to be checked again, because the decision was made before that. `onExpire`
+// gets the reason, to show with what to do next.
 const arrivals = new WeakMap();
+const reasons = { time: "Five minutes passed", access: "Your access had to be checked again" };
 export function useDeadline(value, onExpire, busy) {
+	const hidden = React.useContext(Hidden);
 	if (!arrivals.has(value)) arrivals.set(value, Date.now());
 	const until = arrivals.get(value) + approvalLasts;
 	const expire = React.useRef(onExpire);
 	expire.current = onExpire;
 	React.useEffect(() => {
 		if (busy) return;
-		const timer = setTimeout(() => expire.current(), Math.max(1, until - Date.now()));
+		if (hidden) {
+			expire.current(reasons.access);
+			return;
+		}
+		const late = () => expire.current(reasons.time);
+		const timer = setTimeout(late, Math.max(1, until - Date.now()));
 		// A timer stops while the device sleeps, so look again when someone comes back.
-		const look = () => Date.now() >= until && expire.current();
+		const look = () => Date.now() >= until && late();
 		window.addEventListener("focus", look);
 		return () => {
 			clearTimeout(timer);
 			window.removeEventListener("focus", look);
 		};
-	}, [until, busy]);
+	}, [until, busy, hidden]);
 	return {
 		time: new Date(until).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }),
-		inTime: (approve) => () => (Date.now() < until ? approve() : expire.current()),
+		inTime: (approve) => () => (Date.now() < until ? approve() : expire.current(reasons.time)),
 	};
 }
 

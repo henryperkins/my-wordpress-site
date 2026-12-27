@@ -80,6 +80,28 @@ A review of the finished branch at `a0f898d` then found 11 more problems that th
 
 Fixing these added three small facts to what the server already tells administrators: which earlier default would bring shared AI back, whether background runs are stored, and that a run can't be read during an outage. No route, permission or error code changed.
 
+### Found by the follow-up review
+
+A second review, of those fixes at `ecbbf13`, found eight related cases. All eight failed here in Chromium and WebKit before they were fixed, and the reviewer's own tests pass now. Problems 2 and 3 only affect sites with background runs.
+
+| | Problem | What happens now |
+| --- | --- | --- |
+| 1 | If checking shared AI was slow or failed after a save, Settings could say saving would turn it off when it turned it back on. | What Settings says is tied to the saved settings it was worked out from. Until that's known, it says what saving would do in each case. |
+| 2 | If the server couldn't check who may read a run, the page kept showing its text and an open approval. | Any failed check hides both. They come back once a check succeeds. **Stop** keeps working. |
+| 3 | If a workflow was removed while one of its runs was open, Model Studio went blank. | The run's text and approval go, and **Stop** and **Delete** stay. The same goes for a new version. |
+| 4 | **Set up shared AI**, then **Not now**, removed the approval of an earlier model without a word. | The page says so before the button, and setup no longer starts by itself in that case. |
+| 5 | An approval in the platform install was still open after access couldn't be checked. | Every approval closes and says to review again, on both installs. What you typed stays. |
+| 6 | Tools refused text the server would have taken, because it kept 1 KB in reserve. | The limit is exact for each kind of run. |
+| 7 | An ability that a site named `studio/…` was called built in and free of AI. | Only Model Studio's own nine abilities are. |
+| 8 | JSON with a number too large to send made **Load example** do nothing. | It asks before it replaces the text, as with any other draft. |
+
+The review also made two notes, and both are covered:
+
+- **Sending during a check.** Pressing **Send** while access was still being checked could go through. Now it waits for the answer, and nothing is sent if the check fails.
+- **Editors.** They're no longer told whether background runs are stored.
+
+The server now also says which saved settings the state of shared AI follows from. No route, permission or error code changed on the server.
+
 ### Older than the redesign
 
 One problem was older than the redesign: in the theme preview, following a link to a section of another page renamed that page in the preview list.
@@ -105,9 +127,9 @@ AI and Cloudflare Workflows were simulated in every check.
 
 | Check | Result |
 | --- | --- |
-| Unit tests | 571 pass: 333 for the plugin, 179 more for the site and 59 for the qualification scripts |
-| Every screen on simulated services, for both installs | 136 of 136 in Chromium, and 136 of 136 in WebKit |
-| Model Studio inside the real EmDash admin, on a local copy of this site, in Chromium | 62 of 62, and the merge review's settings and draft cases walked through again |
+| Unit tests | 574 pass: 336 for the plugin, 179 more for the site and 59 for the qualification scripts |
+| Every screen on simulated services, for both installs | 151 of 151 in Chromium, and 151 of 151 in WebKit |
+| Model Studio inside the real EmDash admin, on a local copy of this site, in Chromium | 62 of 62, and both reviews' settings and draft cases walked through again |
 | Installing the packaged files in four empty sites: Node and Worker, with and without the example extensions | 4 of 4 |
 | Packaged qualification checks, on each install | 9 of 9 on each |
 | Accessibility rules (axe) on 23 screens, light and dark, at desktop and phone width | No findings |

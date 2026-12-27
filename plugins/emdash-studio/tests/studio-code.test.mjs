@@ -244,7 +244,8 @@ test("an ability that doesn't say whether it uses AI is never called free of it"
 		output_schema: { type: "object", properties: {}, additionalProperties: false },
 	};
 	const warning = /doesn’t say whether it uses AI\. Check the plugin that registers it before you send any data\./;
-	for (const item of [plain, { ...plain, annotations: { destructive: true } }]) {
+	const alike = { ...plain, name: "studio/summarize", route: "abilities/studio/summarize/run" };
+	for (const item of [plain, alike, { ...plain, annotations: { destructive: true } }]) {
 		const { code, note, http } = abilityCode(item);
 		assert.deepEqual(problems({ "unknown.ts": code }), []);
 		for (const text of [code, note, http.note]) {

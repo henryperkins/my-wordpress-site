@@ -93,6 +93,11 @@ const groups = {
 		text: "The text, model or settings changed after you reviewed this, so nothing was sent.",
 		next: "Review it again.",
 	},
+	unchecked: {
+		codes: ["ACCESS_UNCHECKED"],
+		text: "Your access couldn’t be checked, so nothing was sent.",
+		next: "Your text is still here. Try again.",
+	},
 	conflict: {
 		codes: ["START_CONFLICT", "SWEEP_CONFLICT", "PROBE_BUSY"],
 		text: "Something else changed this at the same moment.",
